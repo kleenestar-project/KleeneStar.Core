@@ -63,6 +63,85 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies that a cascading level combines its WQL filter with the configured source.
+        /// </summary>
+        /// <param name="levelSource">The hierarchy source, or null for a reference field.</param>
+        [Theory]
+        [InlineData(null)]
+        [InlineData("children")]
+        [InlineData("derivedClasses")]
+        public void CascadingReferenceChecksTheSelectedPrefixAndSource(string levelSource)
+        {
+            // arrange
+            var database = $"{nameof(CascadingReferenceChecksTheSelectedPrefixAndSource)}-{levelSource}";
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var source = new Workspace { Key = "CASC-A", Name = "Locations" };
+            var destination = new Workspace { Key = "CASC-B", Name = "Buildings" };
+            var locationClass = new Class { Name = "Location", WorkspaceId = source.Id };
+            var buildingClass = new Class
+            {
+                Name = "Building",
+                WorkspaceId = levelSource == "children" ? source.Id : destination.Id,
+                InheritedId = locationClass.Id
+            };
+            var specializedClass = new Class { Name = "Office", WorkspaceId = destination.Id, InheritedId = buildingClass.Id };
+            var reference = new Field { ClassId = locationClass.Id, Name = "Buildings", FieldType = FieldType.Reference, State = FieldState.Active };
+            var field = new Field
+            {
+                ClassId = locationClass.Id,
+                Name = "Path",
+                FieldType = FieldType.CascadingReference,
+                ReferenceLevels = JsonSerializer.Serialize(new[]
+                {
+                    new { name = "Location", wql = "Summary = \"Main site\"", source = (string)null },
+                    new { name = "Building", wql = "Summary = \"Building\"", source = levelSource ?? "reference" }
+                })
+            };
+            var parent = new Model.Entities.Object { WorkspaceId = source.Id, ClassId = locationClass.Id, Key = "CASC-A-1", Summary = "Main site" };
+            var other = new Model.Entities.Object { WorkspaceId = source.Id, ClassId = locationClass.Id, Key = "CASC-A-2", Summary = "Annex" };
+            var child = new Model.Entities.Object
+            {
+                WorkspaceId = buildingClass.WorkspaceId, ClassId = buildingClass.Id, Key = "CASC-B-1", Summary = "Building",
+                ParentId = levelSource == "derivedClasses" ? null : parent.Id
+            };
+            var excluded = new Model.Entities.Object { WorkspaceId = buildingClass.WorkspaceId, ClassId = buildingClass.Id, Key = "CASC-B-2", Summary = "Excluded", ParentId = parent.Id };
+            var grandchild = new Model.Entities.Object { WorkspaceId = destination.Id, ClassId = specializedClass.Id, Key = "CASC-B-3", Summary = "Building", ParentId = child.Id };
+            var unrelatedClass = new Model.Entities.Object { WorkspaceId = source.Id, ClassId = locationClass.Id, Key = "CASC-A-3", Summary = "Building" };
+            db.Workspaces.AddRange(source, destination);
+            db.Classes.AddRange(locationClass, buildingClass, specializedClass);
+            db.Fields.AddRange(reference, field);
+            db.Objects.AddRange(parent, other, child, excluded, grandchild, unrelatedClass);
+            db.Values.Add(new Value { ObjectId = parent.Id, FieldId = reference.Id, Data = $"{excluded.Id}; {child.Id}" });
+            db.SaveChanges();
+
+            // act
+            var valid = OfferedIds(parent.Id);
+            var invalid = OfferedIds(other.Id);
+
+            // validation
+            Assert.Equal([child.Id], valid);
+            Assert.Empty(invalid);
+
+            /// <summary>
+            /// Retrieves the second level for the selected root.
+            /// </summary>
+            /// <param name="selected">The selected root object.</param>
+            /// <returns>The IDs of the objects offered on the second level.</returns>
+            Guid[] OfferedIds(Guid selected)
+            {
+                var request = CreateRequest(null);
+                request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                    "field", field.Id.ToString(), WebExpress.WebCore.WebParameter.ParameterScope.Parameter));
+                request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                    "path", selected.ToString(), WebExpress.WebCore.WebParameter.ParameterScope.Parameter));
+                var response = new global::KleeneStar.Core.WWW.Api._1_.Objects.References().Retrieve(request);
+                using var json = JsonDocument.Parse(Assert.IsType<byte[]>(response.Content));
+                return [.. json.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid())];
+            }
+        }
+
+        /// <summary>
         /// Verifies that inheritance excludes composition parents and terminates on cycles and missing bases.
         /// </summary>
         [Fact]

@@ -635,6 +635,9 @@ namespace KleeneStar.Core.WebControl
                 case FieldType.Reference:
                     return new ObjectReferenceInput(field);
 
+                case FieldType.CascadingReference:
+                    return new CascadingReferenceInput(field);
+
                 case FieldType.Number:
                 case FieldType.Workflow:
                 case FieldType.User:

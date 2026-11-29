@@ -121,6 +121,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 Wql = data.Wql,
                 Options = [.. data.Options ?? []],
                 OptionParents = data.OptionParents,
+                ReferenceLevels = data.ReferenceLevels,
                 ValidationRules = data.ValidationRules != null
                     ? [.. data.ValidationRules]
                     : [],
@@ -224,6 +225,28 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 }
             }
 
+            var inheritedType = existingItem?.FieldType ?? Model.Entities.FieldType.Text;
+            var proposedField = new Model.Entities.Field { FieldType = inheritedType, ReferenceLevels = existingItem?.ReferenceLevels };
+            payload.BindTo(proposedField);
+            if (proposedField.FieldType == Model.Entities.FieldType.CascadingReference
+                && (inheritedType != proposedField.FieldType || payload.TryRead(nameof(Model.Entities.Field.ReferenceLevels)).Sent))
+            {
+                var levels = CascadingReference.Read(proposedField.ReferenceLevels);
+                if (levels.Count == 0)
+                {
+                    result.Add(I18N.Translate(request, "kleenestar.core:field.configure.referencelevels.invalid"),
+                        nameof(Model.Entities.Field.ReferenceLevels));
+                }
+                else
+                {
+                    foreach (var level in levels.Where(level => !WqlFilter.TryValidate<Model.Entities.Object>(level.Wql, out _)))
+                    {
+                        result.Add(I18N.Translate(request, "kleenestar.core:field.configure.referencelevels.filter.invalid", level.Name),
+                            nameof(Model.Entities.Field.ReferenceLevels));
+                    }
+                }
+            }
+
             return result;
         }
 
@@ -314,6 +337,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             if (!fieldMap.TryRead(nameof(Model.Entities.Field.OptionParents)).Sent)
             {
                 newItem.OptionParents = existingItem?.OptionParents;
+            }
+
+            if (!fieldMap.TryRead(nameof(Model.Entities.Field.ReferenceLevels)).Sent)
+            {
+                newItem.ReferenceLevels = existingItem?.ReferenceLevels;
             }
 
             // a clone stays in the class of its original when the payload names none

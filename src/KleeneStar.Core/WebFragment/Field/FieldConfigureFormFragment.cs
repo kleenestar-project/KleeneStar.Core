@@ -30,7 +30,7 @@ namespace KleeneStar.Core.WebFragment.Field
         /// <summary>
         /// Gets the numeric input control for the minimum number of values the field must contain.
         /// </summary>
-        public ControlFormItemInputText CardinalityMin { get; } = new()
+        public ControlFormItemInputText CardinalityMin { get; } = new(RandomId.Create())
         {
             Name = _ => nameof(Model.Entities.Field.CardinalityMin),
             Label = _ => "kleenestar.core:field.configure.cardinality.min.label",
@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WebFragment.Field
         /// <summary>
         /// Gets the checkbox control that, when enabled, removes the upper bound on the field's value count.
         /// </summary>
-        public ControlFormItemInputCheck CardinalityUnlimited { get; } = new()
+        public ControlFormItemInputCheck CardinalityUnlimited { get; } = new(RandomId.Create())
         {
             Name = _ => nameof(Model.Entities.Field.CardinalityUnlimited),
             Label = _ => "kleenestar.core:field.configure.cardinality.unlimited.label",
@@ -53,7 +53,7 @@ namespace KleeneStar.Core.WebFragment.Field
         /// Gets the numeric input control for the maximum number of values the field may contain.
         /// Ignored when <see cref="CardinalityUnlimited"/> is enabled.
         /// </summary>
-        public ControlFormItemInputText CardinalityMax { get; } = new()
+        public ControlFormItemInputText CardinalityMax { get; } = new(RandomId.Create())
         {
             Name = _ => nameof(Model.Entities.Field.CardinalityMax),
             Label = _ => "kleenestar.core:field.configure.cardinality.max.label",
@@ -133,6 +133,7 @@ namespace KleeneStar.Core.WebFragment.Field
                 var fieldId = renderContext.Request.GetParameter<FieldIdParameter>();
                 return fieldId?.Value?.ToString();
             };
+            // dynamic configuration markup shares the wizard document, so source ids must be unique across requests
             CardinalityMax.Bind = _ => new Binding().Add(new BindDisable()
             {
                 Source = CardinalityUnlimited.Id,
@@ -161,7 +162,7 @@ namespace KleeneStar.Core.WebFragment.Field
             var param = renderContext.Request.GetParameter<FieldIdParameter>();
             var field = param is not null ? CoreHub.FieldManager.GetField(param) : null;
 
-            return base.Render(renderContext, visualTree, BuildItems(field?.FieldType, field?.Wql, field?.OptionParents));
+            return base.Render(renderContext, visualTree, BuildItems(field?.FieldType, field?.Wql, field?.OptionParents, field?.ReferenceLevels));
         }
 
         /// <summary>
@@ -170,8 +171,9 @@ namespace KleeneStar.Core.WebFragment.Field
         /// <param name="type">The selected field type.</param>
         /// <param name="wql">The current reference filter to display in the prompt.</param>
         /// <param name="optionParents">The current parent mapping for cascading options.</param>
+        /// <param name="referenceLevels">The current cascading reference configuration.</param>
         /// <returns>The configuration controls.</returns>
-        public IEnumerable<IControlFormItem> BuildItems(Model.Entities.FieldType? type, string wql = null, string optionParents = null)
+        public IEnumerable<IControlFormItem> BuildItems(Model.Entities.FieldType? type, string wql = null, string optionParents = null, string referenceLevels = null)
         {
             var views = new List<IControlFormItemGroupTabView>();
 
@@ -230,6 +232,14 @@ namespace KleeneStar.Core.WebFragment.Field
                         {
                             Text = _ => "kleenestar.core:field.configure.wql.help"
                         })));
+            }
+
+            if (type == Model.Entities.FieldType.CascadingReference)
+            {
+                views.Add(new ControlFormItemGroupTabView
+                {
+                    Title = _ => "kleenestar.core:field.referencelevels.tab"
+                }.Add(new CascadingReferenceInput(referenceLevels)));
             }
 
             if (AppliesToWorkflow(type))
@@ -294,6 +304,7 @@ namespace KleeneStar.Core.WebFragment.Field
                 or Model.Entities.FieldType.CalendarRange
                 or Model.Entities.FieldType.Avatar
                 or Model.Entities.FieldType.Choice
+                or Model.Entities.FieldType.CascadingReference
                 or Model.Entities.FieldType.Radio);
 
         /// <summary>

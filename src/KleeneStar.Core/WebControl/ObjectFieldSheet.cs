@@ -936,7 +936,7 @@ namespace KleeneStar.Core.WebControl
                 FieldType.DateRange or FieldType.Calendar or FieldType.CalendarRange => new IconCalendarDays(),
                 FieldType.Boolean => new IconToggleOn(),
                 FieldType.Selection or FieldType.Choice or FieldType.Radio or FieldType.Tile => new IconList(),
-                FieldType.Reference => new IconLink(),
+                FieldType.Reference or FieldType.CascadingReference => new IconLink(),
                 FieldType.Workflow => new IconSitemap(),
                 FieldType.Attachment => new IconFile(),
                 FieldType.User => new IconUser(),

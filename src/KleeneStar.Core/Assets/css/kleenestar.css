@@ -1148,6 +1148,22 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     text-decoration: none;
 }
 
+:is(.ks-field-edit-wizard, dialog:has(.ks-field-edit-wizard)) .wx-restwizard-finish {
+    --wx-btn-color: var(--wx-success-contrast);
+    --wx-btn-bg: var(--wx-success);
+    --wx-btn-border-color: var(--wx-success);
+    --wx-btn-hover-color: var(--wx-success-contrast);
+    --wx-btn-hover-bg: color-mix(in srgb, var(--wx-success) 85%, #000);
+    --wx-btn-hover-border-color: color-mix(in srgb, var(--wx-success) 80%, #000);
+    --wx-btn-active-color: var(--wx-success-contrast);
+    --wx-btn-active-bg: color-mix(in srgb, var(--wx-success) 80%, #000);
+    --wx-btn-active-border-color: color-mix(in srgb, var(--wx-success) 75%, #000);
+    --wx-btn-focus-shadow-rgb: var(--wx-success-rgb);
+    --wx-btn-disabled-color: var(--wx-success-contrast);
+    --wx-btn-disabled-bg: var(--wx-success);
+    --wx-btn-disabled-border-color: var(--wx-success);
+}
+
 .ks-class-overview {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);

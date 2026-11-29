@@ -286,7 +286,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
 
             var button = new HtmlElementFieldButton(name)
             {
-                Class = "btn btn-link p-0 border-0 align-baseline",
+                Class = "btn btn-link text-decoration-none p-0 border-0 align-baseline",
                 Type = "button"
             };
             button.AddUserAttribute("aria-haspopup", "dialog");

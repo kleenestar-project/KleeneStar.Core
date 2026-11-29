@@ -9,6 +9,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Field
@@ -31,6 +32,8 @@ namespace KleeneStar.Core.WebFragment.Field
         {
             Mode = _ => TypeRestFormMode.Edit;
             FinishLabel = _ => "kleenestar.core:field.wizard.finish.edit";
+            FinishIcon = _ => new IconSave();
+            Classes = ["ks-field-edit-wizard"];
             ItemId = context => context.Request.GetParameter<FieldIdParameter>()?.Value?.ToString();
         }
     }

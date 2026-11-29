@@ -9,6 +9,8 @@ namespace KleeneStar.Core.WebInclude
     [Asset("/assets/js/kleenestar.core.field.referencewql.js")]
     [Asset("/assets/js/kleenestar.core.field.referenceselection.js")]
     [Asset("/assets/js/kleenestar.core.field.options.js")]
+    [Asset("/assets/js/kleenestar.core.field.referencelevels.js")]
+    [Asset("/assets/js/kleenestar.core.field.cascadingreference.js")]
     public sealed class IncludeFieldReferenceScript : IInclude
     {
     }

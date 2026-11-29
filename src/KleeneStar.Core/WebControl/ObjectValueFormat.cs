@@ -93,6 +93,9 @@ namespace KleeneStar.Core.WebControl
                 case FieldType.Reference:
                     return FormatReferences(data);
 
+                case FieldType.CascadingReference:
+                    return FormatReferences(data, " › ");
+
                 case FieldType.Cascading:
                     return string.Join(" › ", FieldOptionHierarchy.ResolvePath(field, data));
 
@@ -118,8 +121,9 @@ namespace KleeneStar.Core.WebControl
         /// Formats stored object references using the labels of objects the caller can read.
         /// </summary>
         /// <param name="data">The stored selection or a legacy text value.</param>
+        /// <param name="separator">The text separating the resolved objects.</param>
         /// <returns>The readable target labels, or the legacy text.</returns>
-        private static string FormatReferences(string data)
+        private static string FormatReferences(string data, string separator = ", ")
         {
             var parts = data.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (parts.Length == 0 || !parts.All(part => Guid.TryParse(part, out _)))
@@ -131,7 +135,7 @@ namespace KleeneStar.Core.WebControl
             var labels = CoreHub.ObjectManager
                 .GetObjects(new Query<ObjectEntity>().Where(item => ids.Contains(item.Id)))
                 .ToDictionary(item => item.Id, ObjectReferenceInput.GetObjectLabel);
-            return string.Join(", ", ids.Select(id => labels.GetValueOrDefault(id, Empty)));
+            return string.Join(separator, ids.Select(id => labels.GetValueOrDefault(id, Empty)));
         }
 
         /// <summary>

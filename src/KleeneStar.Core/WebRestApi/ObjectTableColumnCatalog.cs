@@ -370,6 +370,9 @@ namespace KleeneStar.Core.WebRestApi
                     // attachments are maintained through their own upload pipeline
                     return ObjectTableColumnTemplate.ReadOnly("text");
 
+                case FieldType.CascadingReference:
+                    return ObjectTableColumnTemplate.ReadOnly("text");
+
                 case FieldType.Reference:
                 case FieldType.Text:
                 default:

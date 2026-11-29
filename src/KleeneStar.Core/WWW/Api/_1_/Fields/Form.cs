@@ -53,6 +53,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             var stored = field ?? new Model.Entities.Field();
             var wql = payload.TryGetValue(nameof(Model.Entities.Field.Wql), out var filter) ? Text(filter) : stored.Wql;
             var parents = payload.TryGetValue(nameof(Model.Entities.Field.OptionParents), out var hierarchy) ? Text(hierarchy) : stored.OptionParents;
+            var levels = payload.TryGetValue(nameof(Model.Entities.Field.ReferenceLevels), out var configuration) ? Text(configuration) : stored.ReferenceLevels;
             var legacyUnlimited = stored.Cardinality == FieldCardinality.Multiple && stored.CardinalityMax <= 1;
             IControlFormItemInput[] inputs = [controls.CardinalityMin, controls.CardinalityUnlimited,
                 controls.CardinalityMax, controls.RegexPattern, controls.Options,
@@ -78,7 +79,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             }
 
             var group = new ControlFormItemGroupVertical();
-            foreach (var item in controls.BuildItems(type, wql, parents))
+            foreach (var item in controls.BuildItems(type, wql, parents, levels))
             {
                 group.Items.Add(item);
             }

@@ -402,8 +402,58 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             var result = base.Validate(existingItem, payload, request);
 
             result = ValidateParent(existingItem, payload, request, result);
+            ValidateCascadingReferences(existingItem, payload, request, result);
 
             return ValidateSecurityLevel(existingItem, payload, request, result);
+        }
+
+        /// <summary>
+        /// Checks submitted cascading paths before the object or its values are written.
+        /// </summary>
+        /// <param name="existingItem">The existing object, if any.</param>
+        /// <param name="payload">The submitted form values.</param>
+        /// <param name="request">The current request.</param>
+        /// <param name="result">The validation result to update.</param>
+        private static void ValidateCascadingReferences(Model.Entities.Object existingItem, RestApiCrudFormData payload, IRequest request, IRestApiValidationResult result)
+        {
+            var classId = existingItem?.ClassId
+                ?? (payload.TryGetGuid(nameof(Model.Entities.Object.ClassId), out var submitted) ? submitted : Guid.Empty);
+            if (classId == Guid.Empty)
+            {
+                return;
+            }
+
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.Active(classId)
+                .Where(field => field.FieldType == FieldType.CascadingReference && payload.ContainsKey(field.Name))
+                .ToList();
+            if (fields.Count == 0)
+            {
+                return;
+            }
+
+            var previous = existingItem is null ? null : ObjectFieldSheet.LoadValues(existingItem.Id);
+            using var db = ModelHub.CreateDbContext();
+            foreach (var field in fields)
+            {
+                var raw = SerializePayloadValue(payload[field.Name]);
+                var path = CascadingReference.ReadPath(raw);
+                if (path is { Length: 0 } && !field.Required)
+                {
+                    continue;
+                }
+
+                if (path is { Length: > 0 } && previous is not null && previous.TryGetValue(field.Id, out var value)
+                    && path.SequenceEqual(CascadingReference.ReadPath(value.Data) ?? []))
+                {
+                    continue;
+                }
+
+                var levels = CascadingReference.Read(field.ReferenceLevels);
+                if (path is null || path.Length == 0 || path.Length != levels.Count || !CascadingReference.Matches(db, levels, path))
+                {
+                    result.Add(I18N.Translate(request, "kleenestar.core:field.referencelevels.path.invalid"), field.Name);
+                }
+            }
         }
 
         /// <summary>
@@ -1576,6 +1626,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 existingByField.TryGetValue(field.Id, out var existing);
                 var previous = existing?.Data ?? (baseline is not null && baseline.TryGetValue(field.Id, out var source) ? source : null);
                 var raw = Normalize(SerializePayloadValue(kv.Value), field.FieldType, previous, request?.Culture);
+                if (field.FieldType == FieldType.CascadingReference && CascadingReference.ReadPath(raw) is { } path)
+                {
+                    raw = string.Join(";", path);
+                }
                 if (field.FieldType == FieldType.Move
                     || field.FieldType == FieldType.Selection && field.Cardinality == FieldCardinality.Multiple)
                 {

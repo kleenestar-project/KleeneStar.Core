@@ -2,6 +2,7 @@ using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
+using KleeneStar.Core.WebControl;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -45,14 +46,52 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         protected override IEnumerable<RestApiSelectionItem> RetrieveItems(IQuery<ObjectEntity> query, IQueryContext context, IRequest request)
         {
             if (!Guid.TryParse(request.GetParameter("field")?.Value, out var fieldId)
-                || CoreHub.FieldManager.GetField(fieldId) is not { FieldType: Model.Entities.FieldType.Reference } field
+                || CoreHub.FieldManager.GetField(fieldId) is not { } field
+                || field.FieldType is not (Model.Entities.FieldType.Reference or Model.Entities.FieldType.CascadingReference)
                 || !ContentVisibility.MayReadObjectsOf(field.ClassId))
             {
                 return [];
             }
 
             var allowed = new Query<ObjectEntity>() as IQuery<ObjectEntity>;
-            if (!string.IsNullOrWhiteSpace(field.Wql))
+            if (field.FieldType == Model.Entities.FieldType.CascadingReference)
+            {
+                var levels = CascadingReference.Read(field.ReferenceLevels);
+                var path = CascadingReference.ReadPath(request.GetParameter("path")?.Value);
+                var db = (KleeneStarDbContext)context;
+                if (path is null || path.Length >= levels.Count || !CascadingReference.Matches(db, levels, path))
+                {
+                    return [];
+                }
+
+                var level = levels[path.Length];
+                var parent = path.Length == 0 ? (Guid?)null : path[^1];
+                if (request.GetParameter("sourceFields")?.Value == "true")
+                {
+                    if (level.Source != CascadingReference.ReferenceSource || parent is not Guid source)
+                    {
+                        return [];
+                    }
+
+                    var matching = CoreHub.ObjectManager.GetObjects(CascadingReference.Candidates(db, level, source), db)
+                        .Select(item => item.Id).ToHashSet();
+                    var selectedTarget = Guid.TryParse(request.GetParameter("selected")?.Value, out var selectedId)
+                        ? selectedId : Guid.Empty;
+                    return [.. CascadingReference.ReadReferences(db, source)
+                        .Where(entry => entry.Targets.Any(matching.Contains))
+                        .OrderByDescending(entry => entry.Targets.Contains(selectedTarget))
+                        .Select(entry => new RestApiSelectionItem { Id = entry.Field.Id, Text = entry.Field.DisplayName ?? entry.Field.Name })];
+                }
+
+                var sourceField = request.GetParameter("sourceField")?.Value;
+                if (!string.IsNullOrEmpty(sourceField) && !Guid.TryParse(sourceField, out _))
+                {
+                    return [];
+                }
+                allowed = CascadingReference.Candidates(db, level, parent,
+                    string.IsNullOrEmpty(sourceField) ? null : Guid.Parse(sourceField));
+            }
+            else if (!string.IsNullOrWhiteSpace(field.Wql))
             {
                 var statement = WqlWithin.CreateParser<ObjectEntity>().Parse(field.Wql);
                 if (statement is null || statement.HasErrors || statement.Filter is null)

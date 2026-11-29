@@ -840,6 +840,8 @@ Move presents the available and selected choices in separate lists when editing 
 
 Cascading adds a hierarchy to the options table. Dropping an option in the middle of a row makes it a child of that row. Dropping it at the top or bottom places it alongside that row. Moving an option also moves its children. The object form offers each level in turn and resolves an existing selection through the current path of its last option.
 
+Cascading Reference manages an ordered list of object selection levels in the field editor. Every level has a name and an optional WQL filter. Each level after the first chooses a source. The child object source follows the parent relationship of the preceding selection by one level. The derived class source offers objects whose class directly inherits from the class of the preceding selection. The reference field source reads the ordinary reference fields of the preceding object and offers the targets already stored in the field selected in the object editor. A sole eligible field is selected automatically. Candidate queries respect object visibility across workspaces. The object editor saves the complete path as ordered object IDs and clears downstream choices whenever an earlier selection changes.
+
 ## Inherited Field Settings
 
 Inherited field presentation is managed from the field table of the derived class. Its editing wizard offers independent switches for the display label, required flag and help text. Disabling a switch restores inheritance for that property. An explicit false required flag and an explicitly empty help text remain local values. The canonical field identifier and name remain unchanged.

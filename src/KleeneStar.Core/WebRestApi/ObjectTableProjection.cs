@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -74,18 +75,24 @@ namespace KleeneStar.Core.WebRestApi
     {
         private readonly IReadOnlyDictionary<Guid, ObjectTableClassContext> _classes;
         private readonly IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> _values;
+        private readonly IReadOnlyDictionary<Guid, string> _referenceLabels;
 
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
+        /// <param name="classes">The projection of each class on the page.</param>
+        /// <param name="values">The stored values of the objects on the page.</param>
+        /// <param name="referenceLabels">The visible object labels of cascading references.</param>
         private ObjectTableProjection
         (
             IReadOnlyDictionary<Guid, ObjectTableClassContext> classes,
-            IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> values
+            IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> values,
+            IReadOnlyDictionary<Guid, string> referenceLabels
         )
         {
             _classes = classes;
             _values = values;
+            _referenceLabels = referenceLabels;
         }
 
         /// <summary>
@@ -134,7 +141,16 @@ namespace KleeneStar.Core.WebRestApi
                 }
             }
 
-            return new ObjectTableProjection(classes, values);
+            var cascadingFields = classes.Values.SelectMany(item => item.Fields)
+                .Where(field => field.FieldType == FieldType.CascadingReference).Select(field => field.Id).ToHashSet();
+            var referenceIds = values.Values.SelectMany(value => value)
+                .Where(value => cascadingFields.Contains(value.Key))
+                .SelectMany(value => CascadingReference.ReadPath(value.Value) ?? [])
+                .Distinct().ToArray();
+            var referenceLabels = referenceIds.Length == 0 ? new Dictionary<Guid, string>() : CoreHub.ObjectManager
+                .GetObjects(new Query<ObjectEntity>().Where(item => referenceIds.Contains(item.Id)))
+                .ToDictionary(item => item.Id, ObjectReferenceInput.GetObjectLabel);
+            return new ObjectTableProjection(classes, values, referenceLabels);
         }
 
         /// <summary>
@@ -183,6 +199,10 @@ namespace KleeneStar.Core.WebRestApi
             {
                 if (byField.TryGetValue(fieldId, out var data) && !string.IsNullOrEmpty(data))
                 {
+                    if (fieldType == FieldType.CascadingReference && CascadingReference.ReadPath(data) is { Length: > 0 } path)
+                    {
+                        return string.Join(" › ", path.Select(id => _referenceLabels.GetValueOrDefault(id, ObjectValueFormat.Empty)));
+                    }
                     if (fieldType == FieldType.Selection
                         && ResolveClass(@object)?.Fields.Any(field => field.Id == fieldId && field.Cardinality == FieldCardinality.Multiple) == true)
                     {
