@@ -93,18 +93,6 @@ namespace KleeneStar.Core.WebFragment.Field
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Fields.FieldType>().ToString())};
 
         /// <summary>
-        /// Gets the input selection control for the cardinality.
-        /// </summary>
-        public ControlDataFormItemInputSelection CardinalitySelection { get; } = new()
-        {
-            Name = _ => nameof(Model.Entities.Field.Cardinality),
-            Label = _ => "kleenestar.core:field.cardinality.label",
-            Placeholder = _ => "kleenestar.core:field.cardinality.placeholder",
-            Help = _ => "kleenestar.core:field.cardinality.help",
-            StickySelection = _ => true,
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Fields.Cardinality>().ToString())};
-
-        /// <summary>
         /// Gets the checkbox control for the required flag.
         /// </summary>
         public ControlFormItemInputCheck FieldRequired { get; } = new()
@@ -211,7 +199,7 @@ namespace KleeneStar.Core.WebFragment.Field
             {
                 Title = _ => "kleenestar.core:field.wizard.rules"
             };
-            rules.Add(CardinalitySelection, FieldRequired, FieldUnique, FieldDeprecated,
+            rules.Add(FieldRequired, FieldUnique, FieldDeprecated,
                 AccessModifierSelection, DefaultSpec, FieldState);
             var configuration = new ControlDataWizardPage("configuration")
             {

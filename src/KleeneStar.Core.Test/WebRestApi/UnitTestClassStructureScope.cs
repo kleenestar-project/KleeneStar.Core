@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebUri;
@@ -18,6 +19,49 @@ namespace KleeneStar.Core.Test.WebRestApi
     [Collection("NonParallelTests")]
     public class UnitTestClassStructureScope
     {
+        /// <summary>
+        /// Verifies that reference targets span workspaces and follow the stored WQL when present.
+        /// </summary>
+        /// <param name="wql">The stored reference filter.</param>
+        /// <param name="count">The expected number of offered objects.</param>
+        [Theory]
+        [InlineData(null, 3)]
+        [InlineData("Summary ~ \"match\"", 2)]
+        [InlineData("Summary =", 0)]
+        public void ReferenceSelectionUsesStoredFilterAcrossWorkspaces(string wql, int count)
+        {
+            // arrange
+            var database = $"{nameof(ReferenceSelectionUsesStoredFilterAcrossWorkspaces)}-{count}";
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var first = new Workspace { Key = "REF-A", Name = "First" };
+            var second = new Workspace { Key = "REF-B", Name = "Second" };
+            var owner = new Class { Name = "Owner", WorkspaceId = first.Id };
+            var target = new Class { Name = "Target", WorkspaceId = second.Id };
+            var field = new Field { Id = Guid.NewGuid(), ClassId = owner.Id, Name = "Target", FieldType = FieldType.Reference, Wql = wql };
+            db.Workspaces.AddRange(first, second);
+            db.Classes.AddRange(owner, target);
+            db.Fields.Add(field);
+            db.Objects.AddRange(
+                new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = first.Id, ClassId = owner.Id, Key = "REF-A-1", Summary = "Matching first" },
+                new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = second.Id, ClassId = target.Id, Key = "REF-B-1", Summary = "Matching second" },
+                new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = second.Id, ClassId = target.Id, Key = "REF-B-2", Summary = "Other" });
+            db.SaveChanges();
+            var request = CreateRequest(null);
+            request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                "field", field.Id.ToString(), WebExpress.WebCore.WebParameter.ParameterScope.Parameter));
+
+            // act
+            var response = new global::KleeneStar.Core.WWW.Api._1_.Objects.References().Retrieve(request);
+
+            // validation
+            using var json = JsonDocument.Parse(Assert.IsType<byte[]>(response.Content));
+            var labels = json.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("text").GetString()).ToArray();
+            Assert.Equal(count, labels.Length);
+            Assert.Equal(new[] { "REF-A-1 · Matching first", "REF-B-1 · Matching second", "REF-B-2 · Other" }.Take(count), labels);
+        }
+
         /// <summary>
         /// Verifies that inheritance excludes composition parents and terminates on cycles and missing bases.
         /// </summary>

@@ -524,6 +524,8 @@ namespace KleeneStar.Core.WebManager
                 copy.CardinalityMax = item.CardinalityMax;
                 copy.CardinalityUnlimited = item.CardinalityUnlimited;
                 copy.RegexPattern = item.RegexPattern;
+                copy.Wql = item.Wql;
+                copy.OptionParents = item.OptionParents;
                 copy.Options = item.Options is null ? null : [.. item.Options];
                 copy.WorkflowId = translate(item.WorkflowId, workflowMap);
                 copy.DefaultPriorityId = translate(item.DefaultPriorityId, priorityMap);
@@ -612,7 +614,7 @@ namespace KleeneStar.Core.WebManager
             return string.Join("\u001f",
                 field.BlueprintSourceId, field.Name, field.Description, field.HelpText, field.Placeholder, field.State,
                 field.FieldType, field.Cardinality, field.CardinalityMin, field.CardinalityMax, field.CardinalityUnlimited,
-                field.RegexPattern, string.Join("\u001e", field.Options ?? []), field.WorkflowId, field.DefaultPriorityId,
+                field.RegexPattern, field.Wql, field.OptionParents, string.Join("\u001e", field.Options ?? []), field.WorkflowId, field.DefaultPriorityId,
                 string.Join("\u001e", field.SelectedPriorityIds ?? []), string.Join("\u001e", field.ValidationRules ?? []),
                 field.DefaultSpec, field.Required, field.Unique, field.Deprecated, field.AccessModifier);
         }

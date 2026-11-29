@@ -150,6 +150,27 @@
    not a share of the pane - a wide pane would otherwise open a gulf between name and value - and
    every row takes it over as a subgrid, so the values line up on one edge. The sheet is a size
    container, so a narrow preview pane stacks the name above its value instead of squeezing both */
+.ks-field-option-drag {
+    display: inline-flex;
+    cursor: grab;
+}
+
+.ks-field-option-drag:active {
+    cursor: grabbing;
+}
+
+.ks-field-options-table tr[data-option-drop="before"] > td {
+    box-shadow: inset 0 2px var(--wx-primary);
+}
+
+.ks-field-options-table tr[data-option-drop="after"] > td {
+    box-shadow: inset 0 -2px var(--wx-primary);
+}
+
+.ks-field-options-table tr[data-option-drop="inside"] > td {
+    background-color: var(--wx-primary-bg-subtle, var(--wx-tertiary-bg));
+}
+
 .ks-field-sheet {
     container-type: inline-size;
     display: grid;

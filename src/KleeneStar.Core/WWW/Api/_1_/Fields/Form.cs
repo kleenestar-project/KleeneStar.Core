@@ -51,14 +51,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             var controls = new FieldConfigureFormFragment(null);
             var context = new RenderControlFormContext(null, null, request as Request, null);
             var stored = field ?? new Model.Entities.Field();
+            var wql = payload.TryGetValue(nameof(Model.Entities.Field.Wql), out var filter) ? Text(filter) : stored.Wql;
+            var parents = payload.TryGetValue(nameof(Model.Entities.Field.OptionParents), out var hierarchy) ? Text(hierarchy) : stored.OptionParents;
+            var legacyUnlimited = stored.Cardinality == FieldCardinality.Multiple && stored.CardinalityMax <= 1;
             IControlFormItemInput[] inputs = [controls.CardinalityMin, controls.CardinalityUnlimited,
-                controls.CardinalityMax, controls.RegexPattern, controls.Options, controls.FilterWql,
+                controls.CardinalityMax, controls.RegexPattern, controls.Options,
                 controls.WorkflowSelection, controls.DefaultPrioritySelection, controls.SelectedPriorities];
             foreach (var input in inputs)
             {
                 var name = input.Name(context);
-                var value = payload.TryGetValue(name, out var answer) ? Text(answer)
-                    : Text(JsonSerializer.SerializeToElement(typeof(Model.Entities.Field).GetProperty(name)?.GetValue(stored)));
+                var storedValue = typeof(Model.Entities.Field).GetProperty(name)?.GetValue(stored);
+                if (legacyUnlimited && name == nameof(Model.Entities.Field.CardinalityUnlimited))
+                {
+                    storedValue = true;
+                }
+                var value = payload.TryGetValue(name, out var answer)
+                    ? Text(answer)
+                    : Text(JsonSerializer.SerializeToElement(storedValue));
                 IControlFormInputValue initial = input switch
                 {
                     ControlFormItemInputCheck => new ControlFormInputValueBool(bool.TryParse(value, out var flag) && flag),
@@ -69,7 +78,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             }
 
             var group = new ControlFormItemGroupVertical();
-            foreach (var item in controls.BuildItems(type))
+            foreach (var item in controls.BuildItems(type, wql, parents))
             {
                 group.Items.Add(item);
             }

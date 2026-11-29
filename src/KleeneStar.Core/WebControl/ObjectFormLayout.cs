@@ -3,8 +3,6 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using WebExpress.WebApp.WebApiControl;
-using WebExpress.WebApp.WebData;
 using WebExpress.WebUI.WebControl;
 
 using ClassEntity = KleeneStar.Model.Entities.Class;
@@ -357,6 +355,9 @@ namespace KleeneStar.Core.WebControl
                         Required = _ => field.Required
                     };
 
+                case FieldType.Selection when field.Cardinality == FieldCardinality.Multiple:
+                    return ObjectFieldSheet.CreateInlineInput(field);
+
                 case FieldType.Selection:
                     var combo = new ControlFormItemInputCombo()
                     {
@@ -585,18 +586,7 @@ namespace KleeneStar.Core.WebControl
                     return tile;
 
                 case FieldType.Move:
-                    var move = new ControlFormItemInputMove()
-                    {
-                        Name = _ => field.Name,
-                        Label = _ => field.DisplayName ?? field.Name,
-                        Help = _ => field.HelpText,
-                        Required = _ => field.Required
-                    };
-                    foreach (var option in field.Options ?? [])
-                    {
-                        move.Add(new ControlFormItemInputMoveItem(option) { Text = _ => option });
-                    }
-                    return move;
+                    return CreateMoveInput(field);
 
                 case FieldType.Cascading:
                     var cascading = new ControlFormItemInputCascading()
@@ -607,30 +597,29 @@ namespace KleeneStar.Core.WebControl
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
-                    foreach (var option in field.Options ?? [])
+                    FieldOptionHierarchy.TryRead(field, out var parents);
+                    var optionNames = (field.Options ?? []).Where(option => !string.IsNullOrWhiteSpace(option))
+                        .Distinct(StringComparer.Ordinal).ToList();
+                    var nodes = optionNames.ToDictionary(
+                        option => option, option => new ControlFormItemInputCascadingItem(option) { Text = _ => option });
+                    foreach (var option in optionNames)
                     {
-                        cascading.Add(new ControlFormItemInputCascadingItem(option) { Text = _ => option });
+                        var node = nodes[option];
+                        if (parents.TryGetValue(option, out var parent))
+                        {
+                            nodes[parent].Add(node);
+                        }
+                        else
+                        {
+                            cascading.Add(node);
+                        }
                     }
                     return cascading;
 
-                case FieldType.MultiSelection:
-                    var selection = new ControlFormItemInputSelection()
-                    {
-                        Name = _ => field.Name,
-                        Label = _ => field.DisplayName ?? field.Name,
-                        Placeholder = _ => field.Placeholder,
-                        Help = _ => field.HelpText,
-                        MultiSelect = _ => true,
-                        Required = _ => field.Required
-                    };
-                    foreach (var option in field.Options ?? [])
-                    {
-                        selection.Add(new ControlFormItemInputSelectionItem(option) { Text = _ => option });
-                    }
-                    return selection;
+                case FieldType.Reference:
+                    return new ObjectReferenceInput(field);
 
                 case FieldType.Number:
-                case FieldType.Reference:
                 case FieldType.Workflow:
                 case FieldType.User:
                 default:
@@ -643,6 +632,32 @@ namespace KleeneStar.Core.WebControl
                         Required = _ => field.Required
                     };
             }
+        }
+
+        /// <summary>
+        /// Creates a dual list with the configured options followed by any stored selections that are missing.
+        /// </summary>
+        /// <param name="field">The field that defines the available options.</param>
+        /// <param name="storedOptions">The optional selection already stored for this object.</param>
+        /// <returns>The move input control.</returns>
+        internal static ControlFormItemInputMove CreateMoveInput(FieldEntity field, IEnumerable<string> storedOptions = null)
+        {
+            var move = new ControlFormItemInputMove()
+            {
+                Name = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
+                Help = _ => field.HelpText,
+                Required = _ => field.Required
+            };
+
+            var options = (field.Options ?? []).Concat(storedOptions ?? [])
+                .Where(option => !string.IsNullOrWhiteSpace(option)).Distinct(StringComparer.Ordinal);
+            foreach (var option in options)
+            {
+                move.Add(new ControlFormItemInputMoveItem(option) { Text = _ => option });
+            }
+
+            return move;
         }
 
         /// <summary>

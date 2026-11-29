@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WebRestApi
         {
             var badge = new HtmlElementTextSemanticsSpan(new HtmlText(name))
             {
-                Class = "badge rounded-pill text-bg-secondary"
+                Class = "badge rounded-pill text-bg-info"
             };
 
             return new RestApiTableCell { Content = badge.ToString(), Html = true };

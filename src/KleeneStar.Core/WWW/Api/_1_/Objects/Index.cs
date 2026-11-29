@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -317,6 +316,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// <param name="objectId">The id of the object whose values to merge.</param>
         /// <param name="classId">The id of the object's class, used to look up the
         /// field definitions for name + filtering.</param>
+        /// <param name="request">The request used to format localized field values.</param>
         internal static void MergeFieldValues(IRestApiCrudResultRetrieve result, Guid objectId, Guid classId, IRequest request)
         {
             if (result?.Data is not IDictionary<string, object> data)
@@ -341,6 +341,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 {
                     FieldType.Boolean => FieldValueForm.IsTrue(value.Data),
                     FieldType.Date => FieldValueForm.ToDateInput(value.Data, request?.Culture),
+                    FieldType.Selection when field.Cardinality == FieldCardinality.Multiple => FieldValueForm.ToMultipleSelectionInput(value.Data),
+                    FieldType.Move => FieldValueForm.ToMultipleSelectionInput(value.Data),
+                    FieldType.Cascading => string.Join(";", FieldOptionHierarchy.ResolvePath(field, value.Data)),
                     _ => value.Data
                 };
             }
@@ -1567,6 +1570,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 existingByField.TryGetValue(field.Id, out var existing);
                 var previous = existing?.Data ?? (baseline is not null && baseline.TryGetValue(field.Id, out var source) ? source : null);
                 var raw = Normalize(SerializePayloadValue(kv.Value), field.FieldType, previous, request?.Culture);
+                if (field.FieldType == FieldType.Move
+                    || field.FieldType == FieldType.Selection && field.Cardinality == FieldCardinality.Multiple)
+                {
+                    raw = FieldValueForm.ToMultipleSelectionInput(raw);
+                }
 
                 if (existing is null)
                 {

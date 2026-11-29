@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         public static readonly IReadOnlySet<FieldType> BindableTypes = new HashSet<FieldType>
         {
-            FieldType.Selection, FieldType.MultiSelection, FieldType.Choice, FieldType.Radio, FieldType.Tile
+            FieldType.Selection, FieldType.Choice, FieldType.Radio, FieldType.Tile
         };
 
         private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebIndex.Queries;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebControl
@@ -11,6 +14,7 @@ namespace KleeneStar.Core.WebControl
     // entity here.
     using Field = KleeneStar.Model.Entities.Field;
     using FieldType = KleeneStar.Model.Entities.FieldType;
+    using ObjectEntity = KleeneStar.Model.Entities.Object;
 
     /// <summary>
     /// Turns a persisted field value into the line a reading view shows. Shared by every
@@ -86,6 +90,12 @@ namespace KleeneStar.Core.WebControl
                 case FieldType.Tag:
                     return string.Join(", ", data.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
+                case FieldType.Reference:
+                    return FormatReferences(data);
+
+                case FieldType.Cascading:
+                    return string.Join(" › ", FieldOptionHierarchy.ResolvePath(field, data));
+
                 case FieldType.Password:
                     // a reading view is the one place a secret has no reason to appear at all;
                     // that the field is filled is the whole of what it says here
@@ -102,6 +112,26 @@ namespace KleeneStar.Core.WebControl
                 default:
                     return data;
             }
+        }
+
+        /// <summary>
+        /// Formats stored object references using the labels of objects the caller can read.
+        /// </summary>
+        /// <param name="data">The stored selection or a legacy text value.</param>
+        /// <returns>The readable target labels, or the legacy text.</returns>
+        private static string FormatReferences(string data)
+        {
+            var parts = data.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 0 || !parts.All(part => Guid.TryParse(part, out _)))
+            {
+                return data;
+            }
+
+            var ids = parts.Select(Guid.Parse).ToArray();
+            var labels = CoreHub.ObjectManager
+                .GetObjects(new Query<ObjectEntity>().Where(item => ids.Contains(item.Id)))
+                .ToDictionary(item => item.Id, ObjectReferenceInput.GetObjectLabel);
+            return string.Join(", ", ids.Select(id => labels.GetValueOrDefault(id, Empty)));
         }
 
         /// <summary>

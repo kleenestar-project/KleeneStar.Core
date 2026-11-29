@@ -183,6 +183,11 @@ namespace KleeneStar.Core.WebRestApi
             {
                 if (byField.TryGetValue(fieldId, out var data) && !string.IsNullOrEmpty(data))
                 {
+                    if (fieldType == FieldType.Selection
+                        && ResolveClass(@object)?.Fields.Any(field => field.Id == fieldId && field.Cardinality == FieldCardinality.Multiple) == true)
+                    {
+                        return WebControl.FieldValueForm.ToMultipleSelectionInput(data);
+                    }
                     return Format(data, fieldType);
                 }
             }

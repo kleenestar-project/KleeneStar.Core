@@ -368,7 +368,7 @@ Configuration serves the precise control of value multiplicity, validation logic
 
 #### Cardinality
 
-The "Cardinality" category controls how many values a field may accept, thereby defining the allowed multiplicity between single-field and multivalued forms.
+The Cardinality tab in the Configuration step controls how many values a field may accept. An unlimited maximum or a maximum above one enables multiple values.
 
 Using minimum, maximum, and the "Unlimited" option, it is defined whether a field can contain exactly one, optionally one, or multiple values. The minimum count takes effect in combination with "Required" for valid entries. The maximum count limits lists to a defined upper bound. "Unlimited" removes the upper bound and is only meaningful for field types that support multiple values (e.g., lists, sets). For strictly scalar field types (e.g., Boolean), the category is not available. Changes to cardinality may require migration and backfill steps.
 
@@ -490,7 +490,7 @@ Value-label pairs can be maintained, optionally with stable keys, ordering, acti
 
 The "Filter objects" category restricts the permissible target objects for referential fields and thus ensures that only suitable references are set.
 
-A WQL-based filter can be used to define target classes, status, metadata, tenant context, or other criteria. The filter is enforced during selection, validation, and optionally on the server. This prevents invalid links and improves data quality. The category is relevant only for fields that reference other objects. For non-referential types it is hidden. Adjustments to filters may require reindexing of the referenced fields.
+The WQL prompt offers completion and syntax validation against the object model. The saved filter narrows the reference selection across workspaces. A blank filter offers all objects the caller may read. The object manager enforces read permissions and security levels before paging. Users can search the matching objects by key or summary, and the field stores the selected object identifiers.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -833,6 +833,12 @@ The "KleeneStar Field Management" document forms the conceptual foundation for i
 Field creation and editing use a shared wizard with steps for basics, presentation, rules and configuration. The configuration step renders controls for the selected field type from the current wizard answers. Returning to an earlier step preserves entered configuration values. The final action submits the field definition and configuration together through the fields CRUD endpoint.
 
 Field configuration remains accessible through its existing route, which opens the same editing wizard. The field table offers one edit action. Loading a configuration step checks administration access to the owning class and does not persist changes.
+
+The Options tab presents the configured choices for Selection, Move and Cascading in a table. Administrators can add or remove choices and reorder them with drag and drop or the row buttons. Selection uses cardinality to determine whether the object form accepts one or several choices. The migration converts legacy Multiple Selection fields to Selection with multiple cardinality and preserves their stored values.
+
+Move presents the available and selected choices in separate lists when editing an object. The selected list includes saved choices that have since been removed from the field configuration, so users can keep or remove them when editing the object.
+
+Cascading adds a hierarchy to the options table. Dropping an option in the middle of a row makes it a child of that row. Dropping it at the top or bottom places it alongside that row. Moving an option also moves its children. The object form offers each level in turn and resolves an existing selection through the current path of its last option.
 
 ## Inherited Field Settings
 
