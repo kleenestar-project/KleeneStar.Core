@@ -46,7 +46,7 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
-        /// Verifies inherited field rows, combined filters and reordered columns through the table endpoint.
+        /// Verifies inherited field rows, edit buttons and combined filters through the table endpoint.
         /// </summary>
         [Fact]
         public void FieldTableShowsAncestorsAndCanHideThem()
@@ -57,6 +57,7 @@ namespace KleeneStar.Core.Test.WebRestApi
             var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
             var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id };
             var laptop = new Class { Id = Guid.NewGuid(), Name = "Laptop", InheritedId = pc.Id };
+            var serial = new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, Name = "Serial", State = FieldState.Active };
             using (var db = CoreHubFixture.CreateDbContext(database))
             {
                 var workspace = new Workspace { Id = Guid.NewGuid(), Key = "INH", Name = "Inheritance" };
@@ -66,8 +67,8 @@ namespace KleeneStar.Core.Test.WebRestApi
                     item.WorkspaceId = workspace.Id;
                     db.Classes.Add(item);
                 }
-                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, Name = "Serial", State = FieldState.Active });
-                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory", State = FieldState.Active });
+                db.Fields.Add(serial);
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory & DIMM", State = FieldState.Active });
                 db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Old", State = FieldState.Archived });
                 db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = laptop.Id, Name = "Battery", State = FieldState.Active });
                 db.SaveChanges();
@@ -77,6 +78,8 @@ namespace KleeneStar.Core.Test.WebRestApi
             // the fixture has no sitemap
             type.GetField("_overrideFormUri", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(table, new UriEndpoint("/field-override"));
+            type.GetField("_editFormUri", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(table, new UriEndpoint("/field-edit"));
             var request = CreateRequest(pc.Id.ToString());
             var retrieve = type.GetMethod("RetrieveRows", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var filter = type.GetMethod("Filter", BindingFlags.Instance | BindingFlags.NonPublic, null,
@@ -89,20 +92,37 @@ namespace KleeneStar.Core.Test.WebRestApi
             var rows = ((IEnumerable<RestApiTableRow>)retrieve.Invoke(table, [active, context, columns, request])!).ToList();
             var local = (IQuery<Field>)filter.Invoke(table, [new[] { "qf_active", "qf_local" }, new Query<Field>(), request])!;
             var localRows = ((IEnumerable<RestApiTableRow>)retrieve.Invoke(table, [local, context, columns, request])!).ToList();
-            var inherited = rows.Single(row => Equals(row.Cells.First().Content, "Serial"));
+            var inherited = rows.Single(row => Equals(row.Id, serial.Id.ToString()));
             var laptopRequest = CreateRequest(laptop.Id.ToString());
             var ancestors = ((IEnumerable<RestApiTableRow>)retrieve.Invoke(table,
                 [new Query<Field>(), context, columns, laptopRequest])!).ToList();
 
             // validation
             Assert.Equal(2, rows.Count);
-            Assert.Equal("Hardware", inherited.Cells.Last().Content);
+            var definingClass = inherited.Cells.Last();
+            Assert.True(definingClass.Html);
+            var badge = Assert.IsType<string>(definingClass.Content);
+            Assert.Contains("class=\"badge ", badge);
+            Assert.Contains(">Hardware</span>", badge);
             var option = Assert.Single(inherited.Options);
             Assert.Equal("edit", option["command"]);
             var action = Assert.IsType<Dictionary<string, object>>(option["primaryAction"]);
             Assert.Equal("modal", action["action"]);
             Assert.Equal($"/field-override?fieldid={inherited.Id}", action["uri"]);
-            Assert.Equal("Memory", Assert.Single(localRows).Cells.First().Content);
+            var inheritedName = inherited.Cells.First();
+            Assert.True(inheritedName.Html);
+            var inheritedButton = Assert.IsType<string>(inheritedName.Content);
+            Assert.Contains(">Serial</button>", inheritedButton);
+            Assert.Contains("type=\"button\"", inheritedButton);
+            Assert.Contains($"data-wx-primary-uri=\"{action["uri"]}\"", inheritedButton);
+            Assert.Contains("data-wx-primary-action=\"modal\"", inheritedButton);
+            Assert.DoesNotContain("href=", inheritedButton);
+            var localName = Assert.Single(localRows).Cells.First();
+            Assert.True(localName.Html);
+            var localButton = Assert.IsType<string>(localName.Content);
+            Assert.Contains("data-wx-primary-uri=\"/field-edit\"", localButton);
+            Assert.Contains(">Memory &amp; DIMM</button>", localButton);
+            Assert.DoesNotContain("href=", localButton);
             Assert.Equal(4, ancestors.Count);
         }
 

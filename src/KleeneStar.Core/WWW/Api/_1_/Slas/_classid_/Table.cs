@@ -121,9 +121,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
                         new RestApiTableCell { Content = x.State.ToString() },
                         new RestApiTableCell { Content = (x.Targets?.Count ?? 0).ToString() },
                         new RestApiTableCell { Content = x.Updated.ToString("u") },
-                        new RestApiTableCell() {
-                            Content = definingClasses[x.ClassId].Name
-                        }
+                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
                     ],
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()

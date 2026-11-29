@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebRestApi
@@ -13,6 +14,21 @@ namespace KleeneStar.Core.WebRestApi
     /// </summary>
     public static class ClassStructureScope
     {
+        /// <summary>
+        /// Renders the defining class name as a badge.
+        /// </summary>
+        /// <param name="name">The name of the class that defines the row.</param>
+        /// <returns>The table cell containing the class badge.</returns>
+        internal static RestApiTableCell CreateDefiningClassCell(string name)
+        {
+            var badge = new HtmlElementTextSemanticsSpan(new HtmlText(name))
+            {
+                Class = "badge rounded-pill text-bg-secondary"
+            };
+
+            return new RestApiTableCell { Content = badge.ToString(), Html = true };
+        }
+
         /// <summary>
         /// Aligns positional cells with the requested column layout.
         /// </summary>
