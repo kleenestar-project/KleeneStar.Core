@@ -171,25 +171,7 @@ namespace KleeneStar.Core.WebControl
         /// </remarks>
         public static IEnumerable<IControlFormItem> BuildItems(FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null)
         {
-            if (form?.Tabs is null || form.Tabs.Count == 0)
-            {
-                yield break;
-            }
-
-            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(classId)
-                .Where(f => !f.Deprecated && f.State == FieldState.Active)
-                .Where(f => include is null || include(f))
-                .ToDictionary(f => f.Id);
-
-            var tabs = form.Tabs
-                .OrderBy(t => t.Position)
-                .Select(t => (Tab: t, Items: t.Elements
-                    .OrderBy(e => e.Position)
-                    .Select(e => BuildElement(e, fields, inputs, values, classId))
-                    .Where(x => x is not null)
-                    .ToList()))
-                .Where(x => x.Items.Count > 0)
-                .ToList();
+            var tabs = BuildTabs(form, classId, inputs, values, include);
 
             if (tabs.Count == 0)
             {
@@ -227,6 +209,40 @@ namespace KleeneStar.Core.WebControl
             }
 
             yield return tabGroup;
+        }
+
+        /// <summary>
+        /// Builds the controls for each nonempty form tab in display order.
+        /// </summary>
+        /// <param name="form">The form whose structure is reproduced, or null.</param>
+        /// <param name="classId">The class the form belongs to.</param>
+        /// <param name="inputs">The optional collection that receives the inputs.</param>
+        /// <param name="values">The optional stored values used to choose the input controls.</param>
+        /// <param name="include">The optional filter for fields included in the layout.</param>
+        /// <returns>The configured tabs and their controls.</returns>
+        internal static IReadOnlyList<(FormTab Tab, List<IControlFormItem> Items)> BuildTabs(
+            FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null,
+            IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null)
+        {
+            if (form?.Tabs is null || form.Tabs.Count == 0)
+            {
+                return [];
+            }
+
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(classId)
+                .Where(f => !f.Deprecated && f.State == FieldState.Active)
+                .Where(f => include is null || include(f))
+                .ToDictionary(f => f.Id);
+
+            return form.Tabs
+                .OrderBy(t => t.Position)
+                .Select(t => (Tab: t, Items: t.Elements
+                    .OrderBy(e => e.Position)
+                    .Select(e => BuildElement(e, fields, inputs, values, classId))
+                    .Where(x => x is not null)
+                    .ToList()))
+                .Where(x => x.Items.Count > 0)
+                .ToList();
         }
 
         /// <summary>

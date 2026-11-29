@@ -12,11 +12,8 @@ namespace KleeneStar.Core.WebFragment.Object
     /// </summary>
     /// <remarks>
     /// <para>
-    /// It is the same mask as the issue edit dialog, built by the same base from the same
-    /// <see cref="Model.Entities.FormType.Edit"/> form - see
-    /// <see cref="ObjectStructuredEditFormFragmentBase"/>. What differs is where it stands:
-    /// a page rather than a dialog, and the primary content of it, because a form-rendered
-    /// document <em>is</em> its mask.
+    /// The structured editor renders the class's <see cref="Model.Entities.FormType.Edit"/>
+    /// form as the primary content of the page.
     /// </para>
     /// <para>
     /// <see cref="FormRendererCondition"/> gates it against

@@ -661,6 +661,7 @@ object.clone.step.securitylevel.title=Security level
 object.delete.title=Delete Object
 object.dropdown.label=Object
 object.edit.label=Edit Object
+object.edit.submit.label=Save
 object.export.attribute.assignee=Assignee
 object.export.attribute.class=Class
 object.export.attribute.created=Created

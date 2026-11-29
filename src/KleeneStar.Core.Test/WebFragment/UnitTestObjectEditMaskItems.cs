@@ -2,6 +2,7 @@ using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Model.Entities;
 using System.Reflection;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.Test.WebFragment
@@ -71,6 +72,19 @@ namespace KleeneStar.Core.Test.WebFragment
         }
 
         /// <summary>
+        /// Builds the edit wizard from the supplied object.
+        /// </summary>
+        /// <param name="fragment">The edit dialog fragment.</param>
+        /// <param name="object">The object to edit.</param>
+        /// <returns>The populated wizard.</returns>
+        private static ControlDataWizard BuildWizard(ObjectEditFormFragment fragment, Model.Entities.Object @object)
+        {
+            var method = typeof(ObjectEditFormFragment).GetMethod("BuildWizard", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(method);
+            return Assert.IsType<ControlDataWizard>(method.Invoke(fragment, [@object]));
+        }
+
+        /// <summary>
         /// A class without an edit form leaves the mask with the description alone - no notice
         /// about the classification ahead of it, whoever is asking.
         /// </summary>
@@ -120,6 +134,91 @@ namespace KleeneStar.Core.Test.WebFragment
 
             Assert.Single(items);
             Assert.Same(fragment.Description, items.Single());
+        }
+
+        /// <summary>
+        /// Verifies that the wizard presents the title and description before the configured tabs.
+        /// </summary>
+        /// <param name="kind">The kind of object being edited.</param>
+        [Theory]
+        [InlineData(ObjectKind.Asset)]
+        [InlineData(ObjectKind.Issue)]
+        public void Wizard_UsesConfiguredTabsInOrder(string kind)
+        {
+            // arrange
+            var database = $"{nameof(Wizard_UsesConfiguredTabsInOrder)}_{kind}";
+            var @object = Seed(database);
+            @object.Kind = kind;
+            var form = new Form { ClassId = ClassId, FormType = FormType.Edit, State = FormState.Active, Name = "Edit" };
+            var summary = new Field { ClassId = ClassId, Name = "Summary", State = FieldState.Active };
+            var description = new Field { ClassId = ClassId, Name = "Description", State = FieldState.Active };
+            var location = new Field { ClassId = ClassId, Name = "Location", State = FieldState.Active };
+            var model = new Field { ClassId = ClassId, Name = "Model", State = FieldState.Active };
+            var descriptionTab = new FormTab { Name = "Description", Position = 1 };
+            descriptionTab.Elements.Add(new FormGroupElement
+            {
+                Children =
+                [
+                    new FormFieldRefElement
+                    {
+                        FormTabId = descriptionTab.Id,
+                        FieldId = description.Id,
+                        LabelOverride = "Background",
+                        RequiredOverride = true
+                    }
+                ]
+            });
+            form.Tabs =
+            [
+                new FormTab { Name = "Details", Position = 2, Elements = [new FormFieldRefElement { FieldId = model.Id }] },
+                descriptionTab,
+                new FormTab
+                {
+                    Name = "Inventory", Position = 0,
+                    Elements = [new FormFieldRefElement { FieldId = summary.Id }, new FormFieldRefElement { FieldId = location.Id, Position = 1 }]
+                }
+            ];
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.AddRange(summary, description, location, model);
+                db.Forms.Add(form);
+                db.SaveChanges();
+            }
+            var fragment = new ObjectEditFormFragment(null!);
+
+            // act
+            var wizard = BuildWizard(fragment, @object);
+            var pages = wizard.Pages.ToArray();
+
+            // validation
+            Assert.Equal(TypeRestFormMode.Edit, wizard.Mode(null));
+            Assert.Equal(@object.Id.ToString(), wizard.ItemId(null));
+            Assert.NotNull(wizard.ServiceFactory);
+            Assert.Equal(["kleenestar.core:object.add.step.object.title", "Inventory", "Details"], pages.Select(p => p.Title(null)));
+            var basics = pages[0].Items.Cast<ControlFormItemInputText>().ToArray();
+            Assert.Equal(["Summary", "Description"], basics.Select(input => input.Name(null)));
+            Assert.Equal("Background", basics[1].Label(null));
+            Assert.True(basics[1].Required(null));
+            Assert.Equal(TypeEditTextFormat.Wysiwyg, basics[1].Format(null));
+            Assert.Equal(["Location", "Model"], pages.Skip(1).Select(p => Assert.IsType<ControlFormItemInputText>(Assert.Single(p.Items)).Name(null)));
+        }
+
+        /// <summary>
+        /// Verifies that a class without a configured edit form can still edit the title and description.
+        /// </summary>
+        [Fact]
+        public void Wizard_WithoutEditForm_OffersDescription()
+        {
+            // arrange
+            var @object = Seed(nameof(Wizard_WithoutEditForm_OffersDescription));
+            var fragment = new ObjectEditFormFragment(null!);
+
+            // act
+            var wizard = BuildWizard(fragment, @object);
+
+            // validation
+            var page = Assert.Single(wizard.Pages);
+            Assert.Equal(["Summary", "Description"], page.Items.Cast<ControlFormItemInputText>().Select(input => input.Name(null)));
         }
     }
 }

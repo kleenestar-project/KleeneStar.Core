@@ -298,6 +298,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             if (data is not null)
             {
                 MergeFieldValues(result, data.Id, data.ClassId, request);
+                if (result.Data is IDictionary<string, object> fields
+                    && fields.TryGetValue(nameof(Model.Entities.Object.Description), out var description)
+                    && description is null)
+                {
+                    fields[nameof(Model.Entities.Object.Description)] = string.Empty;
+                }
             }
 
             return result;
