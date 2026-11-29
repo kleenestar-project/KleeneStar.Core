@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebSeed;
+using KleeneStar.Core.WebSeed;
 using KleeneStar.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -60,6 +60,19 @@ namespace KleeneStar.Core
         /// up, fails its start and lets the orchestrator restart it.
         /// </summary>
         public static readonly TimeSpan LockTimeout = TimeSpan.FromMinutes(15);
+
+        /// <summary>
+        /// Migration ids a database may have recorded that no longer exist, each with the ids
+        /// that describe the same schema now.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string[]> RetiredMigrations =
+            new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["20261129091508_InitialCreate"] =
+                [
+                    "20261129091926_InitialCreate"
+                ]
+            };
 
         /// <summary>
         /// Migrates and seeds the database.
@@ -133,35 +146,13 @@ namespace KleeneStar.Core
         }
 
         /// <summary>
-        /// Migration ids a database may have recorded that no longer exist, each with the ids
-        /// that describe the same schema now.
-        /// </summary>
-        /// <remarks>
-        /// A history that recorded <c>20261121092836_TemplateHierarchies</c> holds the whole chain
-        /// <c>20261121082301_InitialCreate</c>, <c>20261121084614_TemplateChildren</c>,
-        /// <c>20261121092836_TemplateHierarchies</c>, whose schema is the schema of
-        /// <c>20261126042723_InitialCreate</c>; the two earlier ids stay in the history as
-        /// unknown entries. A history ending at an earlier id of that chain holds an older schema
-        /// and is not mapped.
-        /// </remarks>
-        public static readonly IReadOnlyDictionary<string, string[]> RetiredMigrations =
-            new Dictionary<string, string[]>(StringComparer.Ordinal)
-            {
-                ["20261121092836_TemplateHierarchies"] =
-                [
-                    "20261126042723_InitialCreate"
-                ]
-            };
-
-        /// <summary>
         /// Rewrites the migration history of a database that recorded a retired migration id
         /// (<see cref="RetiredMigrations"/>) into the ids that describe the same schema, so
         /// <c>Migrate()</c> finds them applied instead of creating every table again.
         /// </summary>
         /// <remarks>
-        /// Only the history rows change; the schema is left as it is. A replacement is written
-        /// only when this build knows every one of its ids, so a provider with migrations of its
-        /// own is never touched.
+        /// The method updates history rows for migration ids absent from the current provider's
+        /// migration set. Every replacement id must be present in that set.
         /// </remarks>
         /// <param name="db">The database context.</param>
         /// <param name="log">The log, or null.</param>
@@ -186,7 +177,7 @@ namespace KleeneStar.Core
 
             foreach (var (retired, replacements) in RetiredMigrations)
             {
-                if (!applied.Contains(retired) || !replacements.All(known.Contains))
+                if (known.Contains(retired) || !applied.Contains(retired) || !replacements.All(known.Contains))
                 {
                     continue;
                 }
