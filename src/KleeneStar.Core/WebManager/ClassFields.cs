@@ -19,8 +19,32 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The field definitions in the inheritance chain.</returns>
         public static IEnumerable<Field> All(Guid classId)
         {
-            return ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys
-                .SelectMany(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id)));
+            var chain = ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys.ToArray();
+            var overrides = CoreHub.FieldManager.GetOverrides(chain);
+            return chain.SelectMany(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id)))
+                .Select(field => Apply(field, chain, overrides));
+        }
+
+        /// <summary>
+        /// Applies the nearest explicit value of each property without modifying cached fields.
+        /// </summary>
+        /// <param name="field">The canonical field.</param>
+        /// <param name="chain">The selected class followed by its ancestors.</param>
+        /// <param name="overrides">The settings stored in the chain.</param>
+        /// <returns>An independent effective field projection.</returns>
+        public static Field Apply(Field field, IReadOnlyList<Guid> chain, IReadOnlyList<FieldOverride> overrides)
+        {
+            var result = field.CopyForPresentation();
+            result.DisplayName = field.DisplayName ?? field.Name;
+            foreach (var classId in chain.TakeWhile(id => id != field.ClassId).Reverse())
+            {
+                var local = overrides.FirstOrDefault(x => x.ClassId == classId && x.FieldId == field.Id);
+                if (local is null) { continue; }
+                result.DisplayName = local.Label ?? result.DisplayName;
+                result.Required = local.Required ?? result.Required;
+                result.HelpText = local.HelpText ?? result.HelpText;
+            }
+            return result;
         }
 
         /// <summary>

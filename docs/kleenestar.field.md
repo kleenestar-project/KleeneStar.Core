@@ -827,3 +827,17 @@ Assignment and management of field policies are performed via the field administ
 ## Conclusion
 
 The "KleeneStar Field Management" document forms the conceptual foundation for implementing field management in the **KleeneStar** system. It describes the essential functional requirements from the areas of data modeling, system architecture, and user interface and presents the lifecycle of a field as well as a differentiated permission model for attributes. The presentation deliberately follows a high-level concept and leaves technical details such as handling of parallel access open. The focus is on the central processes and governance of fields. More complex processes such as migration of large data volumes and asynchronous processing are not covered, and neither are the regulations for data retention. The reference implementation has since answered the other questions this document left open, and they are no longer open: **persistence** is EF Core through `KleeneStarDbContext` and a provider assembly per database; **validation** is the framework's `Validate…` attributes plus the gate of `/api/1/fields`, which names the class a field cannot be stored without instead of leaving it to the foreign key; **user notification** is raised by the `FieldManager` on every change through `CoreHub.AddNotification`; and the **audit system** is the installation-wide, hash-chained log of [kleenestar.audit.md](kleenestar.audit.md), which subscribes to the field manager's events centrally. Overall, the document provides a solid conceptual basis; the questions still unanswered are the ones named above.
+
+## Field Dialogs
+
+Field creation and editing use a shared wizard with steps for basics, presentation, rules and configuration. The configuration step renders controls for the selected field type from the current wizard answers. Returning to an earlier step preserves entered configuration values. The final action submits the field definition and configuration together through the fields CRUD endpoint.
+
+Field configuration remains accessible through its existing route, which opens the same editing wizard. The field table offers one edit action. Loading a configuration step checks administration access to the owning class and does not persist changes.
+
+## Inherited Field Settings
+
+Inherited field presentation is managed from the field table of the derived class. Its editing wizard offers independent switches for the display label, required flag and help text. Disabling a switch restores inheritance for that property. An explicit false required flag and an explicitly empty help text remain local values. The canonical field identifier and name remain unchanged.
+
+Effective values are resolved per property from the nearest derived class toward the defining class. The same projection is used by the form editor, object forms and field sheets. Projections do not modify cached field definitions. The settings endpoint requires administration of the target class and refuses fields outside its inheritance chain.
+
+Existing inherited form overrides are migrated into class settings. When several forms supply conflicting values for one property, the most recently updated form supplies that property, with stable identifiers resolving equal timestamps. Local field references retain their previous presentation behavior. The workspace transfer catalog includes the new settings table.

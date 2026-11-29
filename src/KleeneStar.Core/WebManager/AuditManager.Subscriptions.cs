@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model.Entities;
+using KleeneStar.Model.Entities;
 using Calendar = KleeneStar.Model.Entities.Calendar;
 using System;
 using System.Collections.Generic;
@@ -54,6 +54,7 @@ namespace KleeneStar.Core.WebManager
 
             ConnectContent();
             ConnectConfiguration();
+            CoreHub.FieldManager.OverrideUpdated += (_, item) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, item, AuditSeverity.Notice);
             ConnectIdentity();
             ConnectSecurity();
         }

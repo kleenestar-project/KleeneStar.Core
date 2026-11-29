@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using System.Collections.Generic;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
@@ -18,9 +18,6 @@ namespace KleeneStar.Core.WebFragment.Field
     /// Provides tabbed controls for Cardinality, Validation, Options, Filter objects,
     /// Workflow, and Priority configuration categories.
     /// </summary>
-    [Section<SectionContentPreferences>]
-    [Scope<global::KleeneStar.Core.WWW.Field._fieldid_.Configure>]
-    [Cache]
     public sealed class FieldConfigureFormFragment : FragmentControlDataFormEdit
     {
         /// <summary>
@@ -173,10 +170,16 @@ namespace KleeneStar.Core.WebFragment.Field
             var param = renderContext.Request.GetParameter<FieldIdParameter>();
             var field = param is not null ? CoreHub.FieldManager.GetField(param) : null;
 
-            // A null type means the field could not be resolved; the predicates below then
-            // fall back to exposing every category rather than hiding the whole form.
-            var type = field?.FieldType;
+            return base.Render(renderContext, visualTree, BuildItems(field?.FieldType));
+        }
 
+        /// <summary>
+        /// Builds the configuration controls applicable to the selected field type.
+        /// </summary>
+        /// <param name="type">The selected field type.</param>
+        /// <returns>The configuration controls.</returns>
+        public IEnumerable<IControlFormItem> BuildItems(Model.Entities.FieldType? type)
+        {
             var views = new List<IControlFormItemGroupTabView>();
 
             if (AppliesToCardinality(type))
@@ -245,13 +248,13 @@ namespace KleeneStar.Core.WebFragment.Field
                     Text = _ => "kleenestar.core:field.configure.empty"
                 };
 
-                return base.Render(renderContext, visualTree, [note]);
+                return [note];
             }
 
             var tab = new ControlFormItemGroupTab();
             tab.AddView([.. views]);
 
-            return base.Render(renderContext, visualTree, [tab]);
+            return [tab];
         }
 
         /// <summary>

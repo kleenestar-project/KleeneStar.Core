@@ -43,7 +43,7 @@ kleenestar.core.FormInheritance = new class {
                     badge.textContent = this.metadata.inherited + ": " + owner;
                     row.querySelector(".wx-form-editor-tree-label")?.after(badge);
                 }
-                if (!editor._canEdit()) { continue; }
+                if (owner || !editor._canEdit()) { continue; }
                 row.style.flexWrap = "wrap";
                 const controls = document.createElement("div");
                 controls.id = `${host.id || "ks-form"}-field-settings-${node.id}`;

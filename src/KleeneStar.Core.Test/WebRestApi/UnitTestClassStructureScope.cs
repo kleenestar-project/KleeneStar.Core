@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebIndex.Queries;
 
 namespace KleeneStar.Core.Test.WebRestApi
@@ -73,6 +74,9 @@ namespace KleeneStar.Core.Test.WebRestApi
             }
             var type = typeof(global::KleeneStar.Core.WWW.Api._1_.Fields._classid_.Table);
             var table = RuntimeHelpers.GetUninitializedObject(type);
+            // the fixture has no sitemap
+            type.GetField("_overrideFormUri", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(table, new UriEndpoint("/field-override"));
             var request = CreateRequest(pc.Id.ToString());
             var retrieve = type.GetMethod("RetrieveRows", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var filter = type.GetMethod("Filter", BindingFlags.Instance | BindingFlags.NonPublic, null,
@@ -93,7 +97,11 @@ namespace KleeneStar.Core.Test.WebRestApi
             // validation
             Assert.Equal(2, rows.Count);
             Assert.Equal("Hardware", inherited.Cells.Last().Content);
-            Assert.Empty(inherited.Options);
+            var option = Assert.Single(inherited.Options);
+            Assert.Equal("edit", option["command"]);
+            var action = Assert.IsType<Dictionary<string, object>>(option["primaryAction"]);
+            Assert.Equal("modal", action["action"]);
+            Assert.Equal($"/field-override?fieldid={inherited.Id}", action["uri"]);
             Assert.Equal("Memory", Assert.Single(localRows).Cells.First().Content);
             Assert.Equal(4, ancestors.Count);
         }

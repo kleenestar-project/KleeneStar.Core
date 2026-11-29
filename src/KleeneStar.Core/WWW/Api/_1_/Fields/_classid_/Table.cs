@@ -27,9 +27,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Field>
     {
         private readonly IUri _editFormUri;
+        private readonly IUri _overrideFormUri;
         private readonly IUri _cloneFormUri;
         private readonly IUri _deleteFormUri;
-        private readonly IUri _configureFormUri;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -37,9 +37,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Edit>();
+            _overrideFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Fields._classid_.Override>();
             _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Clone>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Delete>();
-            _configureFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Configure>();
         }
 
         /// <summary>
@@ -154,14 +154,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             var classIds = definingClasses.Keys.ToArray();
             query = query.Where(x => classIds.Contains(x.ClassId));
 
+            var effective = global::KleeneStar.Core.WebManager.ClassFields.All(guid).ToDictionary(x => x.Id);
             return CoreHub.FieldManager.GetFields(query, context)
+                .Select(x => effective.GetValueOrDefault(x.Id) ?? x)
                 .Select(x => new RestApiTableRow
                 {
                     Id = x.Id.ToString(),
                     Cells =
                     [
                         new RestApiTableCell() {
-                             Content = x.Name
+                             Content = x.DisplayName ?? x.Name
                         },
                         new() {
                             Content = ProseText.ToPlainText(x.Description)
@@ -185,7 +187,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                             Content = definingClasses[x.ClassId].Name
                         }
                     ],
-                    Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
+                    Options = GetOptions(x, request).Select(o => o.ToJson()),
                     Uri = GetUri(x, request)?.ToString()
                 })
                 .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
@@ -273,6 +275,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         /// </param>
         private IEnumerable<RestApiOption> GetOptions(Model.Entities.Field row, IRequest request)
         {
+            var selectedClass = ClassStructureScope.GetClassId(request);
+            if (row.ClassId != selectedClass)
+            {
+                var uri = _overrideFormUri?.BindParameters(request)
+                    .Add(new UriQuery("fieldid", row.Id.ToString()));
+                if (uri is not null)
+                {
+                    yield return new RestApiOptionEdit(request)
+                    {
+                        Icon = new IconPen(),
+                        PrimaryAction = new ActionModal("modal-form", uri, TypeModalSize.ExtraLarge)
+                    };
+                }
+                yield break;
+            }
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new FieldIdParameter(row.Id));
@@ -280,9 +297,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                 .BindParameters(request)
                 .BindParameters(new FieldIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
-                .BindParameters(request)
-                .BindParameters(new FieldIdParameter(row.Id));
-            var configureUri = _configureFormUri?
                 .BindParameters(request)
                 .BindParameters(new FieldIdParameter(row.Id));
 
@@ -296,13 +310,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             {
                 Icon = new IconPen(),
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-            };
-
-            yield return new RestApiOptionCustom(request)
-            {
-                Text = I18N.Translate(request, "kleenestar.core:field.configure.title"),
-                Icon = new IconCog(),
-                PrimaryAction = new ActionModal("modal-form", configureUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionClone(request)

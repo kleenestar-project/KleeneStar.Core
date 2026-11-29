@@ -2486,3 +2486,16 @@ form.inherited.badge=Inherited
 form.override.required=Required
 form.override.help=Help text
 form.override.settings=Field settings
+
+field.wizard.general=Basics
+field.wizard.presentation=Presentation
+field.wizard.rules=Rules
+field.wizard.configuration=Configuration
+field.wizard.finish.add=Create
+field.wizard.finish.edit=Save
+
+field.override.title=Inherited field settings
+field.override.label=Override label
+field.override.help=Override help text
+field.override.required=Override required flag
+field.override.hint=Enable a switch to use a local value for this class. Disable it to inherit the value from the base class.

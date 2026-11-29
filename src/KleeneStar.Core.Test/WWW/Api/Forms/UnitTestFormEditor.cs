@@ -440,43 +440,42 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
         }
 
         /// <summary>
-        /// Verifies local presentation overrides, stable reloads and unchanged base definitions.
+        /// Verifies that inherited presentation is managed by fields and ignored by layout updates.
         /// </summary>
         [Fact]
-        public void InheritedEditorPersistsLocalPresentationOverrides()
+        public void InheritedPresentationIsManagedThroughFields()
         {
             // arrange
-            var baseFormId = SeedInheritance(nameof(InheritedEditorPersistsLocalPresentationOverrides));
+            var baseFormId = SeedInheritance(nameof(InheritedPresentationIsManagedThroughFields));
             var item = Retrieve();
             var group = Assert.IsType<RestApiFormEditorGroupItem>(item.Tabs.First().Children.Single());
             var field = Assert.IsType<RestApiFormEditorFieldItem>(group.Children.Single());
-            field.Label = "PC serial";
+            var fieldId = Guid.Parse(field.Id);
+            field.Label = "Ignored editor label";
             field.Required = true;
-            field.Help = "Find the number on the chassis.";
+            field.Help = "Ignored editor help";
 
             // act
             Update(item);
-            var reloaded = Retrieve();
-            Update(reloaded);
+            CoreHub.FieldManager.SaveOverride(new FieldOverride
+            {
+                ClassId = ClassId, FieldId = fieldId, Label = "PC serial",
+                Required = true, HelpText = "Find the number on the chassis."
+            });
             var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(FormId);
-            var nodes = global::KleeneStar.Core.WebControl.ObjectFieldSheet.Flatten(effective.Tabs.SelectMany(tab => tab.Elements)).ToList();
-
-            // validation
-            var overridden = Assert.Single(nodes, node => node.LabelOverride == "PC serial");
-            Assert.True(overridden.RequiredOverride);
-            Assert.Equal("Find the number on the chassis.", overridden.HelpOverride);
-            Assert.Equal(2, nodes.Count);
             var inputs = new List<WebExpress.WebUI.WebControl.IControlFormItemInput>();
             global::KleeneStar.Core.WebControl.ObjectFormLayout.BuildItems(effective, ClassId, inputs).ToList();
+
+            // validation
             var input = Assert.Single(inputs, candidate => candidate.Label(null) == "PC serial");
             Assert.Equal("Serial", input.Name(null));
             Assert.True(input.Required(null));
             Assert.Equal("Find the number on the chassis.", input.Help(null));
-            var baseForm = CoreHub.FormManager.GetFormWithStructure(baseFormId);
-            var baseField = Assert.Single(global::KleeneStar.Core.WebControl.ObjectFieldSheet.Flatten(baseForm.Tabs.SelectMany(tab => tab.Elements)));
-            Assert.Null(baseField.LabelOverride);
-            Assert.Null(baseField.RequiredOverride);
-            Assert.Equal(1, baseForm.Version);
+            Assert.All(global::KleeneStar.Core.WebControl.ObjectFieldSheet.Flatten(effective.Tabs.SelectMany(tab => tab.Elements)),
+                node => Assert.Null(node.LabelOverride));
+            Assert.Equal("Serial", CoreHub.FieldManager.GetField(fieldId).Name);
+            Assert.False(CoreHub.FieldManager.GetField(fieldId).Required);
+            Assert.Equal(1, CoreHub.FormManager.GetFormWithStructure(baseFormId).Version);
         }
 
         /// <summary>

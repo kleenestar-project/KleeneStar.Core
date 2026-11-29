@@ -156,7 +156,7 @@ namespace KleeneStar.Core.WebControl
                 values
             )
             {
-                Presentation = Flatten(tab.Elements).GroupBy(x => x.FieldId).ToDictionary(x => x.Key, x => x.First()),
+                Presentation = Flatten(tab.Elements).Where(x => fields.TryGetValue(x.FieldId, out var definition) && definition.ClassId == @object.ClassId).GroupBy(x => x.FieldId).ToDictionary(x => x.Key, x => x.First()),
                 Editable = editable,
                 Uri = uri,
                 CollapseEmpty = collapseEmpty
@@ -341,7 +341,7 @@ namespace KleeneStar.Core.WebControl
             }
 
             label.Add(FieldIcon(field.FieldType).Render(renderContext, visualTree, css: "ks-field-icon"));
-            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride ?? field.Name : field.Name))
+            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride ?? field.DisplayName ?? field.Name : field.DisplayName ?? field.Name))
             {
                 Class = "ks-field-name"
             });
@@ -711,7 +711,7 @@ namespace KleeneStar.Core.WebControl
             var selection = new ControlFormItemInputSelection()
             {
                 Name = _ => field.Name,
-                Label = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,
                 Required = _ => field.Required
@@ -788,7 +788,7 @@ namespace KleeneStar.Core.WebControl
             return new ControlFormItemInputText()
             {
                 Name = _ => field.Name,
-                Label = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,
                 Required = _ => field.Required
@@ -808,7 +808,7 @@ namespace KleeneStar.Core.WebControl
             var selection = new ControlFormItemInputSelection()
             {
                 Name = _ => field.Name,
-                Label = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,
                 MultiSelect = _ => multi,

@@ -187,7 +187,7 @@ namespace KleeneStar.Core.WebControl
                 .OrderBy(t => t.Position)
                 .Select(t => (Tab: t, Items: t.Elements
                     .OrderBy(e => e.Position)
-                    .Select(e => BuildElement(e, fields, inputs, values))
+                    .Select(e => BuildElement(e, fields, inputs, values, classId))
                     .Where(x => x is not null)
                     .ToList()))
                 .Where(x => x.Items.Count > 0)
@@ -248,7 +248,8 @@ namespace KleeneStar.Core.WebControl
         /// The corresponding form item, or <c>null</c> when the element type is not supported,
         /// the referenced field is not offered or has no dialog input, or a group holds no input.
         /// </returns>
-        public static IControlFormItem BuildElement(FormElement element, IDictionary<Guid, FieldEntity> fields, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null)
+        /// <param name="classId">The selected class, or null for a standalone layout.</param>
+        public static IControlFormItem BuildElement(FormElement element, IDictionary<Guid, FieldEntity> fields, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Guid? classId = null)
         {
             if (element is FormFieldRefElement fieldRef)
             {
@@ -261,7 +262,7 @@ namespace KleeneStar.Core.WebControl
 
                 if (input is IControlFormItemInput typed)
                 {
-                    ApplyPresentation(typed, fieldRef);
+                    if (classId is null || field.ClassId == classId) { ApplyPresentation(typed, fieldRef); }
                     inputs?.Add(typed);
                 }
 
@@ -274,7 +275,7 @@ namespace KleeneStar.Core.WebControl
 
                 foreach (var child in group.Children.OrderBy(c => c.Position))
                 {
-                    var childItem = BuildElement(child, fields, inputs, values);
+                    var childItem = BuildElement(child, fields, inputs, values, classId);
                     if (childItem is not null)
                     {
                         groupControl.Add(childItem);
@@ -341,7 +342,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputCheck()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -350,7 +351,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputDate()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -360,7 +361,7 @@ namespace KleeneStar.Core.WebControl
                     var combo = new ControlFormItemInputCombo()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -382,7 +383,7 @@ namespace KleeneStar.Core.WebControl
                     var choice = new ControlFormItemInputChoice()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -405,7 +406,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputTag()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -415,7 +416,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputFile()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -429,7 +430,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Format = _ => description ? TypeEditTextFormat.Wysiwyg : TypeEditTextFormat.Default,
@@ -441,7 +442,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Format = _ => TypeEditTextFormat.Multiline,
@@ -452,7 +453,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Format = _ => TypeEditTextFormat.Wysiwyg,
@@ -464,7 +465,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputPassword()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -474,7 +475,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputColor()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -483,7 +484,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputRating()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -492,7 +493,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputSlider()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -501,7 +502,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputRange()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -510,7 +511,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputEstimate()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -519,7 +520,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputTrafficLight()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -528,7 +529,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputDateRange()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -538,7 +539,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputCalendar()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -547,7 +548,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputCalendarRange()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -556,7 +557,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputAvatar()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -571,7 +572,7 @@ namespace KleeneStar.Core.WebControl
                     var tile = new ControlFormItemInputTile()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Columns = _ => 2,
                         Required = _ => field.Required
@@ -587,7 +588,7 @@ namespace KleeneStar.Core.WebControl
                     var move = new ControlFormItemInputMove()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -601,7 +602,7 @@ namespace KleeneStar.Core.WebControl
                     var cascading = new ControlFormItemInputCascading()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -616,7 +617,7 @@ namespace KleeneStar.Core.WebControl
                     var selection = new ControlFormItemInputSelection()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         MultiSelect = _ => true,
@@ -636,7 +637,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -660,7 +661,7 @@ namespace KleeneStar.Core.WebControl
                 var choice = new ControlFormItemInputChoice()
                 {
                     Name = _ => field.Name,
-                    Label = _ => field.Name,
+                    Label = _ => field.DisplayName ?? field.Name,
                     Help = _ => field.HelpText,
                     Required = _ => field.Required
                 };

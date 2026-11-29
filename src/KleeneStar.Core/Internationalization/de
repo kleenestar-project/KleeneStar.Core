@@ -2487,3 +2487,16 @@ form.inherited.badge=Geerbt
 form.override.required=Pflichtfeld
 form.override.help=Hilfetext
 form.override.settings=Feldeinstellungen
+
+field.wizard.general=Grundlagen
+field.wizard.presentation=Darstellung
+field.wizard.rules=Regeln
+field.wizard.configuration=Konfiguration
+field.wizard.finish.add=Erstellen
+field.wizard.finish.edit=Speichern
+
+field.override.title=Geerbtes Feld anpassen
+field.override.label=Bezeichnung überschreiben
+field.override.help=Hilfetext überschreiben
+field.override.required=Pflichtfeld überschreiben
+field.override.hint=Aktivieren Sie einen Schalter für einen lokalen Wert dieser Klasse. Deaktivieren Sie ihn, um den Wert der Basisklasse zu erben.

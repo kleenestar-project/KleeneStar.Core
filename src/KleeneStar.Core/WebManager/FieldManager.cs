@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using WebExpress.WebCore;
+using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebCore.WebComponent;
 using WebExpress.WebIndex.Queries;
 
@@ -39,6 +40,43 @@ namespace KleeneStar.Core.WebManager
         /// An event that fires when an field is removed.
         /// </summary>
         public event EventHandler<Field> FieldRemoved;
+
+        /// <summary>
+        /// Occurs when class-specific field settings are saved or reset.
+        /// </summary>
+        public event EventHandler<FieldOverride> OverrideUpdated;
+
+        /// <summary>
+        /// Loads class-specific field settings for an inheritance chain.
+        /// </summary>
+        /// <param name="classIds">The classes whose settings are requested.</param>
+        /// <returns>The local settings stored by those classes.</returns>
+        public IReadOnlyList<FieldOverride> GetOverrides(IEnumerable<Guid> classIds)
+        {
+            return ModelHub.GetFieldOverrides(classIds);
+        }
+
+        /// <summary>
+        /// Saves inherited field settings without changing the defining class.
+        /// </summary>
+        /// <param name="item">The local presentation settings.</param>
+        public void SaveOverride(FieldOverride item)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+            var field = GetField(item.FieldId) ?? throw new InvalidOperationException("The field does not exist.");
+            var chain = WebRestApi.ClassStructureScope.Resolve(item.ClassId, CoreHub.ClassManager.GetClass);
+            if (field.ClassId == item.ClassId || !chain.ContainsKey(field.ClassId))
+            {
+                throw new InvalidOperationException("The field is not inherited by this class.");
+            }
+            if (item.Label is not null && (string.IsNullOrWhiteSpace(item.Label) || item.Label.Length > 64))
+            {
+                throw new InvalidOperationException("The field label must contain between 1 and 64 characters.");
+            }
+            ModelHub.SaveFieldOverride(item);
+            OverrideUpdated?.Invoke(this, item);
+            _ = DataChangedNotifier.NotifyAsync<Field>(DataChangeOperation.Updated, item.FieldId.ToString());
+        }
 
         /// <summary>
         /// Returns the collection of field names that are reserved and cannot be used for custom fields.

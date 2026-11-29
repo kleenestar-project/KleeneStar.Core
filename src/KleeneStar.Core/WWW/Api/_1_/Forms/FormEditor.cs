@@ -72,7 +72,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 .Select(f => new RestApiFormEditorFieldItem()
                 {
                     Id = f.Id.ToString(),
-                    Label = f.Name,
+                    Label = f.DisplayName ?? f.Name,
                     Type = MapFieldType(f.FieldType),
                     Required = f.Required,
                     Help = f.HelpText
@@ -290,7 +290,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                     Name = t.Name,
                     Children = (t.Elements ?? [])
                         .OrderBy(e => e.Position)
-                        .Select(e => GetChildren(e, fields))
+                        .Select(e => GetChildren(e, fields, form.ClassId))
                         .Where(e => e is not null)
                         .ToList()
                 }).ToList()
@@ -304,10 +304,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// The form element to convert to a node item. Must be a field or group element.
         /// </param>
         /// <param name="fields">The field definitions indexed by their stable identifiers.</param>
+        /// <param name="classId">The class whose form is being rendered.</param>
         /// <returns>
         /// A node item representing the form element, or null if the element type is not supported.
         /// </returns>
-        private static RestApiFormEditorNodeItem GetChildren(FormElement element, IDictionary<Guid, Model.Entities.Field> fields)
+        private static RestApiFormEditorNodeItem GetChildren(FormElement element, IDictionary<Guid, Model.Entities.Field> fields, Guid classId)
         {
             if (element is FormFieldRefElement fieldRef)
             {
@@ -316,10 +317,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 return new RestApiFormEditorFieldItem()
                 {
                     Id = fieldRef.FieldId.ToString(),
-                    Label = fieldRef.LabelOverride ?? field?.Name ?? fieldRef.Field?.Name ?? "unknown",
+                    Label = (field?.ClassId == classId ? fieldRef.LabelOverride : null) ?? field?.DisplayName ?? field?.Name ?? fieldRef.Field?.Name ?? "unknown",
                     Type = MapFieldType(field?.FieldType),
-                    Required = fieldRef.RequiredOverride ?? field?.Required ?? false,
-                    Help = fieldRef.HelpOverride ?? field?.HelpText
+                    Required = (field?.ClassId == classId ? fieldRef.RequiredOverride : null) ?? field?.Required ?? false,
+                    Help = (field?.ClassId == classId ? fieldRef.HelpOverride : null) ?? field?.HelpText
                 };
             }
             else if (element is FormGroupElement group)
@@ -331,7 +332,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                     Layout = group.Layout.ToEditorString(),
                     Children = (group.Children ?? [])
                         .OrderBy(c => c.Position)
-                        .Select(c => GetChildren(c, fields))
+                        .Select(c => GetChildren(c, fields, classId))
                         .Where(c => c is not null)
                         .ToList()
                 };
@@ -367,6 +368,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// </remarks>
         private sealed class FieldResolver
         {
+            private readonly Guid _classId;
+
             private readonly string _className;
             private readonly HashSet<Guid> _usedFields = [];
             private readonly Dictionary<Guid, Guid> _fieldIdByElementId;
@@ -380,6 +383,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             /// <param name="fields">The fields of the form's class.</param>
             public FieldResolver(Model.Entities.Form form, IEnumerable<Model.Entities.Field> fields)
             {
+                _classId = form.ClassId;
                 _className = form.Class?.Name ?? form.ClassId.ToString();
                 _fieldsById = fields.ToDictionary(f => f.Id);
 
@@ -411,6 +415,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                     throw new InvalidOperationException("A field can only occur once in a form.");
                 }
                 var field = _fieldsById[id];
+                if (field.ClassId != _classId)
+                {
+                    return new FieldRefSnapshot { FieldId = id };
+                }
                 var label = node.Label?.Trim();
                 return new FieldRefSnapshot
                 {
