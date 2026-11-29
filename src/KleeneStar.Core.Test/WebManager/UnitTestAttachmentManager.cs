@@ -1,5 +1,10 @@
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Net.Http.Headers;
+using WebExpress.WebCore.WebMessage;
+using WebExpress.WebCore.WebParameter;
 
 namespace KleeneStar.Core.Test.WebManager
 {
@@ -69,6 +74,50 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(AttachmentState.Active, loaded.State);
             Assert.Equal(UploaderId, loaded.UploaderId);
             Assert.Equal(content, loaded.Content);
+        }
+
+        /// <summary>
+        /// Verifies that downloading an attachment preserves its name, media type, and payload.
+        /// </summary>
+        /// <param name="fileName">The original attachment name.</param>
+        [Theory]
+        [InlineData("InventoryExpress source.xml")]
+        [InlineData("Bestell\u00fcbersicht.pdf")]
+        public void Download_PreservesFileNameAndPayload(string fileName)
+        {
+            // arrange
+            Seed(nameof(Download_PreservesFileNameAndPayload) + fileName);
+            var content = SampleContent();
+            var attachment = CoreHub.AttachmentManager.Add(ObjectId, fileName, "application/octet-stream", content, null, UploaderId);
+            var features = new FeatureCollection();
+            features.Set<IHttpRequestFeature>(new HttpRequestFeature
+            {
+                Method = "GET",
+                Protocol = "HTTP/1.1",
+                Scheme = "http",
+                RawTarget = "/attachments/download",
+                Headers = new HeaderDictionary { ["Host"] = "localhost" }
+            });
+            features.Set<IHttpConnectionFeature>(new HttpConnectionFeature
+            {
+                LocalIpAddress = System.Net.IPAddress.Loopback,
+                RemoteIpAddress = System.Net.IPAddress.Loopback
+            });
+            features.Set<IHttpRequestIdentifierFeature>(new HttpRequestIdentifierFeature());
+            var request = new WebExpress.WebCore.WebMessage.HttpContext(features, null).Request;
+            request.AddParameter(new Parameter("id", attachment.Id.ToString(), ParameterScope.Parameter));
+            var download = new global::KleeneStar.Core.WWW.Attachments.Download(null);
+
+            // act
+            var response = download.Process(request);
+
+            // validation
+            Assert.IsType<ResponseOK>(response);
+            var disposition = ContentDispositionHeaderValue.Parse(response.Header.ContentDisposition);
+            Assert.Equal("attachment", disposition.DispositionType.Value);
+            Assert.Equal(fileName, disposition.FileNameStar.Value);
+            Assert.Equal("application/octet-stream", response.Header.ContentType);
+            Assert.Equal(content, Assert.IsType<byte[]>(response.Content));
         }
 
         /// <summary>
