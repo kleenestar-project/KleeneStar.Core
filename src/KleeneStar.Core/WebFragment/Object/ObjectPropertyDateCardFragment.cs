@@ -2,7 +2,6 @@
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebRestApi;
-using KleeneStar.Model.Entities;
 using System.Linq;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
@@ -17,7 +16,7 @@ namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
     /// Object-scoped property card that carries every date of the current object on the issue
-    /// and asset pages: the values of its date fields (<see cref="ObjectFieldSheet.IsDateField"/>).
+    /// and asset pages, including the values of inherited date fields (<see cref="ObjectFieldSheet.IsDateField"/>).
     /// </summary>
     /// <remarks>
     /// The rows are an <see cref="ObjectFieldSheet"/>, the control of the details card, so a date
@@ -35,7 +34,6 @@ namespace KleeneStar.Core.WebFragment.Object
     public sealed class ObjectPropertyDateCardFragment : FragmentControlPanel
     {
         private readonly IObjectManager _objectManager;
-        private readonly IFieldManager _fieldManager;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -43,12 +41,10 @@ namespace KleeneStar.Core.WebFragment.Object
         /// <param name="fragmentContext">The fragment context.</param>
         /// <param name="objectManager">The object manager used to resolve the current object
         /// from the URL-bound object key.</param>
-        /// <param name="fieldManager">The field manager used to enumerate the class fields.</param>
-        public ObjectPropertyDateCardFragment(IFragmentContext fragmentContext, IObjectManager objectManager, IFieldManager fieldManager)
+        public ObjectPropertyDateCardFragment(IFragmentContext fragmentContext, IObjectManager objectManager)
             : base(fragmentContext)
         {
             _objectManager = objectManager;
-            _fieldManager = fieldManager;
         }
 
         /// <summary>
@@ -74,10 +70,8 @@ namespace KleeneStar.Core.WebFragment.Object
                 return null;
             }
 
-            var dateFields = _fieldManager
-                .GetFields(new ClassIdParameter(@object.ClassId))
-                .Where(f => !f.Deprecated && f.State == FieldState.Active && ObjectFieldSheet.IsDateField(f)
-                    && !IsSystemTimestampAlias(f.Name))
+            var dateFields = ClassFields.Active(@object.ClassId)
+                .Where(f => ObjectFieldSheet.IsDateField(f) && !IsSystemTimestampAlias(f.Name))
                 .ToList();
 
             if (dateFields.Count == 0)
