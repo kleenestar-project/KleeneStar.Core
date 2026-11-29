@@ -2469,3 +2469,20 @@ workspace.transfer.phase.import.prepare=Preparing {0} ...
 workspace.transfer.phase.import.write=Writing to the database ...
 workspace.transfer.phase.import.finish=Updating indexes ...
 workspace.transfer.phase.done=Done
+
+class.wizard.step.details.title=Details
+class.wizard.step.details.subtitle=Name, description, object type and renderer.
+class.wizard.step.structure.title=Structure
+class.wizard.step.structure.subtitle=Inheritance, parent class and allowed children.
+class.wizard.step.settings.title=Settings
+class.wizard.step.settings.subtitle=Abstract classes, visibility, inheritance restrictions and state.
+class.add.submit.label=Create class
+class.edit.submit.label=Save changes
+
+class.structure.definingclass=Defining class
+class.structure.hideinherited=Hide inherited entries
+
+form.inherited.badge=Inherited
+form.override.required=Required
+form.override.help=Help text
+form.override.settings=Field settings

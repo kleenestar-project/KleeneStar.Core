@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
@@ -324,8 +324,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return;
             }
 
-            var fields = CoreHub.FieldManager
-                .GetFields(new WebParameter.ClassIdParameter(classId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(classId)
                 .Where(f => !f.Deprecated && f.State == FieldState.Active)
                 .ToDictionary(f => f.Id);
 
@@ -1540,8 +1539,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 .Select(p => p.Name.ToLowerInvariant())
                 .ToHashSet();
 
-            var fieldsByName = CoreHub.FieldManager
-                .GetFields(new WebParameter.ClassIdParameter(@object.ClassId))
+            var fieldsByName = global::KleeneStar.Core.WebManager.ClassFields.All(@object.ClassId)
                 .Where(f => !f.Deprecated && f.State == FieldState.Active)
                 .ToDictionary(f => f.Name.ToLowerInvariant(), f => f);
 
@@ -1606,8 +1604,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         private static void CopyUnsentValues(Model.Entities.Object original, Model.Entities.Object copy, RestApiCrudFormData payload)
         {
             var sent = payload.Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var fields = CoreHub.FieldManager
-                .GetFields(new WebParameter.ClassIdParameter(original.ClassId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(original.ClassId)
                 .Where(f => !f.Deprecated && f.State == FieldState.Active && f.FieldType is not (FieldType.Workflow or FieldType.Attachment))
                 .ToDictionary(f => f.Id);
             var present = CoreHub.ValueManager.GetValues(copy.Id).Select(x => x.FieldId).ToHashSet();
@@ -1643,8 +1640,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// <param name="object">The object.</param>
         private static void StartWorkflows(Model.Entities.Object @object)
         {
-            var fields = CoreHub.FieldManager
-                .GetFields(new WebParameter.ClassIdParameter(@object.ClassId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(@object.ClassId)
                 .Where(f => !f.Deprecated && f.State == FieldState.Active && f.FieldType == FieldType.Workflow && f.WorkflowId.HasValue);
 
             foreach (var field in fields)

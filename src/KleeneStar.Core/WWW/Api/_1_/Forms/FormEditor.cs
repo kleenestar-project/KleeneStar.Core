@@ -20,8 +20,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
     /// The editor identifies a field node by whatever it has: the id of the stored element it was
     /// loaded as, the id of the class field it was picked from, or - for a node the editor built
     /// itself, which carries a generated id - by its label, which is the field's name. The stored
-    /// structure holds field <em>references</em> only, so the type, the required mark and the
-    /// help a node travels with are read off the field on the way out and ignored on the way in.
+    /// structure holds field <em>references</em> only, so the field type remains defined by the field, while labels, required flags and help text
+    /// can be overridden by local form references without changing the underlying field.
     /// </remarks>
     [Title("Form structure")]
     public sealed class FormEditor : RestApiFormEditor<Model.Entities.Form>
@@ -45,6 +45,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// <summary>
         /// Retrieves a catalog of form editor field items based on the specified query context and request parameters.
         /// </summary>
+        /// <param name="formId">The form identifier used to resolve the class field catalog.</param>
         /// <param name="context">
         /// The query context that provides information about the current data retrieval operation. Cannot be null.
         /// </param>
@@ -65,8 +66,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 return [];
             }
 
-            return CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(form.ClassId))
+            return global::KleeneStar.Core.WebManager.ClassFields.All(form.ClassId)
                 .Where(f => !f.Deprecated && f.State == FieldState.Active)
                 .OrderBy(f => f.Name)
                 .Select(f => new RestApiFormEditorFieldItem()
@@ -96,7 +96,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 return null;
             }
 
-            var form = CoreHub.FormManager.GetFormWithStructure(guid);
+            var form = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid);
 
             if (form is null)
             {
@@ -143,13 +143,50 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 throw new UnauthorizedAccessException($"Form '{guid}' may be changed by the administrators of its class only.");
             }
 
-            var snapshot = ToSnapshot(item, form);
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid);
+            // validate the complete submitted layout before unchanged inherited tabs are excluded
+            _ = ToSnapshot(item, effective);
+            var expectedTabs = Project(effective).Tabs.ToDictionary(tab => tab.Id);
+            var inheritedIds = effective.Tabs.Where(tab => tab.FormId != guid)
+                .Select(tab => tab.Id.ToString()).ToHashSet();
+            item.Tabs = (item.Tabs ?? []).Where(tab =>
+            {
+                if (!inheritedIds.Contains(tab.Id) || !expectedTabs.TryGetValue(tab.Id, out var expected))
+                {
+                    return true;
+                }
+
+                var left = ToSnapshot(new RestApiFormEditorItem { Tabs = [expected] }, effective).Tabs[0];
+                var right = ToSnapshot(new RestApiFormEditorItem { Tabs = [tab] }, effective).Tabs[0];
+                return left.Name != right.Name || !SameNodes(left.Children, right.Children);
+            }).ToList();
+            var snapshot = ToSnapshot(item, effective);
 
             CoreHub.FormManager.SaveFormStructure(guid, snapshot, item.Version);
 
             // the stored structure carries fresh element ids, and the answer is what the editor
             // could resynchronize from; the version it does read is the stored one
-            return Project(CoreHub.FormManager.GetFormWithStructure(guid));
+            return Project(global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid));
+        }
+
+        /// <summary>
+        /// Compares inherited layout nodes without depending on transient editor identifiers.
+        /// </summary>
+        /// <param name="expected">The current inherited layout nodes.</param>
+        /// <param name="actual">The submitted layout nodes.</param>
+        /// <returns>True when field references, group properties and node order match.</returns>
+        private static bool SameNodes(IReadOnlyList<NodeSnapshot> expected, IReadOnlyList<NodeSnapshot> actual)
+        {
+            return expected.Count == actual.Count && expected.Zip(actual).All(pair =>
+                (pair.First, pair.Second) switch
+                {
+                    (FieldRefSnapshot left, FieldRefSnapshot right) => left.FieldId == right.FieldId
+                        && left.LabelOverride == right.LabelOverride
+                        && left.RequiredOverride == right.RequiredOverride && left.HelpOverride == right.HelpOverride,
+                    (GroupSnapshot left, GroupSnapshot right) => left.Label == right.Label
+                        && left.Layout == right.Layout && SameNodes(left.Children, right.Children),
+                    _ => false
+                });
         }
 
         /// <summary>
@@ -166,8 +203,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             ArgumentNullException.ThrowIfNull(item);
             ArgumentNullException.ThrowIfNull(form);
 
-            var fields = CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(form.ClassId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(form.ClassId)
                 .ToList();
 
             var resolver = new FieldResolver(form, fields);
@@ -212,7 +248,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                         break;
 
                     case RestApiFormEditorFieldItem field:
-                        result.Add(new FieldRefSnapshot { FieldId = resolver.Resolve(field) });
+                        result.Add(resolver.Snapshot(field));
                         break;
 
                     case null:
@@ -238,8 +274,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             // structure loader does not hydrate. Resolve the class fields once and index them
             // by id so each reference can surface the real name and type instead of the
             // "unknown" / "string" fallbacks.
-            var fields = CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(form.ClassId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(form.ClassId)
                 .ToDictionary(f => f.Id);
 
             return new RestApiFormEditorItem()
@@ -268,6 +303,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// <param name="element">
         /// The form element to convert to a node item. Must be a field or group element.
         /// </param>
+        /// <param name="fields">The field definitions indexed by their stable identifiers.</param>
         /// <returns>
         /// A node item representing the form element, or null if the element type is not supported.
         /// </returns>
@@ -279,11 +315,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
 
                 return new RestApiFormEditorFieldItem()
                 {
-                    Id = fieldRef.Id.ToString(),
-                    Label = field?.Name ?? fieldRef.Field?.Name ?? "unknown",
+                    Id = fieldRef.FieldId.ToString(),
+                    Label = fieldRef.LabelOverride ?? field?.Name ?? fieldRef.Field?.Name ?? "unknown",
                     Type = MapFieldType(field?.FieldType),
-                    Required = field?.Required ?? false,
-                    Help = field?.HelpText
+                    Required = fieldRef.RequiredOverride ?? field?.Required ?? false,
+                    Help = fieldRef.HelpOverride ?? field?.HelpText
                 };
             }
             else if (element is FormGroupElement group)
@@ -332,6 +368,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         private sealed class FieldResolver
         {
             private readonly string _className;
+            private readonly HashSet<Guid> _usedFields = [];
             private readonly Dictionary<Guid, Guid> _fieldIdByElementId;
             private readonly Dictionary<Guid, Model.Entities.Field> _fieldsById;
             private readonly Dictionary<string, Model.Entities.Field> _fieldsByName;
@@ -359,6 +396,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                     .SelectMany(t => Flatten(t.Elements))
                     .OfType<FormFieldRefElement>()
                     .ToDictionary(e => e.Id, e => e.FieldId);
+            }
+
+            /// <summary>
+            /// Creates a field reference with local presentation overrides.
+            /// </summary>
+            /// <param name="node">The submitted field node.</param>
+            /// <returns>The resolved reference and its local presentation values.</returns>
+            public FieldRefSnapshot Snapshot(RestApiFormEditorFieldItem node)
+            {
+                var id = Resolve(node);
+                if (!_usedFields.Add(id))
+                {
+                    throw new InvalidOperationException("A field can only occur once in a form.");
+                }
+                var field = _fieldsById[id];
+                var label = node.Label?.Trim();
+                return new FieldRefSnapshot
+                {
+                    FieldId = id,
+                    LabelOverride = !string.IsNullOrEmpty(label) && label != field.Name ? label : null,
+                    RequiredOverride = node.Required != field.Required ? node.Required : null,
+                    HelpOverride = (node.Help ?? "") != (field.HelpText ?? "") ? node.Help ?? "" : null
+                };
             }
 
             /// <summary>

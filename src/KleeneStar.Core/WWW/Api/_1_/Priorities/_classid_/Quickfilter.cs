@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using WebExpress.WebCore.Internationalization;
+using System.Collections.Generic;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
@@ -35,6 +36,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
         /// </returns>
         protected override IEnumerable<RestApiQuickfilterItem> RetrieveItems(IQueryContext context, IRequest request)
         {
+            yield return new RestApiQuickfilterItem()
+            {
+                Id = "qf_local",
+                Name = I18N.Translate(request, "kleenestar.core:class.structure.hideinherited")
+            };
+
             yield return new RestApiQuickfilterItem()
             {
                 Id = "qf_active",

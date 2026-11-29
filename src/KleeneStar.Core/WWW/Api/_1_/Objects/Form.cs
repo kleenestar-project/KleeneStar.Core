@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -232,8 +232,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             var fields = classId == Guid.Empty
                 ? new Dictionary<string, Model.Entities.Field>(StringComparer.OrdinalIgnoreCase)
-                : CoreHub.FieldManager
-                    .GetFields(new KleeneStar.Core.WebParameter.ClassIdParameter(classId))
+                : global::KleeneStar.Core.WebManager.ClassFields.All(classId)
                     .GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -337,8 +336,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         {
             var byName = new Dictionary<string, string>(presets, StringComparer.OrdinalIgnoreCase);
 
-            return CoreHub.FieldManager
-                .GetFields(new KleeneStar.Core.WebParameter.ClassIdParameter(classId))
+            return global::KleeneStar.Core.WebManager.ClassFields.All(classId)
                 .Where(f => byName.ContainsKey(f.Name))
                 .ToDictionary(f => f.Id, f => byName[f.Name]);
         }

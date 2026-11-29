@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -144,11 +144,10 @@ namespace KleeneStar.Core.WebControl
         /// </returns>
         public static FormEntity ResolveStandardForm(Guid classId, FormType type)
         {
-            var form = CoreHub.FormManager
-                .GetForms(new ClassIdParameter(classId))
+            var form = global::KleeneStar.Core.WebManager.FormInheritance.GetForms(classId)
                 .FirstOrDefault(f => f.FormType == type && f.State == FormState.Active);
 
-            return form is null ? null : CoreHub.FormManager.GetFormWithStructure(form.Id);
+            return form is null ? null : global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(form.Id);
         }
 
         /// <summary>
@@ -179,8 +178,7 @@ namespace KleeneStar.Core.WebControl
                 yield break;
             }
 
-            var fields = CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(classId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(classId)
                 .Where(f => !f.Deprecated && f.State == FieldState.Active)
                 .Where(f => include is null || include(f))
                 .ToDictionary(f => f.Id);
@@ -263,6 +261,7 @@ namespace KleeneStar.Core.WebControl
 
                 if (input is IControlFormItemInput typed)
                 {
+                    ApplyPresentation(typed, fieldRef);
                     inputs?.Add(typed);
                 }
 
@@ -286,6 +285,28 @@ namespace KleeneStar.Core.WebControl
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Applies local presentation values without changing the canonical input name.
+        /// </summary>
+        /// <param name="input">The input whose public presentation properties are updated.</param>
+        /// <param name="presentation">The form field reference carrying optional overrides.</param>
+        public static void ApplyPresentation(IControlFormItemInput input, FormFieldRefElement presentation)
+        {
+            var inputType = input.GetType();
+            if (presentation.LabelOverride is not null)
+            {
+                inputType.GetProperty("Label")?.SetValue(input, (Func<WebExpress.WebUI.WebPage.IRenderControlContext, string>)(_ => presentation.LabelOverride));
+            }
+            if (presentation.HelpOverride is not null)
+            {
+                inputType.GetProperty("Help")?.SetValue(input, (Func<WebExpress.WebUI.WebPage.IRenderControlContext, string>)(_ => presentation.HelpOverride));
+            }
+            if (presentation.RequiredOverride.HasValue)
+            {
+                inputType.GetProperty("Required")?.SetValue(input, (Func<WebExpress.WebUI.WebPage.IRenderControlContext, bool>)(_ => presentation.RequiredOverride.Value));
+            }
         }
 
         /// <summary>

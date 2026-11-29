@@ -212,8 +212,8 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             var stored = CoreHub.FormManager.GetFormWithStructure(FormId);
             Assert.Equal(PriorityFieldId, Assert.IsType<FormFieldRefElement>(Assert.Single(stored.Tabs[0].Elements)).FieldId);
 
-            // the label the editor invented is not stored: the field's name comes back
-            Assert.Equal("Priority", Assert.IsType<RestApiFormEditorFieldItem>(Assert.Single(saved.Tabs.First().Children)).Label);
+            // the local label changes while the referenced field remains the same
+            Assert.Equal("Urgency", Assert.IsType<RestApiFormEditorFieldItem>(Assert.Single(saved.Tabs.First().Children)).Label);
         }
 
         /// <summary>
@@ -349,5 +349,160 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
 
             Assert.Equal(0, Retrieve().Version);
         }
+        /// <summary>
+        /// Seeds inherited standard layouts with distinct fields and matching form slots.
+        /// </summary>
+        /// <param name="database">The isolated database name.</param>
+        /// <returns>The base standard form identifier.</returns>
+        private static Guid SeedInheritance(string database)
+        {
+            Seed(database);
+            var hardwareId = Guid.NewGuid();
+            var baseFormId = Guid.NewGuid();
+            var baseFieldId = Guid.NewGuid();
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Classes.Add(new Class { Id = hardwareId, WorkspaceId = WorkspaceId, Name = "Hardware", IsAbstract = true });
+                db.Classes.Single(x => x.Id == ClassId).InheritedId = hardwareId;
+                db.Forms.Add(new Form { Id = baseFormId, ClassId = hardwareId, Name = "Standard", State = FormState.Active });
+                db.Forms.Single(x => x.Id == FormId).State = FormState.Active;
+                db.Fields.Add(new Field { Id = baseFieldId, ClassId = hardwareId, Name = "Serial", FieldType = FieldType.Text, State = FieldState.Active });
+                foreach (var type in new[] { FormType.Create, FormType.Edit, FormType.View })
+                {
+                    db.Forms.Add(new Form { ClassId = hardwareId, Name = type.ToString(), FormType = type, State = FormState.Active });
+                    db.Forms.Add(new Form { ClassId = ClassId, Name = type.ToString(), FormType = type, State = FormState.Active });
+                }
+                db.Forms.Add(new Form { ClassId = hardwareId, Name = "Custom", State = FormState.Active });
+                db.SaveChanges();
+            }
+            CoreHub.FormManager.SaveFormStructure(baseFormId, new Model.Forms.FormStructureSnapshot
+            {
+                FormName = "Standard",
+                Tabs = [new Model.Forms.TabSnapshot { Name = "Hardware", Children = [new Model.Forms.GroupSnapshot
+                {
+                    Label = "Identification", Children = [new Model.Forms.FieldRefSnapshot { FieldId = baseFieldId }]
+                }] }]
+            }, 0);
+            CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
+            {
+                FormName = "Standard",
+                Tabs = [new Model.Forms.TabSnapshot { Name = "PC", Children = [new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId }] }]
+            }, 0);
+            return baseFormId;
+        }
+
+        /// <summary>
+        /// Verifies that standard slots occur once while custom inherited forms remain available.
+        /// </summary>
+        [Fact]
+        public void InheritanceCombinesStandardSlotsAndStructures()
+        {
+            // arrange
+            SeedInheritance(nameof(InheritanceCombinesStandardSlotsAndStructures));
+
+            // act
+            var forms = global::KleeneStar.Core.WebManager.FormInheritance.GetForms(ClassId);
+            var item = Retrieve();
+            var runtime = global::KleeneStar.Core.WebControl.ObjectFormLayout.ResolveStandardForm(ClassId, FormType.Default);
+
+            // validation
+            Assert.Equal(5, forms.Count);
+            Assert.Single(forms, x => x.Name == "Standard");
+            Assert.All(new[] { FormType.Create, FormType.Edit, FormType.View }, type => Assert.Single(forms, x => x.FormType == type));
+            Assert.Equal(new[] { "Hardware", "PC" }, item.Tabs.Select(x => x.Name));
+            Assert.Equal(2, runtime.Tabs.Count);
+            var inheritedGroup = Assert.IsType<RestApiFormEditorGroupItem>(item.Tabs.First().Children.Single());
+            Assert.Equal("Serial", Assert.IsType<RestApiFormEditorFieldItem>(inheritedGroup.Children.Single()).Label);
+        }
+
+        /// <summary>
+        /// Verifies that saving a combined form persists only its local tabs and remains stable on reload.
+        /// </summary>
+        [Fact]
+        public void InheritedEditorRoundTripPreservesBaseDefinitions()
+        {
+            // arrange
+            var baseFormId = SeedInheritance(nameof(InheritedEditorRoundTripPreservesBaseDefinitions));
+            var item = Retrieve();
+            item.Tabs.Last().Name = "Local details";
+
+            // act
+            var saved = Update(item);
+            var reloaded = Retrieve();
+
+            // validation
+            Assert.Equal(2, saved.Tabs.Count());
+            Assert.Equal(2, reloaded.Tabs.Count());
+            Assert.Equal("Local details", Assert.Single(CoreHub.FormManager.GetFormWithStructure(FormId).Tabs).Name);
+            var baseForm = CoreHub.FormManager.GetFormWithStructure(baseFormId);
+            Assert.Equal("Hardware", Assert.Single(baseForm.Tabs).Name);
+            Assert.Equal(1, baseForm.Version);
+        }
+
+        /// <summary>
+        /// Verifies local presentation overrides, stable reloads and unchanged base definitions.
+        /// </summary>
+        [Fact]
+        public void InheritedEditorPersistsLocalPresentationOverrides()
+        {
+            // arrange
+            var baseFormId = SeedInheritance(nameof(InheritedEditorPersistsLocalPresentationOverrides));
+            var item = Retrieve();
+            var group = Assert.IsType<RestApiFormEditorGroupItem>(item.Tabs.First().Children.Single());
+            var field = Assert.IsType<RestApiFormEditorFieldItem>(group.Children.Single());
+            field.Label = "PC serial";
+            field.Required = true;
+            field.Help = "Find the number on the chassis.";
+
+            // act
+            Update(item);
+            var reloaded = Retrieve();
+            Update(reloaded);
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(FormId);
+            var nodes = global::KleeneStar.Core.WebControl.ObjectFieldSheet.Flatten(effective.Tabs.SelectMany(tab => tab.Elements)).ToList();
+
+            // validation
+            var overridden = Assert.Single(nodes, node => node.LabelOverride == "PC serial");
+            Assert.True(overridden.RequiredOverride);
+            Assert.Equal("Find the number on the chassis.", overridden.HelpOverride);
+            Assert.Equal(2, nodes.Count);
+            var inputs = new List<WebExpress.WebUI.WebControl.IControlFormItemInput>();
+            global::KleeneStar.Core.WebControl.ObjectFormLayout.BuildItems(effective, ClassId, inputs).ToList();
+            var input = Assert.Single(inputs, candidate => candidate.Label(null) == "PC serial");
+            Assert.Equal("Serial", input.Name(null));
+            Assert.True(input.Required(null));
+            Assert.Equal("Find the number on the chassis.", input.Help(null));
+            var baseForm = CoreHub.FormManager.GetFormWithStructure(baseFormId);
+            var baseField = Assert.Single(global::KleeneStar.Core.WebControl.ObjectFieldSheet.Flatten(baseForm.Tabs.SelectMany(tab => tab.Elements)));
+            Assert.Null(baseField.LabelOverride);
+            Assert.Null(baseField.RequiredOverride);
+            Assert.Equal(1, baseForm.Version);
+        }
+
+        /// <summary>
+        /// Verifies that an inherited field cannot be inserted again in another tab or group.
+        /// </summary>
+        [Fact]
+        public void DuplicateInheritedFieldAcrossTabsIsRefused()
+        {
+            // arrange
+            SeedInheritance(nameof(DuplicateInheritedFieldAcrossTabsIsRefused));
+            var item = Retrieve();
+            var inherited = Assert.IsType<RestApiFormEditorFieldItem>(
+                Assert.IsType<RestApiFormEditorGroupItem>(item.Tabs.First().Children.Single()).Children.Single());
+            item.Tabs.Last().Children = item.Tabs.Last().Children.Concat([new RestApiFormEditorGroupItem
+            {
+                Label = "Nested", Layout = "vertical",
+                Children = [new RestApiFormEditorFieldItem { Id = inherited.Id, Label = "Local alias", Type = inherited.Type }]
+            }]).ToList();
+
+            // act
+            var failure = Assert.Throws<InvalidOperationException>(() => Update(item));
+
+            // validation
+            Assert.Contains("only occur once", failure.Message);
+            Assert.Equal(1, CoreHub.FormManager.GetFormWithStructure(FormId).Version);
+        }
+
     }
 }

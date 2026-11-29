@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -54,6 +54,11 @@ namespace KleeneStar.Core.WebControl
         /// Gets or sets whether the values are edited in place.
         /// </summary>
         public bool Editable { get; set; }
+
+        /// <summary>
+        /// Gets or sets the presentation overrides selected by the view form.
+        /// </summary>
+        public IReadOnlyDictionary<Guid, FormFieldRefElement> Presentation { get; set; } = new Dictionary<Guid, FormFieldRefElement>();
 
         /// <summary>
         /// Gets or sets the address an inline edit is written to - the object endpoint bound to
@@ -134,8 +139,7 @@ namespace KleeneStar.Core.WebControl
                 return null;
             }
 
-            var fields = CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(@object.ClassId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(@object.ClassId)
                 .Where(x => !x.Deprecated && x.State == FieldState.Active)
                 .ToDictionary(x => x.Id);
 
@@ -152,6 +156,7 @@ namespace KleeneStar.Core.WebControl
                 values
             )
             {
+                Presentation = Flatten(tab.Elements).GroupBy(x => x.FieldId).ToDictionary(x => x.Key, x => x.First()),
                 Editable = editable,
                 Uri = uri,
                 CollapseEmpty = collapseEmpty
@@ -336,12 +341,12 @@ namespace KleeneStar.Core.WebControl
             }
 
             label.Add(FieldIcon(field.FieldType).Render(renderContext, visualTree, css: "ks-field-icon"));
-            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(field.Name))
+            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride ?? field.Name : field.Name))
             {
                 Class = "ks-field-name"
             });
 
-            if (field.Required)
+            if (Presentation.TryGetValue(field.Id, out var requiredPresentation) ? requiredPresentation.RequiredOverride ?? field.Required : field.Required)
             {
                 label.Add(new HtmlElementTextSemanticsSpan(new HtmlText("*"))
                 {
@@ -358,6 +363,10 @@ namespace KleeneStar.Core.WebControl
 
             if (input is not null)
             {
+                if (Presentation.TryGetValue(field.Id, out var inputPresentation))
+                {
+                    ObjectFormLayout.ApplyPresentation(input, inputPresentation);
+                }
                 cell.Add(RenderEditor(field, input, data, filled, renderContext, visualTree));
             }
             else

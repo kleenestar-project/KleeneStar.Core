@@ -1,0 +1,184 @@
+using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
+using KleeneStar.Model.Entities;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.WebMessage;
+using WebExpress.WebIndex.Queries;
+
+namespace KleeneStar.Core.Test.WebRestApi
+{
+    /// <summary>
+    /// Verifies inherited definitions and local filters in class structure tables.
+    /// </summary>
+    [Collection("NonParallelTests")]
+    public class UnitTestClassStructureScope
+    {
+        /// <summary>
+        /// Verifies that inheritance excludes composition parents and terminates on cycles and missing bases.
+        /// </summary>
+        [Fact]
+        public void ResolveFollowsOnlyInheritanceAndStopsSafely()
+        {
+            // arrange
+            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
+            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, ParentId = Guid.NewGuid() };
+            var classes = new[] { hardware, pc }.ToDictionary(x => x.Id);
+
+            // act
+            var scope = ClassStructureScope.Resolve(pc.Id, id => classes.GetValueOrDefault(id));
+            hardware.InheritedId = pc.Id;
+            var cyclic = ClassStructureScope.Resolve(pc.Id, id => classes.GetValueOrDefault(id));
+            hardware.InheritedId = Guid.NewGuid();
+            var missing = ClassStructureScope.Resolve(pc.Id, id => classes.GetValueOrDefault(id));
+
+            // validation
+            Assert.Equal(2, scope.Count);
+            Assert.Contains(hardware.Id, scope.Keys);
+            Assert.DoesNotContain(pc.ParentId.Value, scope.Keys);
+            Assert.Equal(2, cyclic.Count);
+            Assert.Equal(2, missing.Count);
+            Assert.Empty(ClassStructureScope.Resolve(Guid.Empty, id => throw new InvalidOperationException()));
+        }
+
+        /// <summary>
+        /// Verifies inherited field rows, combined filters and reordered columns through the table endpoint.
+        /// </summary>
+        [Fact]
+        public void FieldTableShowsAncestorsAndCanHideThem()
+        {
+            // arrange
+            const string database = nameof(FieldTableShowsAncestorsAndCanHideThem);
+            CoreHubFixture.Initialize(database);
+            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
+            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id };
+            var laptop = new Class { Id = Guid.NewGuid(), Name = "Laptop", InheritedId = pc.Id };
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                var workspace = new Workspace { Id = Guid.NewGuid(), Key = "INH", Name = "Inheritance" };
+                db.Workspaces.Add(workspace);
+                foreach (var item in new[] { hardware, pc, laptop })
+                {
+                    item.WorkspaceId = workspace.Id;
+                    db.Classes.Add(item);
+                }
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, Name = "Serial", State = FieldState.Active });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory", State = FieldState.Active });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Old", State = FieldState.Archived });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = laptop.Id, Name = "Battery", State = FieldState.Active });
+                db.SaveChanges();
+            }
+            var type = typeof(global::KleeneStar.Core.WWW.Api._1_.Fields._classid_.Table);
+            var table = RuntimeHelpers.GetUninitializedObject(type);
+            var request = CreateRequest(pc.Id.ToString());
+            var retrieve = type.GetMethod("RetrieveRows", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var filter = type.GetMethod("Filter", BindingFlags.Instance | BindingFlags.NonPublic, null,
+                [typeof(IEnumerable<string>), typeof(IQuery<Field>), typeof(IRequest)], null)!;
+            var columns = new[] { new RestApiTableColumn { Id = "name" }, new RestApiTableColumn { Id = "definingclass" } };
+            using var context = CoreHubFixture.CreateDbContext(database);
+
+            // act
+            var active = (IQuery<Field>)filter.Invoke(table, [new[] { "qf_active" }, new Query<Field>(), request])!;
+            var rows = ((IEnumerable<RestApiTableRow>)retrieve.Invoke(table, [active, context, columns, request])!).ToList();
+            var local = (IQuery<Field>)filter.Invoke(table, [new[] { "qf_active", "qf_local" }, new Query<Field>(), request])!;
+            var localRows = ((IEnumerable<RestApiTableRow>)retrieve.Invoke(table, [local, context, columns, request])!).ToList();
+            var inherited = rows.Single(row => Equals(row.Cells.First().Content, "Serial"));
+            var laptopRequest = CreateRequest(laptop.Id.ToString());
+            var ancestors = ((IEnumerable<RestApiTableRow>)retrieve.Invoke(table,
+                [new Query<Field>(), context, columns, laptopRequest])!).ToList();
+
+            // validation
+            Assert.Equal(2, rows.Count);
+            Assert.Equal("Hardware", inherited.Cells.Last().Content);
+            Assert.Empty(inherited.Options);
+            Assert.Equal("Memory", Assert.Single(localRows).Cells.First().Content);
+            Assert.Equal(4, ancestors.Count);
+        }
+
+        /// <summary>
+        /// Verifies that drag ordering in a derived class leaves inherited priorities unchanged.
+        /// </summary>
+        [Fact]
+        public void PriorityOrderingChangesOnlyLocalDefinitions()
+        {
+            // arrange
+            const string database = nameof(PriorityOrderingChangesOnlyLocalDefinitions);
+            CoreHubFixture.Initialize(database);
+            var baseClass = new Class { Id = Guid.NewGuid(), Name = "Hardware" };
+            var derived = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = baseClass.Id };
+            var inherited = new Priority { Id = Guid.NewGuid(), ClassId = baseClass.Id, Name = "Base", Order = 7 };
+            var first = new Priority { Id = Guid.NewGuid(), ClassId = derived.Id, Name = "First", Order = 0 };
+            var second = new Priority { Id = Guid.NewGuid(), ClassId = derived.Id, Name = "Second", Order = 1 };
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                var workspace = new Workspace { Id = Guid.NewGuid(), Key = "ORD", Name = "Ordering" };
+                db.Workspaces.Add(workspace);
+                baseClass.WorkspaceId = workspace.Id;
+                derived.WorkspaceId = workspace.Id;
+                db.Classes.AddRange(baseClass, derived);
+                db.Priorities.AddRange(inherited, first, second);
+                db.SaveChanges();
+            }
+            var type = typeof(global::KleeneStar.Core.WWW.Api._1_.Priorities._classid_.Table);
+            var table = RuntimeHelpers.GetUninitializedObject(type);
+
+            // act
+            type.GetMethod("UpdateRows", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(table,
+                [new[] { second.Id.ToString(), inherited.Id.ToString(), first.Id.ToString() }, CreateRequest(derived.Id.ToString())]);
+
+            // validation
+            using var verify = CoreHubFixture.CreateDbContext(database);
+            Assert.Equal(7, verify.Priorities.Single(x => x.Id == inherited.Id).Order);
+            Assert.True(verify.Priorities.Single(x => x.Id == second.Id).Order
+                < verify.Priorities.Single(x => x.Id == first.Id).Order);
+        }
+
+        /// <summary>
+        /// Creates a request carrying the selected class route parameter.
+        /// </summary>
+        /// <param name="classParameter">The selected class identifier.</param>
+        /// <returns>The overview request.</returns>
+        private static IRequest CreateRequest(string classParameter)
+        {
+            var features = new FeatureCollection();
+            features.Set<IHttpRequestFeature>(new HttpRequestFeature
+            {
+                Method = "GET",
+                Protocol = "HTTP/1.1",
+                Scheme = "http",
+                RawTarget = "/assets/CLS",
+                QueryString = string.Empty,
+                Headers = new HeaderDictionary { ["Host"] = "localhost", ["Accept-Language"] = "en" }
+            });
+            features.Set<IHttpConnectionFeature>(new HttpConnectionFeature
+            {
+                LocalIpAddress = System.Net.IPAddress.Loopback,
+                RemoteIpAddress = System.Net.IPAddress.Loopback
+            });
+            features.Set<IHttpRequestIdentifierFeature>(new HttpRequestIdentifierFeature
+            {
+                TraceIdentifier = nameof(UnitTestClassStructureScope)
+            });
+
+            var request = new WebExpress.WebCore.WebMessage.HttpContext(features, null!).Request;
+
+            request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                WorkspaceKeyParameter.Key,
+                "CLS",
+                WebExpress.WebCore.WebParameter.ParameterScope.Url));
+
+            if (classParameter is not null)
+            {
+                request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                    ClassIdParameter.Key,
+                    classParameter,
+                    WebExpress.WebCore.WebParameter.ParameterScope.Url));
+            }
+
+            return request;
+        }
+    }
+}

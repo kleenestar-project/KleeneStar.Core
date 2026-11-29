@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -12,14 +13,24 @@ namespace KleeneStar.Core.WebManager
     public static class ClassFields
     {
         /// <summary>
+        /// Returns the fields defined by a class and its base classes, closest class first.
+        /// </summary>
+        /// <param name="classId">The selected class identifier.</param>
+        /// <returns>The field definitions in the inheritance chain.</returns>
+        public static IEnumerable<Field> All(Guid classId)
+        {
+            return ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys
+                .SelectMany(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id)));
+        }
+
+        /// <summary>
         /// Returns the active, not deprecated fields of a class.
         /// </summary>
         /// <param name="classId">The class.</param>
         /// <returns>The fields.</returns>
         public static List<Field> Active(Guid classId)
         {
-            return [.. CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(classId))
+            return [.. All(classId)
                 .Where(x => !x.Deprecated && x.State == FieldState.Active)];
         }
     }

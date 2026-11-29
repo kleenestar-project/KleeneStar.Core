@@ -1,4 +1,7 @@
 using KleeneStar.Core.WebParameter;
+using System.Linq;
+using System.Text.Json;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
@@ -56,7 +59,31 @@ namespace KleeneStar.Core.WebFragment.Form
         /// </returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            return base.Render(renderContext, visualTree);
+            var form = CoreHub.FormManager.GetForm(renderContext.Request.GetParameter<FormIdParameter>());
+            if (form is not null)
+            {
+                var inherited = global::KleeneStar.Core.WebManager.ClassFields.All(form.ClassId)
+                    .Where(field => field.ClassId != form.ClassId)
+                    .ToDictionary(field => field.Id.ToString(), field => CoreHub.ClassManager.GetClass(field.ClassId)?.Name);
+                visualTree.AddMeta("kleenestar.form.inheritance", JsonSerializer.Serialize(new
+                {
+                    fields = inherited,
+                    inheritedTabs = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(form.Id).Tabs
+                        .Where(tab => tab.FormId != form.Id).Select(tab => tab.Id.ToString()).ToArray(),
+                    inherited = I18N.Translate(renderContext.Request, "kleenestar.core:form.inherited.badge"),
+                    settings = I18N.Translate(renderContext.Request, "kleenestar.core:form.override.settings"),
+                    required = I18N.Translate(renderContext.Request, "kleenestar.core:form.override.required"),
+                    help = I18N.Translate(renderContext.Request, "kleenestar.core:form.override.help")
+                }));
+            }
+
+            var html = base.Render(renderContext, visualTree);
+            if (html is HtmlElementTextContentDiv editor)
+            {
+                editor.Class = editor.Class.Replace("wx-webapp-restform-editor", "wx-kleenestar-form-editor");
+            }
+
+            return html;
         }
 
         /// <summary>

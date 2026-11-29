@@ -2470,3 +2470,20 @@ workspace.transfer.phase.import.prepare={0} wird vorbereitet ...
 workspace.transfer.phase.import.write=Daten werden in die Datenbank geschrieben ...
 workspace.transfer.phase.import.finish=Indizes werden aktualisiert ...
 workspace.transfer.phase.done=Fertig
+
+class.wizard.step.details.title=Details
+class.wizard.step.details.subtitle=Name, Beschreibung, Objekttyp und Darstellung.
+class.wizard.step.structure.title=Struktur
+class.wizard.step.structure.subtitle=Vererbung, übergeordnete Klasse und erlaubte Unterklassen.
+class.wizard.step.settings.title=Einstellungen
+class.wizard.step.settings.subtitle=Abstrakte Klassen, Sichtbarkeit, Vererbungssperre und Status.
+class.add.submit.label=Klasse erstellen
+class.edit.submit.label=Änderungen speichern
+
+class.structure.definingclass=Definierende Klasse
+class.structure.hideinherited=Geerbte Einträge ausblenden
+
+form.inherited.badge=Geerbt
+form.override.required=Pflichtfeld
+form.override.help=Hilfetext
+form.override.settings=Feldeinstellungen

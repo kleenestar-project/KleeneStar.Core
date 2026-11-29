@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebWorkflow;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -199,8 +199,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// <returns>The field names.</returns>
         private static IEnumerable<string> WorkflowFieldNames(Guid classId)
         {
-            return CoreHub.FieldManager
-                .GetFields(new WebParameter.ClassIdParameter(classId))
+            return global::KleeneStar.Core.WebManager.ClassFields.All(classId)
                 .Where(f => f.FieldType == FieldType.Workflow)
                 .Select(f => f.Name);
         }
