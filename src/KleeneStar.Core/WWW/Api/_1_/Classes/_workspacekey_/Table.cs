@@ -5,6 +5,7 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
@@ -27,6 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
     [Cache]
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Class>
     {
+        private readonly ConditionalWeakTable<IQueryContext, List<ClassNode>> _forests = new();
         private readonly IUri _editFormUri;
         private readonly IUri _cloneFormUri;
         private readonly IUri _deleteFormUri;
@@ -125,35 +127,153 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// </returns>
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Class> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
-            var key = request.GetParameter<WorkspaceKeyParameter>();
-            var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(key?.Value);
-            var id = workspace?.Id ?? Guid.Empty;
+            var layout = columns.ToArray();
+            return GetForest(query, context, request)
+                .Skip(query.Skip ?? 0)
+                .Take(query.Take ?? int.MaxValue)
+                .Select(node => BuildRow(node, layout, request));
+        }
 
-            query = query.WhereEquals(x => x.WorkspaceId, id);
+        /// <summary>
+        /// Counts the roots of the filtered inheritance tree so branches stay together across pages.
+        /// </summary>
+        /// <param name="query">The filtered query before paging.</param>
+        /// <param name="context">The query context shared with row retrieval.</param>
+        /// <param name="request">The current table request.</param>
+        /// <returns>The number of top-level rows.</returns>
+        protected override int RetrieveTotal(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
+        {
+            return GetForest(query, context, request).Count;
+        }
 
-            return CoreHub.ClassManager.GetClasses(query, context)
-                .Select(x => new RestApiTableRow
+        /// <summary>
+        /// Loads the matching classes once for the count and row projection of the current request.
+        /// </summary>
+        /// <param name="query">The filtered class query.</param>
+        /// <param name="context">The query context created for this table request.</param>
+        /// <param name="request">The request that identifies the workspace and sort order.</param>
+        /// <returns>The ordered inheritance roots with their descendants.</returns>
+        private List<ClassNode> GetForest(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
+        {
+            return _forests.GetValue(context, _ =>
+            {
+                var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(request.GetParameter<WorkspaceKeyParameter>()?.Value);
+                if (workspace is null)
                 {
-                    Id = x.Id.ToString(),
-                    Cells =
-                    [
-                        new RestApiTableCell() {
-                             Content = x.Name
-                        },
-                        new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
-                            Content = ResolveKindLabel(x, request)
-                        },
-                        new() {
-                            Content = x.State.ToString()
-                        }
-                    ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString(),
-                    Image = x.Icon?.Uri?.ToString()
-                });
+                    return [];
+                }
+
+                var classes = CoreHub.ClassManager.GetClasses(query.WhereEquals(x => x.WorkspaceId, workspace.Id), context);
+                var column = request.GetParameter("o")?.Value?.ToLowerInvariant() ?? "name";
+                var descending = string.Equals(request.GetParameter("d")?.Value, "desc", StringComparison.OrdinalIgnoreCase);
+                var comparer = StringComparer.OrdinalIgnoreCase;
+                var ordered = descending
+                    ? classes.OrderByDescending(x => CellText(x, column, request), comparer)
+                    : classes.OrderBy(x => CellText(x, column, request), comparer);
+                return BuildForest(ordered.ThenBy(x => x.Name, comparer).ThenBy(x => x.Id).ToList());
+            });
+        }
+
+        /// <summary>
+        /// Builds a forest from the visible classes using their inheritance references.
+        /// </summary>
+        /// <param name="classes">The matching classes, ordered within each level.</param>
+        /// <returns>The top-level nodes in display order.</returns>
+        private static List<ClassNode> BuildForest(IReadOnlyList<Model.Entities.Class> classes)
+        {
+            var present = classes.Select(x => x.Id).ToHashSet();
+            var children = classes.Where(x => x.InheritedId.HasValue).ToLookup(x => x.InheritedId.Value);
+            var roots = new List<ClassNode>();
+            var visited = new HashSet<Guid>();
+
+            /// <summary>
+            /// Adds a branch if its class has not already been placed in the forest.
+            /// </summary>
+            /// <param name="item">The class to visit.</param>
+            /// <param name="level">The list that receives the new node.</param>
+            void AddBranch(Model.Entities.Class item, List<ClassNode> level)
+            {
+                if (!visited.Add(item.Id))
+                {
+                    return;
+                }
+
+                var node = new ClassNode(item);
+                level.Add(node);
+                foreach (var child in children[item.Id])
+                {
+                    AddBranch(child, node.Children);
+                }
+            }
+
+            foreach (var item in classes.Where(x => x.InheritedId is not Guid parent || !present.Contains(parent)))
+            {
+                AddBranch(item, roots);
+            }
+
+            // legacy cycles have no natural root
+            foreach (var item in classes)
+            {
+                AddBranch(item, roots);
+            }
+
+            return roots;
+        }
+
+        /// <summary>
+        /// Projects a class and its descendants to rows in the active column order.
+        /// </summary>
+        /// <param name="node">The inheritance node.</param>
+        /// <param name="columns">The table columns in the user's configured order.</param>
+        /// <param name="request">The request used to resolve links and labels.</param>
+        /// <returns>The class row with its nested rows.</returns>
+        private RestApiTableRow BuildRow(ClassNode node, IReadOnlyList<RestApiTableColumn> columns, IRequest request)
+        {
+            var row = node.Class;
+            return new RestApiTableRow
+            {
+                Id = row.Id.ToString(),
+                Cells = columns.Select(column => column.Id == "name"
+                    ? new RestApiTableCell
+                    {
+                        Content = row.Name,
+                        Uri = GetUri(row, request)?.ToString(),
+                        Image = row.Icon?.Uri?.ToString()
+                    }
+                    : new RestApiTableCell { Content = CellText(row, column.Id, request) }),
+                Options = GetOptions(row, request).Select(o => o.ToJson()),
+                Children = node.Children.Count == 0 ? null : node.Children.Select(child => BuildRow(child, columns, request))
+            };
+        }
+
+        /// <summary>
+        /// Returns the display text used for a class column and for sorting its rows.
+        /// </summary>
+        /// <param name="row">The class displayed in the row.</param>
+        /// <param name="column">The column identifier.</param>
+        /// <param name="request">The request used to localize the kind label.</param>
+        /// <returns>The display text.</returns>
+        private static string CellText(Model.Entities.Class row, string column, IRequest request)
+        {
+            return column switch
+            {
+                "description" => ProseText.ToPlainText(row.Description),
+                "kind" => ResolveKindLabel(row, request),
+                "state" => row.State.ToString(),
+                _ => row.Name
+            };
+        }
+
+        /// <summary>
+        /// Represents a class and the displayed classes that inherit directly from it.
+        /// </summary>
+        /// <param name="Class">The class represented by the node.</param>
+        private sealed record ClassNode(Model.Entities.Class Class)
+        {
+            /// <summary>
+            /// Gets the nested class nodes.
+            /// </summary>
+            public List<ClassNode> Children { get; } = [];
         }
 
         /// <summary>

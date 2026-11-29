@@ -39,6 +39,7 @@ namespace KleeneStar.Core.WebFragment.Class
             // height it is handed instead of growing with its rows: the rows then scroll under
             // a column header that stays, and the pager stays in reach below them
             Table.Fill = _ => true;
+            Table.Classes = ["ks-class-table"];
 
             Icon = _ => new IconTable();
             Title = _ => "kleenestar.core:view.table.title";

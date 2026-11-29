@@ -1142,6 +1142,12 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 
 /* the start page of a class (ClassOverviewFragment): usage and the recently changed objects on the
    left, the setup check list on the right; one column on a narrow screen */
+.ks-class-table a.wx-cell-content,
+.ks-class-table a.wx-cell-content:hover,
+.ks-class-table a.wx-cell-content:focus-visible {
+    text-decoration: none;
+}
+
 .ks-class-overview {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
