@@ -1,3 +1,4 @@
+using System;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebHtml;
@@ -10,7 +11,7 @@ using ObjectEntity = KleeneStar.Model.Entities.Object;
 namespace KleeneStar.Core.WebControl
 {
     /// <summary>
-    /// Selects objects offered by the reference field's stored WQL filter.
+    /// Selects objects from the current workspace or from the reference field's stored WQL filter.
     /// </summary>
     internal sealed class ObjectReferenceInput : ControlDataFormItemInputSelection
     {
@@ -18,7 +19,8 @@ namespace KleeneStar.Core.WebControl
         /// Initializes the object selection using the field's presentation and cardinality.
         /// </summary>
         /// <param name="field">The effective field definition.</param>
-        public ObjectReferenceInput(FieldEntity field)
+        /// <param name="workspaceId">The current workspace identifier, or null to use the workspace of the field's class.</param>
+        public ObjectReferenceInput(FieldEntity field, Guid? workspaceId)
         {
             Name = _ => field.Name;
             Label = _ => field.DisplayName ?? field.Name;
@@ -26,9 +28,17 @@ namespace KleeneStar.Core.WebControl
             Help = _ => field.HelpText;
             Required = _ => field.Required;
             MultiSelect = _ => field.Cardinality == Model.Entities.FieldCardinality.Multiple;
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(
-                CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.References>()?
-                    .Add(new UriQuery("field", field.Id.ToString())).ToString());
+            ServiceFactory = _ =>
+            {
+                var uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.References>()?
+                    .Add(new UriQuery("field", field.Id.ToString()));
+                if (workspaceId.HasValue && string.IsNullOrWhiteSpace(field.Wql))
+                {
+                    uri = uri?.Add(new UriQuery("workspace", workspaceId.Value.ToString()));
+                }
+
+                return DataServiceDescriptor.QueryData(uri?.ToString());
+            };
         }
 
         /// <summary>

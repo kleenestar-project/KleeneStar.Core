@@ -20,18 +20,20 @@ namespace KleeneStar.Core.Test.WebRestApi
     public class UnitTestClassStructureScope
     {
         /// <summary>
-        /// Verifies that reference targets span workspaces and follow the stored WQL when present.
+        /// Verifies that reference targets use the current workspace or follow the stored WQL across workspaces.
         /// </summary>
         /// <param name="wql">The stored reference filter.</param>
-        /// <param name="count">The expected number of offered objects.</param>
+        /// <param name="useCurrentWorkspace">Whether the form supplies a workspace different from the defining class.</param>
+        /// <param name="expectedKeys">The keys of the offered objects in display order.</param>
         [Theory]
-        [InlineData(null, 3)]
-        [InlineData("Summary ~ \"match\"", 2)]
-        [InlineData("Summary =", 0)]
-        public void ReferenceSelectionUsesStoredFilterAcrossWorkspaces(string wql, int count)
+        [InlineData(null, false, "REF-A-1")]
+        [InlineData("  ", true, "REF-B-1", "REF-B-2")]
+        [InlineData("Summary ~ \"match\"", true, "REF-A-1", "REF-B-1")]
+        [InlineData("Summary =", false)]
+        public void ReferenceSelectionUsesWorkspaceOrStoredFilter(string wql, bool useCurrentWorkspace, params string[] expectedKeys)
         {
             // arrange
-            var database = $"{nameof(ReferenceSelectionUsesStoredFilterAcrossWorkspaces)}-{count}";
+            var database = $"{nameof(ReferenceSelectionUsesWorkspaceOrStoredFilter)}-{wql}";
             CoreHubFixture.Initialize(database);
             using var db = CoreHubFixture.CreateDbContext(database);
             var first = new Workspace { Key = "REF-A", Name = "First" };
@@ -42,24 +44,31 @@ namespace KleeneStar.Core.Test.WebRestApi
             db.Workspaces.AddRange(first, second);
             db.Classes.AddRange(owner, target);
             db.Fields.Add(field);
+            var firstObject = new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = first.Id, ClassId = owner.Id, Key = "REF-A-1", Summary = "Matching first" };
             db.Objects.AddRange(
-                new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = first.Id, ClassId = owner.Id, Key = "REF-A-1", Summary = "Matching first" },
+                firstObject,
                 new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = second.Id, ClassId = target.Id, Key = "REF-B-1", Summary = "Matching second" },
                 new Model.Entities.Object { Id = Guid.NewGuid(), WorkspaceId = second.Id, ClassId = target.Id, Key = "REF-B-2", Summary = "Other" });
             db.SaveChanges();
             var request = CreateRequest(null);
             request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
                 "field", field.Id.ToString(), WebExpress.WebCore.WebParameter.ParameterScope.Parameter));
+            if (useCurrentWorkspace)
+            {
+                request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                    "workspace", second.Id.ToString(), WebExpress.WebCore.WebParameter.ParameterScope.Parameter));
+                request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter(
+                    "selected", firstObject.Id.ToString(), WebExpress.WebCore.WebParameter.ParameterScope.Parameter));
+            }
 
             // act
             var response = new global::KleeneStar.Core.WWW.Api._1_.Objects.References().Retrieve(request);
 
             // validation
             using var json = JsonDocument.Parse(Assert.IsType<byte[]>(response.Content));
-            var labels = json.RootElement.GetProperty("items").EnumerateArray()
-                .Select(item => item.GetProperty("text").GetString()).ToArray();
-            Assert.Equal(count, labels.Length);
-            Assert.Equal(new[] { "REF-A-1 · Matching first", "REF-B-1 · Matching second", "REF-B-2 · Other" }.Take(count), labels);
+            var keys = json.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("text").GetString().Split(' ')[0]).ToArray();
+            Assert.Equal(expectedKeys, keys);
         }
 
         /// <summary>

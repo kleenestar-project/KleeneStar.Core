@@ -85,7 +85,7 @@ namespace KleeneStar.Core.WebFragment.Object
             wizard.Add(general);
 
             var values = ObjectFieldSheet.LoadValues(@object.Id).ToDictionary(x => x.Key, x => x.Value.Data);
-            var tabs = ObjectFormLayout.BuildTabs(form, @object.ClassId, values: values,
+            var tabs = ObjectFormLayout.BuildTabs(form, @object.ClassId, values: values, workspaceId: @object.WorkspaceId,
                 include: field => !ObjectFieldSheet.IsDescriptionAlias(field)
                     && !string.Equals(field.Name, nameof(ObjectEntity.Summary), StringComparison.OrdinalIgnoreCase));
 

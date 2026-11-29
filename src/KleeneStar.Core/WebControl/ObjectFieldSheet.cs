@@ -358,7 +358,7 @@ namespace KleeneStar.Core.WebControl
                 Class = "ks-field-value"
             };
 
-            var input = editable ? CreateInlineInput(field, data) : null;
+            var input = editable ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
 
             if (input is not null)
             {
@@ -593,8 +593,9 @@ namespace KleeneStar.Core.WebControl
         /// <param name="data">The stored value. An option-typed field offers every item of it the
         /// field's options do not (any more), so a value is shown as what it is rather than as
         /// unset, and kept on a save that changes nothing.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>The input, or <see langword="null"/>.</returns>
-        public static IControlFormItemInput CreateInlineInput(FieldEntity field, string data = null)
+        public static IControlFormItemInput CreateInlineInput(FieldEntity field, string data = null, Guid? workspaceId = null)
         {
             switch (field.FieldType)
             {
@@ -635,7 +636,7 @@ namespace KleeneStar.Core.WebControl
                     return CreateUserSelection(field, data);
 
                 default:
-                    return ObjectFormLayout.CreateInputForField(field) as IControlFormItemInput;
+                    return ObjectFormLayout.CreateInputForField(field, workspaceId) as IControlFormItemInput;
             }
         }
 
@@ -653,15 +654,16 @@ namespace KleeneStar.Core.WebControl
         /// </remarks>
         /// <param name="field">The field.</param>
         /// <param name="data">The stored value the dialog starts from, or <see langword="null"/>.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>The input, or <see langword="null"/>.</returns>
-        public static IControlFormItemInput CreateDialogInput(FieldEntity field, string data)
+        public static IControlFormItemInput CreateDialogInput(FieldEntity field, string data, Guid? workspaceId = null)
         {
             if (field.FieldType is FieldType.Boolean or FieldType.Avatar or FieldType.Attachment)
             {
                 return ObjectFormLayout.CreateInputForField(field) as IControlFormItemInput;
             }
 
-            var input = CreateInlineInput(field, data);
+            var input = CreateInlineInput(field, data, workspaceId);
 
             if (input is null
                 || IsEmpty(field, data)

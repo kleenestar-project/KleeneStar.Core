@@ -164,14 +164,15 @@ namespace KleeneStar.Core.WebControl
         /// original's on clone, the template presets on create), keyed by field id; they choose
         /// the input (<see cref="ObjectFieldSheet.CreateDialogInput"/>). May be null.</param>
         /// <param name="include">Decides which fields of the class the dialog offers; null offers all.</param>
+        /// <param name="workspaceId">The object's workspace identifier, or null to use the workspace of the selected class.</param>
         /// <returns>The form items, which are empty when the form is null or has no tabs.</returns>
         /// <remarks>
         /// A form with several tabs is reproduced as a tab group like the view form
         /// (<see cref="ObjectFieldSheet"/>); a tab or group without inputs is left out.
         /// </remarks>
-        public static IEnumerable<IControlFormItem> BuildItems(FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null)
+        public static IEnumerable<IControlFormItem> BuildItems(FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null, Guid? workspaceId = null)
         {
-            var tabs = BuildTabs(form, classId, inputs, values, include);
+            var tabs = BuildTabs(form, classId, inputs, values, include, workspaceId);
 
             if (tabs.Count == 0)
             {
@@ -219,10 +220,11 @@ namespace KleeneStar.Core.WebControl
         /// <param name="inputs">The optional collection that receives the inputs.</param>
         /// <param name="values">The optional stored values used to choose the input controls.</param>
         /// <param name="include">The optional filter for fields included in the layout.</param>
+        /// <param name="workspaceId">The object's workspace identifier, or null to use the workspace of the selected class.</param>
         /// <returns>The configured tabs and their controls.</returns>
         internal static IReadOnlyList<(FormTab Tab, List<IControlFormItem> Items)> BuildTabs(
             FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null,
-            IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null)
+            IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null, Guid? workspaceId = null)
         {
             if (form?.Tabs is null || form.Tabs.Count == 0)
             {
@@ -234,11 +236,12 @@ namespace KleeneStar.Core.WebControl
                 .Where(f => include is null || include(f))
                 .ToDictionary(f => f.Id);
 
+            workspaceId ??= GetClass(classId)?.WorkspaceId;
             return form.Tabs
                 .OrderBy(t => t.Position)
                 .Select(t => (Tab: t, Items: t.Elements
                     .OrderBy(e => e.Position)
-                    .Select(e => BuildElement(e, fields, inputs, values, classId))
+                    .Select(e => BuildElement(e, fields, inputs, values, classId, workspaceId))
                     .Where(x => x is not null)
                     .ToList()))
                 .Where(x => x.Items.Count > 0)
@@ -258,12 +261,13 @@ namespace KleeneStar.Core.WebControl
         /// </param>
         /// <param name="inputs">Receives the inputs the element contains, or null.</param>
         /// <param name="values">The stored values the dialog starts from, keyed by field id, or null.</param>
+        /// <param name="classId">The selected class, or null for a standalone layout.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>
         /// The corresponding form item, or <c>null</c> when the element type is not supported,
         /// the referenced field is not offered or has no dialog input, or a group holds no input.
         /// </returns>
-        /// <param name="classId">The selected class, or null for a standalone layout.</param>
-        public static IControlFormItem BuildElement(FormElement element, IDictionary<Guid, FieldEntity> fields, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Guid? classId = null)
+        public static IControlFormItem BuildElement(FormElement element, IDictionary<Guid, FieldEntity> fields, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Guid? classId = null, Guid? workspaceId = null)
         {
             if (element is FormFieldRefElement fieldRef)
             {
@@ -272,7 +276,8 @@ namespace KleeneStar.Core.WebControl
                     return null;
                 }
 
-                var input = ObjectFieldSheet.CreateDialogInput(field, values is not null && values.TryGetValue(field.Id, out var data) ? data : null);
+                var input = ObjectFieldSheet.CreateDialogInput(field,
+                    values is not null && values.TryGetValue(field.Id, out var data) ? data : null, workspaceId);
 
                 if (input is IControlFormItemInput typed)
                 {
@@ -289,7 +294,7 @@ namespace KleeneStar.Core.WebControl
 
                 foreach (var child in group.Children.OrderBy(c => c.Position))
                 {
-                    var childItem = BuildElement(child, fields, inputs, values, classId);
+                    var childItem = BuildElement(child, fields, inputs, values, classId, workspaceId);
                     if (childItem is not null)
                     {
                         groupControl.Add(childItem);
@@ -347,8 +352,9 @@ namespace KleeneStar.Core.WebControl
         /// <see cref="FieldEntity.FieldType"/> to the matching WebUI form item.
         /// </summary>
         /// <param name="field">The field to create the input for.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>The input control.</returns>
-        public static IControlFormItem CreateInputForField(FieldEntity field)
+        public static IControlFormItem CreateInputForField(FieldEntity field, Guid? workspaceId = null)
         {
             switch (field.FieldType)
             {
@@ -633,7 +639,7 @@ namespace KleeneStar.Core.WebControl
                     return cascading;
 
                 case FieldType.Reference:
-                    return new ObjectReferenceInput(field);
+                    return new ObjectReferenceInput(field, workspaceId);
 
                 case FieldType.CascadingReference:
                     return new CascadingReferenceInput(field);

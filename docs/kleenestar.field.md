@@ -490,7 +490,7 @@ Value-label pairs can be maintained, optionally with stable keys, ordering, acti
 
 The "Filter objects" category restricts the permissible target objects for referential fields and thus ensures that only suitable references are set.
 
-The WQL prompt offers completion and syntax validation against the object model. The saved filter narrows the reference selection across workspaces. A blank filter offers all objects the caller may read. The object manager enforces read permissions and security levels before paging. Users can search the matching objects by key or summary, and the field stores the selected object identifiers.
+The WQL prompt offers completion and syntax validation against the object model. The saved filter narrows the reference selection across workspaces. For a reference field with a blank filter, the selection offers only objects the caller may read in the current workspace. The object manager enforces read permissions and security levels before paging. Users can search the matching objects by key or summary, and the field stores the selected object identifiers.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗

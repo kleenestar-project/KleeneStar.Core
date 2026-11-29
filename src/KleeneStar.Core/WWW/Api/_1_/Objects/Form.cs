@@ -97,6 +97,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         {
             var payload = ReadPayload(request);
             var classId = ReadGuid(payload, nameof(ObjectEntity.ClassId));
+            var workspaceId = ReadGuid(payload, nameof(ObjectEntity.WorkspaceId));
             var templateId = ReadTemplateId(payload);
             var part = request.GetParameter("part")?.Value?.Trim().ToLowerInvariant() ?? PartValues;
 
@@ -118,7 +119,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             {
                 PartObject => ObjectItems(inputs).ToList(),
                 PartSecurityLevel => SecurityLevelItems(renderContext, classId, identityId, values).ToList(),
-                _ => ValueItems(classId, inputs, PresetsById(values, classId)).ToList()
+                _ => ValueItems(classId, workspaceId, inputs, PresetsById(values, classId)).ToList()
             };
 
             if (items.Count == 0)
@@ -159,18 +160,20 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// Builds the field step from the create form of the class.
         /// </summary>
         /// <param name="classId">The class the object is created in.</param>
+        /// <param name="workspaceId">The selected workspace identifier, or an empty identifier to use the workspace of the class.</param>
         /// <param name="inputs">Receives the inputs of the step, so they can be pre-filled.</param>
         /// <param name="values">The template presets keyed by field id; they choose the inputs.</param>
         /// <returns>The form items; empty without a create form or fields.</returns>
-        private static IEnumerable<IControlFormItem> ValueItems(Guid classId, ICollection<IControlFormItemInput> inputs, IReadOnlyDictionary<Guid, string> values)
+        private static IEnumerable<IControlFormItem> ValueItems(Guid classId, Guid workspaceId, ICollection<IControlFormItemInput> inputs, IReadOnlyDictionary<Guid, string> values)
         {
             var form = classId != Guid.Empty
                 ? ObjectFormLayout.ResolveStandardForm(classId, FormType.Create)
                 : null;
 
-            return ObjectFormLayout.BuildItems(form, classId, inputs, values, f =>
-                !ObjectFieldSheet.IsDescriptionAlias(f)
-                && !string.Equals(f.Name, nameof(ObjectEntity.Summary), StringComparison.OrdinalIgnoreCase));
+            return ObjectFormLayout.BuildItems(form, classId, inputs, values,
+                include: f => !ObjectFieldSheet.IsDescriptionAlias(f)
+                    && !string.Equals(f.Name, nameof(ObjectEntity.Summary), StringComparison.OrdinalIgnoreCase),
+                workspaceId: workspaceId == Guid.Empty ? null : workspaceId);
         }
 
         /// <summary>

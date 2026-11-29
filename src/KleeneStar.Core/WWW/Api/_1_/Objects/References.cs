@@ -1,8 +1,8 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
-using KleeneStar.Core.WebControl;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,7 +17,7 @@ using ObjectEntity = KleeneStar.Model.Entities.Object;
 namespace KleeneStar.Core.WWW.Api._1_.Objects
 {
     /// <summary>
-    /// Provides searchable target objects for a reference field across readable workspaces.
+    /// Provides searchable target objects using the current workspace or the configured reference filter.
     /// </summary>
     [Cache]
     public sealed class References : RestApiSelection<ObjectEntity>
@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// </summary>
         /// <param name="query">The selection query carrying the search conditions and paging.</param>
         /// <param name="context">The database query context.</param>
-        /// <param name="request">The request carrying the reference field and retained selections.</param>
+        /// <param name="request">The request carrying the reference field, workspace, and retained selections.</param>
         /// <returns>The visible target objects, with retained choices first.</returns>
         protected override IEnumerable<RestApiSelectionItem> RetrieveItems(IQuery<ObjectEntity> query, IQueryContext context, IRequest request)
         {
@@ -100,6 +100,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 }
 
                 allowed = statement.ToQuery(QueryMode);
+            }
+            else
+            {
+                var workspace = request.GetParameter("workspace")?.Value;
+                var workspaceId = workspace is null
+                    ? CoreHub.ClassManager.GetClass(field.ClassId)?.WorkspaceId ?? Guid.Empty
+                    : Guid.TryParse(workspace, out var id) ? id : Guid.Empty;
+                if (workspaceId == Guid.Empty)
+                {
+                    return [];
+                }
+
+                allowed = allowed.WhereEquals(item => item.WorkspaceId, workspaceId);
             }
 
             var selected = (request.GetParameter("selected")?.Value ?? string.Empty)

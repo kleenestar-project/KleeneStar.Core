@@ -156,7 +156,7 @@ namespace KleeneStar.Core.WebFragment.Object
             // as text, a person or option no longer offered stays selectable
             var structure = @object is not null
                 ? ObjectFormLayout.BuildItems(form, @object.ClassId, values: ObjectFieldSheet.LoadValues(@object.Id)
-                    .ToDictionary(x => x.Key, x => x.Value.Data)).ToList()
+                    .ToDictionary(x => x.Key, x => x.Value.Data), workspaceId: @object.WorkspaceId).ToList()
                 : [];
 
             if (structure.Count == 0)

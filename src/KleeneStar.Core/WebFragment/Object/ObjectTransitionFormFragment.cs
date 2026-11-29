@@ -137,7 +137,8 @@ namespace KleeneStar.Core.WebFragment.Object
             var values = ObjectFieldSheet.LoadValues(@object.Id)
                 .ToDictionary(x => x.Key, x => x.Value.Data);
 
-            foreach (var item in ObjectFormLayout.BuildItems(form, @object.ClassId, values: values, include: f => f.FieldType != FieldType.Workflow))
+            foreach (var item in ObjectFormLayout.BuildItems(form, @object.ClassId, values: values,
+                workspaceId: @object.WorkspaceId, include: f => f.FieldType != FieldType.Workflow))
             {
                 yield return item;
             }
