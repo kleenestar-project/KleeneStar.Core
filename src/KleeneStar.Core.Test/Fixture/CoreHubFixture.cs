@@ -66,8 +66,6 @@ namespace KleeneStar.Core.Test
             ("_objectProgressManager",typeof(ObjectProgressManager)),
             ("_blueprintManager",   typeof(BlueprintManager)),
             ("_approvalManager",    typeof(ApprovalManager)),
-            ("_planningManager",    typeof(PlanningManager)),
-            ("_valueCatalogManager", typeof(ValueCatalogManager)),
             ("_workflowGuardManager", typeof(WorkflowGuardManager)),
             ("_workflowValidatorManager",typeof(WorkflowValidatorManager)),
             ("_workflowPostFunctionManager",typeof(WorkflowPostFunctionManager)),

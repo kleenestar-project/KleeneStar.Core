@@ -358,7 +358,7 @@ namespace KleeneStar.Core.WebManager
         /// </remarks>
         /// <param name="object">The object.</param>
         /// <returns>The percentage.</returns>
-        internal static int OwnProgress(Model.Entities.Object @object)
+        public static int OwnProgress(Model.Entities.Object @object)
         {
             var @class = @object.Class ?? CoreHub.ClassManager?.GetClass(@object.ClassId);
 

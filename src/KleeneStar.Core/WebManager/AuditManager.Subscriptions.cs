@@ -134,9 +134,6 @@ namespace KleeneStar.Core.WebManager
             CoreHub.ApprovalManager.ApprovalRequested += (_, x) => RecordChange(AuditCategory.Workflow, AuditAction.Created, x, AuditSeverity.Notice);
             CoreHub.ApprovalManager.ApprovalDecided += (_, x) => RecordChange(AuditCategory.Workflow, AuditAction.Created, x, AuditSeverity.Notice);
             CoreHub.ApprovalManager.ApprovalCompleted += (_, x) => RecordChange(AuditCategory.Workflow, AuditAction.Updated, x, AuditSeverity.Notice);
-            Configuration<Milestone>(h => CoreHub.PlanningManager.MilestoneAdded += h, h => CoreHub.PlanningManager.MilestoneUpdated += h, h => CoreHub.PlanningManager.MilestoneRemoved += h);
-            Configuration<ValueCatalog>(h => CoreHub.ValueCatalogManager.CatalogAdded += h, h => CoreHub.ValueCatalogManager.CatalogUpdated += h, h => CoreHub.ValueCatalogManager.CatalogRemoved += h);
-            CoreHub.ValueCatalogManager.VersionPublished += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Created, x, AuditSeverity.Notice);
 
             // the automation rules and their failed jobs are recorded by the automation plugin,
             // through RecordChange, when it connects
