@@ -27,6 +27,7 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
         /// </summary>
         public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
         {
+            FilterScope = _ => ContentId,
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_.Quickfilter>().ToString())
         };
 

@@ -1,4 +1,4 @@
-﻿using WebExpress.WebApp.WebControl;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -29,6 +29,7 @@ namespace KleeneStar.Core.WebFragment.Status
         /// </summary>
         public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
         {
+            FilterScope = _ => ContentId,
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Statuses._classid_.Quickfilter>().ToString())
         };
 

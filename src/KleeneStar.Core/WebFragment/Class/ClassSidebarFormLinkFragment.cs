@@ -196,7 +196,7 @@ namespace KleeneStar.Core.WebFragment.Class
                 return null;
             }
 
-            var count = global::KleeneStar.Core.WebManager.FormInheritance.GetForms(classId).Count;
+            var count = global::KleeneStar.Core.WebManager.FormInheritance.GetOverviewForms(classId).Count();
 
             return count > 0 ? count.ToString() : null;
         }

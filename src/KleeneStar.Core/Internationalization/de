@@ -2381,9 +2381,6 @@ class.structure.definingclass=Definierende Klasse
 class.structure.hideinherited=Geerbte Einträge ausblenden
 
 form.inherited.badge=Geerbt
-form.override.required=Pflichtfeld
-form.override.help=Hilfetext
-form.override.settings=Feldeinstellungen
 
 field.wizard.general=Grundlagen
 field.wizard.presentation=Darstellung
@@ -2397,3 +2394,5 @@ field.override.label=Bezeichnung überschreiben
 field.override.help=Hilfetext überschreiben
 field.override.required=Pflichtfeld überschreiben
 field.override.hint=Aktivieren Sie einen Schalter für einen lokalen Wert dieser Klasse. Deaktivieren Sie ihn, um den Wert der Basisklasse zu erben.
+
+workflow.editor.status.invalid=Wählen Sie einen aktiven Klassenstatus und verwenden Sie jeden Status nur einmal.

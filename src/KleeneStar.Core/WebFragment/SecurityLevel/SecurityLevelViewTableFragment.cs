@@ -46,7 +46,7 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = SecurityLevelViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindFilter { FilterScope = SecurityLevelViewQuickfilterFragment.ContentId })
                 .Add(new BindPaging() { Source = SecurityLevelViewPaginationFragment.ContentId });
 
             Add(Table);

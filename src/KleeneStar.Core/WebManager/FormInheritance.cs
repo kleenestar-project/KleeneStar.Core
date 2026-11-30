@@ -49,6 +49,16 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the forms displayed in the class overview and counted in its sidebar.
+        /// </summary>
+        /// <param name="classId">The selected class.</param>
+        /// <returns>The visible form definitions without the legacy untyped standard slot.</returns>
+        internal static IEnumerable<Form> GetOverviewForms(Guid classId)
+        {
+            return GetForms(classId).Where(form => Slot(form) != FormManager.StandardFormName);
+        }
+
+        /// <summary>
         /// Loads a form with the active contributions of matching standard forms in its base classes.
         /// </summary>
         /// <param name="formId">The local representative form identifier.</param>

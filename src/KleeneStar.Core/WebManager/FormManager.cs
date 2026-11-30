@@ -262,51 +262,6 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Creates the standard form for the specified class.
-        /// </summary>
-        /// <remarks>
-        /// If a standard form already exists for the class, no new form is created
-        /// and the existing one is returned.
-        /// </remarks>
-        /// <param name="classId">The unique identifier of the class for which to create the standard form.</param>
-        /// <returns>The created standard form, or the existing one if it already exists.</returns>
-        public Form CreateStandardForm(Guid classId)
-        {
-            // check if a standard form already exists for this class
-            var existingForms = ModelHub.GetForms(
-                new Query<Form>()
-                    .WhereEquals(x => x.ClassId, classId)
-            );
-
-            var existingStandard = existingForms
-                .FirstOrDefault(f => IsStandardForm(f));
-
-            if (existingStandard is not null)
-            {
-                return existingStandard;
-            }
-
-            // create the standard form
-            var id = Guid.NewGuid();
-            var standardForm = new Form(id)
-            {
-                Name = StandardFormName,
-                Description = "Standard form providing the default create, edit, and view layouts for this class.",
-                Icon = CoreHub.GenerateIcon(id),
-                State = FormState.Active,
-                ClassId = classId,
-                Created = DateTime.UtcNow,
-                Updated = DateTime.UtcNow
-            };
-
-            ModelHub.Add(standardForm);
-
-            FormAdded?.Invoke(this, standardForm);
-
-            return standardForm;
-        }
-
-        /// <summary>
         /// Determines whether the specified form entity is a standard form.
         /// </summary>
         /// <param name="form">The form to check. Cannot be null.</param>

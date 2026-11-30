@@ -142,7 +142,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
                 {
                     Uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Index>()
                         .BindParameters(new ClassIdParameter(item.Id))
-                        .BindParameters(request),
+                        .BindParameters(request)
+                        .Add(new UriQuery(global::KleeneStar.Core.WWW.Class._classid_.Index.PreviewParameter, "1")),
                     Item = item.Id.ToString()
                 }.ToJson(),
                 Children = node.Children.Count == 0 ? null : [.. node.Children.Select(child => ToItem(child, request))]

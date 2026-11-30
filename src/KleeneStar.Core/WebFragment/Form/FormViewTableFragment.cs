@@ -1,4 +1,4 @@
-﻿using WebExpress.WebApp.WebControl;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -23,10 +23,15 @@ namespace KleeneStar.Core.WebFragment.Form
     public sealed class FormViewTableFragment : FragmentControlViewItem
     {
         /// <summary>
+        /// Identifies the master detail view addressed by the form table rows.
+        /// </summary>
+        internal const string MasterDetailId = "ks-form-table-detail";
+
+        /// <summary>
         /// Gets the table of control view items used to display 
         /// workspace data.
         /// </summary>
-        public ControlDataTable Table { get; } = new ControlDataTable();
+        public ControlDataTable Table { get; } = new() { Selectable = _ => true };
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -49,10 +54,17 @@ namespace KleeneStar.Core.WebFragment.Form
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Forms._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = FormViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindFilter { FilterScope = FormViewQuickfilterFragment.ContentId })
                 .Add(new BindPaging() { Source = FormViewPaginationFragment.ContentId });
 
-            Add(Table);
+            Add(new ControlMasterDetail(MasterDetailId, Table)
+            {
+                Fill = _ => true,
+                Detail = new ControlFrame("ks-form-editor-detail")
+                {
+                    Selector = _ => "#wx-content-main-primary"
+                }
+            });
         }
 
         /// <summary>

@@ -80,6 +80,69 @@ namespace KleeneStar.Core.Test.WWW.Api.Workflows
         }
 
         /// <summary>
+        /// Verifies that workflow edits link a class status without renaming it.
+        /// </summary>
+        [Fact]
+        public void Update_LinksExistingClassStatus()
+        {
+            // arrange
+            const string connectionString = nameof(Update_LinksExistingClassStatus);
+            Seed(connectionString);
+            using var db = CoreHubFixture.CreateDbContext(connectionString);
+            var statusId = Guid.NewGuid();
+            db.Statuses.Add(new Status { Id = statusId, Name = "Review", ClassId = ClassId, CategoryId = CategoryId, State = StatusState.Active });
+            db.SaveChanges();
+            var workflow = new RestApiWorkflowResult
+            {
+                States =
+                [
+                    new RestApiWorkflowState { Id = OpenId.ToString(), IsStart = true },
+                    new RestApiWorkflowState { Id = DoneId.ToString(), IsEnd = true },
+                    new RestApiWorkflowState { Id = statusId.ToString(), Label = "Changed", X = 100 }
+                ]
+            };
+
+            // act
+            Invoke<object>("Update", WorkflowId.ToString(), workflow, db, null);
+
+            // validation
+            using var verified = CoreHubFixture.CreateDbContext(connectionString);
+            Assert.Equal("Review", verified.Statuses.Single(x => x.Id == statusId).Name);
+            Assert.Equal(100, verified.Set<WorkflowStatus>().Single(x => x.WorkflowId == WorkflowId && x.StatusId == statusId).X);
+        }
+
+        /// <summary>
+        /// Verifies that duplicate and unknown status identifiers are refused.
+        /// </summary>
+        /// <param name="duplicate">Whether to submit a duplicate instead of an unknown status identifier.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Update_RejectsInvalidStatus(bool duplicate)
+        {
+            // arrange
+            var connectionString = nameof(Update_RejectsInvalidStatus) + duplicate;
+            Seed(connectionString);
+            using var db = CoreHubFixture.CreateDbContext(connectionString);
+            var workflow = new RestApiWorkflowResult
+            {
+                States =
+                [
+                    new RestApiWorkflowState { Id = OpenId.ToString() },
+                    new RestApiWorkflowState { Id = (duplicate ? OpenId : Guid.NewGuid()).ToString() }
+                ]
+            };
+
+            // act
+            var error = Assert.Throws<TargetInvocationException>(() =>
+                Invoke<object>("Update", WorkflowId.ToString(), workflow, db, null));
+
+            // validation
+            Assert.IsType<RestApiRefusal>(error.InnerException);
+            Assert.Equal(2, db.Set<WorkflowStatus>().Count(x => x.WorkflowId == WorkflowId));
+        }
+
+        /// <summary>
         /// Invokes a protected member of the sealed endpoint.
         /// </summary>
         private static T Invoke<T>(string name, params object[] args)

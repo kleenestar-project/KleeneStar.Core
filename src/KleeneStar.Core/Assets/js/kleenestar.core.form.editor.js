@@ -4,53 +4,12 @@ kleenestar.core = kleenestar.core || {};
 /** Offers each class field once across all tabs and groups of a form definition. */
 kleenestar.core.FormEditorCtrl = class extends webexpress.webapp.RestFormEditorCtrl {
     /**
-     * Determines whether a field belongs to a base class.
-     * @param {string} id The canonical field identifier.
-     * @returns {boolean} Whether presentation is managed in the field settings.
-     */
-    isInheritedField(id) {
-        const meta = document.querySelector('meta[name="kleenestar.form.inheritance"]');
-        return !!(meta && JSON.parse(meta.content).fields?.[id]);
-    }
-
-    /**
-     * Opens inline renaming only for local fields, groups and tabs.
-     * @param {string} id The node identifier.
-     */
-    _startRename(id) {
-        if (!this.isInheritedField(id)) { super._startRename(id); }
-    }
-
-    /**
-     * Refuses inherited field renames submitted through editor commands.
-     * @param {string} id The node identifier.
-     * @param {string} name The requested label.
-     */
-    renameNode(id, name) {
-        if (!this.isInheritedField(id)) { super.renameNode(id, name); }
-    }
-
-    /**
-     * Removes the inline rename action from inherited field rows.
-     * @param {object} node The field or group node.
-     * @returns {HTMLElement} The available layout actions.
-     */
-    _renderTreeRowActions(node) {
-        const actions = super._renderTreeRowActions(node);
-        if (node.kind === "field" && this.isInheritedField(node.id)) {
-            actions.firstElementChild?.remove();
-        }
-        return actions;
-    }
-
-    /**
      * Keeps inherited tabs owned by their defining class while using framework tab deletion.
      * @param {object} tab The tab whose removal is being considered.
      * @returns {boolean} Whether the framework may remove this local tab.
      */
     canRemoveTab(tab) {
-        const meta = document.querySelector('meta[name="kleenestar.form.inheritance"]');
-        const inherited = meta ? JSON.parse(meta.content).inheritedTabs || [] : [];
+        const inherited = webexpress.webapp.Data.readState(this._element).inheritedTabs || [];
         return super.canRemoveTab(tab) && !inherited.includes(tab.id);
     }
 

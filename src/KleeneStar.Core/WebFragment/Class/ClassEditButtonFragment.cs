@@ -3,6 +3,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebIcon;
@@ -55,7 +56,8 @@ namespace KleeneStar.Core.WebFragment.Class
         /// </returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            if (!FragmentContext.Conditions.Check(renderContext?.Request))
+            if (!FragmentContext.Conditions.Check(renderContext?.Request)
+                || renderContext?.Request?.GetParameter(global::KleeneStar.Core.WWW.Class._classid_.Index.PreviewParameter)?.Value == "1")
             {
                 return null;
             }

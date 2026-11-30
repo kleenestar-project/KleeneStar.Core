@@ -51,7 +51,7 @@ namespace KleeneStar.Core.WebFragment.Field
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Fields._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = FieldViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindFilter { FilterScope = FieldViewQuickfilterFragment.ContentId })
                 .Add(new BindPaging() { Source = FieldViewPaginationFragment.ContentId });
 
             Add(Table);

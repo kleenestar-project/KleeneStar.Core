@@ -489,9 +489,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
 
             CoreHub.ClassManager.Add(newItem);
 
-            // automatically create the standard form for the new class
-            CoreHub.FormManager.CreateStandardForm(newItem.Id);
-
             return new RestApiCrudResultCreate();
         }
 
@@ -542,9 +539,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
 
             newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId, existingItem.AllowedChildren, cloning: true) ?? [];
             CoreHub.ClassManager.Add(newItem);
-
-            // automatically create the standard form for the cloned class
-            CoreHub.FormManager.CreateStandardForm(newItem.Id);
 
             return new RestApiCrudResultCreate();
         }

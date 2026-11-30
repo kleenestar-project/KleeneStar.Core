@@ -2380,9 +2380,6 @@ class.structure.definingclass=Defining class
 class.structure.hideinherited=Hide inherited entries
 
 form.inherited.badge=Inherited
-form.override.required=Required
-form.override.help=Help text
-form.override.settings=Field settings
 
 field.wizard.general=Basics
 field.wizard.presentation=Presentation
@@ -2396,3 +2393,5 @@ field.override.label=Override label
 field.override.help=Override help text
 field.override.required=Override required flag
 field.override.hint=Enable a switch to use a local value for this class. Disable it to inherit the value from the base class.
+
+workflow.editor.status.invalid=Choose an active class status and use each status only once.

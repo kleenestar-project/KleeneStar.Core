@@ -72,13 +72,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows._classid_
 
             yield return new RestApiTableColumn()
             {
-                Id = "description",
-                Label = "Description",
-                Visible = true
-            };
-
-            yield return new RestApiTableColumn()
-            {
                 Id = "state",
                 Label = "State",
                 Visible = false
@@ -134,15 +127,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows._classid_
                              Content = x.Name
                         },
                         new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
                             Content = x.State.ToString()
                         },
                         ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
                     ],
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
-                    Uri = GetUri(x, request)?.ToString()
+                    PrimaryAction = new ActionMasterDetail(global::KleeneStar.Core.WebFragment.Workflow.WorkflowViewTableFragment.MasterDetailId)
+                    {
+                        Item = x.Id.ToString(),
+                        Uri = GetUri(x, request)
+                    }.ToJson()
                 })
                 .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
         }

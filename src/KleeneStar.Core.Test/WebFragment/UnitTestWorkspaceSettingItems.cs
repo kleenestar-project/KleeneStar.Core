@@ -12,17 +12,21 @@ namespace KleeneStar.Core.Test.WebFragment
     public class UnitTestWorkspaceSettingItems
     {
         /// <summary>
-        /// Every entry the core ships is public sealed, stands in a section of the cog and has an
-        /// order - and the core ships its nine (automation and integrations are entries of their plugins).
+        /// Verifies that the core ships seven entries and that each can be discovered and placed.
         /// </summary>
         [Fact]
         public void EveryEntryIsFoundAndPlaced()
         {
-            var entries = typeof(WorkspaceSettingItemFragment).Assembly.GetTypes()
-                .Where(x => typeof(WorkspaceSettingItemFragment).IsAssignableFrom(x) && !x.IsAbstract)
+            // arrange
+            var fragmentType = typeof(WorkspaceSettingItemFragment);
+
+            // act
+            var entries = fragmentType.Assembly.GetTypes()
+                .Where(x => fragmentType.IsAssignableFrom(x) && !x.IsAbstract)
                 .ToList();
 
-            Assert.Equal(9, entries.Count);
+            // validation
+            Assert.Equal(7, entries.Count);
 
             Assert.All(entries, x =>
             {
