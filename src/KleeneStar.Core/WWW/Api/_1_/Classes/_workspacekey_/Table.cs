@@ -135,7 +135,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         }
 
         /// <summary>
-        /// Counts the roots of the filtered inheritance tree so branches stay together across pages.
+        /// Counts the roots of the filtered class hierarchy so branches stay together across pages.
         /// </summary>
         /// <param name="query">The filtered query before paging.</param>
         /// <param name="context">The query context shared with row retrieval.</param>
@@ -152,7 +152,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// <param name="query">The filtered class query.</param>
         /// <param name="context">The query context created for this table request.</param>
         /// <param name="request">The request that identifies the workspace and sort order.</param>
-        /// <returns>The ordered inheritance roots with their descendants.</returns>
+        /// <returns>The ordered hierarchy roots with their descendants.</returns>
         private List<ClassNode> GetForest(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
         {
             return _forests.GetValue(context, _ =>
@@ -170,60 +170,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
                 var ordered = descending
                     ? classes.OrderByDescending(x => CellText(x, column, request), comparer)
                     : classes.OrderBy(x => CellText(x, column, request), comparer);
-                return BuildForest(ordered.ThenBy(x => x.Name, comparer).ThenBy(x => x.Id).ToList());
+                return ClassForest.Build(ordered.ThenBy(x => x.Name, comparer).ThenBy(x => x.Id).ToList());
             });
-        }
-
-        /// <summary>
-        /// Builds a forest from the visible classes using their inheritance references.
-        /// </summary>
-        /// <param name="classes">The matching classes, ordered within each level.</param>
-        /// <returns>The top-level nodes in display order.</returns>
-        private static List<ClassNode> BuildForest(IReadOnlyList<Model.Entities.Class> classes)
-        {
-            var present = classes.Select(x => x.Id).ToHashSet();
-            var children = classes.Where(x => x.InheritedId.HasValue).ToLookup(x => x.InheritedId.Value);
-            var roots = new List<ClassNode>();
-            var visited = new HashSet<Guid>();
-
-            /// <summary>
-            /// Adds a branch if its class has not already been placed in the forest.
-            /// </summary>
-            /// <param name="item">The class to visit.</param>
-            /// <param name="level">The list that receives the new node.</param>
-            void AddBranch(Model.Entities.Class item, List<ClassNode> level)
-            {
-                if (!visited.Add(item.Id))
-                {
-                    return;
-                }
-
-                var node = new ClassNode(item);
-                level.Add(node);
-                foreach (var child in children[item.Id])
-                {
-                    AddBranch(child, node.Children);
-                }
-            }
-
-            foreach (var item in classes.Where(x => x.InheritedId is not Guid parent || !present.Contains(parent)))
-            {
-                AddBranch(item, roots);
-            }
-
-            // legacy cycles have no natural root
-            foreach (var item in classes)
-            {
-                AddBranch(item, roots);
-            }
-
-            return roots;
         }
 
         /// <summary>
         /// Projects a class and its descendants to rows in the active column order.
         /// </summary>
-        /// <param name="node">The inheritance node.</param>
+        /// <param name="node">The class hierarchy node.</param>
         /// <param name="columns">The table columns in the user's configured order.</param>
         /// <param name="request">The request used to resolve links and labels.</param>
         /// <returns>The class row with its nested rows.</returns>
@@ -262,18 +216,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
                 "state" => row.State.ToString(),
                 _ => row.Name
             };
-        }
-
-        /// <summary>
-        /// Represents a class and the displayed classes that inherit directly from it.
-        /// </summary>
-        /// <param name="Class">The class represented by the node.</param>
-        private sealed record ClassNode(Model.Entities.Class Class)
-        {
-            /// <summary>
-            /// Gets the nested class nodes.
-            /// </summary>
-            public List<ClassNode> Children { get; } = [];
         }
 
         /// <summary>

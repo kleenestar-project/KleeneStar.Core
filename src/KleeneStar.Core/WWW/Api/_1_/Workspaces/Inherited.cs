@@ -1,12 +1,10 @@
 ﻿using KleeneStar.Model.Entities;
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
-using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
+using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 {
@@ -37,18 +35,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         {
             var workspaces = CoreHub.WorkspaceManager.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context);
 
-            var list = new List<RestApiSelectionItem>
-            {
-                new() { Id = Guid.Empty, Text = I18N.Translate(request, "kleenestar.core:workspace.property.none") }
-            };
-
-            list.AddRange(workspaces.Select(x => new RestApiSelectionItem()
-            {
-                Id = x.Id,
-                Text = x.Name
-            }));
-
-            return list.AsQueryable();
+            return workspaces
+                .Select(x => new RestApiSelectionItem
+                {
+                    Id = x.Id,
+                    Text = $"{x.Name} ({x.Key})",
+                    Color = TypeColorSelection.Primary.ToClass()
+                })
+                .ToList()
+                .AsQueryable();
         }
     }
 }

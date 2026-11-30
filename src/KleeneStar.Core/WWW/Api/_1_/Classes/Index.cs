@@ -127,6 +127,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 Sealed = data.Sealed,
                 InheritedId = data.InheritedId,
                 ParentId = data.ParentId,
+                AllowedChildren = data.AllowedChildren,
                 AccessModifier = data.AccessModifier,
                 Kind = data.Kind,
                 Renderer = data.Renderer,
@@ -136,7 +137,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 BlueprintId = data.BlueprintId
             };
 
-            return RetrieveForClone(request, newItem);
+            return WithoutAllowedChildEntities(RetrieveForClone(request, newItem));
         }
 
         /// <summary>
@@ -158,7 +159,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             var data = CoreHub.ClassManager.GetClasses(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForUpdate(request, data);
+            return WithoutAllowedChildEntities(RetrieveForUpdate(request, data));
+        }
+
+        /// <summary>
+        /// Returns the allowed child identifiers without serializing the class navigation.
+        /// </summary>
+        /// <param name="result">The data prepared for the class dialog.</param>
+        /// <returns>The dialog data with the navigation removed.</returns>
+        private static IRestApiCrudResultRetrieve WithoutAllowedChildEntities(IRestApiCrudResultRetrieve result)
+        {
+            if (result.Data is IDictionary<string, object> fields)
+            {
+                fields.Remove(nameof(Model.Entities.Class.AllowedChildren));
+            }
+
+            return result;
         }
 
         /// <summary>
@@ -462,6 +478,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             };
 
             fieldMap.BindTo(newItem);
+            newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId) ?? [];
 
             // an inline picture of the dialog is stored under the new id
             newItem.Icon = AvatarStorage.Adopt(id, newItem.Icon, () => CoreHub.GenerateIcon(id));
@@ -523,6 +540,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 newItem.WorkspaceId = existingItem.WorkspaceId;
             }
 
+            newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId, existingItem.AllowedChildren, cloning: true) ?? [];
             CoreHub.ClassManager.Add(newItem);
 
             // automatically create the standard form for the cloned class
@@ -574,16 +592,59 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// </param>
         protected override IRestApiCrudResultUpdate Update(Model.Entities.Class existingItem, RestApiCrudFormData payload, IRequest request)
         {
+            var allowedChildren = ResolveAllowedChildren(payload, existingItem.WorkspaceId, existingItem.AllowedChildren);
             var res = base.Update(existingItem, payload, request);
+            if (allowedChildren is not null)
+            {
+                existingItem.AllowedChildren = allowedChildren;
+            }
 
             existingItem.Renderer = global::KleeneStar.Core.WebManager.ObjectRendererManager.Unwrap(existingItem.Renderer);
 
             // an emptied picture binds null; the record then carries its generated icon
             existingItem.Icon ??= CoreHub.GenerateIcon(existingItem.Id);
 
-            CoreHub.ClassManager.Update(existingItem);
+            CoreHub.ClassManager.Update(existingItem, allowedChildren is not null);
 
             return res;
+        }
+
+        /// <summary>
+        /// Resolves submitted child identifiers against the same scope as the class picker.
+        /// </summary>
+        /// <param name="payload">The submitted form fields.</param>
+        /// <param name="workspaceId">The workspace of the class being written.</param>
+        /// <param name="existing">The stored child relationships, if available.</param>
+        /// <param name="cloning">Whether the stored relationships come from a different class.</param>
+        /// <returns>The relationships to store, or null when an update omits the field.</returns>
+        private static List<Model.Entities.Class> ResolveAllowedChildren(RestApiCrudFormData payload, Guid workspaceId,
+            List<Model.Entities.Class> existing = null, bool cloning = false)
+        {
+            // the previous tag field cannot bind entity navigations
+            payload.Detach(nameof(Model.Entities.Class.AllowedChildren), out _);
+            var submitted = payload.Detach(nameof(Model.Entities.Class.AllowedChildIds), out var raw);
+            if (!submitted && !cloning)
+            {
+                return null;
+            }
+
+            var ids = submitted
+                ? (List<Guid>)new Model.Converters.GuidListConverter().FromRaw(raw, typeof(List<Guid>))
+                : existing?.Select(x => x.Id).ToList() ?? [];
+            var candidates = ids.Concat(existing?.Select(x => x.Id) ?? []).Distinct().ToList();
+            var query = new Query<Model.Entities.Class>().Where(x => candidates.Contains(x.Id));
+            using var context = ModelHub.CreateDbContext();
+            var eligible = ClassWorkspaceSelection.GetClasses(query, context, CoreHub.WorkspaceManager.GetWorkspace(workspaceId), true)
+                .ToDictionary(x => x.Id);
+            var children = ids.Where(eligible.ContainsKey).Select(id => eligible[id]).ToList();
+
+            if (!cloning && existing is not null)
+            {
+                // retain stored links that the current selection cannot display or remove
+                children.AddRange(existing.Where(x => !eligible.ContainsKey(x.Id)));
+            }
+
+            return children;
         }
 
         /// <summary>

@@ -172,8 +172,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// An object containing the information necessary to initialize a new workspace for creation.
         /// </returns>
         /// <remarks>
-        /// The form starts on the values a create stores when they are left empty: the access
-        /// modifier <i>public</i> and no inherited workspace (<i>None</i>, the empty guid).
+        /// The form starts with public access and an empty inherited workspace selection.
         /// </remarks>
         protected override IRestApiCrudResultRetrieve RetrieveForCreate(IRequest request)
         {
@@ -181,8 +180,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Data = new Dictionary<string, object>()
                 {
-                    [nameof(Workspace.AccessModifier)] = WorkspaceAccessModifier.Public.Id().ToString(),
-                    [nameof(Workspace.InheritedId)] = Guid.Empty.ToString()
+                    [nameof(Workspace.AccessModifier)] = WorkspaceAccessModifier.Public.Id().ToString()
                 }
             };
         }

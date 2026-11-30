@@ -7,6 +7,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 {
@@ -67,7 +68,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 .Select(x => new RestApiSelectionItem()
                 {
                     Id = x.Id,
-                    Text = x.Name
+                    Text = x.Name,
+                    Color = TypeColorSelection.Primary.ToClass()
                 })
                 .AsQueryable();
         }

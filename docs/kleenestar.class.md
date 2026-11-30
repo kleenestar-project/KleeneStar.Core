@@ -615,7 +615,7 @@ The document "KleeneStar Class Management" outlines the conceptual framework for
 
 ## Inherited Structure Overviews
 
-The workspace class table shows derivation as an expandable tree based on each class's inheritance reference. Each page contains complete branches. When the base class falls outside the current workspace or filters, the matching derived class appears at the top level.
+The workspace class list and table show the same expandable hierarchy based on explicit parent references. A class appears at the top level when its parent is unset or outside the current workspace or filters. Each page contains complete branches from the filtered results.
 
 The class structure tables display entries defined by the selected class and every class in its inheritance chain. This applies to fields, forms, priorities, statuses, workflows, security levels, calendars and service level agreements. The defining class column identifies the owner of each entry. The Hide inherited entries quick filter limits the table to definitions owned by the selected class and combines with the existing search and lifecycle filters.
 

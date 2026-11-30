@@ -7,6 +7,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebFragment.Field
 {
@@ -26,6 +27,7 @@ namespace KleeneStar.Core.WebFragment.Field
         {
             Mode = _ => TypeRestFormMode.Edit;
             FinishLabel = _ => "kleenestar.core:field.wizard.finish.edit";
+            FinishIcon = _ => new IconSave();
             ItemId = context => context.Request.GetParameter("fieldid")?.Value;
             ServiceFactory = context => DataServiceDescriptor.FormData(
                 CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Fields.Overrides>()

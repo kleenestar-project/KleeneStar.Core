@@ -90,6 +90,14 @@ namespace KleeneStar.Core.WebManager
         IClassManager Update(Class classEntity);
 
         /// <summary>
+        /// Updates a class and optionally replaces its allowed child relationships.
+        /// </summary>
+        /// <param name="classEntity">The class to update.</param>
+        /// <param name="updateAllowedChildren">Whether to replace the allowed child relationships.</param>
+        /// <returns>The current manager.</returns>
+        IClassManager Update(Class classEntity, bool updateAllowedChildren);
+
+        /// <summary>
         /// Removes the specified class from the manager.
         /// </summary>
         /// <remarks>This method removes the specified class from the manager. If the class does

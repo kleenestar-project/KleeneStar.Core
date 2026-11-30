@@ -1,9 +1,7 @@
+using KleeneStar.Core.WebRestApi;
 ﻿using KleeneStar.Model;
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
-using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
@@ -87,21 +85,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// </returns>
         protected override IQueryable<RestApiSelectionItem> RetrieveItems(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
         {
-            var classes = CoreHub.ClassManager.GetClasses(query, context);
-
-            var list = new List<RestApiSelectionItem>()
-            {
-                new() { Id = Guid.Empty, Text = I18N.Translate(request, "kleenestar.core:class.property.none") }
-            };
-
-            list.AddRange(classes
-                .Select(c => new RestApiSelectionItem()
-                {
-                    Id = c.Id,
-                    Text = c.Name
-                }));
-
-            return list.AsQueryable();
+            return ClassWorkspaceSelection.Retrieve(query, context, request);
         }
     }
 }

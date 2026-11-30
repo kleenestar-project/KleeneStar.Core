@@ -5,6 +5,7 @@ using KleeneStar.Core.WebRestApi;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -24,6 +25,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
     [Cache]
     public sealed class List : RestApiList<Model.Entities.Class>
     {
+        private readonly ConditionalWeakTable<IQueryContext, IReadOnlyList<ClassNode>> _forests = new();
         private readonly IUri _editFormUri;
         private readonly IUri _cloneFormUri;
         private readonly IUri _deleteFormUri;
@@ -78,29 +80,73 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// </returns>
         protected override IEnumerable<RestApiListItem> RetrieveItems(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
         {
-            var key = request.GetParameter<WorkspaceKeyParameter>();
-            var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(key?.Value);
-            var id = workspace?.Id ?? Guid.Empty;
+            return GetForest(query, context, request)
+                .Skip(query.Skip ?? 0)
+                .Take(query.Take ?? int.MaxValue)
+                .Select(node => ToItem(node, request));
+        }
 
-            query = query.WhereEquals(x => x.WorkspaceId, id);
+        /// <summary>
+        /// Counts top-level classes so each page contains complete branches.
+        /// </summary>
+        /// <param name="query">The filtered class query before paging.</param>
+        /// <param name="context">The query context shared by counting and retrieval.</param>
+        /// <param name="request">The request that identifies the workspace.</param>
+        /// <returns>The number of roots in the filtered list.</returns>
+        protected override int RetrieveTotal(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
+        {
+            return GetForest(query, context, request).Count;
+        }
 
-            return CoreHub.ClassManager.GetClasses(query, context)
-                .Select(x => new RestApiListItem()
+        /// <summary>
+        /// Loads the filtered workspace class hierarchy once for the current request.
+        /// </summary>
+        /// <param name="query">The filtered class query.</param>
+        /// <param name="context">The query context for this list request.</param>
+        /// <param name="request">The request that identifies the workspace.</param>
+        /// <returns>The roots ordered by class name with their visible children.</returns>
+        private IReadOnlyList<ClassNode> GetForest(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
+        {
+            return _forests.GetValue(context, _ =>
+            {
+                var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(request.GetParameter<WorkspaceKeyParameter>()?.Value);
+                if (workspace is null)
                 {
-                    Id = x.Id.ToString(),
-                    Text = x.Name,
-                    Image = x.Icon?.Uri?.ToString(),
-                    // the selection is handed to the master-detail composite rather than
-                    // written into the frame, so it stays the single owner of the selection
-                    PrimaryAction = new ActionMasterDetail(ListDetailControl.ControlId)
-                    {
-                        Uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Index>()
-                            .BindParameters(new ClassIdParameter(x.Id))
-                            .BindParameters(request),
-                        Item = x.Id.ToString()
-                    }.ToJson()
-                    //Options = GetOptions(x, request)
-                });
+                    return [];
+                }
+
+                var classes = CoreHub.ClassManager
+                    .GetClasses(query.WhereEquals(x => x.WorkspaceId, workspace.Id), context)
+                    .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(x => x.Id)
+                    .ToList();
+                return ClassForest.Build(classes);
+            });
+        }
+
+        /// <summary>
+        /// Projects a class branch into selectable master-detail items.
+        /// </summary>
+        /// <param name="node">The class and its child nodes.</param>
+        /// <param name="request">The request used to bind detail page addresses.</param>
+        /// <returns>The list item and its nested items.</returns>
+        private static RestApiListItem ToItem(ClassNode node, IRequest request)
+        {
+            var item = node.Class;
+            return new RestApiListItem
+            {
+                Id = item.Id.ToString(),
+                Text = item.Name,
+                Image = item.Icon?.Uri?.ToString(),
+                PrimaryAction = new ActionMasterDetail(ListDetailControl.ControlId)
+                {
+                    Uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Index>()
+                        .BindParameters(new ClassIdParameter(item.Id))
+                        .BindParameters(request),
+                    Item = item.Id.ToString()
+                }.ToJson(),
+                Children = node.Children.Count == 0 ? null : [.. node.Children.Select(child => ToItem(child, request))]
+            };
         }
 
         /// <summary>
