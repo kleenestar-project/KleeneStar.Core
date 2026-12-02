@@ -80,6 +80,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         }
 
         /// <summary>
+        /// Locks the labels of field nodes on the server as well. The detail page hides the
+        /// rename action of a field (<c>nonRenamableNodeKinds</c>), and the base class refuses a
+        /// save whose field label differs from both the catalog and the stored structure, so a
+        /// crafted request cannot write a label override the editor does not offer.
+        /// </summary>
+        /// <param name="formId">The id of the form being saved.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The current API request.</param>
+        /// <returns>The locked node kinds.</returns>
+        protected override IEnumerable<string> RetrieveNonRenamableNodeKinds(string formId, IQueryContext context, IRequest request)
+        {
+            return ["field"];
+        }
+
+        /// <summary>
         /// Retrieves the full structural tree of the form addressed by <paramref name="formId"/>.
         /// </summary>
         /// <param name="formId">The unique identifier of the form to load.</param>

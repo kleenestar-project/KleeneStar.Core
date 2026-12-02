@@ -38,7 +38,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         /// <summary>
         /// Gets the quickfilter control offering the view scopes and the user's own filters.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<KanbanQuickfilterApi>().ToString()),
 

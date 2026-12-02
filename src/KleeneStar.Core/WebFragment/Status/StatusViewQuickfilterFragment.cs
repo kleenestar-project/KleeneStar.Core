@@ -27,9 +27,9 @@ namespace KleeneStar.Core.WebFragment.Status
         /// <summary>
         /// Gets the quick filter control for REST-based workspace queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
-            FilterScope = _ => ContentId,
+            Scope = _ => ContentId,
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Statuses._classid_.Quickfilter>().ToString())
         };
 

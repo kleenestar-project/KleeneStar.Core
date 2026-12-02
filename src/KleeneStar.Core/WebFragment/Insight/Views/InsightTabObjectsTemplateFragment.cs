@@ -173,7 +173,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             );
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = InsightTabObjectsSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = InsightTabObjectsPaginationFragment.ContentId })
                 .Add(new BindTemplate().Add
                 (
@@ -219,7 +219,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
 
             List.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = InsightTabObjectsSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = InsightTabObjectsPaginationFragment.ContentId });
 
             Add(List);

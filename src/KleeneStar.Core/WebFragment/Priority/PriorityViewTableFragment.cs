@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebFragment.Priority
             Table.MovableRow = _ => true;
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = PriorityViewSearchFragment.ContentId })
-                .Add(new BindFilter { FilterScope = PriorityViewQuickfilterFragment.ContentId })
+                .Add(new BindQuickbar { Scope = PriorityViewQuickfilterFragment.ContentId })
                 .Add(new BindPaging() { Source = PriorityViewPaginationFragment.ContentId });
 
             Add(Table);

@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WebFragment.Sla
 
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = SlaViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = SlaViewPaginationFragment.ContentId });
 
             Add(Table);

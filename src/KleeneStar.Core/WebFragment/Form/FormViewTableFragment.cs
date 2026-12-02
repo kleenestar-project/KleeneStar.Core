@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebFragment.Form
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Forms._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = FormViewSearchFragment.ContentId })
-                .Add(new BindFilter { FilterScope = FormViewQuickfilterFragment.ContentId })
+                .Add(new BindQuickbar { Scope = FormViewQuickfilterFragment.ContentId })
                 .Add(new BindPaging() { Source = FormViewPaginationFragment.ContentId });
 
             Add(new ControlMasterDetail(MasterDetailId, Table)

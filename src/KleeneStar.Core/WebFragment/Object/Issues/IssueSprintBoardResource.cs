@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// ViewState declares this resource (backed by the sprint Kanban endpoint) and both the
     /// quickfilter (which writes the active filter into the shared state) and the Kanban
     /// board (which renders the resource) bind to it by type — so a chip selection re-queries
-    /// the board without a <c>BindFilter</c> wire (the Kanban control has no filter binding).
+    /// the board without a <c>BindQuickbar</c> wire (the Kanban control has no filter binding).
     /// </summary>
     public sealed class IssueSprintBoardResource : IDataResource
     {

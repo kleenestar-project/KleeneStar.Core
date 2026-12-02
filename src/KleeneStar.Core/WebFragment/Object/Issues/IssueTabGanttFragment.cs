@@ -17,7 +17,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// surface. The search (<see cref="IssueTabGanttSearchFragment"/>) and the quickfilter
     /// (<see cref="IssueTabGanttQuickfilterFragment"/>) write into it and the plan renders the
     /// <see cref="IssueGanttResource"/> it feeds, so a chip or a search term re-queries the
-    /// plan — the Gantt control has no <c>BindFilter</c> of its own. All three resolve the
+    /// plan — the Gantt control has no <c>BindQuickbar</c> of its own. All three resolve the
     /// ViewState by resource type, so they may sit in sibling fragments.
     /// <para>
     /// The plan is editable: dragging a bar persists the new span into the date fields of the

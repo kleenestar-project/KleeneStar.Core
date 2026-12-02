@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebFragment.Workflow
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Workflows._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = WorkflowViewSearchFragment.ContentId })
-                .Add(new BindFilter { FilterScope = WorkflowViewQuickfilterFragment.ContentId })
+                .Add(new BindQuickbar { Scope = WorkflowViewQuickfilterFragment.ContentId })
                 .Add(new BindPaging() { Source = WorkflowViewPaginationFragment.ContentId });
 
             Add(new ControlMasterDetail(MasterDetailId, Table)

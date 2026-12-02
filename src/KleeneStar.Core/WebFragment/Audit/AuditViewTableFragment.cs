@@ -51,7 +51,7 @@ namespace KleeneStar.Core.WebFragment.Audit
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Audit.Table>();
 
             Table.Bind = _ => new Binding()
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = AuditViewPaginationFragment.ContentId });
 
             Add(Table);

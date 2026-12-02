@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Workspaces.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = WorkspaceViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = WorkspaceViewPaginationFragment.ContentId });
 
             Add(Table);

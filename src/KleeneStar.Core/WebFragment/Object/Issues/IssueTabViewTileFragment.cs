@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             Title = _ => "kleenestar.core:view.tile.title";
             Tile.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = IssueTabViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = IssueTabViewPaginationFragment.ContentId });
 
             Add(Tile);

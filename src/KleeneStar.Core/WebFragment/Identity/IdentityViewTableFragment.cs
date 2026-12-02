@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WebFragment.Identity
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Identities.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = IdentityViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = IdentityViewPaginationFragment.ContentId });
 
             Add(Table);

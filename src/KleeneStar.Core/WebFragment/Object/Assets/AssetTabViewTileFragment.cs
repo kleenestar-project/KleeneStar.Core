@@ -52,7 +52,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
             Title = _ => "kleenestar.core:view.tile.title";
             Tile.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = AssetTabViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = AssetTabViewPaginationFragment.ContentId });
 
             Add(Tile);

@@ -81,7 +81,7 @@ namespace KleeneStar.Core.WebFragment.Search
 
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = SearchViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = SearchViewPaginationFragment.ContentId });
 
             Add(Table);
