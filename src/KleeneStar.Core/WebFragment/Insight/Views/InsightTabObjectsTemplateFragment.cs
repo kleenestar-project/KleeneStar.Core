@@ -104,7 +104,16 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         public InsightTabObjectsQuickfilterFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(InsightViewControls.BuildQuickfilter<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Quickfilter>(ContentId));
+            var quickbar = InsightViewControls.BuildQuickfilter<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Quickfilter>(ContentId);
+
+            // only the objects tab draws a tree, so only its bar offers the hierarchy paths
+            quickbar.Add(global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.Build<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Table>
+            (
+                global::KleeneStar.Core.WebInsight.InsightScope.QuickfilterView,
+                renderContext => renderContext.Request?.GetParameter<global::KleeneStar.Core.WebParameter.InsightIdParameter>()?.Value
+            ));
+
+            Add(quickbar);
         }
     }
 

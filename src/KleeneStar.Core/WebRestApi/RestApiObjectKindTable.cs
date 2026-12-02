@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.Object;
+using KleeneStar.Core.WebHierarchy;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebQuickfilter;
 using System;
@@ -117,6 +118,12 @@ namespace KleeneStar.Core.WebRestApi
         [Method(RequestMethod.GET)]
         public virtual IResponse Get(IRequest request)
         {
+            // the quickbar asks what the table can arrange by before it asks for rows
+            if (request?.GetParameter("arrange") is not null)
+            {
+                return HierarchyPathSupport.Arrange(ViewKey, PathContext(request), request);
+            }
+
             var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
 
             var pageNumber = Math.Max(0, ParseInt(request, "p", 0));
@@ -141,7 +148,8 @@ namespace KleeneStar.Core.WebRestApi
             var state = selected.Contains(ArchivedId)
                 ? Model.Entities.WorkspaceState.Archived
                 : Model.Entities.WorkspaceState.Active;
-            objects = objects.Where(x => x.State == state);
+            var population = objects.Where(x => x.State == state).ToList();
+            objects = population;
 
             if (selected.Contains(StarredId))
             {
@@ -170,20 +178,12 @@ namespace KleeneStar.Core.WebRestApi
 
             var filtered = objects.ToList();
 
-            // an object whose parent survived the same filter is shown nested beneath it, so the
-            // containment the data expresses is what the table draws; everything else is a root.
-            // paging counts roots, because a page that split a parent from its children would
-            // show orphans
-            var children = filtered
-                .Where(x => x.ParentId is not null)
-                .GroupBy(x => x.ParentId.Value)
-                .ToDictionary(x => x.Key, x => (IReadOnlyList<ObjectEntity>)x.ToList());
-            var present = filtered.Select(x => x.Id).ToHashSet();
-            var roots = filtered
-                .Where(x => x.ParentId is null || !present.Contains(x.ParentId.Value))
-                .ToList();
+            // the hierarchy path the quickbar chose builds the tree; without one the table is the
+            // flat list. paging counts roots, because a page that split a parent from its
+            // children would show orphans
+            var roots = Arrange(filtered, population, layout, request);
 
-            var page = Sort(roots, layout, request)
+            var page = roots
                 .Skip(pageNumber * pageSize)
                 .Take(pageSize)
                 .ToList();
@@ -191,13 +191,13 @@ namespace KleeneStar.Core.WebRestApi
             // the values and class definitions of the whole page are read in one go, so a
             // table with twenty field columns does not issue a query per cell. the nested rows
             // are part of the page, so their values are read with it
-            var projection = ObjectTableProjection.Build([.. Flatten(page, children)]);
+            var projection = ObjectTableProjection.Build([.. Flatten(page)]);
 
             var result = new RestApiTableResult()
             {
                 Title = null,
                 Columns = layout.Select(x => x.Column.ToRestApiColumn(x.Visible, x.Width)),
-                Rows = page.Select(x => BuildRow(x, layout, projection, children, starredIds, request)),
+                Rows = page.Select(x => BuildRow(x, layout, projection, starredIds, request)),
                 Pagination = new RestApiPaginationInfo()
                 {
                     PageNumber = pageNumber,
@@ -207,6 +207,114 @@ namespace KleeneStar.Core.WebRestApi
             };
 
             return result.ToResponse();
+        }
+
+        /// <summary>
+        /// Arranges the matches of the table as the hierarchy path of the request (<c>h</c>)
+        /// describes, or as the flat list when it names none.
+        /// </summary>
+        /// <param name="matches">The objects that pass the table's filters.</param>
+        /// <param name="population">The objects of the lifecycle scope, which a path may show as context.</param>
+        /// <param name="layout">The effective columns, which order the rows.</param>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The root rows, ordered.</returns>
+        private IReadOnlyList<HierarchyNode> Arrange
+        (
+            IReadOnlyList<ObjectEntity> matches,
+            IReadOnlyList<ObjectEntity> population,
+            IReadOnlyList<ObjectTableColumnState> layout,
+            IRequest request
+        )
+        {
+            var definition = HierarchyPathSupport.Resolve(request?.GetParameter("h")?.Value, ViewKey, request);
+
+            if (definition is not null)
+            {
+                var context = HierarchyBuildContext.Create(RetrieveClasses(population, request), population);
+                var built = HierarchyPathBuilder.Build(definition, context, matches, x => Sort(x, layout, request));
+
+                if (built is not null)
+                {
+                    return built.Roots;
+                }
+            }
+
+            return [.. Sort(matches, layout, request).Select(x => HierarchyNode.Of(x))];
+        }
+
+        /// <summary>
+        /// Returns the context the hierarchy paths a user defines for this table are stored
+        /// under besides its view: the workspace key by default.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The context key, or null.</returns>
+        protected virtual string PathContext(IRequest request)
+        {
+            return request?.GetParameter<WorkspaceKeyParameter>()?.Value;
+        }
+
+        /// <summary>
+        /// Returns the classes a hierarchy path may show as rows: the classes of the
+        /// <see cref="Kind"/> in the workspace and those of the listed objects, with the classes
+        /// they are filed in and derive from, so the structure above them is complete.
+        /// </summary>
+        /// <param name="population">The objects of the table.</param>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The classes.</returns>
+        protected virtual IReadOnlyList<Model.Entities.Class> RetrieveClasses(IReadOnlyList<ObjectEntity> population, IRequest request)
+        {
+            var classes = new Dictionary<Guid, Model.Entities.Class>();
+            var workspace = ResolveWorkspace(request);
+
+            if (workspace is not null)
+            {
+                var query = new Query<Model.Entities.Class>()
+                    .WhereEquals(x => x.WorkspaceId, workspace.Id)
+                    .WhereEquals(x => x.Kind, Kind);
+
+                foreach (var item in CoreHub.ClassManager.GetClasses(query))
+                {
+                    classes.TryAdd(item.Id, item);
+                }
+            }
+
+            var pending = new Queue<Guid>(population.Select(x => x.ClassId).Concat(classes.Keys).Distinct());
+            var seen = new HashSet<Guid>();
+
+            // the folders and bases above a class belong to its structure, whatever kind they are
+            while (pending.Count > 0)
+            {
+                var id = pending.Dequeue();
+
+                if (id == Guid.Empty || !seen.Add(id))
+                {
+                    continue;
+                }
+
+                if (!classes.TryGetValue(id, out var item))
+                {
+                    item = CoreHub.ClassManager.GetClass(id);
+
+                    if (item is null)
+                    {
+                        continue;
+                    }
+
+                    classes[id] = item;
+                }
+
+                if (item.ParentId is { } parentId)
+                {
+                    pending.Enqueue(parentId);
+                }
+
+                if (item.InheritedId is { } baseId)
+                {
+                    pending.Enqueue(baseId);
+                }
+            }
+
+            return [.. classes.Values];
         }
 
         /// <summary>
@@ -513,68 +621,112 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Walks a set of roots and everything nested beneath them, so the values of a page
+        /// Walks a set of rows and everything nested beneath them, so the values of a page
         /// can be read in one go rather than per level.
         /// </summary>
         /// <param name="roots">The rows the page starts from.</param>
-        /// <param name="children">The objects of the result grouped by their parent.</param>
-        /// <returns>The roots and their descendants.</returns>
-        private static IEnumerable<ObjectEntity> Flatten
-        (
-            IEnumerable<ObjectEntity> roots,
-            IReadOnlyDictionary<Guid, IReadOnlyList<ObjectEntity>> children
-        )
+        /// <returns>The objects of the rows, each once.</returns>
+        private static IEnumerable<ObjectEntity> Flatten(IEnumerable<HierarchyNode> roots)
         {
-            // a parent chain that loops back on itself would otherwise never end; an object
-            // already seen is not descended into a second time
             var seen = new HashSet<Guid>();
-            var pending = new Stack<ObjectEntity>(roots);
+            var pending = new Stack<HierarchyNode>(roots);
 
             while (pending.Count > 0)
             {
                 var current = pending.Pop();
 
-                if (!seen.Add(current.Id))
+                if (!current.IsClass && seen.Add(current.Id))
                 {
-                    continue;
+                    yield return current.Object;
                 }
 
-                yield return current;
-
-                if (children.TryGetValue(current.Id, out var nested))
+                foreach (var child in current.Children)
                 {
-                    foreach (var child in nested)
-                    {
-                        pending.Push(child);
-                    }
+                    pending.Push(child);
                 }
             }
+        }
+
+        /// <summary>
+        /// Projects a row of the tree to a table row, with the rows nested beneath it.
+        /// </summary>
+        /// <param name="node">The row.</param>
+        /// <param name="layout">The effective columns.</param>
+        /// <param name="projection">The loaded class definitions and field values.</param>
+        /// <param name="starredIds">The objects the calling identity has starred.</param>
+        /// <param name="request">The request used to resolve localized content and URIs.</param>
+        /// <returns>The table row.</returns>
+        private RestApiTableRow BuildRow
+        (
+            HierarchyNode node,
+            IReadOnlyList<ObjectTableColumnState> layout,
+            ObjectTableProjection projection,
+            IReadOnlySet<Guid> starredIds,
+            IRequest request
+        )
+        {
+            var row = node.IsClass
+                ? BuildClassRow(node.Class, layout)
+                : BuildObjectRow(node.Object, layout, projection, starredIds, request);
+
+            // the builder orders every level, so the rows below keep its order
+            row.Children = node.Children.Count == 0
+                ? null
+                : [.. node.Children.Select(x => BuildRow(x, layout, projection, starredIds, request))];
+            row.Context = node.IsContext;
+
+            return row;
+        }
+
+        /// <summary>
+        /// Projects a class to a table row: its name in the first visible column and the class
+        /// icon. A class row is structure, not a record of the table, so it offers no menu, no
+        /// link and no inline edit.
+        /// </summary>
+        /// <param name="class">The class.</param>
+        /// <param name="layout">The effective columns.</param>
+        /// <returns>The table row.</returns>
+        private static RestApiTableRow BuildClassRow(Model.Entities.Class @class, IReadOnlyList<ObjectTableColumnState> layout)
+        {
+            var first = layout.FirstOrDefault(x => x.Visible) ?? layout.FirstOrDefault();
+
+            return new RestApiTableRow()
+            {
+                // the prefix keeps a class apart from an object that happens to share its id
+                Id = $"class:{@class.Id}",
+                Class = "kleenestar-hierarchy-class",
+                Cells = [.. layout.Select(x => new RestApiTableCell()
+                {
+                    Content = ReferenceEquals(x, first) ? @class.Name : null
+                })],
+                Options = [],
+                Bind = new Dictionary<string, object>
+                {
+                    ["readonly"] = string.Join(",", layout.Select(x => x.Column.Name).Where(x => !string.IsNullOrEmpty(x)))
+                },
+                Image = @class.Icon?.Uri?.ToString()
+            };
         }
 
         /// <summary>
         /// Projects a single object to a table row: one cell per column of the effective
         /// layout — including the hidden ones, because the client keeps their content and
         /// shows it the moment the column is switched on — the object endpoint an inline edit
-        /// writes through, the link to the detail page, the row menu, and the rows of the
-        /// objects nested beneath it.
+        /// writes through, the link to the detail page and the row menu.
         /// </summary>
         /// <param name="entity">The object to project.</param>
         /// <param name="layout">The effective columns.</param>
         /// <param name="projection">The loaded class definitions and field values.</param>
-        /// <param name="children">The objects of the result grouped by their parent.</param>
         /// <param name="starredIds">The objects the calling identity has starred.</param>
         /// <param name="request">The request used to resolve localized content and URIs.</param>
-        /// <param name="ancestors">The objects already on the path from the root, or null at it.</param>
         /// <returns>The table row.</returns>
-        private RestApiTableRow BuildRow
+        private RestApiTableRow BuildObjectRow
         (
             ObjectEntity entity,
             IReadOnlyList<ObjectTableColumnState> layout,
             ObjectTableProjection projection,
-            IReadOnlyDictionary<Guid, IReadOnlyList<ObjectEntity>> children,
             IReadOnlySet<Guid> starredIds,
-            IRequest request,
-            HashSet<Guid> ancestors = null
+            IRequest request
         )
         {
             // the reading view is addressed through the kind catalog rather than through a
@@ -582,14 +734,6 @@ namespace KleeneStar.Core.WebRestApi
             // knowing it
             var uri = CoreHub.ObjectKindManager.ResolveDetailUri(entity.Kind ?? Kind, entity.Key);
             var starred = starredIds.Contains(entity.Id);
-
-            // a parent chain that loops back on itself would otherwise recurse forever
-            var path = ancestors is null ? new HashSet<Guid>() : new HashSet<Guid>(ancestors);
-            path.Add(entity.Id);
-
-            List<ObjectEntity> nested = children.TryGetValue(entity.Id, out var found)
-                ? [.. found.Where(x => !path.Contains(x.Id))]
-                : [];
 
             return new RestApiTableRow()
             {
@@ -605,13 +749,7 @@ namespace KleeneStar.Core.WebRestApi
                 // a starred object is marked rather than given a column of its own; the star
                 // sits beside the object icon in the row's leading cell
                 Icon = starred ? "fas fa-star" : null,
-                Image = ObjectIcon.Uri(entity),
-                // the nested rows are ordered by the same column the roots are, so one sort
-                // governs the whole table rather than only its top level
-                Children = nested.Count == 0
-                    ? null
-                    : [.. Sort(nested, layout, request)
-                        .Select(x => BuildRow(x, layout, projection, children, starredIds, request, path))]
+                Image = ObjectIcon.Uri(entity)
             };
         }
 

@@ -38,6 +38,8 @@ namespace KleeneStar.Core
         private static InsightViewTypeManager _insightViewTypeManagerDetached;
         private static ObjectExportManager _objectExportManager;
         private static ObjectExportManager _objectExportManagerDetached;
+        private static HierarchyRuleManager _hierarchyRuleManager;
+        private static HierarchyRuleManager _hierarchyRuleManagerDetached;
         private static DatabaseSeedManager _databaseSeedManager;
         private static FormManager _formManager;
         private static PriorityManager _priorityManager;
@@ -53,6 +55,7 @@ namespace KleeneStar.Core
         private static BrandingManager _brandingManager;
         private static WorkspaceTransferManager _workspaceTransferManager;
         private static CustomQuickfilterManager _customQuickfilterManager;
+        private static HierarchyPathManager _hierarchyPathManager;
         private static PermissionManager _permissionManager;
         private static IdentityManager _identityManager;
         private static GroupManager _groupManager;
@@ -167,6 +170,11 @@ namespace KleeneStar.Core
         public static IObjectExportManager ObjectExportManager => _objectExportManager ?? (_objectExportManager = ComponentHub?.GetComponentManager<ObjectExportManager>()) ?? (_objectExportManagerDetached ??= WebManager.ObjectExportManager.CreateDetached());
 
         /// <summary>
+        /// Gets the relationships a hierarchy path can nest by.
+        /// </summary>
+        public static IHierarchyRuleManager HierarchyRuleManager => _hierarchyRuleManager ?? (_hierarchyRuleManager = ComponentHub?.GetComponentManager<HierarchyRuleManager>()) ?? (_hierarchyRuleManagerDetached ??= WebManager.HierarchyRuleManager.CreateDetached());
+
+        /// <summary>
         /// Gets the database seeds the plugins contribute.
         /// </summary>
         public static IDatabaseSeedManager DatabaseSeedManager => _databaseSeedManager ??= ComponentHub.GetComponentManager<DatabaseSeedManager>();
@@ -244,6 +252,11 @@ namespace KleeneStar.Core
         /// Gets the manager of the quickfilters the users defined themselves.
         /// </summary>
         public static ICustomQuickfilterManager CustomQuickfilterManager => _customQuickfilterManager ??= ComponentHub.GetComponentManager<CustomQuickfilterManager>();
+
+        /// <summary>
+        /// Gets the manager of the hierarchy paths the users defined themselves.
+        /// </summary>
+        public static IHierarchyPathManager HierarchyPathManager => _hierarchyPathManager ??= ComponentHub.GetComponentManager<HierarchyPathManager>();
 
         /// <summary>
         /// Gets the permission manager, which administers the group-to-policy grants on a resource.

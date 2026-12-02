@@ -229,10 +229,8 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         /// <returns>The address.</returns>
         private static IUri ClassUri(Model.Entities.Workspace workspace, Model.Entities.Class @class)
         {
-            // a fresh address on every call, so the query added here accumulates nowhere
-            return CoreHub.GetUri<global::KleeneStar.Core.WWW.Assets._workspacekey_.Index>()?
-                .BindParameters(new WorkspaceKeyParameter(workspace.Key))?
-                .Add(new UriQuery(ObjectClassFilter.Parameter, @class.Id.ToString()));
+            // the class is a segment of the path: a page address carries no query
+            return ObjectClassFilter.PageUri(workspace.Key, @class.Id);
         }
     }
 }

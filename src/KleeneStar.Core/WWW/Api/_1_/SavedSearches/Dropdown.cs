@@ -25,8 +25,11 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     /// The last searches are the WQL history of the object search
     /// (<see cref="WebManager.IWqlHistoryManager"/>) - the expressions the caller actually ran, not
     /// what they typed - and open the search page on the expression again. A term typed into the
-    /// menu's own search box narrows all three groups by name or expression. Headings travel as
-    /// payload text, so they are translated here.
+    /// menu's own search box narrows all three groups by name or expression. Each entry names its
+    /// group, which the menu shows as a heading; the group names travel as payload text, so they
+    /// are translated here. The caller's own searches say whether they are starred: the menu lists
+    /// the starred ones first and toggles the star through <see cref="Star"/>; a shared or a
+    /// recent search carries no star.
     /// </remarks>
     [Title("kleenestar.core:search.dropdown.label")]
     [Cache]
@@ -83,7 +86,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             var shared = CoreHub.SavedSearchManager.GetSharedWith(identityId)
                 .Where(x => matches(x.Name) || matches(x.Query))
                 .Take(MaxShared)
-                .Select(x => SavedItem(x, false));
+                .Select(x => SavedItem(x, null));
 
             var recent = CoreHub.WqlHistoryManager
                 .GetHistory(request, typeof(Model.Entities.Object).FullName)
@@ -97,36 +100,38 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Puts a heading over a group of entries - nothing at all when the group is empty.
+        /// Names the group of entries, which the menu shows as a heading over them.
         /// </summary>
         /// <param name="request">The request, for the culture of the heading.</param>
         /// <param name="heading">The i18n key of the heading.</param>
         /// <param name="items">The entries of the group.</param>
-        /// <returns>The heading and the entries.</returns>
+        /// <returns>The entries, each naming the group.</returns>
         private static IEnumerable<RestApiDropdownItem> Group(IRequest request, string heading, IEnumerable<RestApiDropdownItem> items)
         {
-            var list = items.ToList();
+            var group = I18N.Translate(request, heading);
 
-            if (list.Count == 0)
+            return items.Select(x =>
             {
-                return [];
-            }
-
-            return list.Prepend(new RestApiDropdownItemHeader(I18N.Translate(request, heading)));
+                x.Group = group;
+                return x;
+            });
         }
 
         /// <summary>
         /// Describes a saved search as an entry that runs it.
         /// </summary>
         /// <param name="savedSearch">The saved search.</param>
-        /// <param name="starred">Whether to mark it with the star.</param>
+        /// <param name="starred">
+        /// Whether it is starred, or <see langword="null"/> for a search the caller cannot star.
+        /// </param>
         /// <returns>The entry.</returns>
-        private static RestApiDropdownItem SavedItem(SavedSearch savedSearch, bool starred)
+        private static RestApiDropdownItem SavedItem(SavedSearch savedSearch, bool? starred)
         {
             return new RestApiDropdownItem()
             {
                 Id = savedSearch.Id,
-                Text = (starred ? "★ " : string.Empty) + savedSearch.Name,
+                Text = savedSearch.Name,
+                Starred = starred,
                 Uri = SavedSearchRun.RunUri(savedSearch)?.ToString()
             };
         }

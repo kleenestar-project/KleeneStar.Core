@@ -79,6 +79,11 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             : base(fragmentContext)
         {
             Quickfilter.Add(AddFilter);
+            Quickfilter.Add(global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.Build<global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Table>
+            (
+                IssueQuickfilterApi.ViewKey,
+                renderContext => renderContext.Request?.GetParameter<WorkspaceKeyParameter>()?.Value
+            ));
 
             Add(Quickfilter);
         }

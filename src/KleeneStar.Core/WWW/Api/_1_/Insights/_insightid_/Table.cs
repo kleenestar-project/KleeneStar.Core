@@ -65,5 +65,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         {
             return request?.GetParameter<WebParameter.InsightIdParameter>()?.Value;
         }
+
+        /// <summary>
+        /// Returns the insight the hierarchy paths of its table are stored under, since an
+        /// insight spans workspaces.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The insight id.</returns>
+        protected override string PathContext(IRequest request)
+        {
+            return request?.GetParameter<WebParameter.InsightIdParameter>()?.Value;
+        }
     }
 }

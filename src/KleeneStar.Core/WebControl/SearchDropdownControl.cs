@@ -35,6 +35,9 @@ namespace KleeneStar.Core.WebControl
             Icon = _ => new IconMagnifyingGlass();
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Dropdown>().ToString());
 
+            // the caller stars their own searches in the menu itself; the starred come first
+            StarUri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Star>()?.ToString();
+
             Add(OpenSearch);
         }
 

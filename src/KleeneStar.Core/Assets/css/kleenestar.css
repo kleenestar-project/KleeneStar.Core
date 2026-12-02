@@ -2974,3 +2974,156 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     position: relative;
     z-index: 1;
 }
+
+/* hierarchy paths: the class rows of a hierarchical table and the levels editor of the path dialog */
+.kleenestar-hierarchy-class > td:first-child,
+.kleenestar-hierarchy-class .wx-table-cell-first {
+    font-weight: 600;
+}
+
+.ks-hierarchypath-levels {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.ks-hierarchypath-level {
+    border: 1px solid var(--wx-border-color);
+    border-radius: .375rem;
+    padding: .5rem .75rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.ks-hierarchypath-level + .ks-hierarchypath-level {
+    margin-left: 1rem;
+}
+
+.ks-hierarchypath-level-head {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.ks-hierarchypath-level-head .btn > span,
+.ks-hierarchypath-add > span {
+    margin-left: .25rem;
+}
+
+.ks-hierarchypath-level-head .btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.ks-hierarchypath-level-title {
+    font-weight: 600;
+    margin-right: auto;
+}
+
+.ks-hierarchypath-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+}
+
+.ks-hierarchypath-rule {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    border: 1px solid var(--wx-border-color);
+    border-radius: 1rem;
+}
+
+.ks-hierarchypath-rule.active {
+    background: var(--wx-primary);
+    border-color: var(--wx-primary);
+    color: #fff;
+}
+
+.ks-hierarchypath-rule-invalid {
+    border-color: var(--wx-danger, #dc3545);
+}
+
+.ks-hierarchypath-link {
+    border-left: 2px solid var(--wx-border-color);
+    padding-left: .75rem;
+    margin: 0;
+}
+
+.ks-hierarchypath-link > legend {
+    font-size: .875rem;
+    color: var(--wx-secondary-color);
+    margin-bottom: .25rem;
+}
+
+.ks-hierarchypath-link-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: .25rem;
+}
+
+.ks-hierarchypath-link-row .form-select {
+    width: auto;
+}
+
+/* the sentence of the path, lifted above the tab bar of the managing dialog */
+.ks-hierarchypath-sentence.ks-hierarchypath-sentence-lifted {
+    margin: 0 0 .75rem;
+}
+
+/* changes in the managing dialog save themselves; the footer status reports them, so the
+   success banner of each save would only flicker. The form shows the banner by an inline
+   display, which only an important rule outranks */
+.ks-hierarchypath-manager .wx-restform-confirm {
+    display: none !important;
+}
+
+/* the share field of a hierarchy path shows the avatars of the accounts round */
+.ks-hierarchypath-share img.wx-icon { width: 1.4em; height: 1.4em; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 0.4em; }
+.ks-hierarchypath-status {
+    font-size: .875rem;
+}
+
+.ks-hierarchypath-manage-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: .5rem;
+}
+
+.ks-hierarchypath-depths {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.25rem;
+}
+
+.ks-hierarchypath-filter {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+
+/* the caption only: the WQL prompt below keeps the colours and size of an input */
+.ks-hierarchypath-filter > span {
+    font-size: .875rem;
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-sentence {
+    margin: .5rem 0 0;
+    padding: .5rem .75rem;
+    background: var(--wx-tertiary-bg);
+    border-radius: .375rem;
+    font-size: .875rem;
+}
+
+.ks-hierarchypath-remove {
+    margin-top: .75rem;
+}

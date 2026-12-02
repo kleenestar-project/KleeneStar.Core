@@ -18,12 +18,14 @@ namespace KleeneStar.Core.WWW.Assets._workspacekey_
     /// (starred, assigned to me, created by me, archived), and pagination — contributed
     /// by the standalone <see cref="WebFragment.Object.Assets.AssetTabViewFragment"/>. The
     /// sidebar carries the kind links shared with the other kind overviews and the asset
-    /// classes as an inheritance tree; a class picked there travels as <c>?class=&lt;id&gt;</c>
-    /// and narrows the table, list and tile views to that class and its descendants
+    /// classes as an inheritance tree; a class picked there travels as a path segment,
+    /// <c>/assets/{workspace key}/{class id}</c> (the page takes its sub-path for it), and narrows
+    /// the table, list and tile views to that class and its descendants
     /// (<see cref="WebRestApi.ObjectClassFilter"/>).
     /// </summary>
     [WebIcon<IconCubes>]
     [WorkspaceKeySegment]
+    [IncludeSubPaths(true)]
     [Scope<IScopeGeneral>]
     [Domain<Model.Entities.Object>]
     [Cache]

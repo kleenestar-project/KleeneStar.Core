@@ -57,6 +57,11 @@ namespace KleeneStar.Core.WebControl
             // built - the new workspace missing from the one place its creator looks for it
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Workspaces.Dropdown>();
 
+            // a signed-in user stars a workspace in the menu itself; the favorites come first
+            StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
+                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workspaces.Star>()?.ToString()
+                : null;
+
             Add(AddWorkspace);
             Add(ManageWorkspace);
         }

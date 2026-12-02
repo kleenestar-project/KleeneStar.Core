@@ -2,7 +2,9 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KleeneStar.Core.WebParameter;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebIndex.Queries;
 
 // The entity type Object collides with System.Object; alias it so the signatures read
@@ -12,10 +14,11 @@ using ObjectEntity = KleeneStar.Model.Entities.Object;
 namespace KleeneStar.Core.WebRestApi
 {
     /// <summary>
-    /// Narrows a kind overview to one class: the overview page carries the class as
-    /// <c>?class=&lt;id&gt;</c> (the class tree of the asset sidebar links there), the views on
-    /// it hand the same query on to their endpoints, and the endpoints keep the objects of
-    /// that class and of every class inheriting from it.
+    /// Narrows a kind overview to one class: the overview page carries the class as a path
+    /// segment, <c>/assets/{workspace key}/{class id}</c> (the class tree of the asset sidebar
+    /// links there; a page address carries no query), the views on it hand the class on to their
+    /// endpoints as <c>?class=&lt;id&gt;</c>, and the endpoints keep the objects of that class
+    /// and of every class inheriting from it.
     /// </summary>
     /// <remarks>
     /// Inheritance is followed downwards because an object of a derived class <i>is</i> one
@@ -35,13 +38,59 @@ namespace KleeneStar.Core.WebRestApi
         public const string Parameter = "class";
 
         /// <summary>
+        /// Returns the address of the asset overview of a workspace narrowed to a class.
+        /// </summary>
+        /// <param name="workspaceKey">The key of the workspace.</param>
+        /// <param name="classId">The class.</param>
+        /// <returns>The address, or null without a sitemap.</returns>
+        public static IUri PageUri(string workspaceKey, Guid classId)
+        {
+            return CoreHub.GetUri<global::KleeneStar.Core.WWW.Assets._workspacekey_.Index>()?
+                .BindParameters(new WorkspaceKeyParameter(workspaceKey))?
+                .Concat(classId.ToString());
+        }
+
+        /// <summary>
+        /// Reads the class a request names: the query of an endpoint, else the segment that
+        /// follows the route of the asset overview in a page address.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The raw value, or null when the request names no class.</returns>
+        public static string Value(IRequest request)
+        {
+            var value = request?.GetParameter(Parameter)?.Value;
+
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+
+            // only the asset overview takes the class as its sub-path; the segment follows the
+            // route the request reached
+            var endpoint = request?.EndpointContext;
+
+            if (endpoint?.Route is null || !(endpoint.EndpointId?.ToString()?
+                .EndsWith(".assets._workspacekey_.index", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                return null;
+            }
+
+            var segments = request.Uri?.PathSegments?.Select(x => x?.ToString()).ToList();
+            var route = endpoint.Route.PathSegments?.Count() ?? 0;
+
+            return segments is not null && segments.Count == route + 1
+                ? segments[route]
+                : null;
+        }
+
+        /// <summary>
         /// Determines whether the request names a class, resolvable or not.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns><see langword="true"/> when the request carries the class parameter.</returns>
         public static bool IsRequested(IRequest request)
         {
-            return !string.IsNullOrWhiteSpace(request?.GetParameter(Parameter)?.Value);
+            return !string.IsNullOrWhiteSpace(Value(request));
         }
 
         /// <summary>
@@ -51,7 +100,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The class, or <see langword="null"/> when none is named or it does not exist.</returns>
         public static Class Resolve(IRequest request)
         {
-            var value = request?.GetParameter(Parameter)?.Value;
+            var value = Value(request);
 
             return Guid.TryParse(value, out var id) && id != Guid.Empty
                 ? CoreHub.ClassManager.GetClass(id)
@@ -145,7 +194,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The address, carrying the class when the page names one.</returns>
         public static string Carry(string baseUri, IRequest request)
         {
-            var value = request?.GetParameter(Parameter)?.Value;
+            var value = Value(request);
 
             if (string.IsNullOrWhiteSpace(baseUri) || !Guid.TryParse(value, out var id))
             {

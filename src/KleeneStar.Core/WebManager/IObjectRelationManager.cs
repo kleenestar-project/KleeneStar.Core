@@ -54,6 +54,15 @@ namespace KleeneStar.Core.WebManager
         IEnumerable<ObjectRelation> GetRelationsFrom(IEnumerable<Guid> sourceIds);
 
         /// <summary>
+        /// Returns every relation one of the supplied objects is the target of, in as few reads
+        /// as the number of ids allows - the counterpart of <see cref="GetRelationsFrom"/> for a
+        /// walk that follows links backwards, from what is blocked to what blocks it.
+        /// </summary>
+        /// <param name="targetIds">The ids of the target objects.</param>
+        /// <returns>The relations whose target is among the objects.</returns>
+        IEnumerable<ObjectRelation> GetRelationsTo(IEnumerable<Guid> targetIds);
+
+        /// <summary>
         /// Returns a single relation by its unique identifier.
         /// </summary>
         /// <param name="id">The id of the relation.</param>

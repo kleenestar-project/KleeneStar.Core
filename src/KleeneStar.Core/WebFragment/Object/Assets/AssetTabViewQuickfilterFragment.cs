@@ -39,6 +39,12 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         public AssetTabViewQuickfilterFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            Quickfilter.Add(global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.Build<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Table>
+            (
+                global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.KanbanQuickfilter.ViewKey,
+                renderContext => renderContext.Request?.GetParameter<global::KleeneStar.Core.WebParameter.WorkspaceKeyParameter>()?.Value
+            ));
+
             Add(Quickfilter);
         }
 

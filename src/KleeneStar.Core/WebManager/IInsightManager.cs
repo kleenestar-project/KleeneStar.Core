@@ -214,5 +214,22 @@ namespace KleeneStar.Core.WebManager
         /// <param name="targetId">The insight copied to.</param>
         /// <returns>The current instance to allow for method chaining.</returns>
         IInsightManager CopyViews(Guid sourceId, Guid targetId);
+
+        /// <summary>
+        /// Returns the ids of the insights an identity has starred. Backs the stars of the
+        /// insights menu in the header.
+        /// </summary>
+        /// <param name="ownerId">The id of the owning identity.</param>
+        /// <returns>The ids of the starred insights. The set may be empty.</returns>
+        IReadOnlySet<Guid> GetStarredInsightIds(Guid ownerId);
+
+        /// <summary>
+        /// Stars an insight for an identity or takes its star away.
+        /// </summary>
+        /// <param name="ownerId">The id of the owning identity.</param>
+        /// <param name="insightId">The id of the insight.</param>
+        /// <param name="starred">The new state of the star.</param>
+        /// <returns><see langword="true"/> when the star was stored; <see langword="false"/> when the owner or the insight does not exist.</returns>
+        bool SetStarred(Guid ownerId, Guid insightId, bool starred);
     }
 }

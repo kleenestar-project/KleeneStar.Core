@@ -40,6 +40,11 @@ namespace KleeneStar.Core.WebControl
             Text = _ => kind.Label;
             Icon = _ => kind.Icon;
             ServiceFactory = renderContext => DataServiceDescriptor.QueryData(serviceUri(renderContext));
+
+            // a signed-in user stars an object in the menu itself; the starred come first
+            StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
+                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.Star>()?.ToString()
+                : null;
         }
 
         /// <summary>
