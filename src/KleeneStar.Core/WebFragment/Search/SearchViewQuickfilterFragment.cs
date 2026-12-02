@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WebFragment.Search
         /// <summary>
         /// Gets the quickfilter control over the results of the saved search.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
             ServiceFactory = renderContext => DataServiceDescriptor.QueryData(ServiceUri(renderContext)),
 

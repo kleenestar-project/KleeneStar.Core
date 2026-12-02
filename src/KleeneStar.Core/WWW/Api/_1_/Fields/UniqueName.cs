@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using System.Linq;
 using System.Text.RegularExpressions;
 using WebExpress.WebApp.WebRestApi;
@@ -54,6 +54,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
 
             var query = new Query<Model.Entities.Field>()
                 .WhereEqualsIgnoreCase(x => x.Name, value);
+
+            if (System.Guid.TryParse(request.GetParameter("exclude")?.Value, out var exclude))
+            {
+                query = query.Where(x => x.Id != exclude);
+            }
 
             using var context = ModelHub.CreateDbContext();
 

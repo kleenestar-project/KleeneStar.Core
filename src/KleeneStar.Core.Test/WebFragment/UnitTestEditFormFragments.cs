@@ -67,20 +67,26 @@ namespace KleeneStar.Core.Test.WebFragment
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// Verifies that <see cref="ClassEditFormFragment"/> registers all
-        /// nine class-edit controls and binds the
-        /// <c>…/Api/_1_/Classes/Index</c> endpoint.
+        /// Verifies that the class editor registers its controls across the wizard steps.
         /// </summary>
         [Fact]
         public void Class_Fragment_HasExpectedShape()
         {
+            // arrange
             CoreHubFixture.Initialize(nameof(Class_Fragment_HasExpectedShape));
 
-            var frag = new ClassEditFormFragment(null!);
+            // act
+            var fragment = new ClassEditFormFragment(null!);
+            var pages = fragment.Pages.ToDictionary(page => page.Id);
 
+            // validation
+            Assert.Equal(3, pages.Count);
+            Assert.Equal(4, pages["step-details"].Items.Count());
+            Assert.Equal(5, pages["step-structure"].Items.Count());
+            Assert.Equal(4, pages["step-settings"].Items.Count());
             AssertEditFragmentShape(
-                frag,
-                expectedControls: 9,
+                fragment,
+                expectedControls: null,
                 expectedDataServiceEndpoint: typeof(KleeneStar.Core.WWW.Api._1_.Classes.Index));
         }
 
@@ -111,25 +117,22 @@ namespace KleeneStar.Core.Test.WebFragment
         }
 
         /// <summary>
-        /// Verifies that <see cref="FieldEditFormFragment"/> registers all
-        /// twelve field-edit controls (Name, Description, HelpText,
-        /// Placeholder, FieldType, Cardinality, Required, Unique, Deprecated,
-        /// AccessModifier, DefaultSpec, State) and binds the
-        /// <c>…/Api/_1_/Fields/Index</c> endpoint. Field is the canonical
-        /// reference Edit fragment post-migration; the test count is the
-        /// ground truth for the migration recipe.
+        /// Verifies that field editing uses the shared wizard and the field data service.
         /// </summary>
         [Fact]
         public void Field_Fragment_HasExpectedShape()
         {
+            // arrange
             CoreHubFixture.Initialize(nameof(Field_Fragment_HasExpectedShape));
 
+            // act
             var frag = new FieldEditFormFragment(null!);
 
-            AssertEditFragmentShape(
-                frag,
-                expectedControls: 12,
-                expectedDataServiceEndpoint: typeof(KleeneStar.Core.WWW.Api._1_.Fields.Index));
+            // validation
+            Assert.IsAssignableFrom<FieldWizardFragmentBase>(frag);
+            Assert.NotNull(frag.ServiceFactory);
+            Assert.NotNull(frag.ItemId);
+            Assert.Equal(WebExpress.WebApp.WebControl.TypeRestFormMode.Edit, frag.Mode(null!));
         }
 
         /// <summary>

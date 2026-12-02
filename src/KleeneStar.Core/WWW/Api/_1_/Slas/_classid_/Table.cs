@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebMessage;
@@ -67,6 +68,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
             yield return new RestApiTableColumn { Id = "state", Label = "State", Visible = true };
             yield return new RestApiTableColumn { Id = "targets", Label = "Targets", Visible = true };
             yield return new RestApiTableColumn { Id = "updated", Label = "Updated", Visible = false };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "definingclass",
+                Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
+                Visible = true
+            };
         }
 
         /// <summary>
@@ -97,7 +105,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out var id) ? id : Guid.Empty;
 
-            query = query.WhereEquals(x => x.ClassId, guid);
+            var definingClasses = ClassStructureScope.Resolve(guid, CoreHub.ClassManager.GetClass);
+            var classIds = definingClasses.Keys.ToArray();
+            query = query.Where(x => classIds.Contains(x.ClassId));
 
             return CoreHub.SlaManager.GetSlas(query, context)
                 .Select(x => new RestApiTableRow
@@ -110,11 +120,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
                         new RestApiTableCell { Content = x.Calendar.ToString() },
                         new RestApiTableCell { Content = x.State.ToString() },
                         new RestApiTableCell { Content = (x.Targets?.Count ?? 0).ToString() },
-                        new RestApiTableCell { Content = x.Updated.ToString("u") }
+                        new RestApiTableCell { Content = x.Updated.ToString("u") },
+                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
                     ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
+                    Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()
-                });
+                })
+                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
         }
 
         /// <summary>
@@ -170,6 +182,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
 
                 switch (key.ToLowerInvariant())
                 {
+                    case "local":
+                        var localClassId = ClassStructureScope.GetClassId(request);
+                        query = query.Where(x => x.ClassId == localClassId);
+                        break;
                     case "active":
                         query = query.Where(x => x.State == SlaPolicyState.Active);
                         break;

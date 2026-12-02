@@ -1,3 +1,4 @@
+using WebExpress.WebCore.Internationalization;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using WebExpress.WebApp.WebRestApi;
@@ -30,6 +31,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
         /// <returns>The fixed set of quick-filter items.</returns>
         protected override IEnumerable<RestApiQuickfilterItem> RetrieveItems(IQueryContext context, IRequest request)
         {
+            yield return new RestApiQuickfilterItem()
+            {
+                Id = "qf_local",
+                Name = I18N.Translate(request, "kleenestar.core:class.structure.hideinherited")
+            };
+
             yield return new RestApiQuickfilterItem { Id = "qf_active",   Name = "Active" };
             yield return new RestApiQuickfilterItem { Id = "qf_archived", Name = "Archived" };
             yield return new RestApiQuickfilterItem { Id = "qf_default",  Name = "Default" };

@@ -43,7 +43,7 @@ namespace KleeneStar.Core.WebFragment.Class
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.List>().ToString()),
             Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = ClassViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = ClassViewPaginationFragment.ContentId })
         };
 

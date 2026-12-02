@@ -381,7 +381,7 @@ For the **document** and **blog** kinds the detail view is deliberately reduced 
 
 The Add Object workflow provides a guided, multi‑step process for creating new objects within **KleeneStar**. It begins with selecting the appropriate workspace, continues with choosing an object template, and concludes with entering the object’s data in a dynamically generated form.
 
-When editing an existing object, this wizard is not used. Instead, the system opens the Add/Edit modal directly and loads the corresponding form for the selected object. This ensures that editing remains fast, focused, and context‑preserving.
+When editing an existing asset or issue, the edit wizard opens for the selected object. The first step contains the title and description. The remaining fields follow in steps based on the populated tabs of the class's edit form and their configured order.
 
 #### Object Management - Select Workspace (Modal)
 
@@ -470,7 +470,7 @@ The step always offers a way on: beside the templates of the chosen class stands
 
 #### Object Management - New/Edit (Modal)
 
-Creating and editing objects is handled through a modal form. For new objects, this form is reached as the final step of the creation wizard. For existing objects, the wizard is skipped entirely, and the modal opens directly in Edit mode.
+Creating an object opens the creation wizard. Editing an asset or issue opens a wizard populated from the existing object, and saving on its final step updates that object. Other kinds use their configured editor.
 
 The form layout is dynamically loaded from the form manager, based on the selected class and the current action (create, edit, or workflow transition). The modal mirrors the structure defined in the form designer, including all fields, layout groups, tabs, and input arrangements. All user input is validated server‑side according to field rules, workflow constraints, and class definitions before the object is saved.
 

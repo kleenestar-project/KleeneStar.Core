@@ -32,7 +32,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         /// <summary>
         /// Gets the quickfilter control offering the personal sprint scopes.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
             .DataService<WWW.Api._1_.Objects._workspacekey_.ScrumSprintQuickfilter>();
 
         /// <summary>

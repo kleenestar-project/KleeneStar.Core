@@ -11,10 +11,12 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
+using ClassPage = KleeneStar.Core.WWW.Class._classid_.Index;
 
 namespace KleeneStar.Core.WebFragment.Class
 {
@@ -79,7 +81,71 @@ namespace KleeneStar.Core.WebFragment.Class
                 Block("class-overview-recent", "ks-co-recent", "recent.header", new IconClockRotateLeft(), Recent(renderContext, overview))
             );
 
-            return grid.Render(renderContext, visualTree);
+            return renderContext.Request.GetParameter(ClassPage.PreviewParameter)?.Value == "1"
+                ? PreviewTabs(@class, grid).Render(renderContext, visualTree)
+                : grid.Render(renderContext, visualTree);
+        }
+
+        /// <summary>
+        /// Presents the class overview and its existing structure pages as tabs in the detail pane.
+        /// </summary>
+        /// <param name="item">The class displayed in the preview.</param>
+        /// <param name="overview">The overview content shown in the first tab.</param>
+        /// <returns>The class preview tabs.</returns>
+        private static IControl PreviewTabs(Model.Entities.Class item, IControl overview)
+        {
+            var parameter = new ClassIdParameter(item.Id);
+            var tabs = new ControlTab("class-preview-tabs")
+            {
+                Layout = _ => TypeLayoutTab.Underline
+            };
+            tabs.Add(new ControlTabView("class-preview-overview")
+            {
+                Title = _ => "kleenestar.core:class.link.label",
+                Icon = _ => new IconClass()
+            }.Add(overview));
+
+            if (CoreHub.ObjectRendererManager.IsStructured(item))
+            {
+                tabs.Add(StructureTab("fields", "kleenestar.core:field.link.label", new IconField(),
+                    CoreHub.GetUri<global::KleeneStar.Core.WWW.Fields._classid_.Index>().BindParameters(parameter)));
+                tabs.Add(StructureTab("forms", "kleenestar.core:form.link.label", new IconListFunction(),
+                    CoreHub.GetUri<global::KleeneStar.Core.WWW.Forms._classid_.Index>().BindParameters(parameter)));
+            }
+
+            tabs.Add(StructureTab("priorities", "kleenestar.core:priority.link.label", new IconFlag(),
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Priorities._classid_.Index>().BindParameters(parameter)));
+            tabs.Add(StructureTab("relations", "kleenestar.core:relation.link.label", new IconLink(),
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Relations._classid_.Index>().BindParameters(parameter)));
+            tabs.Add(StructureTab("security-levels", "kleenestar.core:securitylevel.link.label", new IconShieldHalved(),
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.SecurityLevels._classid_.Index>().BindParameters(parameter)));
+            tabs.Add(StructureTab("statuses", "kleenestar.core:status.link.label", new IconStatus(),
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Statuses._classid_.Index>().BindParameters(parameter)));
+            tabs.Add(StructureTab("workflows", "kleenestar.core:workflow.link.label", new IconWorkflow(),
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Workflows._classid_.Index>().BindParameters(parameter)));
+
+            return tabs;
+        }
+
+        /// <summary>
+        /// Embeds the main content of a class structure page in a tab.
+        /// </summary>
+        /// <param name="id">The identifier of the structure tab.</param>
+        /// <param name="label">The translation key for the tab label.</param>
+        /// <param name="icon">The icon shown beside the tab label.</param>
+        /// <param name="uri">The address of the structure page for the selected class.</param>
+        /// <returns>The tab containing the corresponding page content.</returns>
+        private static IControlTabView StructureTab(string id, string label, IIcon icon, IUri uri)
+        {
+            return new ControlTabView($"class-preview-{id}")
+            {
+                Title = _ => label,
+                Icon = _ => icon
+            }.Add(new ControlFrame($"class-preview-{id}-content")
+            {
+                Uri = _ => uri,
+                Selector = _ => "#wx-content-main"
+            });
         }
 
         /// <summary>

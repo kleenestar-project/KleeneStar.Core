@@ -1,4 +1,4 @@
-﻿using WebExpress.WebApp.WebControl;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -27,8 +27,9 @@ namespace KleeneStar.Core.WebFragment.Field
         /// <summary>
         /// Gets the quick filter control for REST-based workspace queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
+            Scope = _ => ContentId,
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Fields._classid_.Quickfilter>().ToString())
         };
 

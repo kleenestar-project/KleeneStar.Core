@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WebFragment.Insight
         /// <summary>
         /// Gets the quick filter control for REST-based insight queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Quickfilter>().ToString())
         };

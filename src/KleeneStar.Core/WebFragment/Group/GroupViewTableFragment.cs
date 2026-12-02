@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WebFragment.Group
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Groups.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = GroupViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = GroupViewPaginationFragment.ContentId });
 
             Add(Table);

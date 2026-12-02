@@ -1,4 +1,6 @@
+using Microsoft.Net.Http.Headers;
 using System;
+using System.IO;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -9,8 +11,8 @@ namespace KleeneStar.Core.WWW.Attachments
     /// <summary>
     /// Streams the binary payload of an object attachment for download. The attachment id is
     /// supplied through the <c>id</c> query parameter (e.g.
-    /// <c>/attachments/download?id={guid}</c>); the response carries the attachment's content
-    /// type so the browser renders or saves it appropriately.
+    /// <c>/attachments/download?id={guid}</c>). The response carries the attachment's file name
+    /// and content type so the browser saves it under its original name.
     /// </summary>
     [Scope<IScopeGeneral>]
     public sealed class Download : ResourceBinary
@@ -62,6 +64,10 @@ namespace KleeneStar.Core.WWW.Attachments
             response.Header.ContentType = string.IsNullOrWhiteSpace(attachment.ContentType)
                 ? "application/octet-stream"
                 : attachment.ContentType;
+            var fileName = Path.GetFileName(attachment.FileName?.Replace('\\', '/'));
+            var disposition = new ContentDispositionHeaderValue("attachment");
+            disposition.SetHttpFileName(string.IsNullOrWhiteSpace(fileName) ? "attachment" : fileName);
+            response.Header.ContentDisposition = disposition.ToString();
             response.Header.CacheControl = "private, max-age=0";
 
             return response;

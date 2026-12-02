@@ -30,6 +30,17 @@ namespace KleeneStar.Core.WebControl
     public static class FieldValueForm
     {
         /// <summary>
+        /// Returns the selection control's semicolon-separated representation of an existing list.
+        /// </summary>
+        /// <param name="data">The persisted values or a legacy comma-separated list.</param>
+        /// <returns>The values in form input order.</returns>
+        internal static string ToMultipleSelectionInput(string data)
+        {
+            return data is null ? null : string.Join(";", data.Split([';', ','],
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        /// <summary>
         /// Determines whether a stored or submitted value reads as true.
         /// </summary>
         /// <param name="value">The value.</param>

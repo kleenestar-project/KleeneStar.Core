@@ -67,7 +67,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             );
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = IssueTabViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = IssueTabViewPaginationFragment.ContentId })
                 .Add(new BindTemplate().Add
                 (

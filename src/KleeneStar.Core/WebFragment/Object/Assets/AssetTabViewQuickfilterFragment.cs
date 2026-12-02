@@ -27,7 +27,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         /// <summary>
         /// Gets the quick filter control for the REST-based asset queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter>().ToString())
         };

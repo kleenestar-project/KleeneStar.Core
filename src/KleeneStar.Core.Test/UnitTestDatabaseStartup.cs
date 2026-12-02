@@ -127,11 +127,13 @@ namespace KleeneStar.Core.Test
         [Fact]
         public void RetiredMigrationIdIsReplaced()
         {
+            // arrange
             var (retired, replacements) = DatabaseStartup.RetiredMigrations.First();
 
             // the database holds the schema the retired id stood for, nothing newer
             using (var db = ModelHub.CreateDbContext())
             {
+                Assert.DoesNotContain(retired, db.Database.GetMigrations());
                 db.Database.Migrate(replacements.Max(StringComparer.Ordinal));
             }
 
@@ -142,16 +144,15 @@ namespace KleeneStar.Core.Test
                 "CREATE TABLE Marker (Id INTEGER PRIMARY KEY); INSERT INTO Marker (Id) VALUES (42);"
             );
 
-            using (var db = ModelHub.CreateDbContext())
-            {
-                DatabaseStartup.Run(db, null, null);
+            // act
+            using var started = ModelHub.CreateDbContext();
+            DatabaseStartup.Run(started, null, null);
 
-                Assert.Empty(db.Database.GetPendingMigrations());
-                Assert.Equal(db.Database.GetMigrations().Order(), db.Database.GetAppliedMigrations().Order());
-                Assert.Subset(db.Database.GetAppliedMigrations().ToHashSet(), replacements.ToHashSet());
-            }
-
+            // validation
             Assert.Equal(42L, Scalar("SELECT Id FROM Marker;"));
+            Assert.Empty(started.Database.GetPendingMigrations());
+            Assert.Equal(started.Database.GetMigrations().Order(), started.Database.GetAppliedMigrations().Order());
+            Assert.Subset(started.Database.GetAppliedMigrations().ToHashSet(), replacements.ToHashSet());
         }
 
         /// <summary>

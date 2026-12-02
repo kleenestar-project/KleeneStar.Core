@@ -51,6 +51,7 @@ namespace KleeneStar.Core
         private static NavigatorLinkManager _navigatorLinkManager;
         private static MaintenanceManager _maintenanceManager;
         private static BrandingManager _brandingManager;
+        private static WorkspaceTransferManager _workspaceTransferManager;
         private static CustomQuickfilterManager _customQuickfilterManager;
         private static PermissionManager _permissionManager;
         private static IdentityManager _identityManager;
@@ -76,8 +77,6 @@ namespace KleeneStar.Core
         private static ObjectProgressManager _objectProgressManager;
         private static BlueprintManager _blueprintManager;
         private static ApprovalManager _approvalManager;
-        private static PlanningManager _planningManager;
-        private static ValueCatalogManager _valueCatalogManager;
         private static WorkflowGuardManager _workflowGuardManager;
         private static WorkflowValidatorManager _workflowValidatorManager;
         private static WorkflowPostFunctionManager _workflowPostFunctionManager;
@@ -235,6 +234,11 @@ namespace KleeneStar.Core
         /// is presented under.
         /// </summary>
         public static IBrandingManager BrandingManager => _brandingManager ??= ComponentHub.GetComponentManager<BrandingManager>();
+
+        /// <summary>
+        /// Gets the manager that exports workspaces into a zip archive and imports such an archive.
+        /// </summary>
+        public static IWorkspaceTransferManager WorkspaceTransferManager => _workspaceTransferManager ??= ComponentHub.GetComponentManager<WorkspaceTransferManager>();
 
         /// <summary>
         /// Gets the manager of the quickfilters the users defined themselves.
@@ -395,16 +399,6 @@ namespace KleeneStar.Core
         /// Gets the multi-step approvals: the policies and the approvals that follow them.
         /// </summary>
         public static IApprovalManager ApprovalManager => _approvalManager ??= ComponentHub.GetComponentManager<ApprovalManager>();
-
-        /// <summary>
-        /// Gets the personal planning: time tracking, estimates, capacities, milestones.
-        /// </summary>
-        public static IPlanningManager PlanningManager => _planningManager ??= ComponentHub.GetComponentManager<PlanningManager>();
-
-        /// <summary>
-        /// Gets the central value catalogs selection fields draw their options from.
-        /// </summary>
-        public static IValueCatalogManager ValueCatalogManager => _valueCatalogManager ??= ComponentHub.GetComponentManager<ValueCatalogManager>();
 
         /// <summary>
         /// Gets the registry of the conditions that decide whether a workflow transition may be

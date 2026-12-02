@@ -1,11 +1,10 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebParameter;
 using System.Collections.Generic;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
-using WebExpress.WebApp.WebFragment;
-using WebExpress.WebApp.WebSection;
 using WebExpress.WebApp.WebData;
-using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebApp.WebFragment;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
@@ -18,15 +17,20 @@ namespace KleeneStar.Core.WebFragment.Field
     /// Provides tabbed controls for Cardinality, Validation, Options, Filter objects,
     /// Workflow, and Priority configuration categories.
     /// </summary>
-    [Section<SectionContentPreferences>]
-    [Scope<global::KleeneStar.Core.WWW.Field._fieldid_.Configure>]
-    [Cache]
     public sealed class FieldConfigureFormFragment : FragmentControlDataFormEdit
     {
+        private readonly FieldOptionsInput _options = new()
+        {
+            Name = _ => nameof(Model.Entities.Field.Options),
+            Label = _ => "kleenestar.core:field.configure.options.label",
+            Placeholder = _ => "kleenestar.core:field.configure.options.placeholder",
+            Color = _ => new PropertyColorTag(TypeColorTag.Info)
+        };
+
         /// <summary>
         /// Gets the numeric input control for the minimum number of values the field must contain.
         /// </summary>
-        public ControlFormItemInputText CardinalityMin { get; } = new()
+        public ControlFormItemInputText CardinalityMin { get; } = new(RandomId.Create())
         {
             Name = _ => nameof(Model.Entities.Field.CardinalityMin),
             Label = _ => "kleenestar.core:field.configure.cardinality.min.label",
@@ -37,7 +41,7 @@ namespace KleeneStar.Core.WebFragment.Field
         /// <summary>
         /// Gets the checkbox control that, when enabled, removes the upper bound on the field's value count.
         /// </summary>
-        public ControlFormItemInputCheck CardinalityUnlimited { get; } = new()
+        public ControlFormItemInputCheck CardinalityUnlimited { get; } = new(RandomId.Create())
         {
             Name = _ => nameof(Model.Entities.Field.CardinalityUnlimited),
             Label = _ => "kleenestar.core:field.configure.cardinality.unlimited.label",
@@ -49,7 +53,7 @@ namespace KleeneStar.Core.WebFragment.Field
         /// Gets the numeric input control for the maximum number of values the field may contain.
         /// Ignored when <see cref="CardinalityUnlimited"/> is enabled.
         /// </summary>
-        public ControlFormItemInputText CardinalityMax { get; } = new()
+        public ControlFormItemInputText CardinalityMax { get; } = new(RandomId.Create())
         {
             Name = _ => nameof(Model.Entities.Field.CardinalityMax),
             Label = _ => "kleenestar.core:field.configure.cardinality.max.label",
@@ -74,26 +78,7 @@ namespace KleeneStar.Core.WebFragment.Field
         /// Gets the tag input control for maintaining the list of selectable option values
         /// for enumerable field types such as Selection.
         /// </summary>
-        public ControlFormItemInputTag Options { get; } = new()
-        {
-            Name = _ => nameof(Model.Entities.Field.Options),
-            Label = _ => "kleenestar.core:field.configure.options.label",
-            Placeholder = _ => "kleenestar.core:field.configure.options.placeholder",
-            Help = _ => "kleenestar.core:field.configure.options.help"
-        };
-
-        /// <summary>
-        /// Gets the text input control for specifying a WQL filter expression that restricts
-        /// permissible target objects for referential field types.
-        /// </summary>
-        public ControlFormItemInputText FilterWql { get; } = new()
-        {
-            Name = _ => "Wql",
-            Label = _ => "kleenestar.core:field.configure.wql.label",
-            Placeholder = _ => "kleenestar.core:field.configure.wql.placeholder",
-            Help = _ => "kleenestar.core:field.configure.wql.help",
-            Required = _ => false
-        };
+        public ControlFormItemInputTag Options => _options;
 
         /// <summary>
         /// Gets the selection control for assigning an active workflow to this field.
@@ -106,7 +91,8 @@ namespace KleeneStar.Core.WebFragment.Field
             Label = _ => "kleenestar.core:field.configure.workflow.label",
             Placeholder = _ => "kleenestar.core:field.configure.workflow.placeholder",
             Help = _ => "kleenestar.core:field.configure.workflow.help",
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workflows.Index>().ToString())};
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workflows.Index>().ToString())
+        };
 
         /// <summary>
         /// Gets the selection control for choosing the default priority for this field.
@@ -119,7 +105,8 @@ namespace KleeneStar.Core.WebFragment.Field
             Placeholder = _ => "kleenestar.core:field.configure.priority.default.placeholder",
             Help = _ => "kleenestar.core:field.configure.priority.default.help",
             StickySelection = _ => true,
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Priorities.Index>().ToString())};
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Priorities.Index>().ToString())
+        };
 
         /// <summary>
         /// Gets the dual-list transfer control for selecting the priorities available for this field.
@@ -130,7 +117,8 @@ namespace KleeneStar.Core.WebFragment.Field
             Label = _ => "kleenestar.core:field.configure.priority.selected.label",
             Placeholder = _ => "kleenestar.core:field.configure.priority.available.label",
             Help = _ => "kleenestar.core:field.configure.priority.selected.label",
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Priorities.Index>().ToString())};
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Priorities.Index>().ToString())
+        };
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -145,6 +133,7 @@ namespace KleeneStar.Core.WebFragment.Field
                 var fieldId = renderContext.Request.GetParameter<FieldIdParameter>();
                 return fieldId?.Value?.ToString();
             };
+            // dynamic configuration markup shares the wizard document, so source ids must be unique across requests
             CardinalityMax.Bind = _ => new Binding().Add(new BindDisable()
             {
                 Source = CardinalityUnlimited.Id,
@@ -173,10 +162,19 @@ namespace KleeneStar.Core.WebFragment.Field
             var param = renderContext.Request.GetParameter<FieldIdParameter>();
             var field = param is not null ? CoreHub.FieldManager.GetField(param) : null;
 
-            // A null type means the field could not be resolved; the predicates below then
-            // fall back to exposing every category rather than hiding the whole form.
-            var type = field?.FieldType;
+            return base.Render(renderContext, visualTree, BuildItems(field?.FieldType, field?.Wql, field?.OptionParents, field?.ReferenceLevels));
+        }
 
+        /// <summary>
+        /// Builds the configuration controls applicable to the selected field type.
+        /// </summary>
+        /// <param name="type">The selected field type.</param>
+        /// <param name="wql">The current reference filter to display in the prompt.</param>
+        /// <param name="optionParents">The current parent mapping for cascading options.</param>
+        /// <param name="referenceLevels">The current cascading reference configuration.</param>
+        /// <returns>The configuration controls.</returns>
+        public IEnumerable<IControlFormItem> BuildItems(Model.Entities.FieldType? type, string wql = null, string optionParents = null, string referenceLevels = null)
+        {
             var views = new List<IControlFormItemGroupTabView>();
 
             if (AppliesToCardinality(type))
@@ -201,6 +199,15 @@ namespace KleeneStar.Core.WebFragment.Field
 
             if (AppliesToOptions(type))
             {
+                _options.UseTable = type is Model.Entities.FieldType.Selection or Model.Entities.FieldType.Move or Model.Entities.FieldType.Cascading;
+                _options.Hierarchical = type == Model.Entities.FieldType.Cascading;
+                _options.Parents = optionParents;
+                Options.Help = _ => type switch
+                {
+                    Model.Entities.FieldType.Cascading => "kleenestar.core:field.configure.options.hierarchy.help",
+                    Model.Entities.FieldType.Selection or Model.Entities.FieldType.Move => "kleenestar.core:field.configure.options.table.help",
+                    _ => "kleenestar.core:field.configure.options.help"
+                };
                 views.Add((IControlFormItemGroupTabView)new ControlFormItemGroupTabView()
                 {
                     Title = _ => "kleenestar.core:field.configure.tab.options"
@@ -210,11 +217,29 @@ namespace KleeneStar.Core.WebFragment.Field
 
             if (AppliesToFilter(type))
             {
+                var prompt = new FieldReferenceWqlPrompt(wql);
                 views.Add((IControlFormItemGroupTabView)new ControlFormItemGroupTabView()
                 {
                     Title = _ => "kleenestar.core:field.configure.tab.filter"
                 }
-                    .Add(FilterWql));
+                    .Add(new ControlFormItemPanel($"{prompt.Id}-panel",
+                        new ControlFormItemLabel($"{prompt.Id}-label")
+                        {
+                            Text = _ => "kleenestar.core:field.configure.wql.label"
+                        },
+                        prompt,
+                        new ControlFormItemHelpText($"{prompt.Id}-help")
+                        {
+                            Text = _ => "kleenestar.core:field.configure.wql.help"
+                        })));
+            }
+
+            if (type == Model.Entities.FieldType.CascadingReference)
+            {
+                views.Add(new ControlFormItemGroupTabView
+                {
+                    Title = _ => "kleenestar.core:field.referencelevels.tab"
+                }.Add(new CascadingReferenceInput(referenceLevels)));
             }
 
             if (AppliesToWorkflow(type))
@@ -245,13 +270,13 @@ namespace KleeneStar.Core.WebFragment.Field
                     Text = _ => "kleenestar.core:field.configure.empty"
                 };
 
-                return base.Render(renderContext, visualTree, [note]);
+                return [note];
             }
 
             var tab = new ControlFormItemGroupTab();
             tab.AddView([.. views]);
 
-            return base.Render(renderContext, visualTree, [tab]);
+            return [tab];
         }
 
         /// <summary>
@@ -279,6 +304,7 @@ namespace KleeneStar.Core.WebFragment.Field
                 or Model.Entities.FieldType.CalendarRange
                 or Model.Entities.FieldType.Avatar
                 or Model.Entities.FieldType.Choice
+                or Model.Entities.FieldType.CascadingReference
                 or Model.Entities.FieldType.Radio);
 
         /// <summary>
@@ -304,7 +330,6 @@ namespace KleeneStar.Core.WebFragment.Field
         private static bool AppliesToOptions(Model.Entities.FieldType? type)
             => type is null
                 or Model.Entities.FieldType.Selection
-                or Model.Entities.FieldType.MultiSelection
                 or Model.Entities.FieldType.Choice
                 or Model.Entities.FieldType.Radio
                 or Model.Entities.FieldType.Tile

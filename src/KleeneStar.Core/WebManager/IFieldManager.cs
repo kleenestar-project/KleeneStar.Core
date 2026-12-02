@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -32,6 +32,24 @@ namespace KleeneStar.Core.WebManager
         /// An event that fires when an field is removed.
         /// </summary>
         event EventHandler<Field> FieldRemoved;
+
+        /// <summary>
+        /// Loads class-specific field settings for an inheritance chain.
+        /// </summary>
+        /// <param name="classIds">The classes whose settings are requested.</param>
+        /// <returns>The local settings stored by those classes.</returns>
+        IReadOnlyList<FieldOverride> GetOverrides(IEnumerable<Guid> classIds);
+
+        /// <summary>
+        /// Saves inherited field settings without changing the defining class.
+        /// </summary>
+        /// <param name="item">The local presentation settings.</param>
+        void SaveOverride(FieldOverride item);
+
+        /// <summary>
+        /// Occurs when class-specific field settings are saved or reset.
+        /// </summary>
+        event EventHandler<FieldOverride> OverrideUpdated;
 
         /// <summary>
         /// Returns a field based on its id.

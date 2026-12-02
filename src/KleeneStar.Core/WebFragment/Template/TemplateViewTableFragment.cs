@@ -53,7 +53,7 @@ namespace KleeneStar.Core.WebFragment.Template
             );
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = TemplateViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = TemplateViewPaginationFragment.ContentId });
 
             Add(Table);

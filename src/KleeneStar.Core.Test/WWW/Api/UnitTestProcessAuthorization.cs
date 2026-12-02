@@ -10,9 +10,9 @@ using ObjectEntity = KleeneStar.Model.Entities.Object;
 namespace KleeneStar.Core.Test.WWW.Api
 {
     /// <summary>
-    /// Holds the endpoints of automation, integrations, approvals, planning and catalogs to the
+    /// Holds the endpoints of automation, integrations and approvals to the
     /// access rules: the configuration of a workspace is its administrators' - anybody else is
-    /// refused with 403 - and the records of an object (approvals, worklogs) are reached through
+    /// refused with 403 - and the records of an object (approvals) are reached through
     /// the object, so a caller who may not read it is told nothing (404).
     /// </summary>
     /// <remarks>
@@ -107,8 +107,6 @@ namespace KleeneStar.Core.Test.WWW.Api
         private static IEnumerable<(string Name, Func<IRequest, IResponse> Call)> Configuration()
         {
             yield return ("approval policies", new global::KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_.Index().Retrieve);
-            yield return ("planning", new global::KleeneStar.Core.WWW.Api._1_.Planning._workspacekey_.Index().Retrieve);
-            yield return ("catalogs", new global::KleeneStar.Core.WWW.Api._1_.Catalogs._workspacekey_.Index().Retrieve);
         }
 
         /// <summary>
@@ -137,7 +135,7 @@ namespace KleeneStar.Core.Test.WWW.Api
         }
 
         /// <summary>
-        /// The approvals and worklogs of an object are not found for a caller who may not read it.
+        /// The approvals of an object are not found for a caller who may not read it.
         /// </summary>
         [Fact]
         public void ObjectRecords_AreHiddenWithTheirObject()
@@ -145,25 +143,11 @@ namespace KleeneStar.Core.Test.WWW.Api
             Seed(nameof(ObjectRecords_AreHiddenWithTheirObject));
 
             var approvals = new global::KleeneStar.Core.WWW.Api._1_.Approvals.Index();
-            var worklogs = new global::KleeneStar.Core.WWW.Api._1_.Work.Worklogs();
 
             using (CoreHub.SessionManager.BeginIdentity(OutsiderId))
             {
                 Assert.IsType<ResponseNotFound>(approvals.Retrieve(Request(("object", "PA-1"))));
-                Assert.IsType<ResponseNotFound>(worklogs.Retrieve(Request(("object", "PA-1"))));
             }
-
-        }
-
-        /// <summary>
-        /// Nobody signed in has a capacity to read.
-        /// </summary>
-        [Fact]
-        public void Capacity_NeedsASignedInPerson()
-        {
-            Seed(nameof(Capacity_NeedsASignedInPerson));
-
-            Assert.IsType<ResponseUnauthorized>(new global::KleeneStar.Core.WWW.Api._1_.Work.Capacity().Retrieve(Request()));
         }
     }
 }

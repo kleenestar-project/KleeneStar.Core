@@ -1,4 +1,6 @@
 using KleeneStar.Core.WebParameter;
+using System.Linq;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
@@ -40,6 +42,7 @@ namespace KleeneStar.Core.WebFragment.Form
             // otherwise the page scrolls around it and carries the form name above and the
             // save state below off the screen while the user is still working in the middle
             Fill = _ => true;
+            StateFactory = BuildState;
         }
 
         /// <summary>
@@ -56,7 +59,35 @@ namespace KleeneStar.Core.WebFragment.Form
         /// </returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            return base.Render(renderContext, visualTree);
+            return base.Render(renderContext, visualTree)?
+                .RemoveClass("wx-webapp-restform-editor")
+                .AddClass("wx-kleenestar-form-editor");
+        }
+
+        /// <summary>
+        /// Supplies editor settings and identifies the owners of inherited fields and tabs.
+        /// </summary>
+        /// <param name="renderContext">The current rendering context.</param>
+        /// <returns>The initial editor state for the requested form.</returns>
+        private static DataState BuildState(IRenderControlContext renderContext)
+        {
+            var state = DataState.Create().Set("nonRenamableNodeKinds", new[] { "field" });
+            var form = CoreHub.FormManager.GetForm(renderContext.Request.GetParameter<FormIdParameter>());
+            if (form is null)
+            {
+                return state;
+            }
+
+            var inheritedLabel = I18N.Translate(renderContext.Request, "kleenestar.core:form.inherited.badge");
+            var badges = global::KleeneStar.Core.WebManager.ClassFields.All(form.ClassId)
+                .Where(field => field.ClassId != form.ClassId)
+                .Select(field => (field.Id, Owner: CoreHub.ClassManager.GetClass(field.ClassId)?.Name))
+                .Where(field => !string.IsNullOrEmpty(field.Owner))
+                .ToDictionary(field => field.Id.ToString(), field => $"{inheritedLabel}: {field.Owner}");
+            var inheritedTabs = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(form.Id).Tabs
+                .Where(tab => tab.FormId != form.Id).Select(tab => tab.Id.ToString()).ToArray();
+
+            return state.Set("nodeBadges", badges).Set("inheritedTabs", inheritedTabs);
         }
 
         /// <summary>

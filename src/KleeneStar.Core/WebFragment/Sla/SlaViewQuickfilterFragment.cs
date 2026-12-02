@@ -25,7 +25,7 @@ namespace KleeneStar.Core.WebFragment.Sla
         /// <summary>
         /// Gets the REST-backed quickfilter control.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new(ContentId)
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Slas._classid_.Quickfilter>().ToString())};
 

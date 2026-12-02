@@ -121,7 +121,8 @@ namespace KleeneStar.Core.WebControl
                 // dropped on the client; the endpoint unwraps it back to the unset state
                 Add(new ControlFormItemInputSelectionItem(ObjectRendererManager.Automatic)
                 {
-                    Text = _ => "kleenestar.core:class.renderer.automatic"
+                    Text = _ => "kleenestar.core:class.renderer.automatic",
+                    Color = _ => TypeColorSelection.Primary
                 });
 
                 var kinds = CoreHub.ObjectKindManager.Kinds.Count();
@@ -135,6 +136,7 @@ namespace KleeneStar.Core.WebControl
                         {
                             Text = _ => renderer.Label,
                             Icon = _ => renderer.Icon,
+                            Color = _ => TypeColorSelection.Primary,
                             // a renderer every registered type offers states no condition, so
                             // it also fits a type registered after this list was projected;
                             // one that is offered on some of them names those

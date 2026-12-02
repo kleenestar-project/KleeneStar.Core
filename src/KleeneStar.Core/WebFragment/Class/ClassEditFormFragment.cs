@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using System.Collections.Generic;
@@ -15,44 +15,28 @@ using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebFragment.Class
 {
     /// <summary>
-    /// Represents a edit form fragment for a class.
+    /// Provides a wizard for editing a class.
     /// </summary>
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Class._classid_.Edit>]
     [Cache]
-    public sealed class ClassEditFormFragment : FragmentControlDataFormEdit
+    public sealed class ClassEditFormFragment : FragmentControlDataWizard
     {
         /// <summary>
-        /// Gets the input control for the name of the class - the name the record is titled
-        /// by. It is rendered into the form's header instead of among its items, and
-        /// therefore becomes the title of the dialog the form is opened as.
+        /// Gets the name input with a uniqueness check that excludes the current class.
         /// </summary>
-        /// <remarks>
-        /// <para>
-        /// It carries no label and no help line: a caption reading <em>class name</em> over
-        /// the name of the thing on screen explains nothing, and a title bar is no place for
-        /// a sentence about the field. The placeholder says what belongs there while the
-        /// field is empty, which is the only moment the question arises.
-        /// </para>
-        /// <para>
-        /// It stays the availability-checking input, because a class name is unique within
-        /// its workspace and the dialog should say so while the name is being typed rather
-        /// than on save. The check names the class being edited (<c>exclude</c>), which never
-        /// counts against itself - without that the record's own name was reported as taken
-        /// the moment the user typed it back in. The verdict is drawn beside the name on the
-        /// title bar; the gate is the endpoint's validation, which every caller passes.
-        /// </para>
-        /// </remarks>
-        public ControlDataFormItemInputUnique ClassName => new()
+        public ControlDataFormItemInputUnique ClassName { get; } = new()
         {
             Name = _ => nameof(Model.Entities.Class.Name),
             Placeholder = _ => "kleenestar.core:class.name.placeholder",
             Required = _ => true,
-            Classes = ["wx-modal-title-input"],
+            Label = _ => "kleenestar.core:class.name.label",
+            Help = _ => "kleenestar.core:class.name.help",
             ServiceFactory = ctx => DataServiceDescriptor
                 .QueryData(UniqueNameUri(ctx))
                 .BindPathVariables(ClassFormBindings.WorkspaceKeyOfClass(ctx))};
@@ -73,15 +57,13 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <summary>
         /// Gets the input selection control for the inherited class.
         /// </summary>
-        public ControlDataFormItemInputSelection InheritedSelection { get; } = new()
+        public ControlFormItemInputSelection InheritedSelection { get; } = new ClassWorkspaceSelectionControl(inheritance: true)
         {
             Name = _ => nameof(Model.Entities.Class.InheritedId),
             Label = _ => "kleenestar.core:class.inherited.label",
             Placeholder = _ => "kleenestar.core:class.inherited.placeholder",
-            Help = _ => "kleenestar.core:class.inherited.help",
-            ServiceFactory = ctx => DataServiceDescriptor
-                .QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Inherited>().ToString())
-                .BindPathVariables(ClassFormBindings.WorkspaceKeyOfClass(ctx))};
+            Help = _ => "kleenestar.core:class.inherited.help"
+        };
 
         /// <summary>
         /// Gets the input selection for the blueprint the class follows.
@@ -120,22 +102,20 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <summary>
         /// Gets the input selection control for the parent class.
         /// </summary>
-        public ControlDataFormItemInputSelection ParentSelection { get; } = new()
+        public ControlFormItemInputSelection ParentSelection { get; } = new ClassWorkspaceSelectionControl(inheritance: false)
         {
             Name = _ => nameof(Model.Entities.Class.ParentId),
             Label = _ => "kleenestar.core:class.parent.label",
             Placeholder = _ => "kleenestar.core:class.parent.placeholder",
-            Help = _ => "kleenestar.core:class.parent.help",
-            ServiceFactory = ctx => DataServiceDescriptor
-                .QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Parent>().ToString())
-                .BindPathVariables(ClassFormBindings.WorkspaceKeyOfClass(ctx))};
+            Help = _ => "kleenestar.core:class.parent.help"
+        };
 
         /// <summary>
-        /// Gets the tag input control for specifying the allowed children classes.
+        /// Gets the selection control for the allowed child classes.
         /// </summary>
-        public ControlFormItemInputTag AllowedChildren { get; } = new()
+        public ControlFormItemInputSelection AllowedChildren { get; } = new ClassWorkspaceSelectionControl(inheritance: false, allowedChildren: true)
         {
-            Name = _ => nameof(Model.Entities.Class.AllowedChildren),
+            Name = _ => nameof(Model.Entities.Class.AllowedChildIds),
             Label = _ => "kleenestar.core:class.allowedchildren.label",
             Placeholder = _ => "kleenestar.core:class.allowedchildren.placeholder",
             Help = _ => "kleenestar.core:class.allowedchildren.help"
@@ -207,37 +187,46 @@ namespace KleeneStar.Core.WebFragment.Class
         public ClassEditFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            // the name is not among the items: it titles the record and is rendered onto
-            // the form's header by Render, see ClassName
-            Add(Description);
-            Add(KindSelection);
-            Add(RendererSelection);
-            Add(InheritedSelection);
-            Add(BlueprintSelection);
-            Add(ClassIsBlueprint);
-            Add(ClassIsAbstract);
-            Add(ParentSelection);
-            Add(AllowedChildren);
-            Add(AccessModifierSelection);
-            Add(ClassSealed);
-            Add(ClassState);
+            var details = new ControlDataWizardPage("step-details")
+            {
+                Title = _ => "kleenestar.core:class.wizard.step.details.title",
+                Subtitle = _ => "kleenestar.core:class.wizard.step.details.subtitle"
+            };
+            details.Add(ClassName, Description, KindSelection, RendererSelection);
+
+            var structure = new ControlDataWizardPage("step-structure")
+            {
+                Title = _ => "kleenestar.core:class.wizard.step.structure.title",
+                Subtitle = _ => "kleenestar.core:class.wizard.step.structure.subtitle"
+            };
+            structure.Add(InheritedSelection, ParentSelection, AllowedChildren);
+            structure.Add(BlueprintSelection, ClassIsBlueprint);
+
+            var settings = new ControlDataWizardPage("step-settings")
+            {
+                Title = _ => "kleenestar.core:class.wizard.step.settings.title",
+                Subtitle = _ => "kleenestar.core:class.wizard.step.settings.subtitle"
+            };
+            settings.Add(ClassIsAbstract, AccessModifierSelection, ClassSealed, ClassState);
+
+            Add(details, structure, settings);
+
+            Mode = _ => TypeRestFormMode.Edit;
+            FinishLabel = _ => "kleenestar.core:class.edit.submit.label";
+            FinishIcon = _ => new IconSave();
 
             // the kind options come from the extensible object-kind catalog, so add-on
             // kinds automatically become selectable
             KindSelection.Add(CoreHub.ObjectKindManager.Kinds
                 .Select(kind => new ControlFormItemInputSelectionItem(kind.Key)
                 {
-                    Text = _ => kind.Label
+                    Text = _ => kind.Label,
+                    Color = _ => TypeColorSelection.Primary
                 }));
 
             // the renderer options are not filled in here: the catalog is open and a plugin
             // registers into it after this fragment was built, so RendererSelection projects
             // it per render instead of being handed a snapshot that predates every add-on
-
-            // The form's REST service is declared by the endpoint type so the
-            // client loads and submits the class through the emitted
-            // wx-service island. ItemId addresses the row in the body.
-            TitleInputFactory = _ => ClassName;
 
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Classes.Index>();
 

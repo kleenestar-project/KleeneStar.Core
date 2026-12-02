@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -9,6 +9,7 @@ using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebUri;
@@ -27,9 +28,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Field>
     {
         private readonly IUri _editFormUri;
+        private readonly IUri _overrideFormUri;
         private readonly IUri _cloneFormUri;
         private readonly IUri _deleteFormUri;
-        private readonly IUri _configureFormUri;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -37,9 +38,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Edit>();
+            _overrideFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Fields._classid_.Override>();
             _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Clone>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Delete>();
-            _configureFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Configure>();
         }
 
         /// <summary>
@@ -113,6 +114,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                 Label = "State",
                 Visible = false
             };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "definingclass",
+                Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
+                Visible = true
+            };
         }
 
         /// <summary>
@@ -143,39 +151,37 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out Guid id) ? id : Guid.Empty;
 
-            query = query.WhereEquals(x => x.ClassId, guid);
+            var definingClasses = ClassStructureScope.Resolve(guid, CoreHub.ClassManager.GetClass);
+            var classIds = definingClasses.Keys.ToArray();
+            query = query.Where(x => classIds.Contains(x.ClassId));
 
+            var effective = global::KleeneStar.Core.WebManager.ClassFields.All(guid).ToDictionary(x => x.Id);
             return CoreHub.FieldManager.GetFields(query, context)
-                .Select(x => new RestApiTableRow
+                .Select(x => effective.GetValueOrDefault(x.Id) ?? x)
+                .Select(x =>
                 {
-                    Id = x.Id.ToString(),
-                    Cells =
-                    [
-                        new RestApiTableCell() {
-                             Content = x.Name
-                        },
-                        new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
-                            Content = I18N.Translate(request, x.FieldType.Text())
-                        },
-                        new() {
-                            Content = x.Cardinality.ToString()
-                        },
-                        new() {
-                            Content = x.Required ? "Yes" : "No"
-                        },
-                        new() {
-                            Content = x.AccessModifier.ToString()
-                        },
-                        new() {
-                            Content = x.State.ToString()
-                        }
-                    ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
-                });
+                    var inherited = x.ClassId != guid;
+                    var editAction = CreateEditAction(x, inherited, request);
+
+                    return new RestApiTableRow
+                    {
+                        Id = x.Id.ToString(),
+                        Cells =
+                        [
+                            CreateNameCell(x.DisplayName ?? x.Name, editAction),
+                            new() { Content = ProseText.ToPlainText(x.Description) },
+                            new() { Content = I18N.Translate(request, x.FieldType.Text()) },
+                            new() { Content = x.Cardinality.ToString() },
+                            new() { Content = x.Required ? "Yes" : "No" },
+                            new() { Content = x.AccessModifier.ToString() },
+                            new() { Content = x.State.ToString() },
+                            ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
+                        ],
+                        Options = GetOptions(x, request, inherited, editAction).Select(o => o.ToJson()),
+                        Uri = GetUri(x, request)?.ToString()
+                    };
+                })
+                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
         }
 
         /// <summary>
@@ -234,6 +240,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
 
                 switch (key.ToLowerInvariant())
                 {
+                    case "local":
+                        var localClassId = ClassStructureScope.GetClassId(request);
+                        query = query.Where(x => x.ClassId == localClassId);
+                        break;
                     case "active":
                         query = query.Where(x => x.State == FieldState.Active);
                         break;
@@ -246,7 +256,47 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         }
 
         /// <summary>
-        /// Retrieves a collection of options.
+        /// Creates the edit action for the field in the selected class.
+        /// </summary>
+        /// <param name="row">The field represented by the row.</param>
+        /// <param name="inherited">Whether the selected class inherits the field.</param>
+        /// <param name="request">The request carrying the current route parameters.</param>
+        /// <returns>The modal action, or null if the edit route is unavailable.</returns>
+        private ActionModal CreateEditAction(Model.Entities.Field row, bool inherited, IRequest request)
+        {
+            var uri = inherited
+                ? _overrideFormUri?.BindParameters(request).Add(new UriQuery("fieldid", row.Id.ToString()))
+                : _editFormUri?.BindParameters(request).BindParameters(new FieldIdParameter(row.Id));
+
+            return uri is null ? null : new ActionModal("modal-form", uri, TypeModalSize.ExtraLarge);
+        }
+
+        /// <summary>
+        /// Renders the field name as a button that opens its edit dialog when available.
+        /// </summary>
+        /// <param name="name">The displayed field name.</param>
+        /// <param name="editAction">The modal action associated with the button.</param>
+        /// <returns>The table cell containing the field name.</returns>
+        private static RestApiTableCell CreateNameCell(string name, ActionModal editAction)
+        {
+            if (editAction is null)
+            {
+                return new RestApiTableCell { Content = name };
+            }
+
+            var button = new HtmlElementFieldButton(name)
+            {
+                Class = "btn btn-link text-decoration-none p-0 border-0 align-baseline",
+                Type = "button"
+            };
+            button.AddUserAttribute("aria-haspopup", "dialog");
+            editAction.ApplyUserAttributes(button, TypeAction.Primary);
+
+            return new RestApiTableCell { Content = button.ToString(), Html = true };
+        }
+
+        /// <summary>
+        /// Retrieves the available menu options for the field.
         /// </summary>
         /// <param name="row">
         /// The row object for which options are being retrieved. Cannot be null.
@@ -254,18 +304,30 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         /// <param name="request">
         /// The request object containing the criteria for retrieving options. Cannot be null.
         /// </param>
-        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Field row, IRequest request)
+        /// <param name="inherited">Whether the selected class inherits the field.</param>
+        /// <param name="editAction">The edit action shared by the name button and menu.</param>
+        /// <returns>The field's menu options.</returns>
+        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Field row, IRequest request, bool inherited, ActionModal editAction)
         {
-            var editUri = _editFormUri?
-                .BindParameters(request)
-                .BindParameters(new FieldIdParameter(row.Id));
+            RestApiOptionEdit edit = editAction is null ? null : new RestApiOptionEdit(request)
+            {
+                Icon = new IconPen(),
+                PrimaryAction = editAction
+            };
+
+            if (inherited)
+            {
+                if (edit is not null)
+                {
+                    yield return edit;
+                }
+                yield break;
+            }
+
             var cloneUri = _cloneFormUri?
                 .BindParameters(request)
                 .BindParameters(new FieldIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
-                .BindParameters(request)
-                .BindParameters(new FieldIdParameter(row.Id));
-            var configureUri = _configureFormUri?
                 .BindParameters(request)
                 .BindParameters(new FieldIdParameter(row.Id));
 
@@ -275,18 +337,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                 Text = "webexpress.webapp:header.setting.label"
             };
 
-            yield return new RestApiOptionEdit(request)
+            if (edit is not null)
             {
-                Icon = new IconPen(),
-                PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-            };
-
-            yield return new RestApiOptionCustom(request)
-            {
-                Text = I18N.Translate(request, "kleenestar.core:field.configure.title"),
-                Icon = new IconCog(),
-                PrimaryAction = new ActionModal("modal-form", configureUri, TypeModalSize.ExtraLarge)
-            };
+                yield return edit;
+            }
 
             yield return new RestApiOptionClone(request)
             {

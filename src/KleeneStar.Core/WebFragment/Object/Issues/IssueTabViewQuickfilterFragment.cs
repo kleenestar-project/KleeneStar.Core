@@ -33,7 +33,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         /// <summary>
         /// Gets the quick filter control for the REST-based issue queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Quickfilter>().ToString()),
 

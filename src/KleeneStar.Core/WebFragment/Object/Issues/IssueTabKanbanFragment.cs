@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// query surface. The search (<see cref="IssueTabKanbanSearchFragment"/>) and the
     /// quickfilter (<see cref="IssueTabKanbanQuickfilterFragment"/>) write into it and the
     /// board renders the <see cref="IssueKanbanResource"/> it feeds, so a chip or a search
-    /// term re-queries the board — the Kanban control has no <c>BindFilter</c> of its own.
+    /// term re-queries the board — the Kanban control has no <c>BindQuickbar</c> of its own.
     /// All three resolve the ViewState by resource type, so they may sit in sibling
     /// fragments.
     /// </remarks>

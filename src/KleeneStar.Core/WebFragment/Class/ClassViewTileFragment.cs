@@ -47,7 +47,7 @@ namespace KleeneStar.Core.WebFragment.Class
             Title = _ => "kleenestar.core:view.tile.title";
             Tile.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = ClassViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = ClassViewPaginationFragment.ContentId });
 
             Add(Tile);

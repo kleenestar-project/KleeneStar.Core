@@ -10,13 +10,8 @@ namespace KleeneStar.Core.WebFragment.Class
     /// the workspace route parameter while the dialog itself is keyed by the class.
     /// </summary>
     /// <remarks>
-    /// The edit and the clone dialog stand on <c>/class/{classid}/…</c>, but the name check,
-    /// the inherited-class and the parent-class selections are answered by endpoints under
-    /// <c>/api/1/classes/{workspacekey}/…</c>. The automatic request binding of the data
-    /// islands leaves that placeholder intact on a page that carries no workspace key, and
-    /// the client then calls <c>${workspacekey}</c> literally - which is what the clone
-    /// dialog used to do. The class the route addresses is therefore loaded to read its
-    /// workspace key, and the placeholder is bound by hand.
+    /// The edit and clone dialogs use a class route, while the name check uses a workspace
+    /// route. The binding resolves the workspace key from the class addressed by the dialog.
     /// </remarks>
     internal static class ClassFormBindings
     {

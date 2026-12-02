@@ -52,6 +52,11 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         public FieldType Type { get; init; } = FieldType.Text;
 
         /// <summary>
+        /// Gets whether the field accepts one value or multiple values.
+        /// </summary>
+        public FieldCardinality Cardinality { get; init; } = FieldCardinality.Single;
+
+        /// <summary>
         /// Gets the choices of a selecting field (selection, choice, tile, radio, …).
         /// </summary>
         public IReadOnlyList<string> Options { get; init; } = [];

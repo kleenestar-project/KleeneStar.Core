@@ -4,14 +4,13 @@ using KleeneStar.Model.Entities;
 using System.Collections;
 using System.Reflection;
 using WebExpress.WebApp.WebApiControl;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.Test.WebFragment
 {
     /// <summary>
-    /// Pins down the shape of the three class dialogs after the name moved onto the title
-    /// bar and the workspace onto the add form: what each dialog carries, and what it
-    /// deliberately does not.
+    /// Verifies the class creation and editing wizards and the clone dialog.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestClassDialogShape
@@ -31,43 +30,55 @@ namespace KleeneStar.Core.Test.WebFragment
         }
 
         /// <summary>
-        /// The edit dialog keeps its name input out of the items - it is rendered onto the
-        /// header instead - and marks it as the dialog's title. It stays the availability
-        /// check, without the label and the help line a title bar has no room for.
+        /// Verifies that editing loads the class into three steps and keeps its name editable.
         /// </summary>
         [Fact]
-        public void EditDialog_TitlesItselfByTheName()
+        public void EditDialog_LoadsClassIntoWizard()
         {
-            CoreHubFixture.Initialize(nameof(EditDialog_TitlesItselfByTheName));
+            // arrange
+            CoreHubFixture.Initialize(nameof(EditDialog_LoadsClassIntoWizard));
 
+            // act
             var fragment = new ClassEditFormFragment(null!);
+            var pages = fragment.Pages.Cast<ControlDataWizardPage>().ToList();
 
-            Assert.IsType<ControlDataFormItemInputUnique>(fragment.ClassName);
-            Assert.DoesNotContain(fragment.ClassName, Items(fragment));
-            Assert.Contains("wx-modal-title-input", fragment.ClassName.Classes);
-            Assert.Null(fragment.ClassName.Label);
-            Assert.Null(fragment.ClassName.Help);
+            // validation
+            Assert.Equal(TypeRestFormMode.Edit, fragment.Mode(null));
+            Assert.Equal(new[] { "step-details", "step-structure", "step-settings" }, pages.Select(x => x.Id));
+            Assert.Contains(fragment.ClassName, pages[0].Items);
+            Assert.Contains(fragment.BlueprintSelection, pages[1].Items);
+            Assert.Contains(fragment.ClassIsAbstract, pages[2].Items);
+            Assert.NotNull(fragment.ItemId);
+            Assert.NotNull(fragment.ServiceFactory);
+            Assert.NotNull(fragment.ClassName.ServiceFactory);
             Assert.True(fragment.ClassName.Required(null));
             Assert.Equal(nameof(Model.Entities.Class.Name), fragment.ClassName.Name(null));
         }
 
         /// <summary>
-        /// The add dialog carries the workspace the class is filed in as a hidden input, and
-        /// still asks for the name in the body: a new class has no title yet.
+        /// Verifies that creating carries the workspace and all settings across the wizard steps.
         /// </summary>
         [Fact]
         public void AddDialog_CarriesTheWorkspace()
         {
+            // arrange
             CoreHubFixture.Initialize(nameof(AddDialog_CarriesTheWorkspace));
 
+            // act
             var fragment = new ClassAddFormFragment(null!);
-            var items = Items(fragment);
+            var pages = fragment.Pages.Cast<ControlDataWizardPage>().ToList();
 
-            Assert.IsType<ControlFormItemInputHidden>(fragment.WorkspaceId);
+            // validation
+            Assert.Equal(TypeRestFormMode.Add, fragment.Mode(null));
+            Assert.Equal(new[] { "step-details", "step-structure", "step-settings" }, pages.Select(x => x.Id));
+            Assert.IsType<PresetHiddenInput>(fragment.WorkspaceId);
             Assert.Equal(nameof(Model.Entities.Class.WorkspaceId), fragment.WorkspaceId.Name(null));
-            Assert.Contains(fragment.WorkspaceId, items);
-            Assert.Contains(fragment.ClassName, items);
-            Assert.IsType<ControlDataFormItemInputUnique>(fragment.ClassName);
+            Assert.NotNull(fragment.WorkspaceId.Value);
+            Assert.Contains(fragment.WorkspaceId, pages[0].Items);
+            Assert.Contains(fragment.ClassName, pages[0].Items);
+            Assert.Contains(fragment.InheritedSelection, pages[1].Items);
+            Assert.Contains(fragment.ClassIsAbstract, pages[2].Items);
+            Assert.NotNull(fragment.ServiceFactory);
         }
 
         /// <summary>

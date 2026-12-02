@@ -28,7 +28,11 @@ namespace KleeneStar.Core.WebFragment.Workflow
             // the editor reads the workflow id from the state island and rides it along as the id
             // query parameter of both the load and the debounced autosave
             StateFactory = renderContext => DataState.Create()
-                .Set("id", renderContext?.Request?.GetParameter<WorkflowIdParameter>()?.Value);
+                .Set("id", renderContext?.Request?.GetParameter<WorkflowIdParameter>()?.Value)
+                .Set("stateCatalogUri", GetUri(renderContext)
+                    ?.Add(new UriQuery("id", renderContext?.Request?.GetParameter<WorkflowIdParameter>()?.Value))
+                    .Add(new UriQuery("statusChoices", "1"))
+                    .ToString());
 
             // the editor loads the workflow definition with GET and persists it with PUT
             ServiceFactory = renderContext => DataServiceDescriptor.Data(GetUri(renderContext)?.ToString());

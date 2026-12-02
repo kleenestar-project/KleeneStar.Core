@@ -4,10 +4,8 @@ using System.Threading;
 namespace KleeneStar.Core.WebMaintenance
 {
     /// <summary>
-    /// The core's background work: overdue approvals and due value catalogs once a minute, a
-    /// bounded slice of the large recursive operations every tick, and the database backups at
-    /// the hourly housekeeping. The automation queue is not the core's - the automation plugin
-    /// runs a worker of its own.
+    /// The core processes overdue approvals every minute, advances recursive operations every
+    /// tick and backs up the database during hourly housekeeping.
     /// </summary>
     public sealed class BackgroundWorker : IDisposable
     {
@@ -54,7 +52,6 @@ namespace KleeneStar.Core.WebMaintenance
                     _nextSchedule = now + ScheduleInterval;
 
                     Guard(() => CoreHub.ApprovalManager.RaiseOverdue(now));
-                    Guard(() => CoreHub.ValueCatalogManager.RefreshDue(now));
                 }
 
                 // the recursive operation runs too large for a request (archive, delete, clone of
@@ -67,6 +64,9 @@ namespace KleeneStar.Core.WebMaintenance
 
                     // a backup that fails is logged and tried again at the next housekeeping
                     Guard(() => DatabaseBackups.RunDue(now));
+
+                    // the files of finished workspace exports are not kept for ever
+                    Guard(() => CoreHub.WorkspaceTransferManager.Prune(now));
                 }
             }
             finally

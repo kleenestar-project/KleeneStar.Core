@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WebFragment.Calendar
 
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = CalendarViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = CalendarViewPaginationFragment.ContentId });
 
             Add(Table);

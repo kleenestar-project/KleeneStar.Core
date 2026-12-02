@@ -25,8 +25,9 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
         /// <summary>
         /// Gets the quick filter control for REST-based security level queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
+            Scope = _ => ContentId,
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_.Quickfilter>().ToString())
         };
 

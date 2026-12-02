@@ -107,7 +107,7 @@ run as an operation (`ObjectOperationKinds.Transfer`), with the object's subtree
 | **Workflow state** | By status name, else the first active status of the same category, else the target workflow's entry state - no transition guards, it is not a transition. |
 | **Security level** | By name among the target class's levels, else refused unless the caller declassifies. |
 | **Hierarchy** | The object lands at the **root** of the target workspace, its subtree below it; the depth limit holds. |
-| **What ends** | Sprint membership, the milestone and pending approvals (all per workspace). Relations, comments, attachments, watchers and the history hang off the id and move along. |
+| **What ends** | Sprint membership and pending approvals are scoped to the source workspace. Relations, comments, attachments, watchers and the history hang off the id and move along. |
 | **Permissions** | Write on every object of the subtree and create permission (`ContentAuthorization.MayCreateIn`) for every mapped class; hidden members block. |
 
 Per object (parents first) everything is **one commit** (`CommitType.Updated`) through

@@ -233,36 +233,31 @@ namespace KleeneStar.Core.Test.WWW.Api.Workflows
         }
 
         /// <summary>
-        /// Verifies that a state the editor created is persisted as a status of the workflow's
-        /// class, placed in the category nominated as the default. Before this the creation
-        /// action on the canvas was silently discarded on the next load.
+        /// Verifies that a free-form node is rejected without creating a class status.
         /// </summary>
         [Fact]
-        public void Update_CreatesAPostedStateInTheDefaultCategory()
+        public void Update_RejectsFreeFormState()
         {
-            var name = nameof(Update_CreatesAPostedStateInTheDefaultCategory);
+            // arrange
+            var name = nameof(Update_RejectsFreeFormState);
             Seed(name);
-
-            using (var db = CoreHubFixture.CreateDbContext(name))
+            using var db = CoreHubFixture.CreateDbContext(name);
+            var states = RetrieveStates(db).Append(new RestApiWorkflowState
             {
-                var existing = RetrieveStates(db)
-                    .Select(s => new RestApiWorkflowState { Id = s.Id, Label = s.Label, X = s.X, Y = s.Y, IsStart = s.IsStart, IsEnd = s.IsEnd })
-                    .ToList();
+                Id = "n_1737",
+                Label = "Rejected",
+                X = 300,
+                Y = 400
+            }).ToArray();
 
-                existing.Add(new RestApiWorkflowState { Id = "n_1737", Label = "Rejected", X = 300, Y = 400 });
+            // act
+            var error = Assert.Throws<TargetInvocationException>(() => Update(db, Definition(states)));
 
-                Update(db, Definition([.. existing]));
-            }
-
+            // validation
+            Assert.IsType<RestApiRefusal>(error.InnerException);
             using var verify = CoreHubFixture.CreateDbContext(name);
-            var states = RetrieveStates(verify).ToList();
-            var rejected = states.SingleOrDefault(s => s.Label == "Rejected");
-
-            Assert.NotNull(rejected);
-            Assert.Equal(300, rejected.X);
-            Assert.Equal(400, rejected.Y);
-            Assert.Equal("#abcdef", rejected.BackgroundColor);
-            Assert.True(Guid.TryParse(rejected.Id, out _));
+            Assert.DoesNotContain(verify.Statuses, status => status.Name == "Rejected");
+            Assert.Equal(3, RetrieveStates(verify).Count());
         }
 
         /// <summary>
