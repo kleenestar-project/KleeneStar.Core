@@ -3,6 +3,8 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -12,13 +14,22 @@ namespace KleeneStar.Core.WebHierarchy
     /// Builds the tree a hierarchy path describes over the rows of a table.
     /// </summary>
     /// <remarks>
-    /// The tree is built from the top: the rules of the first level yield the root rows, the rules
+    /// Every folder of the path builds a tree of its own. A path of one folder shows that tree as
+    /// the table; with several, each folder that holds a row becomes a row at the top, named as the
+    /// folder, in the order of the path, holding its tree. A match no folder places is added at the
+    /// end, outside the folders.
+    ///
+    /// The tree of a folder is built from the top: the rules of the first level yield the root rows, the rules
     /// of every further level the rows below each row the level above produced - including the
     /// rows a rule nested within its own level, such as the folders inside a folder. A row a level
     /// finds nothing below is carried on to the next level. Then:
     /// <list type="number">
     /// <item>The filter of a level narrows the rows of that level. A refused row stays only as
     /// context of an accepted row below it.</item>
+    /// <item>The groupings of a level arrange the object rows the level placed below a row into
+    /// a group row per value of their column, nested in the order of the entries. A level of
+    /// groupings alone groups the objects in reach: the table's objects at the root, the objects
+    /// of a class below it. A group row is structure and never a parent of the next level.</item>
     /// <item>The table's search and quickfilters decide its matches. A row stays when it is a match
     /// or holds one below it; the objects among such ancestors are marked as context. A linked
     /// record stays with the row it hangs below, whatever the filters say, because it is
@@ -52,47 +63,50 @@ namespace KleeneStar.Core.WebHierarchy
 
             resolveRule ??= key => CoreHub.HierarchyRuleManager.Get(key);
 
-            var levels = (definition?.Levels ?? [])
-                .Select(level => new Level
-                (
-                    [.. (level.Rules ?? [])
-                        .Select(x => (Rule: resolveRule(x.Key), Settings: x))
-                        .Where(x => x.Rule is not null)],
-                    WqlFilter.Compile<ObjectEntity>(level.Wql)?.Compile(),
-                    WqlFilter.Compile<Class>(level.Wql)?.Compile()
-                ))
-                .Where(x => x.Rules.Count > 0)
+            var folders = (definition?.Folders ?? [])
+                .Where(x => x is not null)
+                .Select((folder, index) => (Folder: folder, Index: index, Levels: Resolve(folder, resolveRule)))
+                .Where(x => x.Levels.Count > 0)
                 .ToList();
 
-            if (levels.Count == 0)
+            if (folders.Count == 0)
             {
                 return null;
             }
 
             var matched = (matches ?? []).Where(x => x is not null).Select(x => x.Id).ToHashSet();
-            var roots = new List<HierarchyNode>();
-            var refused = new HashSet<Guid>();
-            IReadOnlyList<HierarchyNode> parents = [null];
+            var kept = new List<HierarchyNode>();
+            var placed = new HashSet<Guid>();
 
-            for (var index = 0; index < levels.Count; index++)
+            if (folders.Count == 1)
             {
-                parents = Expand(levels[index], index, parents, roots, refused, context);
+                kept.AddRange(Grow(folders[0].Levels, matched, placed, context));
             }
-
-            var classesOnly = levels.All(x => x.Rules.All(r => !r.Rule.YieldsObjects));
-
-            foreach (var root in roots)
+            else
             {
-                MarkRelevant(root, matched);
-            }
+                foreach (var (folder, index, levels) in folders)
+                {
+                    var rows = Grow(levels, matched, placed, context);
+                    var node = HierarchyNode.Of(new HierarchyFolder(FolderId(index, folder.Name), folder.Name, index));
 
-            var kept = Keep(roots, matched, classesOnly, parentKept: true, attached: false);
+                    // a folder that holds nothing for the table's filters is left out, like a class
+                    if (rows.Count == 0 || !context.Admit(null, node))
+                    {
+                        continue;
+                    }
+
+                    foreach (var row in rows)
+                    {
+                        row.Replace(node);
+                    }
+
+                    node.Children.AddRange(rows);
+                    kept.Add(node);
+                }
+            }
 
             // a match the path does not reach is shown at the end rather than lost; one a level
             // filter refused was reached and left out on purpose
-            var placed = new HashSet<Guid>(refused);
-            Collect(kept, placed);
-
             foreach (var item in context.Population.Where(x => matched.Contains(x.Id) && !placed.Contains(x.Id)))
             {
                 var node = HierarchyNode.Of(item);
@@ -106,6 +120,95 @@ namespace KleeneStar.Core.WebHierarchy
             var rank = Rank(kept, order);
 
             return new HierarchyBuildResult(Sort(kept, rank), context.Truncated);
+        }
+
+        /// <summary>
+        /// Resolves the levels of a folder: its rules through the catalog, its groupings, and
+        /// the filter of the folder, compiled once and applied at every level. A level without a
+        /// known rule or a grouping is left out.
+        /// </summary>
+        /// <param name="folder">The folder.</param>
+        /// <param name="resolveRule">Returns the rule of a key.</param>
+        /// <returns>The levels.</returns>
+        private static List<Level> Resolve(HierarchyPathFolder folder, Func<string, IHierarchyRule> resolveRule)
+        {
+            var objectFilter = WqlFilter.Compile<ObjectEntity>(folder.Wql)?.Compile();
+            var classFilter = WqlFilter.Compile<Class>(folder.Wql)?.Compile();
+
+            List<Level> levels = [.. (folder.Levels ?? [])
+                .Where(level => level is not null)
+                .Select(level => new Level
+                (
+                    [.. (level.Rules ?? [])
+                        .Where(x => x is not null && !x.IsGroup)
+                        .Select(x => (Rule: resolveRule(x.Key), Settings: x))
+                        .Where(x => x.Rule is not null)],
+                    [.. (level.Rules ?? []).Where(x => x is not null && x.IsGroup && !string.IsNullOrWhiteSpace(x.Field))],
+                    objectFilter,
+                    classFilter
+                ))
+                .Where(x => x.Rules.Count > 0 || x.Groups.Count > 0)];
+
+            // a level of groupings alone, followed by a level nesting sub-objects, groups the top
+            // of the objects only: their sub-objects follow below them, not a second time in a group
+            for (var index = 0; index < levels.Count; index++)
+            {
+                levels[index] = levels[index] with
+                {
+                    Nests = levels.Skip(index + 1).Any(x => x.Rules.Any(r => r.Rule.YieldsObjects && !r.Rule.FollowsLinks))
+                };
+            }
+
+            return levels;
+        }
+
+        /// <summary>
+        /// Builds the tree of one folder: expands its levels from the top, keeps the rows that
+        /// hold a match and collects the objects it placed, those a level filter refused
+        /// included.
+        /// </summary>
+        /// <param name="levels">The levels of the folder.</param>
+        /// <param name="matched">The matches of the table.</param>
+        /// <param name="placed">Collects the objects the tree places or refused on purpose.</param>
+        /// <param name="context">The context of the build.</param>
+        /// <returns>The root rows of the tree, unordered.</returns>
+        private static List<HierarchyNode> Grow(List<Level> levels, HashSet<Guid> matched, HashSet<Guid> placed, HierarchyBuildContext context)
+        {
+            var roots = new List<HierarchyNode>();
+            var refused = new HashSet<Guid>();
+            IReadOnlyList<HierarchyNode> parents = [null];
+
+            for (var index = 0; index < levels.Count; index++)
+            {
+                parents = Expand(levels[index], index, parents, roots, refused, context);
+            }
+
+            // a level of groupings alone yields the objects it groups
+            var classesOnly = levels.All(x => x.Rules.Count > 0 && x.Rules.All(r => !r.Rule.YieldsObjects));
+
+            foreach (var root in roots)
+            {
+                MarkRelevant(root, matched);
+            }
+
+            var kept = Keep(roots, matched, classesOnly, parentKept: true, attached: false);
+
+            placed.UnionWith(refused);
+            Collect(kept, placed);
+
+            return kept;
+        }
+
+        /// <summary>
+        /// Returns the id of a folder row: derived from its position and name, so the folder keeps
+        /// its id - and its expanded state - from one answer to the next.
+        /// </summary>
+        /// <param name="index">The position of the folder in the path.</param>
+        /// <param name="name">The name of the folder.</param>
+        /// <returns>The id.</returns>
+        private static Guid FolderId(int index, string name)
+        {
+            return new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"folder|{index}|{name?.ToLowerInvariant()}")));
         }
 
         /// <summary>
@@ -137,6 +240,14 @@ namespace KleeneStar.Core.WebHierarchy
 
             var produced = new List<HierarchyNode>();
 
+            // a level of groupings alone finds no new rows below an object: it arranges the objects
+            // the level above placed, in groups where they stand, and hands them on
+            if (level.Rules.Count == 0)
+            {
+                Regroup(level, index, [.. real.Where(x => x.IsObject)], roots, refused, context, produced);
+                parents = [.. parents.Where(x => x is not { IsObject: true })];
+            }
+
             foreach (var parent in parents)
             {
                 var seen = new HashSet<(bool, Guid)>((parent?.Children ?? []).Select(x => x.Key));
@@ -144,7 +255,7 @@ namespace KleeneStar.Core.WebHierarchy
 
                 foreach (var (rule, settings) in level.Rules)
                 {
-                    if (parent is { IsClass: false } && !rule.AppliesBelowObjects)
+                    if (parent is { IsObject: true } && !rule.AppliesBelowObjects)
                     {
                         continue;
                     }
@@ -159,6 +270,11 @@ namespace KleeneStar.Core.WebHierarchy
                     }
                 }
 
+                if (level.Rules.Count == 0)
+                {
+                    rows.AddRange(InReach(parent, seen, level.Nests, context));
+                }
+
                 // a row the level finds nothing below is carried on to the next level, so a class
                 // without derived classes still shows its objects when an inheritance level comes
                 // first; a row whose finds the filter refused was answered and is not carried
@@ -170,16 +286,220 @@ namespace KleeneStar.Core.WebHierarchy
                 }
 
                 rows = Filter(rows, level, index, refused);
+                rows = Group(rows, level.Groups, 0, parent, index, context);
 
                 (parent?.Children ?? roots).AddRange(rows);
-                Walk(rows, x => !x.Refused, produced);
+                Walk(rows, x => !x.Refused && !x.IsGroup, produced);
             }
 
             return produced;
         }
 
         /// <summary>
-        /// Applies the filter of a level to the rows it produced, keeping a refused row only as
+        /// Returns the rows a level of groupings alone groups at the root or below a class: the
+        /// table's objects, or those of the class. When a later level nests sub-objects, only the
+        /// top of them - the objects whose parent is not shown in the same place - since the rest
+        /// follow below their parent.
+        /// </summary>
+        /// <param name="parent">The class row of the level above, or null at the root.</param>
+        /// <param name="seen">The rows already below the parent, which are not added again.</param>
+        /// <param name="nests">Whether a later level nests sub-objects.</param>
+        /// <param name="context">The context of the build.</param>
+        /// <returns>The rows, admitted below the parent.</returns>
+        private static List<HierarchyNode> InReach(HierarchyNode parent, HashSet<(bool, Guid)> seen, bool nests, HierarchyBuildContext context)
+        {
+            var result = new List<HierarchyNode>();
+
+            if (parent is { IsObject: true })
+            {
+                return result;
+            }
+
+            IEnumerable<ObjectEntity> items;
+
+            if (parent is null)
+            {
+                items = nests ? context.ObjectsBelow(null) : context.Population;
+            }
+            else
+            {
+                var classId = parent.Class.Id;
+
+                // as the sub-objects rule takes the top of a class: no parent in the table, or one
+                // of another class and therefore shown elsewhere
+                items = nests
+                    ? context.ObjectsOf(classId).Where(x => x.ParentId is not { } parentId ||
+                        !context.InPopulation(parentId) ||
+                        context.ResolveObjects([parentId]).GetValueOrDefault(parentId)?.ClassId != classId)
+                    : context.ObjectsOf(classId);
+            }
+
+            foreach (var item in items)
+            {
+                var node = HierarchyNode.Of(item);
+
+                if (seen.Add(node.Key) && context.Admit(parent, node))
+                {
+                    result.Add(node);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Arranges the objects the level above placed into the groups of a level of groupings
+        /// alone, where they stand: the rows the level above placed below the same row are grouped
+        /// together, below that row, so a second level of groups subdivides the groups of the
+        /// first. Rows nested within the level above stay below the row they hang from. The filter
+        /// of the level leaves out the objects it refuses, unless rows hang below them.
+        /// </summary>
+        /// <param name="level">The level of groupings.</param>
+        /// <param name="index">The index of the level.</param>
+        /// <param name="objects">The object rows of the level above.</param>
+        /// <param name="roots">The root rows.</param>
+        /// <param name="refused">Collects the objects the filter refused.</param>
+        /// <param name="context">The context of the build.</param>
+        /// <param name="produced">Collects the rows the next level expands.</param>
+        private static void Regroup
+        (
+            Level level,
+            int index,
+            List<HierarchyNode> objects,
+            List<HierarchyNode> roots,
+            HashSet<Guid> refused,
+            HierarchyBuildContext context,
+            List<HierarchyNode> produced
+        )
+        {
+            var dropped = new HashSet<HierarchyNode>();
+
+            // the heads of the level above: not nested below an object of that same level
+            var heads = objects.Where(x => x.Parent is not { IsObject: true } || x.Parent.Level != x.Level);
+
+            foreach (var bucket in heads.GroupBy(x => x.Parent).ToList())
+            {
+                var container = bucket.Key;
+                var siblings = container?.Children ?? roots;
+                var members = new List<HierarchyNode>();
+
+                foreach (var row in bucket)
+                {
+                    if (!Accepts(level, row))
+                    {
+                        refused.Add(row.Id);
+
+                        if (row.Children.Count == 0)
+                        {
+                            dropped.Add(row);
+
+                            continue;
+                        }
+
+                        row.Refused = true;
+                    }
+
+                    members.Add(row);
+                }
+
+                siblings.RemoveAll(x => dropped.Contains(x) || members.Contains(x));
+                siblings.AddRange(Group(members, level.Groups, 0, container, index, context));
+            }
+
+            produced.AddRange(objects.Where(x => !x.Refused && !dropped.Contains(x)));
+        }
+
+        /// <summary>
+        /// Arranges the object rows a level placed below a row into a group row per value of the
+        /// column of a grouping, the groups of the next grouping nested inside. Class rows stay
+        /// where they are; a row that cannot be admitted any more leaves its objects ungrouped.
+        /// </summary>
+        /// <param name="rows">The rows the level placed below the parent.</param>
+        /// <param name="groups">The groupings of the level.</param>
+        /// <param name="position">The grouping to apply.</param>
+        /// <param name="parent">The row the groups are placed below, or null at the root.</param>
+        /// <param name="index">The index of the level.</param>
+        /// <param name="context">The context of the build.</param>
+        /// <returns>The rows, grouped.</returns>
+        private static List<HierarchyNode> Group
+        (
+            List<HierarchyNode> rows,
+            IReadOnlyList<HierarchyPathRule> groups,
+            int position,
+            HierarchyNode parent,
+            int index,
+            HierarchyBuildContext context
+        )
+        {
+            if (position >= groups.Count || !rows.Any(x => x.IsObject))
+            {
+                return rows;
+            }
+
+            var field = groups[position].Field;
+            var result = rows.Where(x => !x.IsObject).ToList();
+            var buckets = new Dictionary<string, (string Value, string Label, List<HierarchyNode> Rows)>(StringComparer.CurrentCultureIgnoreCase);
+            var order = new List<string>();
+
+            foreach (var row in rows.Where(x => x.IsObject))
+            {
+                var (value, label) = context.GroupValue(field, row.Object);
+                var key = value ?? string.Empty;
+
+                if (!buckets.TryGetValue(key, out var bucket))
+                {
+                    bucket = (value, label, []);
+                    buckets[key] = bucket;
+                    order.Add(key);
+                }
+
+                bucket.Rows.Add(row);
+            }
+
+            foreach (var key in order)
+            {
+                var (value, label, members) = buckets[key];
+                var node = HierarchyNode.Of(new HierarchyGroup(GroupId(parent, index, field, key), field, value, label));
+
+                if (!context.Admit(parent, node))
+                {
+                    result.AddRange(members);
+
+                    continue;
+                }
+
+                node.Level = index;
+
+                foreach (var member in members)
+                {
+                    member.Replace(node);
+                }
+
+                node.Children.AddRange(Group(members, groups, position + 1, node, index, context));
+                result.Add(node);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Returns the id of a group row: derived from the row above, the level, the column and
+        /// the value, so the same group keeps its id from one answer to the next.
+        /// </summary>
+        /// <param name="parent">The row above, or null at the root.</param>
+        /// <param name="index">The index of the level.</param>
+        /// <param name="field">The column.</param>
+        /// <param name="value">The value, blank for none.</param>
+        /// <returns>The id.</returns>
+        private static Guid GroupId(HierarchyNode parent, int index, string field, string value)
+        {
+            var text = $"{parent?.Id}|{index}|{field}|{value?.ToLowerInvariant()}";
+
+            return new Guid(MD5.HashData(Encoding.UTF8.GetBytes(text)));
+        }
+
+        /// <summary>
+        /// Applies the filter of the folder to the rows a level produced, keeping a refused row only as
         /// context of an accepted row below it.
         /// </summary>
         /// <param name="rows">The rows, with the rows nested within the level.</param>
@@ -196,7 +516,7 @@ namespace KleeneStar.Core.WebHierarchy
                 row.Level = index;
                 row.Refused = !Accepts(level, row);
 
-                if (row.Refused && !row.IsClass)
+                if (row.Refused && row.IsObject)
                 {
                     refused.Add(row.Id);
                 }
@@ -215,7 +535,7 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
-        /// Returns whether the filter of a level accepts a row. A filter that does not apply to
+        /// Returns whether the filter of the folder accepts a row of a level. A filter that does not apply to
         /// the kind of row - one naming object attributes, asked of a class - accepts it.
         /// </summary>
         /// <param name="level">The level.</param>
@@ -223,6 +543,13 @@ namespace KleeneStar.Core.WebHierarchy
         /// <returns>True when the row is accepted.</returns>
         private static bool Accepts(Level level, HierarchyNode row)
         {
+            // a linked record is attached to the row that links to it, shown whatever the
+            // filters say, as the table's own filters treat it
+            if (row.IsLink)
+            {
+                return true;
+            }
+
             try
             {
                 return row.IsClass
@@ -253,7 +580,7 @@ namespace KleeneStar.Core.WebHierarchy
                 below |= MarkRelevant(child, matched);
             }
 
-            node.Relevant = below || (!node.IsClass && !node.Refused && matched.Contains(node.Id));
+            node.Relevant = below || (node.IsObject && !node.Refused && matched.Contains(node.Id));
 
             return node.Relevant;
         }
@@ -274,9 +601,11 @@ namespace KleeneStar.Core.WebHierarchy
 
             foreach (var node in nodes)
             {
+                // a group holding linked records hangs below a kept row the way they would
                 var keep = attached
                     || node.Relevant
                     || (node.IsLink && parentKept)
+                    || (node.IsGroup && parentKept && node.Children.Any(x => x.IsLink))
                     || (classesOnly && node.IsClass);
 
                 if (!keep)
@@ -289,7 +618,7 @@ namespace KleeneStar.Core.WebHierarchy
 
                 node.Children.Clear();
                 node.Children.AddRange(children);
-                node.IsContext = node.Refused || (!node.IsClass && !below && !matched.Contains(node.Id));
+                node.IsContext = node.Refused || (node.IsObject && !below && !matched.Contains(node.Id));
 
                 result.Add(node);
             }
@@ -306,7 +635,7 @@ namespace KleeneStar.Core.WebHierarchy
         {
             foreach (var node in nodes)
             {
-                if (!node.IsClass)
+                if (node.IsObject)
                 {
                     placed.Add(node.Id);
                 }
@@ -343,7 +672,7 @@ namespace KleeneStar.Core.WebHierarchy
         private static Dictionary<Guid, int> Rank(List<HierarchyNode> nodes, Func<IReadOnlyList<ObjectEntity>, IEnumerable<ObjectEntity>> order)
         {
             var all = new List<HierarchyNode>();
-            Walk(nodes, x => !x.IsClass, all);
+            Walk(nodes, x => x.IsObject, all);
 
             var objects = all.Select(x => x.Object).DistinctBy(x => x.Id).ToList();
             var ordered = order is null ? objects : order(objects) ?? objects;
@@ -358,7 +687,8 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
-        /// Orders every level: classes first by name, then objects by their rank.
+        /// Orders every level: folders in the order of the path, classes by name, then groups by
+        /// their label - the one of the objects without a value last - then objects by their rank.
         /// </summary>
         /// <param name="nodes">The rows.</param>
         /// <param name="rank">The rank of each object.</param>
@@ -374,9 +704,11 @@ namespace KleeneStar.Core.WebHierarchy
 
             return [.. nodes
                 .Select((node, position) => (node, position))
-                .OrderBy(x => x.node.IsClass ? 0 : 1)
-                .ThenBy(x => x.node.IsClass ? x.node.Class.Name ?? string.Empty : string.Empty, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(x => x.node.IsClass ? 0 : rank.GetValueOrDefault(x.node.Id, int.MaxValue))
+                .OrderBy(x => x.node.IsFolder ? -1 : x.node.IsClass ? 0 : x.node.IsGroup ? 1 : 2)
+                .ThenBy(x => x.node.IsFolder ? x.node.Folder.Index : 0)
+                .ThenBy(x => x.node.IsGroup && x.node.Group.IsEmpty ? 1 : 0)
+                .ThenBy(x => x.node.IsClass ? x.node.Class.Name ?? string.Empty : x.node.IsGroup ? x.node.Group.Label ?? string.Empty : string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(x => x.node.IsObject ? rank.GetValueOrDefault(x.node.Id, int.MaxValue) : 0)
                 .ThenBy(x => x.position)
                 .Select(x => x.node)];
         }
@@ -385,14 +717,22 @@ namespace KleeneStar.Core.WebHierarchy
         /// A level with its rules resolved and its filter compiled.
         /// </summary>
         /// <param name="Rules">The rules and their settings.</param>
+        /// <param name="Groups">The groupings, in their order.</param>
         /// <param name="ObjectFilter">The filter for object rows, or null.</param>
         /// <param name="ClassFilter">The filter for class rows, or null.</param>
         private sealed record Level
         (
             List<(IHierarchyRule Rule, HierarchyPathRule Settings)> Rules,
+            List<HierarchyPathRule> Groups,
             Func<ObjectEntity, bool> ObjectFilter,
             Func<Class, bool> ClassFilter
-        );
+        )
+        {
+            /// <summary>
+            /// Returns whether a later level of the folder nests sub-objects.
+            /// </summary>
+            public bool Nests { get; init; }
+        }
     }
 
     /// <summary>

@@ -2975,32 +2975,269 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     z-index: 1;
 }
 
+/* hierarchy paths: the flat list is the built-in preset hp_flat (WebHierarchy/HierarchyPathPresets),
+   listed with an icon under its section, so the chip's own entry for none - always the first
+   button of the list, while the options sit in rows - is hidden where that preset is offered */
+.wx-quickhierarchy .wx-quickfilter-dropdown-list:has([data-option="hp_flat"]) > button.dropdown-item:first-child {
+    display: none;
+}
+
 /* hierarchy paths: the class rows of a hierarchical table and the levels editor of the path dialog */
 .kleenestar-hierarchy-class > td:first-child,
-.kleenestar-hierarchy-class .wx-table-cell-first {
+.kleenestar-hierarchy-class .wx-table-cell-first,
+.kleenestar-hierarchy-group > td:first-child,
+.kleenestar-hierarchy-group .wx-table-cell-first,
+.kleenestar-hierarchy-folder > td:first-child,
+.kleenestar-hierarchy-folder .wx-table-cell-first {
     font-weight: 600;
 }
 
+/* the structure editor of the path dialog: one list of folders, the selected one open in place
+   below its head with its name, filter and levels */
+.ks-hierarchypath-folders {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.ks-hierarchypath-folders-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-folder-add {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.ks-hierarchypath-folder-add > span,
+.ks-hierarchypath-add > span,
+.ks-hierarchypath-level-actions .btn > span,
+.ks-hierarchypath-folder-confirm-actions .btn > span {
+    margin-left: .25rem;
+}
+
+.ks-hierarchypath-folder-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+}
+
+/* a folder: its head, and below it, when open, its content */
+.ks-hierarchypath-folder {
+    border: 1px solid var(--wx-border-color);
+    border-left: 3px solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius, .375rem);
+    overflow: hidden;
+}
+
+.ks-hierarchypath-folder.active {
+    border-left-color: var(--wx-primary);
+}
+
+.ks-hierarchypath-folder-head {
+    display: flex;
+    align-items: center;
+    background: var(--wx-tertiary-bg);
+}
+
+.ks-hierarchypath-folder-head:hover {
+    background: var(--wx-secondary-bg, rgba(127, 127, 127, .12));
+}
+
+/* the open folder's head carries the accent of the selected path in the list beside it */
+.ks-hierarchypath-folder.active > .ks-hierarchypath-folder-head {
+    background: var(--wx-primary-bg-subtle, rgba(13, 110, 253, .18));
+}
+
+.ks-hierarchypath-folder-select {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .375rem .5rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+}
+
+.ks-hierarchypath-folder-select > .ks-hierarchypath-folder-chevron {
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-folder-select > :nth-child(2) {
+    color: var(--wx-primary);
+}
+
+/* the name, renamed in place through the smart edit, and the number of levels; a click
+   beside the name opens the folder */
+.ks-hierarchypath-folder-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: .375rem .5rem .375rem 0;
+    cursor: pointer;
+}
+
+.ks-hierarchypath-folder-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+}
+
+/* while it is renamed, the field takes the width of the head */
+.ks-hierarchypath-folder-name:has(form) {
+    overflow: visible;
+}
+
+.ks-hierarchypath-folder-name form {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.ks-hierarchypath-folder-name form > input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* the table sizes the icon of a row for pictures (width auto); an icon of the framework's set
+   is a mask without width of its own and would vanish - folder and group rows draw one */
+.wx-table i.wx-icon-light.wx-icon-large {
+    width: 1.25em;
+    height: 1.25em;
+    max-height: none;
+    margin: .475em;
+    border-radius: 0;
+}
+
+/* save and cancel stand beside the field: hung below it, as the smart edit places them, the
+   folder would cut them off */
+.ks-hierarchypath-folder-name .form-buttons {
+    position: static;
+    flex: 0 0 auto;
+    padding: 0;
+    gap: .25rem;
+    margin: 0;
+    background: none;
+}
+
+.ks-hierarchypath-folder.active .ks-hierarchypath-folder-name {
+    font-weight: 600;
+}
+
+.ks-hierarchypath-folder-unnamed {
+    font-style: italic;
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-folder-count {
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-folder-menu > .btn {
+    opacity: .6;
+}
+
+.ks-hierarchypath-folder-head:hover .ks-hierarchypath-folder-menu > .btn,
+.ks-hierarchypath-folder.active .ks-hierarchypath-folder-menu > .btn,
+.ks-hierarchypath-folder-menu > .btn:focus-visible {
+    opacity: 1;
+}
+
+/* deleting a folder asks once more, in place of the folder */
+.ks-hierarchypath-folder-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+    padding: .5rem;
+    border-left-color: var(--wx-danger, #dc3545);
+    background: var(--wx-danger-bg-subtle, rgba(220, 53, 69, .12));
+}
+
+.ks-hierarchypath-folder-confirm-actions {
+    display: flex;
+    gap: .375rem;
+}
+
+.ks-hierarchypath-folders-hint {
+    margin: 0;
+    font-size: .8125rem;
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-folder-detail {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    min-width: 0;
+    padding: .75rem;
+    border-top: 1px solid var(--wx-border-color);
+}
+
+.ks-hierarchypath-folder-field {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.ks-hierarchypath-folder-field > span {
+    font-weight: 600;
+}
+
+.ks-hierarchypath-help {
+    color: var(--wx-secondary-color);
+}
+
+/* the levels read top-down as steps, joined by a line */
 .ks-hierarchypath-levels {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: .5rem;
+    gap: .75rem;
 }
 
 .ks-hierarchypath-level {
+    position: relative;
     border: 1px solid var(--wx-border-color);
-    border-radius: .375rem;
-    padding: .5rem .75rem;
+    border-radius: var(--wx-border-radius, .375rem);
+    padding: .625rem .75rem;
     display: flex;
     flex-direction: column;
     gap: .5rem;
 }
 
-.ks-hierarchypath-level + .ks-hierarchypath-level {
-    margin-left: 1rem;
+/* a level steps in by one more step than the one above, as its rows will in the tree */
+.ks-hierarchypath-level {
+    margin-left: calc(var(--ks-hierarchypath-depth, 0) * 1.25rem);
+}
+
+.ks-hierarchypath-level + .ks-hierarchypath-level::before {
+    content: "";
+    position: absolute;
+    left: -0.75rem;
+    top: -0.75rem;
+    width: .75rem;
+    height: 1.75rem;
+    border-left: 2px solid var(--wx-border-color);
+    border-bottom: 2px solid var(--wx-border-color);
+    border-bottom-left-radius: .375rem;
 }
 
 .ks-hierarchypath-level-head {
@@ -3009,12 +3246,34 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     gap: .25rem;
 }
 
-.ks-hierarchypath-level-head .btn > span,
-.ks-hierarchypath-add > span {
-    margin-left: .25rem;
+.ks-hierarchypath-level-number {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-right: .375rem;
+    border-radius: 50%;
+    background: var(--wx-primary);
+    color: #fff;
+    font-size: .75rem;
+    font-weight: 600;
 }
 
-.ks-hierarchypath-level-head .btn > span {
+.ks-hierarchypath-level-title {
+    display: flex;
+    flex-direction: column;
+    margin-right: auto;
+    line-height: 1.2;
+}
+
+.ks-hierarchypath-level-title > small {
+    color: var(--wx-secondary-color);
+}
+
+/* icon buttons keep their text for screen readers only */
+.ks-hierarchypath-icon > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3022,56 +3281,112 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     clip: rect(0 0 0 0);
 }
 
-.ks-hierarchypath-level-title {
-    font-weight: 600;
-    margin-right: auto;
+.ks-hierarchypath-entries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
 }
 
-.ks-hierarchypath-rules {
+/* one entry of a level: its kind, the settings of that kind, the button removing it */
+.ks-hierarchypath-entry {
     display: flex;
     flex-wrap: wrap;
-    gap: .25rem;
-}
-
-.ks-hierarchypath-rule {
-    display: inline-flex;
     align-items: center;
-    gap: .25rem;
+    gap: .25rem 1rem;
+    padding: .375rem .5rem;
     border: 1px solid var(--wx-border-color);
-    border-radius: 1rem;
+    border-radius: var(--wx-border-radius, .375rem);
+    background: var(--wx-tertiary-bg);
 }
 
-.ks-hierarchypath-rule.active {
-    background: var(--wx-primary);
-    border-color: var(--wx-primary);
-    color: #fff;
-}
-
-.ks-hierarchypath-rule-invalid {
+.ks-hierarchypath-entry-invalid {
     border-color: var(--wx-danger, #dc3545);
 }
 
-.ks-hierarchypath-link {
-    border-left: 2px solid var(--wx-border-color);
-    padding-left: .75rem;
+.ks-hierarchypath-entry-warning {
+    flex-basis: 100%;
+    order: 5;
+    color: var(--wx-danger, #dc3545);
+}
+
+.ks-hierarchypath-entry-name {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-width: 8.5rem;
+    font-weight: 600;
+}
+
+.ks-hierarchypath-entry-name > :first-child {
+    color: var(--wx-primary);
+}
+
+.ks-hierarchypath-entry-settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1rem;
+    flex: 1 1 auto;
+}
+
+.ks-hierarchypath-entry-settings .form-select {
+    width: auto;
+    max-width: 100%;
+}
+
+.ks-hierarchypath-entry-settings .form-check {
     margin: 0;
 }
 
-.ks-hierarchypath-link > legend {
-    font-size: .875rem;
-    color: var(--wx-secondary-color);
-    margin-bottom: .25rem;
+.ks-hierarchypath-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
 }
 
-.ks-hierarchypath-link-row {
+.ks-hierarchypath-inline > span {
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-entry-remove {
+    margin-left: auto;
+}
+
+.ks-hierarchypath-level-actions {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    margin-top: .25rem;
+    gap: .25rem;
 }
 
-.ks-hierarchypath-link-row .form-select {
-    width: auto;
+/* the kinds an entry can be, each with what it does */
+.ks-hierarchypath-kind {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    max-width: 22rem;
+    white-space: normal;
+}
+
+.ks-hierarchypath-kind > :first-child {
+    margin-top: .2rem;
+    width: 1.25em;
+    color: var(--wx-primary);
+}
+
+.ks-hierarchypath-kind > span {
+    display: flex;
+    flex-direction: column;
+}
+
+.ks-hierarchypath-kind small {
+    color: var(--wx-secondary-color);
+}
+
+.ks-hierarchypath-add {
+    align-self: flex-start;
 }
 
 /* the sentence of the path, lifted above the tab bar of the managing dialog */
@@ -3082,6 +3397,44 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 /* changes in the managing dialog save themselves; the footer status reports them, so the
    success banner of each save would only flicker. The form shows the banner by an inline
    display, which only an important rule outranks */
+/* the menu of a path in the list is the "…" every other menu of the editor shows; the
+   framework's list draws a cog for it (webexpress.webui.list.js), so the image is swapped here */
+.ks-hierarchypath-manager .wx-list [class*="wx-icon-"][class*="-cog"] {
+    -webkit-mask-image: url("../../webexpress.webui/assets/icons/more.svg");
+    mask-image: url("../../webexpress.webui/assets/icons/more.svg");
+}
+
+/* the dialog of the paths hands its height down: its body and every element down to the
+   composite become a growing flex column, so the list of paths and the path reach the bottom of
+   the dialog - its own height when the dialog is maximized, else the composite's 62vh. The
+   framework's wx-modal-fill does the same, but only for content present when the dialog is
+   built, and this content is loaded into it. */
+.modal-body:has(.ks-hierarchypath-manager),
+.modal-body:has(.ks-hierarchypath-manager) :has(.ks-hierarchypath-manager),
+.modal-body:has(.ks-hierarchypath-manager) .ks-hierarchypath-manager {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.modal-body:has(.ks-hierarchypath-manager) {
+    overflow: hidden;
+}
+
+/* only that path grows; a sibling beside it - the toolbar - keeps its own height */
+.modal-body:has(.ks-hierarchypath-manager) > *,
+.modal-body:has(.ks-hierarchypath-manager) :has(.ks-hierarchypath-manager) > *,
+.modal-body:has(.ks-hierarchypath-manager) .ks-hierarchypath-manager > * {
+    flex: 0 0 auto;
+}
+
+.modal-body:has(.ks-hierarchypath-manager) :has(.ks-hierarchypath-manager),
+.modal-body:has(.ks-hierarchypath-manager) .ks-hierarchypath-manager,
+.modal-body:has(.ks-hierarchypath-manager) .ks-hierarchypath-manager > .wx-master-detail {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
 .ks-hierarchypath-manager .wx-restform-confirm {
     display: none !important;
 }
@@ -3098,22 +3451,16 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-bottom: .5rem;
 }
 
-.ks-hierarchypath-depths {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem 1.25rem;
-}
-
+/* the one filter of a folder, below its name and labelled the same way */
 .ks-hierarchypath-filter {
     display: flex;
     flex-direction: column;
-    gap: .125rem;
+    gap: .25rem;
 }
 
 /* the caption only: the WQL prompt below keeps the colours and size of an input */
 .ks-hierarchypath-filter > span {
-    font-size: .875rem;
-    color: var(--wx-secondary-color);
+    font-weight: 600;
 }
 
 .ks-hierarchypath-sentence {

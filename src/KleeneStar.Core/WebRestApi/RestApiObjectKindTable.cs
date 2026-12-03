@@ -9,7 +9,9 @@ using System.Linq;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebCore.WebStatusPage;
 using WebExpress.WebCore.WebUri;
@@ -181,7 +183,7 @@ namespace KleeneStar.Core.WebRestApi
             // the hierarchy path the quickbar chose builds the tree; without one the table is the
             // flat list. paging counts roots, because a page that split a parent from its
             // children would show orphans
-            var roots = Arrange(filtered, population, layout, request);
+            var roots = Arrange(filtered, population, catalog, layout, request);
 
             var page = roots
                 .Skip(pageNumber * pageSize)
@@ -215,6 +217,7 @@ namespace KleeneStar.Core.WebRestApi
         /// </summary>
         /// <param name="matches">The objects that pass the table's filters.</param>
         /// <param name="population">The objects of the lifecycle scope, which a path may show as context.</param>
+        /// <param name="catalog">The columns of the table, which a grouping of the path groups by.</param>
         /// <param name="layout">The effective columns, which order the rows.</param>
         /// <param name="request">The incoming request.</param>
         /// <returns>The root rows, ordered.</returns>
@@ -222,6 +225,7 @@ namespace KleeneStar.Core.WebRestApi
         (
             IReadOnlyList<ObjectEntity> matches,
             IReadOnlyList<ObjectEntity> population,
+            ObjectTableColumnCatalog catalog,
             IReadOnlyList<ObjectTableColumnState> layout,
             IRequest request
         )
@@ -230,7 +234,12 @@ namespace KleeneStar.Core.WebRestApi
 
             if (definition is not null)
             {
-                var context = HierarchyBuildContext.Create(RetrieveClasses(population, request), population);
+                var context = HierarchyBuildContext.Create
+                (
+                    RetrieveClasses(population, request),
+                    population,
+                    ObjectTableGrouping.Reader(catalog, population)
+                );
                 var built = HierarchyPathBuilder.Build(definition, context, matches, x => Sort(x, layout, request));
 
                 if (built is not null)
@@ -635,7 +644,7 @@ namespace KleeneStar.Core.WebRestApi
             {
                 var current = pending.Pop();
 
-                if (!current.IsClass && seen.Add(current.Id))
+                if (current.IsObject && seen.Add(current.Id))
                 {
                     yield return current.Object;
                 }
@@ -667,7 +676,11 @@ namespace KleeneStar.Core.WebRestApi
         {
             var row = node.IsClass
                 ? BuildClassRow(node.Class, layout)
-                : BuildObjectRow(node.Object, layout, projection, starredIds, request);
+                : node.IsGroup
+                    ? BuildGroupRow(node, layout, request)
+                    : node.IsFolder
+                        ? BuildStructureRow($"folder:{node.Folder.Id}", "kleenestar-hierarchy-folder", node.Folder.Name, new IconFolder().Class, layout)
+                        : BuildObjectRow(node.Object, layout, projection, starredIds, request);
 
             // the builder orders every level, so the rows below keep its order
             row.Children = node.Children.Count == 0
@@ -706,6 +719,73 @@ namespace KleeneStar.Core.WebRestApi
                 },
                 Image = @class.Icon?.Uri?.ToString()
             };
+        }
+
+        /// <summary>
+        /// Projects a group to a table row: the column it groups by, the value its objects share
+        /// and their number in the first visible column (<c>Status: Open (3)</c>), so nested
+        /// groups of different columns are told apart. A group row is structure like a class row, so it offers no menu,
+        /// no link and no inline edit.
+        /// </summary>
+        /// <param name="node">The group row.</param>
+        /// <param name="layout">The effective columns.</param>
+        /// <param name="request">The request used to resolve localized content.</param>
+        /// <returns>The table row.</returns>
+        private static RestApiTableRow BuildGroupRow(HierarchyNode node, IReadOnlyList<ObjectTableColumnState> layout, IRequest request)
+        {
+            var label = node.Group.IsEmpty
+                ? I18N.Translate(request, "kleenestar.core:hierarchypath.group.empty")
+                : node.Group.Label;
+            var count = CountObjects(node);
+
+            // the column as the table heads it; one the layout does not hold is named by its id
+            var column = layout.FirstOrDefault(x => string.Equals(x.Column.Id, node.Group.Field, StringComparison.OrdinalIgnoreCase))?.Column.Label;
+            var title = string.IsNullOrWhiteSpace(column) ? node.Group.Field : column;
+
+            // the prefix keeps a group apart from the records of the table
+            return BuildStructureRow($"group:{node.Group.Id}", "kleenestar-hierarchy-group", $"{title}: {label} ({count})", new IconLayers().Class, layout);
+        }
+
+        /// <summary>
+        /// Projects a row of structure - a group, a folder of the path - to a table row: its text
+        /// in the first visible column and an icon, without menu, link or inline edit.
+        /// </summary>
+        /// <param name="id">The row id, prefixed by its kind.</param>
+        /// <param name="css">The class marking the kind of row.</param>
+        /// <param name="text">The text.</param>
+        /// <param name="icon">The icon class.</param>
+        /// <param name="layout">The effective columns.</param>
+        /// <returns>The table row.</returns>
+        private static RestApiTableRow BuildStructureRow(string id, string css, string text, string icon, IReadOnlyList<ObjectTableColumnState> layout)
+        {
+            var first = layout.FirstOrDefault(x => x.Visible) ?? layout.FirstOrDefault();
+
+            return new RestApiTableRow()
+            {
+                Id = id,
+                Class = css,
+                Cells = [.. layout.Select(x => new RestApiTableCell()
+                {
+                    Content = ReferenceEquals(x, first) ? text : null
+                })],
+                Options = [],
+                Bind = new Dictionary<string, object>
+                {
+                    ["readonly"] = string.Join(",", layout.Select(x => x.Column.Name).Where(x => !string.IsNullOrEmpty(x)))
+                },
+                Icon = icon
+            };
+        }
+
+        /// <summary>
+        /// Counts the objects a group holds directly or in the groups nested inside it, not the
+        /// rows hanging below those objects.
+        /// </summary>
+        /// <param name="node">The group row.</param>
+        /// <returns>The number of objects.</returns>
+        private static int CountObjects(HierarchyNode node)
+        {
+            return node.Children.Sum(x => x.IsGroup ? CountObjects(x) : x.IsObject ? 1 : 0);
         }
 
         /// <summary>

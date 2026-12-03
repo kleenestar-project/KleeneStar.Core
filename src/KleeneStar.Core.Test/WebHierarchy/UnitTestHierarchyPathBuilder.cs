@@ -55,11 +55,11 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
-        /// The folder preset shows the objects inside the structure of their classes, and drops
+        /// The class structure preset shows the objects inside the structure of their classes, and drops
         /// the classes that hold no match.
         /// </summary>
         [Fact]
-        public void FoldersPreset_PlacesObjectsInTheirClassesFolders()
+        public void ClassStructurePreset_PlacesObjectsInTheirClassesFolders()
         {
             var folder = Cls("Folder");
             var k1 = Cls("K1", parent: folder);
@@ -69,7 +69,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
             var o2 = Obj("O2", k1, parent: o1);
             var o3 = Obj("O3", k2);
 
-            var tree = Build(HierarchyPathPresets.Folders, [folder, k1, k2, empty], [o1, o2, o3]);
+            var tree = Build(HierarchyPathPresets.ClassStructure, [folder, k1, k2, empty], [o1, o2, o3]);
 
             var root = Assert.Single(tree.Roots);
             Assert.Equal("Folder", root.Class.Name);
@@ -83,14 +83,14 @@ namespace KleeneStar.Core.Test.WebHierarchy
         /// An object whose parent belongs to another class is shown in its own class, not lost.
         /// </summary>
         [Fact]
-        public void FoldersPreset_ObjectOfAnotherClassThanItsParent_StaysInItsClass()
+        public void ClassStructurePreset_ObjectOfAnotherClassThanItsParent_StaysInItsClass()
         {
             var k1 = Cls("K1");
             var k2 = Cls("K2");
             var parent = Obj("P", k1);
             var child = Obj("C", k2, parent: parent);
 
-            var tree = Build(HierarchyPathPresets.Folders, [k1, k2], [parent, child]);
+            var tree = Build(HierarchyPathPresets.ClassStructure, [k1, k2], [parent, child]);
 
             Assert.Equal("K1|K2", Names(tree.Roots));
             Assert.Equal("P", Keys(tree.Roots[0].Children));
@@ -201,18 +201,18 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
-        /// The dependency preset unfolds a blocking chain from its head, and the members of the
+        /// A recursive link rule unfolds a blocking chain from its head, and the members of the
         /// chain are not listed a second time.
         /// </summary>
         [Fact]
-        public void DependenciesPreset_UnfoldsTheChainFromItsHead()
+        public void BlockingChain_UnfoldsTheChainFromItsHead()
         {
             var a = Obj("A");
             var b = Obj("B");
             var c = Obj("C");
             var d = Obj("D");
 
-            var tree = Build(HierarchyPathPresets.Dependencies, [], [a, b, c, d], relations: [Link(a, b), Link(b, c)]);
+            var tree = Build(BlockingChains(), [], [a, b, c, d], relations: [Link(a, b), Link(b, c)]);
 
             Assert.Equal("A|D", Keys(tree.Roots));
             var chain = tree.Roots[0];
@@ -266,7 +266,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
             var b = Obj("B");
             var c = Obj("C");
 
-            var tree = Build(HierarchyPathPresets.Dependencies, [], [a, b, c], relations: [Link(a, b), Link(a, c, "references")]);
+            var tree = Build(BlockingChains(), [], [a, b, c], relations: [Link(a, b), Link(a, c, "references")]);
 
             var root = Assert.Single(tree.Roots, x => x.Object.Key == "A");
             Assert.Equal("B", Keys(root.Children));
@@ -283,7 +283,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
             var outside = Obj("OUT");
             var hidden = Obj("HIDDEN");
 
-            var tree = Build(HierarchyPathPresets.Dependencies, [], [a], relations: [Link(a, outside), Link(a, hidden)], readable: [outside]);
+            var tree = Build(BlockingChains(), [], [a], relations: [Link(a, outside), Link(a, hidden)], readable: [outside]);
 
             var root = Assert.Single(tree.Roots);
             Assert.Equal("OUT", Keys(root.Children));
@@ -298,7 +298,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
             var a = Obj("A");
             var b = Obj("B");
 
-            var tree = Build(HierarchyPathPresets.Dependencies, [], [a, b], relations: [Link(a, b), Link(b, a)]);
+            var tree = Build(BlockingChains(), [], [a, b], relations: [Link(a, b), Link(b, a)]);
 
             Assert.Equal("A|B", Keys(tree.Roots));
             Assert.Equal("B", Keys(tree.Roots[0].Children));
@@ -318,25 +318,25 @@ namespace KleeneStar.Core.Test.WebHierarchy
             var web = Link(a, b);
             web.System = RelationSystem.Web;
 
-            var tree = Build(HierarchyPathPresets.Dependencies, [], [a, b], relations: [obsolete, web]);
+            var tree = Build(BlockingChains(), [], [a, b], relations: [obsolete, web]);
 
             Assert.Equal("A|B", Keys(tree.Roots));
             Assert.All(tree.Roots, x => Assert.Empty(x.Children));
         }
 
         /// <summary>
-        /// The filter of a level narrows its rows, keeping a refused row as context of an accepted
-        /// one below it.
+        /// The filter of the folder narrows its rows, keeping a refused row as context of an
+        /// accepted one below it.
         /// </summary>
         [Fact]
-        public void LevelFilter_NarrowsTheLevel_KeepingRefusedAncestorsAsContext()
+        public void FolderFilter_NarrowsTheRows_KeepingRefusedAncestorsAsContext()
         {
-            CoreHubFixture.Initialize(nameof(LevelFilter_NarrowsTheLevel_KeepingRefusedAncestorsAsContext));
+            CoreHubFixture.Initialize(nameof(FolderFilter_NarrowsTheRows_KeepingRefusedAncestorsAsContext));
 
             var a = Obj("A", summary: "other");
             var b = Obj("B", parent: a, summary: "keep me");
             var c = Obj("C", summary: "other");
-            var path = Path(new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectHierarchyRule.RuleKey, Recursive = true }], Wql = "Summary ~ \"keep\"" });
+            var path = Filtered(Path(Deep(ObjectHierarchyRule.RuleKey)), "Summary ~ \"keep\"");
 
             var tree = Build(path, [], [a, b, c], matches: [a, b]);
 
@@ -348,17 +348,17 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
-        /// A level filter naming object attributes leaves the class rows of the level alone.
+        /// A folder filter naming object attributes leaves the class rows alone.
         /// </summary>
         [Fact]
-        public void LevelFilter_OnObjectAttributes_LeavesClassesAlone()
+        public void FolderFilter_OnObjectAttributes_LeavesClassesAlone()
         {
-            CoreHubFixture.Initialize(nameof(LevelFilter_OnObjectAttributes_LeavesClassesAlone));
+            CoreHubFixture.Initialize(nameof(FolderFilter_OnObjectAttributes_LeavesClassesAlone));
 
             var k1 = Cls("K1");
             var o1 = Obj("O1", k1, summary: "keep");
             var o2 = Obj("O2", k1, summary: "drop");
-            var path = Path(Level(ClassStructureRule.RuleKey), new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectHierarchyRule.RuleKey }], Wql = "Summary ~ \"keep\"" });
+            var path = Filtered(Path(Level(ClassStructureRule.RuleKey), Level(ObjectHierarchyRule.RuleKey)), "Summary ~ \"keep\"");
 
             var tree = Build(path, [k1], [o1, o2]);
 
@@ -375,7 +375,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
             var a = Obj("A");
             var b = Obj("B");
 
-            var tree = Build(HierarchyPathPresets.Dependencies, [], [a, b]);
+            var tree = Build(BlockingChains(), [], [a, b]);
 
             Assert.Equal("A|B", Keys(tree.Roots));
         }
@@ -425,6 +425,234 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
+        /// A level of a group alone groups the table's objects by the value of the column, the
+        /// objects without a value last.
+        /// </summary>
+        [Fact]
+        public void GroupLevel_GroupsTheObjectsByValue_TheEmptyGroupLast()
+        {
+            var a = Obj("A", summary: "Open");
+            var b = Obj("B", summary: "Closed");
+            var c = Obj("C", summary: "open");
+            var d = Obj("D", summary: "");
+
+            var tree = Build(Path(Group("status")), [], [a, b, c, d], groupValue: BySummary);
+
+            Assert.True(tree.Roots.All(x => x.IsGroup));
+            Assert.Equal("Closed|Open|", string.Join("|", tree.Roots.Select(x => x.Group.Value)));
+            Assert.Equal("A|C", Keys(tree.Roots[1].Children));
+            Assert.Equal("D", Keys(tree.Roots[2].Children));
+            Assert.True(tree.Roots[2].Group.IsEmpty);
+        }
+
+        /// <summary>
+        /// A group beside a relationship groups the rows the relationship placed, each keeping the
+        /// rows nested below it within the level.
+        /// </summary>
+        [Fact]
+        public void Group_BesideARelationship_GroupsItsTopRows_KeepingTheirTree()
+        {
+            var a = Obj("A", summary: "x");
+            var b = Obj("B", parent: a, summary: "y");
+            var c = Obj("C", summary: "y");
+
+            var level = new HierarchyPathLevel
+            {
+                Rules =
+                [
+                    new HierarchyPathRule { Key = ObjectHierarchyRule.RuleKey, Recursive = true },
+                    new HierarchyPathRule { Key = HierarchyPathRule.GroupKey, Field = "status" }
+                ]
+            };
+
+            var tree = Build(Path(level), [], [a, b, c], groupValue: BySummary);
+
+            Assert.Equal("x|y", string.Join("|", tree.Roots.Select(x => x.Group.Value)));
+            Assert.Equal("A", Keys(tree.Roots[0].Children));
+            Assert.Equal("B", Keys(tree.Roots[0].Children[0].Children));
+            Assert.Equal("C", Keys(tree.Roots[1].Children));
+            Assert.Equal(2, tree.Roots[0].Children[0].Children[0].Depth);
+        }
+
+        /// <summary>
+        /// The groups of consecutive levels nest in the order of the levels.
+        /// </summary>
+        [Fact]
+        public void GroupsOfConsecutiveLevels_NestInTheirOrder()
+        {
+            var a = Obj("A", summary: "x");
+            var b = Obj("B", summary: "y");
+
+            var tree = Build(Path(Group("kind"), Group("status")), [], [a, b], groupValue: (field, item) => field == "kind" ? ("issue", "Issue") : (item.Summary, item.Summary));
+
+            var root = Assert.Single(tree.Roots);
+            Assert.Equal("Issue", root.Group.Label);
+            Assert.Equal("x|y", string.Join("|", root.Children.Select(x => x.Group.Value)));
+            Assert.Equal("A", Keys(root.Children[0].Children));
+        }
+
+        /// <summary>
+        /// A group row is no parent of the next level: the next level expands below the objects
+        /// inside the groups.
+        /// </summary>
+        [Fact]
+        public void GroupRows_AreNoParentsOfTheNextLevel()
+        {
+            var a = Obj("A", summary: "x");
+            var b = Obj("B", parent: a, summary: "y");
+
+            var tree = Build(Path(Group("status"), Level(ObjectHierarchyRule.RuleKey)), [], [a, b], groupValue: BySummary);
+
+            var x = Assert.Single(tree.Roots, r => r.Group.Value == "x");
+            Assert.Equal("A", Keys(x.Children));
+            Assert.Equal("B", Keys(x.Children[0].Children));
+        }
+
+        /// <summary>
+        /// A group keeps its id from one build to the next, so the table keeps it expanded.
+        /// </summary>
+        [Fact]
+        public void GroupIds_AreStable()
+        {
+            var a = Obj("A", summary: "x");
+
+            var first = Build(Path(Group("status")), [], [a], groupValue: BySummary);
+            var second = Build(Path(Group("status")), [], [a], groupValue: BySummary);
+
+            Assert.Equal(first.Roots[0].Id, second.Roots[0].Id);
+            Assert.NotEqual(Guid.Empty, first.Roots[0].Id);
+        }
+
+        /// <summary>
+        /// A path of several folders shows a row per folder, in the order of the path, each
+        /// holding its own tree; the same object may appear in more than one.
+        /// </summary>
+        [Fact]
+        public void Folders_ShowARowEach_InTheirOrder()
+        {
+            var a = Obj("A", summary: "x");
+            var b = Obj("B", parent: a, summary: "y");
+            var path = new HierarchyPathDefinition
+            {
+                Folders =
+                [
+                    new HierarchyPathFolder { Name = "Tree", Levels = [Deep(ObjectHierarchyRule.RuleKey)] },
+                    new HierarchyPathFolder { Name = "By value", Levels = [Group("status")] }
+                ]
+            };
+
+            var tree = Build(path, [], [a, b], groupValue: BySummary);
+
+            Assert.Equal("Tree|By value", string.Join("|", tree.Roots.Select(x => x.Folder.Name)));
+            Assert.Equal("A", Keys(tree.Roots[0].Children));
+            Assert.Equal("B", Keys(tree.Roots[0].Children[0].Children));
+            Assert.Equal(2, tree.Roots[0].Children[0].Children[0].Depth);
+            Assert.Equal("x|y", string.Join("|", tree.Roots[1].Children.Select(x => x.Group.Value)));
+        }
+
+        /// <summary>
+        /// A folder that holds nothing is left out, and a match no folder places is added at the
+        /// end, outside the folders.
+        /// </summary>
+        [Fact]
+        public void Folders_LeaveOutTheEmpty_AndAppendWhatNoneReaches()
+        {
+            var a = Obj("A");
+            var b = Obj("B");
+            var path = new HierarchyPathDefinition
+            {
+                Folders =
+                [
+                    new HierarchyPathFolder { Name = "Chains", Levels = [new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectLinkRule.RuleKey }] }] },
+                    new HierarchyPathFolder { Name = "Filtered", Levels = [Level(ObjectHierarchyRule.RuleKey)], Wql = "Summary = \"nothing\"" }
+                ]
+            };
+
+            CoreHubFixture.Initialize(nameof(Folders_LeaveOutTheEmpty_AndAppendWhatNoneReaches));
+
+            var tree = Build(path, [], [a, b], relations: [Link(a, b)]);
+
+            Assert.Equal("Chains", tree.Roots[0].Folder.Name);
+            Assert.Equal("A", Keys(tree.Roots[0].Children));
+            Assert.DoesNotContain(tree.Roots, x => x.IsFolder && x.Folder.Name == "Filtered");
+        }
+
+        /// <summary>
+        /// A level of groups alone below a level of groups subdivides its groups, and a level
+        /// nesting sub-objects after them hangs the sub-objects below their parent rather than
+        /// grouping them a second time.
+        /// </summary>
+        [Fact]
+        public void GroupsBelowGroups_Subdivide_AndSubObjectsFollowTheirParent()
+        {
+            var a = Obj("A");
+            var b = Obj("B");
+            var c = Obj("C");
+            var d = Obj("D", parent: a);
+            var values = new Dictionary<(string, string), string>
+            {
+                [("A", "memory")] = "8", [("A", "cpu")] = "x",
+                [("B", "memory")] = "8", [("B", "cpu")] = "y",
+                [("C", "memory")] = "16", [("C", "cpu")] = "x",
+                [("D", "memory")] = "16", [("D", "cpu")] = "y"
+            };
+
+            (string, string) Read(string field, ObjectEntity item)
+            {
+                var value = values.GetValueOrDefault((item.Key, field));
+
+                return (value, value);
+            }
+
+            var tree = Build(Path(Group("memory"), Group("cpu"), Level(ObjectHierarchyRule.RuleKey)), [], [a, b, c, d], groupValue: Read);
+
+            Assert.Equal("16|8", string.Join("|", tree.Roots.Select(x => x.Group.Value)));
+            var eight = tree.Roots[1];
+            Assert.Equal("x|y", string.Join("|", eight.Children.Select(x => x.Group.Value)));
+            Assert.Equal("A", Keys(eight.Children[0].Children));
+            Assert.Equal("D", Keys(eight.Children[0].Children[0].Children));
+            Assert.Equal(3, eight.Children[0].Children[0].Children[0].Depth);
+            Assert.Equal("x", Assert.Single(tree.Roots[0].Children).Group.Value);
+            Assert.Equal("C", Keys(tree.Roots[0].Children[0].Children));
+        }
+
+        /// <summary>
+        /// A path of one folder shows its tree without a folder row.
+        /// </summary>
+        [Fact]
+        public void OneFolder_ShowsNoFolderRow()
+        {
+            var a = Obj("A");
+            var path = new HierarchyPathDefinition { Folders = [new HierarchyPathFolder { Name = "Only", Levels = [Level(ObjectHierarchyRule.RuleKey)] }] };
+
+            var tree = Build(path, [], [a]);
+
+            Assert.False(Assert.Single(tree.Roots).IsFolder);
+        }
+
+        /// <summary>
+        /// A document written before folders existed - levels at the top or the bare list of
+        /// levels - is read as one folder and written with folders.
+        /// </summary>
+        [Fact]
+        public void FormerDocuments_AreReadAsOneFolder()
+        {
+            var former = HierarchyPathDefinition.Parse("{\"levels\":[{\"rules\":[{\"key\":\"objecthierarchy\"}]}]}");
+            var bare = HierarchyPathDefinition.Parse("[{\"rules\":[{\"key\":\"classstructure\"}]}]");
+
+            Assert.Equal("objecthierarchy", Assert.Single(Assert.Single(Assert.Single(former.Folders).Levels).Rules).Key);
+            Assert.Equal("classstructure", Assert.Single(Assert.Single(Assert.Single(bare.Folders).Levels).Rules).Key);
+            Assert.Contains("\"folders\"", former.ToJson());
+
+            // the filters levels once carried become the one filter of the folder
+            var filtered = HierarchyPathDefinition.Parse("{\"levels\":[{\"rules\":[{\"key\":\"classstructure\"}],\"wql\":\"Name ~ \\\"a\\\"\"},{\"rules\":[{\"key\":\"objecthierarchy\"}],\"wql\":\"Summary ~ \\\"b\\\"\"}]}");
+
+            Assert.Equal("(Name ~ \"a\") and (Summary ~ \"b\")", Assert.Single(filtered.Folders).Wql);
+            Assert.DoesNotContain("\"wql\":\"Name", filtered.ToJson());
+            Assert.DoesNotContain("\"levels\":[{\"rules\":[{\"key\":\"objecthierarchy\"}]}]}", former.ToJson().Replace("\"folders\":[{", string.Empty));
+        }
+
+        /// <summary>
         /// Builds the tree of a preset or path over classes and objects.
         /// </summary>
         private static HierarchyBuildResult Build
@@ -450,13 +678,14 @@ namespace KleeneStar.Core.Test.WebHierarchy
             IReadOnlyList<ObjectEntity> population,
             IEnumerable<ObjectEntity> matches = null,
             IEnumerable<ObjectRelation> relations = null,
-            IEnumerable<ObjectEntity> readable = null
+            IEnumerable<ObjectEntity> readable = null,
+            Func<string, ObjectEntity, (string Value, string Label)> groupValue = null
         )
         {
             var tree = HierarchyPathBuilder.Build
             (
                 path,
-                Context(classes, population, relations, readable),
+                Context(classes, population, relations, readable, groupValue: groupValue),
                 matches ?? population,
                 x => x.OrderBy(o => o.Key),
                 Rule
@@ -476,7 +705,8 @@ namespace KleeneStar.Core.Test.WebHierarchy
             IEnumerable<ObjectEntity> population,
             IEnumerable<ObjectRelation> relations = null,
             IEnumerable<ObjectEntity> readable = null,
-            int budget = HierarchyBuildContext.DefaultBudget
+            int budget = HierarchyBuildContext.DefaultBudget,
+            Func<string, ObjectEntity, (string Value, string Label)> groupValue = null
         )
         {
             var links = (relations ?? []).ToList();
@@ -489,7 +719,8 @@ namespace KleeneStar.Core.Test.WebHierarchy
                 ids => links.Where(x => ids.Contains(x.SourceObjectId)),
                 ids => links.Where(x => x.TargetObjectId is { } target && ids.Contains(target)),
                 ids => ids.Where(others.ContainsKey).Select(x => others[x]),
-                budget
+                budget,
+                groupValue
             );
         }
 
@@ -509,6 +740,17 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
+        /// Returns a path unfolding chains of outgoing <c>blocks</c> links.
+        /// </summary>
+        private static HierarchyPathDefinition BlockingChains()
+        {
+            return Path(new HierarchyPathLevel
+            {
+                Rules = [new HierarchyPathRule { Key = ObjectLinkRule.RuleKey, RelationTypes = ["blocks"], Direction = HierarchyPathRule.Outgoing, Recursive = true }]
+            });
+        }
+
+        /// <summary>
         /// Returns the levels of a preset.
         /// </summary>
         private static HierarchyPathDefinition Preset(string id)
@@ -521,7 +763,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
         /// </summary>
         private static HierarchyPathDefinition Path(params HierarchyPathLevel[] levels)
         {
-            return new HierarchyPathDefinition { Levels = [.. levels] };
+            return HierarchyPathDefinition.Of(levels);
         }
 
         /// <summary>
@@ -538,6 +780,32 @@ namespace KleeneStar.Core.Test.WebHierarchy
         private static HierarchyPathLevel Deep(params string[] keys)
         {
             return new HierarchyPathLevel { Rules = [.. keys.Select(x => new HierarchyPathRule { Key = x, Recursive = true })] };
+        }
+
+        /// <summary>
+        /// Gives the only folder of a path a filter.
+        /// </summary>
+        private static HierarchyPathDefinition Filtered(HierarchyPathDefinition path, string wql)
+        {
+            path.Folders[0].Wql = wql;
+
+            return path;
+        }
+
+        /// <summary>
+        /// Creates a level of a group by a column.
+        /// </summary>
+        private static HierarchyPathLevel Group(string field)
+        {
+            return new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = HierarchyPathRule.GroupKey, Field = field }] };
+        }
+
+        /// <summary>
+        /// Reads the summary of an object as its value in every column.
+        /// </summary>
+        private static (string Value, string Label) BySummary(string field, ObjectEntity item)
+        {
+            return (item.Summary, item.Summary);
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebHierarchy;
+using KleeneStar.Core.WebRestApi;
 using System;
 using System.Linq;
 using System.Text.Json;
@@ -13,13 +14,15 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebControl
 {
     /// <summary>
-    /// The levels editor of the hierarchy path dialog: a chain of levels, each with the rules
-    /// it nests by and the filter that narrows it, submitted as one JSON value.
+    /// The structure editor of the hierarchy path dialog: the folders of a path in a master-detail
+    /// view, each with its chain of levels - the entries a level nests and groups by and the filter
+    /// that narrows it - submitted as one JSON value.
     /// </summary>
     /// <remarks>
     /// The host carries the rules the catalog offers (<c>data-rules</c>), the relation types a
-    /// link rule may follow (<c>data-relations</c>) and the levels to start from
-    /// (<c>data-value</c>). The client controller is
+    /// link entry may follow (<c>data-relations</c>), the columns of the dialog's table a group
+    /// entry may group by (<c>data-groups</c>; the dialog is opened with <c>?view=&amp;context=</c>)
+    /// and the levels to start from (<c>data-value</c>). The client controller is
     /// <c>kleenestar.core.HierarchyPathCtrl</c> (<c>Assets/js/kleenestar.core.hierarchy.path.js</c>);
     /// the levels are posted through a hidden input as the document
     /// <see cref="Model.Entities.HierarchyPathDefinition"/> reads.
@@ -72,6 +75,11 @@ namespace KleeneStar.Core.WebControl
                     x.Icon
                 });
 
+            // the columns of the table the dialog was opened for
+            var request = renderContext?.Request;
+            var groups = ObjectTableGrouping.Columns(request?.GetParameter("view")?.Value, request?.GetParameter("context")?.Value, request)
+                .Select(x => new { x.Id, x.Label });
+
             var start = HierarchyPathPresets.Get(HierarchyPathPresets.Parent).Definition.ToJson();
 
             // the filter of a level is the framework's WQL prompt, completing and checking the
@@ -98,7 +106,9 @@ namespace KleeneStar.Core.WebControl
                 .AddUserAttribute("data-value", start)
                 .AddUserAttribute("data-rules", JsonSerializer.Serialize(rules, _options))
                 .AddUserAttribute("data-relations", JsonSerializer.Serialize(relations, _options))
-                .AddUserAttribute("data-max-levels", HierarchyPathSupport.MaxLevels.ToString());
+                .AddUserAttribute("data-groups", JsonSerializer.Serialize(groups, _options))
+                .AddUserAttribute("data-max-levels", HierarchyPathSupport.MaxLevels.ToString())
+                .AddUserAttribute("data-max-folders", HierarchyPathSupport.MaxFolders.ToString());
         }
 
         /// <summary>

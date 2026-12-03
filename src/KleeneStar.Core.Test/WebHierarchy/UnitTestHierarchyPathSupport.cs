@@ -17,14 +17,15 @@ namespace KleeneStar.Core.Test.WebHierarchy
         internal static readonly Guid TeamId = Guid.Parse("8F4A5B6C-7D8E-4F90-B1A2-C34D5E6F7081");
 
         /// <summary>
-        /// Every preset passes the check.
+        /// Every preset drawing a tree passes the check; the flat preset carries no levels.
         /// </summary>
         [Fact]
         public void Validate_AcceptsThePresets()
         {
             CoreHubFixture.Initialize(nameof(Validate_AcceptsThePresets));
 
-            Assert.All(HierarchyPathPresets.All, x => Assert.Empty(HierarchyPathSupport.Validate("Preset", x.Definition, _ => true)));
+            Assert.All(HierarchyPathPresets.All.Where(x => x.Definition is not null), x => Assert.Empty(HierarchyPathSupport.Validate("Preset", x.Definition, _ => true)));
+            Assert.Null(HierarchyPathPresets.Get(HierarchyPathPresets.Flat).Definition);
         }
 
         /// <summary>
@@ -40,9 +41,10 @@ namespace KleeneStar.Core.Test.WebHierarchy
             (
                 Level(ClassStructureRule.RuleKey),
                 Level(InheritanceRule.RuleKey),
-                new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectHierarchyRule.RuleKey }], Wql = "Summary ~ \"server\"" },
+                Level(ObjectHierarchyRule.RuleKey),
                 new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectLinkRule.RuleKey, RelationTypes = ["blocks"], Recursive = true }] }
             );
+            path.Folders[0].Wql = "Summary ~ \"server\"";
 
             Assert.Empty(HierarchyPathSupport.Validate("Projects", path, _ => true));
         }
@@ -65,7 +67,9 @@ namespace KleeneStar.Core.Test.WebHierarchy
             Assert.Contains("kleenestar.core:hierarchypath.error.unknownrule", HierarchyPathSupport.Validate("P", Path(Level("nosuchrule")), _ => true));
             Assert.Contains("kleenestar.core:hierarchypath.error.belowobjects", HierarchyPathSupport.Validate("P", Path(Level(ObjectHierarchyRule.RuleKey), Level(ClassStructureRule.RuleKey)), _ => true));
             Assert.Contains("kleenestar.core:hierarchypath.error.relationtype", HierarchyPathSupport.Validate("P", Path(new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectLinkRule.RuleKey, RelationTypes = ["nosuchtype"] }] }), _ => false));
-            Assert.Contains("kleenestar.core:hierarchypath.error.wql", HierarchyPathSupport.Validate("P", Path(new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = ObjectHierarchyRule.RuleKey }], Wql = "Summary ~ (" }), _ => true));
+            var broken = Path(Level(ObjectHierarchyRule.RuleKey));
+            broken.Folders[0].Wql = "Summary ~ (";
+            Assert.Contains("kleenestar.core:hierarchypath.error.wql", HierarchyPathSupport.Validate("P", broken, _ => true));
         }
 
         /// <summary>
@@ -82,14 +86,90 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
-        /// A preset resolves for anyone; no id, or an id nobody stored, is the flat list.
+        /// A group needs a column; with one it may stand alone in a level, which then yields
+        /// objects, so a class rule below it is refused.
+        /// </summary>
+        [Fact]
+        public void Validate_Groups()
+        {
+            CoreHubFixture.Initialize(nameof(Validate_Groups));
+
+            HierarchyPathDefinition Path(params HierarchyPathLevel[] levels) => HierarchyPathDefinition.Of(levels);
+            HierarchyPathLevel Level(params HierarchyPathRule[] rules) => new() { Rules = [.. rules] };
+
+            var group = new HierarchyPathRule { Key = HierarchyPathRule.GroupKey, Field = "assignee" };
+
+            Assert.Empty(HierarchyPathSupport.Validate("Path", Path(Level(group)), _ => true));
+            Assert.Contains("kleenestar.core:hierarchypath.error.groupfield",
+                HierarchyPathSupport.Validate("Path", Path(Level(new HierarchyPathRule { Key = HierarchyPathRule.GroupKey })), _ => true));
+            Assert.Contains("kleenestar.core:hierarchypath.error.belowobjects",
+                HierarchyPathSupport.Validate("Path", Path(Level(group), Level(new HierarchyPathRule { Key = "classstructure" })), _ => true));
+        }
+
+        /// <summary>
+        /// Only combinations that show something are kept: an entry twice in a level, an entry
+        /// a level above already unfolded to all depths, a group in a level of classes and a
+        /// level of groups grouping by a column its objects stand grouped by are refused.
+        /// </summary>
+        [Fact]
+        public void Validate_Combinations()
+        {
+            CoreHubFixture.Initialize(nameof(Validate_Combinations));
+
+            HierarchyPathRule Rule(string key, bool recursive = false) => new() { Key = key, Recursive = recursive };
+            HierarchyPathRule Group(string field) => new() { Key = HierarchyPathRule.GroupKey, Field = field };
+            HierarchyPathLevel Level(params HierarchyPathRule[] rules) => new() { Rules = [.. rules] };
+            IReadOnlyList<string> Check(params HierarchyPathLevel[] levels) => HierarchyPathSupport.Validate("Path", HierarchyPathDefinition.Of(levels), _ => true);
+
+            Assert.Contains("kleenestar.core:hierarchypath.error.duplicate", Check(Level(Rule("objecthierarchy"), Rule("objecthierarchy"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.duplicate", Check(Level(Group("a"), Group("a"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.groups", Check(Level(Group("a"), Group("b"))));
+            Assert.Empty(Check(Level(Group("a")), Level(Group("b"))));
+
+            Assert.Contains("kleenestar.core:hierarchypath.error.exhausted", Check(Level(Rule("objecthierarchy", true)), Level(Rule("objecthierarchy"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.exhausted", Check(Level(Rule("objecthierarchy", true)), Level(Group("a")), Level(Rule("objecthierarchy"))));
+            Assert.DoesNotContain("kleenestar.core:hierarchypath.error.exhausted", Check(Level(Rule("objecthierarchy", true)), Level(Rule("objectlink")), Level(Rule("objecthierarchy"))));
+            Assert.Empty(Check(Level(Rule("objecthierarchy")), Level(Rule("objecthierarchy"))));
+
+            Assert.Contains("kleenestar.core:hierarchypath.error.groupclasses", Check(Level(Rule("classstructure"), Group("a"))));
+            Assert.Empty(Check(Level(Rule("classstructure"), Rule("objecthierarchy"), Group("a"))));
+            Assert.Empty(Check(Level(Rule("classstructure")), Level(Group("a"))));
+
+            Assert.Contains("kleenestar.core:hierarchypath.error.regroup", Check(Level(Group("a")), Level(Group("a"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.regroup", Check(Level(Group("a")), Level(Group("b")), Level(Group("a"))));
+            Assert.Empty(Check(Level(Group("a")), Level(Group("b")), Level(Rule("objecthierarchy"))));
+            Assert.Empty(Check(Level(Group("a")), Level(Rule("objecthierarchy"), Group("a"))));
+        }
+
+        /// <summary>
+        /// Several folders each need a name; a folder alone does not, since the table shows no
+        /// row for it.
+        /// </summary>
+        [Fact]
+        public void Validate_FolderNames()
+        {
+            CoreHubFixture.Initialize(nameof(Validate_FolderNames));
+
+            HierarchyPathFolder Folder(string name) => new() { Name = name, Levels = [new HierarchyPathLevel { Rules = [new HierarchyPathRule { Key = "objecthierarchy" }] }] };
+
+            Assert.Empty(HierarchyPathSupport.Validate("Path", new HierarchyPathDefinition { Folders = [Folder(null)] }, _ => true));
+            Assert.Empty(HierarchyPathSupport.Validate("Path", new HierarchyPathDefinition { Folders = [Folder("A"), Folder("B")] }, _ => true));
+            Assert.Contains("kleenestar.core:hierarchypath.error.foldername",
+                HierarchyPathSupport.Validate("Path", new HierarchyPathDefinition { Folders = [Folder("A"), Folder(" ")] }, _ => true));
+            Assert.Contains("kleenestar.core:hierarchypath.error.nolevel",
+                HierarchyPathSupport.Validate("Path", new HierarchyPathDefinition { Folders = [Folder("A"), new HierarchyPathFolder { Name = "B" }] }, _ => true));
+        }
+
+        /// <summary>
+        /// A preset resolves for anyone; the flat preset, no id, or an id nobody stored, is the flat list.
         /// </summary>
         [Fact]
         public void Resolve_Presets_AndNothing()
         {
             CoreHubFixture.Initialize(nameof(Resolve_Presets_AndNothing));
 
-            Assert.NotNull(HierarchyPathSupport.Resolve(HierarchyPathPresets.Folders, "issues", null));
+            Assert.NotNull(HierarchyPathSupport.Resolve(HierarchyPathPresets.ClassStructure, "issues", null));
+            Assert.Null(HierarchyPathSupport.Resolve(HierarchyPathPresets.Flat, "issues", null));
             Assert.Null(HierarchyPathSupport.Resolve(null, "issues", null));
             Assert.Null(HierarchyPathSupport.Resolve("null", "issues", null));
             Assert.Null(HierarchyPathSupport.Resolve(HierarchyPath.IdPrefix + Guid.NewGuid(), "issues", null));
@@ -180,6 +260,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
         /// </summary>
         [Theory]
         [InlineData("hp_parent")]
+        [InlineData("hp_flat")]
         [InlineData("hp_custom_")]
         [InlineData("hp_custom_not-a-guid")]
         [InlineData("")]
@@ -265,7 +346,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
         /// </summary>
         private static HierarchyPathDefinition Path(params HierarchyPathLevel[] levels)
         {
-            return new HierarchyPathDefinition { Levels = [.. levels] };
+            return HierarchyPathDefinition.Of(levels);
         }
 
         /// <summary>

@@ -29,7 +29,7 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
         }
 
         /// <summary>
-        /// Creates the levels editor.
+        /// Creates the structure editor: the folders of the path with their levels.
         /// </summary>
         /// <returns>The editor.</returns>
         public static HierarchyPathInput BuildLevels()
@@ -37,7 +37,7 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
             return new HierarchyPathInput()
             {
                 Name = _ => "levels",
-                Label = _ => "kleenestar.core:hierarchypath.levels.label",
+                // the tab names the editor, so it carries no label of its own
                 Help = _ => "kleenestar.core:hierarchypath.levels.help"
             };
         }

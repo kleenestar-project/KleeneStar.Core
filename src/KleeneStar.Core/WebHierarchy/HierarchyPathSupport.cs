@@ -29,6 +29,11 @@ namespace KleeneStar.Core.WebHierarchy
         public const int MaxLevels = 6;
 
         /// <summary>
+        /// The number of folders a path may hold.
+        /// </summary>
+        public const int MaxFolders = 8;
+
+        /// <summary>
         /// The number of rules a level may hold.
         /// </summary>
         public const int MaxRules = 8;
@@ -128,6 +133,7 @@ namespace KleeneStar.Core.WebHierarchy
 
             if (preset is not null)
             {
+                // the flat preset carries no levels, so it answers the flat list
                 return preset.Definition;
             }
 
@@ -290,7 +296,7 @@ namespace KleeneStar.Core.WebHierarchy
         /// Checks a path before it is stored and returns why it is refused.
         /// </summary>
         /// <param name="name">The name of the path.</param>
-        /// <param name="definition">The levels of the path.</param>
+        /// <param name="definition">The folders of the path with their levels.</param>
         /// <param name="relationTypeExists">
         /// Answers whether a relation type exists; null asks the relation type catalog.
         /// </param>
@@ -317,13 +323,77 @@ namespace KleeneStar.Core.WebHierarchy
                 errors.Add("kleenestar.core:hierarchypath.error.namelength");
             }
 
-            var levels = definition?.Levels ?? [];
+            var folders = (definition?.Folders ?? []).Where(x => x is not null).ToList();
 
-            if (levels.Count == 0)
+            if (folders.Count == 0)
             {
                 errors.Add("kleenestar.core:hierarchypath.error.nolevel");
 
                 return errors;
+            }
+
+            if (folders.Count > MaxFolders)
+            {
+                errors.Add("kleenestar.core:hierarchypath.error.folders");
+            }
+
+            foreach (var folder in folders)
+            {
+                // the table names a folder only when the path has several, so only then it needs a name
+                if (folders.Count > 1 && string.IsNullOrWhiteSpace(folder.Name))
+                {
+                    errors.Add("kleenestar.core:hierarchypath.error.foldername");
+                }
+                else if (folder.Name?.Trim().Length > MaxNameLength)
+                {
+                    errors.Add("kleenestar.core:hierarchypath.error.namelength");
+                }
+
+                ValidateLevels(folder.Levels ?? [], relationTypeExists, errors);
+
+                // a filter only has to make sense for one kind of row, since the other passes it
+                if (!string.IsNullOrWhiteSpace(folder.Wql) &&
+                    !WqlFilter.TryValidate<ObjectEntity>(folder.Wql, out _) &&
+                    !WqlFilter.TryValidate<Class>(folder.Wql, out _))
+                {
+                    errors.Add("kleenestar.core:hierarchypath.error.wql");
+                }
+            }
+
+            return [.. errors.Distinct()];
+        }
+
+        /// <summary>
+        /// Returns what tells two entries apart: the rule, for a link also the relation and the
+        /// direction it follows, for a group the column.
+        /// </summary>
+        /// <param name="settings">The entry.</param>
+        /// <returns>The signature.</returns>
+        private static string Signature(HierarchyPathRule settings)
+        {
+            if (settings.IsGroup)
+            {
+                return $"{HierarchyPathRule.GroupKey}|{settings.Field}";
+            }
+
+            var types = string.Join(",", (settings.RelationTypes ?? []).Select(x => x?.Trim().ToLowerInvariant()).Order());
+
+            return $"{settings.Key?.Trim()}|{types}|{(settings.IsIncoming ? HierarchyPathRule.Incoming : HierarchyPathRule.Outgoing)}";
+        }
+
+        /// <summary>
+        /// Checks the levels of a folder and collects why they are refused.
+        /// </summary>
+        /// <param name="levels">The levels.</param>
+        /// <param name="relationTypeExists">Answers whether a relation type exists.</param>
+        /// <param name="errors">Collects the internationalization keys of the reasons.</param>
+        private static void ValidateLevels(IReadOnlyList<HierarchyPathLevel> levels, Func<string, bool> relationTypeExists, List<string> errors)
+        {
+            if (levels.Count == 0)
+            {
+                errors.Add("kleenestar.core:hierarchypath.error.nolevel");
+
+                return;
             }
 
             if (levels.Count > MaxLevels)
@@ -333,10 +403,15 @@ namespace KleeneStar.Core.WebHierarchy
 
             // the root offers both kinds of row; after that, a level's rows are what its rules yield
             var aboveYieldsClasses = true;
+            // the columns the objects of the level above already stand grouped by
+            var enclosing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // the entries the last level with rules unfolded to all depths: the same entry in a
+            // level below finds nothing more
+            var exhausted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var level in levels)
             {
-                var rules = level?.Rules ?? [];
+                var rules = (level?.Rules ?? []).Where(x => x is not null).ToList();
 
                 if (rules.Count == 0)
                 {
@@ -351,10 +426,35 @@ namespace KleeneStar.Core.WebHierarchy
                 }
 
                 var yieldsClasses = false;
+                var yieldsObjects = false;
+                var entries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var unfolded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var fields = new List<string>();
 
                 foreach (var settings in rules)
                 {
-                    var rule = CoreHub.HierarchyRuleManager.Get(settings?.Key);
+                    // the same entry twice in a level adds nothing
+                    if (!entries.Add(Signature(settings)))
+                    {
+                        errors.Add("kleenestar.core:hierarchypath.error.duplicate");
+                    }
+
+                    // a grouping arranges the objects of its level and needs a column to do so
+                    if (settings.IsGroup)
+                    {
+                        if (string.IsNullOrWhiteSpace(settings.Field))
+                        {
+                            errors.Add("kleenestar.core:hierarchypath.error.groupfield");
+                        }
+                        else
+                        {
+                            fields.Add(settings.Field);
+                        }
+
+                        continue;
+                    }
+
+                    var rule = CoreHub.HierarchyRuleManager.Get(settings.Key);
 
                     if (rule is null)
                     {
@@ -369,26 +469,66 @@ namespace KleeneStar.Core.WebHierarchy
                         errors.Add("kleenestar.core:hierarchypath.error.belowobjects");
                     }
 
+                    if (exhausted.Contains(Signature(settings)))
+                    {
+                        errors.Add("kleenestar.core:hierarchypath.error.exhausted");
+                    }
+
                     if (rule.FollowsLinks && (settings.RelationTypes ?? []).Any(x => !relationTypeExists(x)))
                     {
                         errors.Add("kleenestar.core:hierarchypath.error.relationtype");
                     }
 
+                    if (settings.Recursive)
+                    {
+                        unfolded.Add(Signature(settings));
+                    }
+
                     yieldsClasses |= rule.YieldsClasses;
+                    yieldsObjects |= rule.YieldsObjects;
                 }
 
-                // a filter only has to make sense for one kind of row, since the other passes it
-                if (!string.IsNullOrWhiteSpace(level.Wql) &&
-                    !WqlFilter.TryValidate<ObjectEntity>(level.Wql, out _) &&
-                    !WqlFilter.TryValidate<Class>(level.Wql, out _))
+                // one group per level: a second grouping is a level of its own below, where it
+                // subdivides the groups of this one
+                if (rules.Count(x => x.IsGroup) > 1)
                 {
-                    errors.Add("kleenestar.core:hierarchypath.error.wql");
+                    errors.Add("kleenestar.core:hierarchypath.error.groups");
+                }
+
+                var groupsOnly = fields.Count > 0 && rules.All(x => x.IsGroup);
+
+                // a group gathers objects: a level of classes alone holds none
+                if (fields.Count > 0 && !groupsOnly && !yieldsObjects)
+                {
+                    errors.Add("kleenestar.core:hierarchypath.error.groupclasses");
+                }
+
+                if (groupsOnly)
+                {
+                    // a level of groups alone below objects subdivides the groups they stand in;
+                    // grouping them again by one of those columns makes a single group each
+                    if (!aboveYieldsClasses && fields.Any(enclosing.Contains))
+                    {
+                        errors.Add("kleenestar.core:hierarchypath.error.regroup");
+                    }
+
+                    if (aboveYieldsClasses)
+                    {
+                        enclosing.Clear();
+                    }
+
+                    enclosing.UnionWith(fields);
+                    yieldsClasses = false;
+                }
+                else
+                {
+                    // the level places new rows, grouped by its own columns only
+                    enclosing = new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
+                    exhausted = unfolded;
                 }
 
                 aboveYieldsClasses = yieldsClasses;
             }
-
-            return [.. errors.Distinct()];
         }
 
         /// <summary>

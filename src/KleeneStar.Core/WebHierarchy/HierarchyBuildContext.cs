@@ -36,6 +36,7 @@ namespace KleeneStar.Core.WebHierarchy
         private readonly Func<IEnumerable<Guid>, IEnumerable<ObjectRelation>> _relationsFrom;
         private readonly Func<IEnumerable<Guid>, IEnumerable<ObjectRelation>> _relationsTo;
         private readonly Func<IEnumerable<Guid>, IEnumerable<ObjectEntity>> _resolve;
+        private readonly Func<string, ObjectEntity, (string Value, string Label)> _groupValue;
         private readonly Dictionary<Guid, List<ObjectRelation>> _outgoing = [];
         private readonly Dictionary<Guid, List<ObjectRelation>> _incoming = [];
         private readonly Dictionary<Guid, ObjectEntity> _objects = [];
@@ -77,6 +78,10 @@ namespace KleeneStar.Core.WebHierarchy
         /// <param name="relationsTo">Reads the relations the objects are the target of.</param>
         /// <param name="resolve">Reads objects by id, narrowed to what the caller may read.</param>
         /// <param name="budget">The number of rows a tree may hold.</param>
+        /// <param name="groupValue">
+        /// Reads the value of an object in a column of the table, which a grouping groups by, and
+        /// the label the table shows for it; null groups every object as having no value.
+        /// </param>
         public HierarchyBuildContext
         (
             IEnumerable<Class> classes,
@@ -84,7 +89,8 @@ namespace KleeneStar.Core.WebHierarchy
             Func<IEnumerable<Guid>, IEnumerable<ObjectRelation>> relationsFrom,
             Func<IEnumerable<Guid>, IEnumerable<ObjectRelation>> relationsTo,
             Func<IEnumerable<Guid>, IEnumerable<ObjectEntity>> resolve,
-            int budget = DefaultBudget
+            int budget = DefaultBudget,
+            Func<string, ObjectEntity, (string Value, string Label)> groupValue = null
         )
         {
             Classes = [.. (classes ?? []).Where(x => x is not null).DistinctBy(x => x.Id)];
@@ -94,6 +100,7 @@ namespace KleeneStar.Core.WebHierarchy
             _relationsFrom = relationsFrom ?? (_ => []);
             _relationsTo = relationsTo ?? (_ => []);
             _resolve = resolve ?? (_ => []);
+            _groupValue = groupValue ?? ((_, _) => (null, null));
 
             var classIds = Classes.Select(x => x.Id).ToHashSet();
 
@@ -116,8 +123,14 @@ namespace KleeneStar.Core.WebHierarchy
         /// </summary>
         /// <param name="classes">The classes the table offers.</param>
         /// <param name="population">The objects of the table.</param>
+        /// <param name="groupValue">Reads the value of an object in a column of the table, or null.</param>
         /// <returns>The context.</returns>
-        public static HierarchyBuildContext Create(IEnumerable<Class> classes, IEnumerable<ObjectEntity> population)
+        public static HierarchyBuildContext Create
+        (
+            IEnumerable<Class> classes,
+            IEnumerable<ObjectEntity> population,
+            Func<string, ObjectEntity, (string Value, string Label)> groupValue = null
+        )
         {
             return new HierarchyBuildContext
             (
@@ -125,8 +138,25 @@ namespace KleeneStar.Core.WebHierarchy
                 population,
                 ids => CoreHub.ObjectRelationManager.GetRelationsFrom(ids),
                 ids => CoreHub.ObjectRelationManager.GetRelationsTo(ids),
-                ReadObjects
+                ReadObjects,
+                groupValue: groupValue
             );
+        }
+
+        /// <summary>
+        /// Returns the value of an object in a column of the table, which a grouping groups by,
+        /// and the label the table shows for it.
+        /// </summary>
+        /// <param name="field">The id of the column.</param>
+        /// <param name="item">The object.</param>
+        /// <returns>The value, blank for none, and its label.</returns>
+        public (string Value, string Label) GroupValue(string field, ObjectEntity item)
+        {
+            var (value, label) = _groupValue(field, item);
+
+            value = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+            return (value, string.IsNullOrWhiteSpace(label) ? value : label);
         }
 
         /// <summary>

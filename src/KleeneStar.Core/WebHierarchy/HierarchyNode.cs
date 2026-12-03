@@ -7,7 +7,8 @@ using ObjectEntity = KleeneStar.Model.Entities.Object;
 namespace KleeneStar.Core.WebHierarchy
 {
     /// <summary>
-    /// A row of a hierarchical table: a class or an object, with the rows below it.
+    /// A row of a hierarchical table: a class, an object, a group of objects sharing a value or a
+    /// folder of the path, with the rows below it.
     /// </summary>
     /// <remarks>
     /// The same class or object can appear below several rows - an object linked from two
@@ -29,14 +30,42 @@ namespace KleeneStar.Core.WebHierarchy
         public ObjectEntity Object { get; private init; }
 
         /// <summary>
+        /// Returns the group of a group row.
+        /// </summary>
+        public HierarchyGroup Group { get; private init; }
+
+        /// <summary>
+        /// Returns the folder of a folder row.
+        /// </summary>
+        public HierarchyFolder Folder { get; private init; }
+
+        /// <summary>
         /// Returns whether the row shows a class.
         /// </summary>
         public bool IsClass => Class is not null;
 
         /// <summary>
-        /// Returns the id of the class or object.
+        /// Returns whether the row shows an object.
         /// </summary>
-        public Guid Id => Class?.Id ?? Object.Id;
+        public bool IsObject => Object is not null;
+
+        /// <summary>
+        /// Returns whether the row is a group. A group row is structure, like a class row: it
+        /// holds the objects of its level that share a value and is never the parent the next
+        /// level expands below.
+        /// </summary>
+        public bool IsGroup => Group is not null;
+
+        /// <summary>
+        /// Returns whether the row is a folder of the path, which holds the tree of that folder
+        /// when the path has several.
+        /// </summary>
+        public bool IsFolder => Folder is not null;
+
+        /// <summary>
+        /// Returns the id of the class or object, or the id of the group or folder.
+        /// </summary>
+        public Guid Id => Class?.Id ?? Object?.Id ?? Group?.Id ?? Folder.Id;
 
         /// <summary>
         /// Returns whether the row was reached through a link. A linked record hangs below the
@@ -59,6 +88,11 @@ namespace KleeneStar.Core.WebHierarchy
         /// Returns the depth of the row, zero at the root.
         /// </summary>
         public int Depth { get; internal set; }
+
+        /// <summary>
+        /// Returns the row the row hangs below, null at the root.
+        /// </summary>
+        internal HierarchyNode Parent { get; private set; }
 
         /// <summary>
         /// Gets or sets the index of the level that produced the row.
@@ -109,6 +143,30 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
+        /// Creates a group row.
+        /// </summary>
+        /// <param name="group">The group.</param>
+        /// <returns>The row.</returns>
+        public static HierarchyNode Of(HierarchyGroup group)
+        {
+            ArgumentNullException.ThrowIfNull(group);
+
+            return new HierarchyNode { Group = group };
+        }
+
+        /// <summary>
+        /// Creates a folder row.
+        /// </summary>
+        /// <param name="folder">The folder.</param>
+        /// <returns>The row.</returns>
+        public static HierarchyNode Of(HierarchyFolder folder)
+        {
+            ArgumentNullException.ThrowIfNull(folder);
+
+            return new HierarchyNode { Folder = folder };
+        }
+
+        /// <summary>
         /// Returns whether a class or object is this row or one above it, which is where a cycle
         /// would close.
         /// </summary>
@@ -128,11 +186,53 @@ namespace KleeneStar.Core.WebHierarchy
             _path = parent?._path is null ? [] : new HashSet<Guid>(parent._path);
             _path.Add(Id);
             Depth = parent is null ? 0 : parent.Depth + 1;
+            Parent = parent;
+        }
+
+        /// <summary>
+        /// Places the row and the rows nested below it anew below another parent, as when a
+        /// grouping lifts the rows of a level into a group.
+        /// </summary>
+        /// <param name="parent">The new parent, or null at the root.</param>
+        internal void Replace(HierarchyNode parent)
+        {
+            Place(parent);
+
+            foreach (var child in Children)
+            {
+                child.Replace(this);
+            }
         }
 
         /// <summary>
         /// Returns a key telling rows of different records apart, classes from objects.
         /// </summary>
         internal (bool, Guid) Key => (IsClass, Id);
+    }
+
+    /// <summary>
+    /// A folder of a hierarchy path as a row of the table.
+    /// </summary>
+    /// <param name="Id">The id of the folder row, derived from its position and name.</param>
+    /// <param name="Name">The name of the folder.</param>
+    /// <param name="Index">The position of the folder in the path, which orders the folder rows.</param>
+    public sealed record HierarchyFolder(Guid Id, string Name, int Index);
+
+    /// <summary>
+    /// A group of a hierarchical table: the objects of a level that share a value of a column.
+    /// </summary>
+    /// <param name="Id">
+    /// The id of the group row, derived from the row above, the column and the value, so the
+    /// same group keeps its id - and its expanded state - from one answer to the next.
+    /// </param>
+    /// <param name="Field">The id of the column grouped by.</param>
+    /// <param name="Value">The value the objects share; blank for those without a value.</param>
+    /// <param name="Label">The value as the table shows it.</param>
+    public sealed record HierarchyGroup(Guid Id, string Field, string Value, string Label)
+    {
+        /// <summary>
+        /// Returns whether the group holds the objects without a value.
+        /// </summary>
+        public bool IsEmpty => string.IsNullOrWhiteSpace(Value);
     }
 }

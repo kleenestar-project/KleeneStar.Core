@@ -309,6 +309,10 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
         }
 
         for (const submit of form.querySelectorAll('button[type="submit"]')) {
+            // the save of an inline edit (a folder name) is that edit's own, not the form's
+            if (submit.closest(".wx-smart-edit")) {
+                continue;
+            }
             if (!submit.classList.contains("d-none")) {
                 submit.classList.add("d-none");
             }

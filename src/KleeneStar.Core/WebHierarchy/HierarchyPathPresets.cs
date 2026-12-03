@@ -18,15 +18,16 @@ namespace KleeneStar.Core.WebHierarchy
     public static class HierarchyPathPresets
     {
         /// <summary>
-        /// The id of the preset nesting objects by their parent, which is what the tables showed
-        /// before paths existed and therefore their default.
+        /// The id of the preset drawing no tree: the flat list. It stands among the presets so
+        /// the chip lists it with an icon under the built-in section; the chip's own entry for
+        /// none is hidden where this preset is offered (<c>kleenestar.css</c>).
         /// </summary>
-        public const string Parent = "hp_parent";
+        public const string Flat = "hp_flat";
 
         /// <summary>
-        /// The id of the preset showing the objects inside the folder structure of their classes.
+        /// The id of the preset showing the objects inside the class structure.
         /// </summary>
-        public const string Folders = "hp_folders";
+        public const string ClassStructure = "hp_classstructure";
 
         /// <summary>
         /// The id of the preset showing the objects below their classes, ordered by inheritance.
@@ -34,35 +35,23 @@ namespace KleeneStar.Core.WebHierarchy
         public const string Inheritance = "hp_inheritance";
 
         /// <summary>
-        /// The id of the preset unfolding chains of blocking links.
+        /// The id of the preset nesting objects below their parent (sub-objects), which is what
+        /// the tables showed before paths existed and therefore their default.
         /// </summary>
-        public const string Dependencies = "hp_dependencies";
-
-        /// <summary>
-        /// The relation type the dependency preset follows. It is the seeded <c>blocks</c>
-        /// relation; an installation that removed it gets an empty dependency view.
-        /// </summary>
-        public const string BlocksRelation = "blocks";
+        public const string Parent = "hp_parent";
 
         /// <summary>
         /// Returns the presets in the order the chip lists them.
         /// </summary>
         public static IReadOnlyList<HierarchyPathPreset> All { get; } =
         [
-            new(Parent, "kleenestar.core:hierarchypath.preset.parent", "sitemap",
-                Path(Level(Rule(ObjectHierarchyRule.RuleKey)))),
-            new(Folders, "kleenestar.core:hierarchypath.preset.folders", "folder-tree",
+            new(Flat, "kleenestar.core:hierarchypath.preset.flat", "list", null),
+            new(ClassStructure, "kleenestar.core:hierarchypath.preset.classstructure", "folder-tree",
                 Path(Level(Rule(ClassStructureRule.RuleKey)), Level(Rule(ObjectHierarchyRule.RuleKey)))),
             new(Inheritance, "kleenestar.core:hierarchypath.preset.inheritance", "diagram-project",
                 Path(Level(Rule(InheritanceRule.RuleKey)), Level(Rule(ObjectHierarchyRule.RuleKey)))),
-            new(Dependencies, "kleenestar.core:hierarchypath.preset.dependencies", "link",
-                Path(Level(new HierarchyPathRule
-                {
-                    Key = ObjectLinkRule.RuleKey,
-                    RelationTypes = [BlocksRelation],
-                    Direction = HierarchyPathRule.Outgoing,
-                    Recursive = true
-                })))
+            new(Parent, "kleenestar.core:hierarchypath.preset.parent", "sitemap",
+                Path(Level(Rule(ObjectHierarchyRule.RuleKey))))
         ];
 
         /// <summary>
@@ -78,11 +67,11 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
-        /// Creates a path from levels.
+        /// Creates a path of one folder from levels.
         /// </summary>
         private static HierarchyPathDefinition Path(params HierarchyPathLevel[] levels)
         {
-            return new HierarchyPathDefinition { Levels = [.. levels] };
+            return HierarchyPathDefinition.Of(levels);
         }
 
         /// <summary>
@@ -108,6 +97,6 @@ namespace KleeneStar.Core.WebHierarchy
     /// <param name="Id">The option id.</param>
     /// <param name="Label">The label as an internationalization key.</param>
     /// <param name="Icon">The icon name.</param>
-    /// <param name="Definition">The levels of the path.</param>
+    /// <param name="Definition">The levels of the path; null for the flat list.</param>
     public sealed record HierarchyPathPreset(string Id, string Label, string Icon, HierarchyPathDefinition Definition);
 }
