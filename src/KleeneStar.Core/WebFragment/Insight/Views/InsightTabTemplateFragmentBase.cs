@@ -21,6 +21,10 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         protected InsightTabTemplateFragmentBase(IFragmentContext fragmentContext, string key)
             : base(fragmentContext)
         {
+            // every tab keeps its own hierarchy path, sort, grouping and chips: the quickbar of
+            // the pane is scoped to the id of its tab
+            Bind = _ => global::KleeneStar.Core.WebControl.TabQuickbarScope.Binding();
+
             // the picker emits the raw values, so the i18n keys are translated here
             Icon = _ => CoreHub.InsightViewTypeManager.Get(key)?.Icon;
             Name = renderContext => I18N.Translate(renderContext, CoreHub.InsightViewTypeManager.Get(key)?.Label ?? key);

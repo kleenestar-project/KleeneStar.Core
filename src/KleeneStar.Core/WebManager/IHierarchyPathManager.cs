@@ -70,6 +70,13 @@ namespace KleeneStar.Core.WebManager
         IHierarchyPathManager Remove(Guid pathId);
 
         /// <summary>
+        /// Assigns every path stored for a workspace or an insight alone to the first tab of it
+        /// that offers paths, since a path belongs to the tab it was defined in.
+        /// </summary>
+        /// <returns>The number of paths assigned.</returns>
+        int AssignToTabs();
+
+        /// <summary>
         /// Moves a path one place up or down among the paths its owner keeps for the same view
         /// and context, the order the managing list and every quickbar show them in.
         /// </summary>

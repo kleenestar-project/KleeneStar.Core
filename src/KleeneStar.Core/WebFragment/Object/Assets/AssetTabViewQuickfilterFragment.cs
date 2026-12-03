@@ -1,18 +1,25 @@
+using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
+
+// the fragment exposes a Quickfilter property of its own, so the endpoint of the same name is
+// reached through an alias rather than through a qualified name inside every reference
+using AssetQuickfilterApi = KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter;
 
 namespace KleeneStar.Core.WebFragment.Object.Assets
 {
     /// <summary>
     /// Quickfilter header of the asset overview: offers the personal scope chips
     /// (starred, assigned to me, created by me, archived) served by the asset
-    /// quickfilter endpoint.
+    /// quickfilter endpoint, followed by the filters the users defined, with the chip that
+    /// opens the editor for a new one.
     /// </summary>
     [Section<SectionViewHeaderSecondary>]
     [Scope<AssetTabViewFragment>]
@@ -29,7 +36,39 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         /// </summary>
         public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter>().ToString())
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<AssetQuickfilterApi>().ToString()),
+
+            // the chips a user defined offer this from their own menu; the bar appends the filter
+            // they stand for, so one dialog serves them all
+            EditAction = renderContext => new ActionModal
+            (
+                "modal-form",
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Quickfilters.Edit>()
+                    .BindParameters(renderContext.Request)
+                    .Concat($"?view={AssetQuickfilterApi.DialogView}&context={renderContext.Request?.GetParameter<WorkspaceKeyParameter>()?.Value}"),
+                TypeModalSize.Large
+            )
+        };
+
+        /// <summary>
+        /// Gets the chip that opens the dialog in which a new quickfilter is defined.
+        /// </summary>
+        /// <remarks>
+        /// The chip carries no filter and never shows active; the client keeps it at the trailing
+        /// edge of the bar. The dialog writes through the quickfilter endpoint, which is served
+        /// under the workspace route and takes the workspace from there.
+        /// </remarks>
+        public ControlQuickfilterItemAdd AddFilter { get; } = new()
+        {
+            Tooltip = _ => "kleenestar.core:quickfilter.add.label",
+            PrimaryAction = renderContext => new ActionModal
+            (
+                "modal-form",
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Quickfilters.Add>()
+                    .BindParameters(renderContext.Request)
+                    .Concat($"?view={AssetQuickfilterApi.DialogView}&context={renderContext.Request?.GetParameter<WorkspaceKeyParameter>()?.Value}"),
+                TypeModalSize.Large
+            )
         };
 
         /// <summary>
@@ -39,6 +78,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         public AssetTabViewQuickfilterFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            Quickfilter.Add(AddFilter);
             Quickfilter.Add(global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.Build<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Table>
             (
                 global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.KanbanQuickfilter.ViewKey,

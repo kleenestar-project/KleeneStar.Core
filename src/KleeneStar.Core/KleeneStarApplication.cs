@@ -101,6 +101,8 @@ namespace KleeneStar.Core
 
             VerifyHierarchy();
 
+            AssignHierarchyPathsToTabs();
+
             EnsureWorkspaceHomes();
 
             ConnectBlueprints();
@@ -131,6 +133,27 @@ namespace KleeneStar.Core
                     CoreHub.ComponentHub?.ClusterManager,
                     CoreHub.ComponentHub?.LogManager?.DefaultLog
                 );
+            }
+            catch (Exception ex)
+            {
+                CoreHub.HttpServerContext?.Log?.Exception(ex);
+            }
+        }
+
+        /// <summary>
+        /// Assigns the hierarchy paths stored for a workspace or an insight alone to the first
+        /// tab of it that offers paths (<see cref="WebManager.IHierarchyPathManager.AssignToTabs"/>).
+        /// </summary>
+        /// <remarks>
+        /// A path belongs to the tab it was defined in; one written before the tabs had paths of
+        /// their own would otherwise be offered in no tab. A failure is logged and the start
+        /// continues.
+        /// </remarks>
+        private static void AssignHierarchyPathsToTabs()
+        {
+            try
+            {
+                CoreHub.HierarchyPathManager.AssignToTabs();
             }
             catch (Exception ex)
             {

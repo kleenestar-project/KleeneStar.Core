@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WebHierarchy.Rules
         /// <summary>
         /// Returns the icon name of the rule.
         /// </summary>
-        public string Icon => "diagram-project";
+        public string Icon => new WebExpress.WebUI.WebIcon.IconInheritance().Symbol;
 
         /// <summary>
         /// Returns the position of the rule in the editor.

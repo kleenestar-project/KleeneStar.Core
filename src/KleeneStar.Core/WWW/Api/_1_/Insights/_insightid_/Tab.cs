@@ -256,11 +256,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
                 _ => null
             };
 
+            // the chip of the hierarchy paths lists the paths of the tab through the table address
+            // above, and creates them for the tab through this one (HierarchyPathContext)
+            var manage = global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageUri
+            (
+                global::KleeneStar.Core.WebInsight.InsightScope.QuickfilterView,
+                global::KleeneStar.Core.WebHierarchy.HierarchyPathContext.Of(request?.GetParameter<WebParameter.InsightIdParameter>()?.Value, view.Id.ToString()),
+                request
+            );
+
             return new Dictionary<string, object>
             {
                 ["boardservice"] = board?.Add(new UriQuery("v", view.Id.ToString())).BindParameters(request).ToString(),
                 ["insighttable"] = table?.ToString(),
-                ["insightview"] = view.Id.ToString()
+                ["insightview"] = view.Id.ToString(),
+                [global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageBinding] = manage?.ToString()
             };
         }
     }

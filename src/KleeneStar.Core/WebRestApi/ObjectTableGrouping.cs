@@ -117,6 +117,9 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The catalog.</returns>
         private static ObjectTableColumnCatalog Catalog(string viewKey, string contextKey, IRequest request)
         {
+            // the columns are those of the workspace or the insight, whichever tab names them
+            contextKey = global::KleeneStar.Core.WebHierarchy.HierarchyPathContext.Base(contextKey);
+
             if (string.Equals(viewKey, InsightScope.QuickfilterView, StringComparison.OrdinalIgnoreCase))
             {
                 var insight = Guid.TryParse(contextKey, out var id) ? CoreHub.InsightManager.GetInsight(id) : null;

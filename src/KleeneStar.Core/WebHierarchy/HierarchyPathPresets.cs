@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WebHierarchy
             new(Flat, "kleenestar.core:hierarchypath.preset.flat", "list", null),
             new(ClassStructure, "kleenestar.core:hierarchypath.preset.classstructure", "folder-tree",
                 Path(Level(Rule(ClassStructureRule.RuleKey)), Level(Rule(ObjectHierarchyRule.RuleKey)))),
-            new(Inheritance, "kleenestar.core:hierarchypath.preset.inheritance", "diagram-project",
+            new(Inheritance, "kleenestar.core:hierarchypath.preset.inheritance", new WebExpress.WebUI.WebIcon.IconInheritance().Symbol,
                 Path(Level(Rule(InheritanceRule.RuleKey)), Level(Rule(ObjectHierarchyRule.RuleKey)))),
             new(Parent, "kleenestar.core:hierarchypath.preset.parent", "sitemap",
                 Path(Level(Rule(ObjectHierarchyRule.RuleKey))))

@@ -35,6 +35,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         public InsightTabObjectsTemplateFragment(IFragmentContext fragmentContext)
             : base(fragmentContext, InsightViewTypes.Objects)
         {
+            // only the objects tab offers the hierarchy paths: its chip lists and manages those
+            // of the tab, through the addresses the tab endpoint supplies
+            Bind = _ => global::KleeneStar.Core.WebControl.TabQuickbarScope.Binding("insighttable");
         }
     }
 

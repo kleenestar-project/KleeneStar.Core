@@ -1,4 +1,5 @@
 using KleeneStar.Core.Test.WebHierarchy;
+using KleeneStar.Core.WebHierarchy;
 using KleeneStar.Model.Entities;
 
 namespace KleeneStar.Core.Test.WebManager
@@ -85,6 +86,89 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Single(CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("issues", "WS1", OwnerId));
             Assert.Empty(CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("issues", "WS2", OwnerId));
             Assert.Empty(CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("assets", "WS1", OwnerId));
+        }
+
+        /// <summary>
+        /// A path defined in a tab is offered in that tab only, and not in another tab or the
+        /// workspace as a whole.
+        /// </summary>
+        [Fact]
+        public void GetVisible_IsScopedToTheTab()
+        {
+            UnitTestHierarchyPathSupport.Seed(nameof(GetVisible_IsScopedToTheTab));
+
+            var tabA = HierarchyPathContext.Of("WS", "a");
+            var tabB = HierarchyPathContext.Of("WS", "b");
+
+            CoreHub.HierarchyPathManager.Add(UnitTestHierarchyPathSupport.New("TabA", "assets", tabA, OwnerId));
+            CoreHub.HierarchyPathManager.Add(UnitTestHierarchyPathSupport.New("TabB", "assets", tabB, OwnerId));
+
+            Assert.Equal(["TabA"], CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("assets", tabA, OwnerId).Select(x => x.Name));
+            Assert.Equal(["TabB"], CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("assets", tabB, OwnerId).Select(x => x.Name));
+            Assert.Empty(CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("assets", "WS", OwnerId));
+            Assert.Empty(CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("assets", HierarchyPathContext.Of("WS2", "a"), OwnerId));
+        }
+
+        /// <summary>
+        /// A path stored for the workspace alone, as before the tabs had paths of their own,
+        /// moves to the first active table tab of its kind; the board before it and the archived
+        /// table are passed over, a path already in a tab and one of a workspace without such a
+        /// tab stay where they are, and a second run changes nothing.
+        /// </summary>
+        [Fact]
+        public void AssignToTabs_MovesWorkspacePathsToTheFirstTableTab()
+        {
+            UnitTestHierarchyPathSupport.Seed(nameof(AssignToTabs_MovesWorkspacePathsToTheFirstTableTab));
+
+            var workspaceId = Guid.NewGuid();
+
+            using (var db = CoreHubFixture.CreateDbContext(nameof(AssignToTabs_MovesWorkspacePathsToTheFirstTableTab)))
+            {
+                db.Workspaces.Add(new Workspace { Id = workspaceId, Key = "HPT", Name = "Paths per tab" });
+                db.SaveChanges();
+            }
+
+            ObjectView Tab(string name, ObjectViewType type, int order, ObjectViewState state = ObjectViewState.Active)
+            {
+                var view = new ObjectView(Guid.NewGuid()) { Name = name, Kind = ObjectKind.Asset, ViewType = type, Order = order, State = state, WorkspaceId = workspaceId };
+                CoreHub.ObjectViewManager.AddObjectView(view);
+                return view;
+            }
+
+            Tab("Board", ObjectViewType.Kanban, 0);
+            Tab("Archived", ObjectViewType.Table, 1, ObjectViewState.Archived);
+            var first = Tab("Table", ObjectViewType.Table, 2);
+            Tab("Table (2)", ObjectViewType.Table, 3);
+
+            var legacy = UnitTestHierarchyPathSupport.New("Legacy", "assets", "HPT", OwnerId);
+            var placed = UnitTestHierarchyPathSupport.New("Placed", "assets", HierarchyPathContext.Of("HPT", "x"), OwnerId);
+            var orphan = UnitTestHierarchyPathSupport.New("Orphan", "assets", "NOWS", OwnerId);
+
+            CoreHub.HierarchyPathManager.Add(legacy).Add(placed).Add(orphan);
+
+            Assert.Equal(1, CoreHub.HierarchyPathManager.AssignToTabs());
+            Assert.Equal(0, CoreHub.HierarchyPathManager.AssignToTabs());
+
+            Assert.Equal(HierarchyPathContext.Of("HPT", first.Id.ToString()), CoreHub.HierarchyPathManager.GetHierarchyPath(legacy.Id).ContextKey);
+            Assert.Equal(HierarchyPathContext.Of("HPT", "x"), CoreHub.HierarchyPathManager.GetHierarchyPath(placed.Id).ContextKey);
+            Assert.Equal("NOWS", CoreHub.HierarchyPathManager.GetHierarchyPath(orphan.Id).ContextKey);
+        }
+
+        /// <summary>
+        /// The context of a tab is the base narrowed by the tab, and reads back as its base.
+        /// </summary>
+        [Theory]
+        [InlineData("WS", "a", "WS/a", "WS")]
+        [InlineData("WS", null, "WS", "WS")]
+        [InlineData("WS", "", "WS", "WS")]
+        [InlineData("WS", "null", "WS", "WS")]
+        [InlineData(null, "a", null, null)]
+        public void Context_OfAndBase(string baseContext, string viewId, string expected, string expectedBase)
+        {
+            var context = HierarchyPathContext.Of(baseContext, viewId);
+
+            Assert.Equal(expected, context);
+            Assert.Equal(expectedBase, HierarchyPathContext.Base(context));
         }
 
         /// <summary>

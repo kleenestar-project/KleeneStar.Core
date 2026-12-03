@@ -74,7 +74,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         /// <returns>The insight id.</returns>
         protected override string PathContext(IRequest request)
         {
-            return request?.GetParameter<WebParameter.InsightIdParameter>()?.Value;
+            return global::KleeneStar.Core.WebHierarchy.HierarchyPathContext.Of
+            (
+                request?.GetParameter<WebParameter.InsightIdParameter>()?.Value,
+                request?.GetParameter(global::KleeneStar.Core.WebHierarchy.HierarchyPathContext.Parameter)?.Value
+            );
         }
     }
 }

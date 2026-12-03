@@ -253,13 +253,18 @@ namespace KleeneStar.Core.WebRestApi
 
         /// <summary>
         /// Returns the context the hierarchy paths a user defines for this table are stored
-        /// under besides its view: the workspace key by default.
+        /// under besides its view: the workspace key by default, narrowed by the tab the chip
+        /// names (<see cref="HierarchyPathContext"/>), so every tab offers paths of its own.
         /// </summary>
         /// <param name="request">The incoming request.</param>
         /// <returns>The context key, or null.</returns>
         protected virtual string PathContext(IRequest request)
         {
-            return request?.GetParameter<WorkspaceKeyParameter>()?.Value;
+            return HierarchyPathContext.Of
+            (
+                request?.GetParameter<WorkspaceKeyParameter>()?.Value,
+                request?.GetParameter(HierarchyPathContext.Parameter)?.Value
+            );
         }
 
         /// <summary>

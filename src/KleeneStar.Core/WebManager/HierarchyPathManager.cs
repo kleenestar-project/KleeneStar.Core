@@ -89,9 +89,10 @@ namespace KleeneStar.Core.WebManager
             var principals = HierarchyPathSupport.Principals(identityId);
 
             // the context is compared after materialization rather than in the query, because a
-            // global view stores null here and an equality filter would not match it
+            // global view stores null here and an equality filter would not match it; a tab
+            // offers the paths of its own context only (HierarchyPathContext)
             return [.. ModelHub.GetHierarchyPaths(query)
-                .Where(x => string.Equals(x.ContextKey ?? string.Empty, contextKey ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                .Where(x => HierarchyPathContext.Offers(x.ContextKey, contextKey))
                 .Where(x => HierarchyPathSupport.IsVisibleTo(x, identityId, principals))
                 .OrderBy(x => x.Ordinal)
                 .ThenBy(x => x.Name)];
@@ -160,8 +161,130 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Release of unmanaged resources reserved during use.
+        /// Assigns every path stored for a workspace or an insight alone - as every path was
+        /// before the tabs had paths of their own - to the first tab of it that offers paths.
         /// </summary>
+        /// <remarks>
+        /// A path belongs to the tab it was defined in (<see cref="HierarchyPathContext"/>). A path
+        /// written before names its workspace or insight only and would be offered in no tab, so
+        /// it moves to the first active tab whose bar offers the hierarchy paths: the first table
+        /// tab of the kind in the workspace, the first objects tab of the insight. A path whose
+        /// base has no such tab stays where it is. Runs at every start and changes nothing once
+        /// every path is assigned, so parallel replicas reach the same result.
+        /// </remarks>
+        /// <returns>The number of paths assigned.</returns>
+        public int AssignToTabs()
+        {
+            var assigned = 0;
+            var tabs = new Dictionary<(string, string), string>(new TabKeyComparer());
+
+            foreach (var path in ModelHub.GetHierarchyPaths(new Query<HierarchyPath>()))
+            {
+                if (string.IsNullOrWhiteSpace(path.ContextKey) || HierarchyPathContext.NamesTab(path.ContextKey))
+                {
+                    continue;
+                }
+
+                var key = (path.ViewKey ?? string.Empty, path.ContextKey);
+
+                if (!tabs.TryGetValue(key, out var tab))
+                {
+                    tab = FirstTab(path.ViewKey, path.ContextKey);
+                    tabs[key] = tab;
+                }
+
+                if (tab is null)
+                {
+                    continue;
+                }
+
+                path.ContextKey = HierarchyPathContext.Of(path.ContextKey, tab);
+
+                ModelHub.Update(path);
+                HierarchyPathUpdated?.Invoke(this, path);
+
+                assigned++;
+            }
+
+            return assigned;
+        }
+
+        /// <summary>
+        /// Returns the id of the first active tab of a view and base whose bar offers the
+        /// hierarchy paths.
+        /// </summary>
+        /// <param name="viewKey">The view the path is stored under.</param>
+        /// <param name="baseContext">The workspace key or the insight id.</param>
+        /// <returns>The id of the tab, or null when there is none.</returns>
+        private static string FirstTab(string viewKey, string baseContext)
+        {
+            if (string.Equals(viewKey, global::KleeneStar.Core.WebInsight.InsightScope.QuickfilterView, StringComparison.OrdinalIgnoreCase))
+            {
+                return Guid.TryParse(baseContext, out var insightId)
+                    ? CoreHub.InsightManager.GetViews(insightId)
+                        .Where(x => x.State == ObjectViewState.Active)
+                        .FirstOrDefault(x => string.Equals(x.ViewType, InsightViewTypes.Objects, StringComparison.OrdinalIgnoreCase))?
+                        .Id.ToString()
+                    : null;
+            }
+
+            var (kind, template) = viewKey?.ToLowerInvariant() switch
+            {
+                global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.KanbanQuickfilter.ViewKey =>
+                    (ObjectKind.Asset, typeof(global::KleeneStar.Core.WebFragment.Object.Assets.AssetTabViewTemplateFragment)),
+                global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Quickfilter.ViewKey =>
+                    (ObjectKind.Issue, typeof(global::KleeneStar.Core.WebFragment.Object.Issues.IssueTabViewTemplateFragment)),
+                _ => (null, null)
+            };
+
+            var workspace = kind is null ? null : CoreHub.WorkspaceManager.GetWorkspaceByKey(baseContext);
+
+            if (workspace is null)
+            {
+                return null;
+            }
+
+            var templateId = global::KleeneStar.Core.WebFragment.Object.ObjectViewTemplate.TemplateId(template);
+
+            // the tabs whose template carries the chip: the table, the list and the curated view
+            return CoreHub.ObjectViewManager.GetViewsForWorkspace(workspace.Id, kind)
+                .Where(x => x.State == ObjectViewState.Active)
+                .FirstOrDefault(x => global::KleeneStar.Core.WebFragment.Object.ObjectViewTemplate.ResolveTemplateId(x.ViewType, kind) == templateId)?
+                .Id.ToString();
+        }
+
+        /// <summary>
+        /// Compares the view and base of a path as the stored contexts are compared: ignoring case.
+        /// </summary>
+        private sealed class TabKeyComparer : IEqualityComparer<(string, string)>
+        {
+            /// <summary>
+            /// Determines whether two keys are equal.
+            /// </summary>
+            /// <param name="x">The first key.</param>
+            /// <param name="y">The second key.</param>
+            /// <returns>True when both name the same view and base.</returns>
+            public bool Equals((string, string) x, (string, string) y)
+            {
+                return StringComparer.OrdinalIgnoreCase.Equals(x.Item1, y.Item1)
+                    && StringComparer.OrdinalIgnoreCase.Equals(x.Item2, y.Item2);
+            }
+
+            /// <summary>
+            /// Returns the hash code of a key.
+            /// </summary>
+            /// <param name="obj">The key.</param>
+            /// <returns>The hash code.</returns>
+            public int GetHashCode((string, string) obj)
+            {
+                return HashCode.Combine
+                (
+                    StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Item1 ?? string.Empty),
+                    StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Item2 ?? string.Empty)
+                );
+            }
+        }
+
         /// <summary>
         /// Moves a path one place up or down among the paths its owner keeps for the same view
         /// and context, the order the managing list and every quickbar show them in.

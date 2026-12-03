@@ -44,6 +44,44 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
         }
 
         /// <summary>
+        /// The key of the binding carrying the address of the tab's table, with the tab as
+        /// <c>v</c>; the chip of the hierarchy paths lists the paths of the tab through it.
+        /// </summary>
+        public const string TableBinding = "assettable";
+
+        /// <summary>
+        /// Builds the binding payload of a tab: the values its template writes into its controls
+        /// when the client instantiates it for this tab.
+        /// </summary>
+        /// <remarks>
+        /// A template renders once and is cloned per tab, so a control inside it cannot know which
+        /// tab it serves: the board reads its address from here, the chip of the hierarchy paths
+        /// the addresses of the tab's own paths (<see cref="WebHierarchy.HierarchyPathContext"/>).
+        /// </remarks>
+        /// <param name="view">The tab.</param>
+        /// <param name="request">The request supplying the route parameters.</param>
+        /// <returns>The binding payload.</returns>
+        private static Dictionary<string, object> BuildBinding(ObjectView view, IRequest request)
+        {
+            var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
+            var table = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Table>()?
+                .Add(new UriQuery(WebHierarchy.HierarchyPathContext.Parameter, view.Id.ToString()))
+                .BindParameters(request);
+
+            return new Dictionary<string, object>
+            {
+                ["boardservice"] = BoardService(view, request),
+                [TableBinding] = table?.ToString(),
+                [WebHierarchy.HierarchyPathChip.ManageBinding] = WebHierarchy.HierarchyPathChip.ManageUri
+                (
+                    KanbanQuickfilter.ViewKey,
+                    WebHierarchy.HierarchyPathContext.Of(workspaceKey, view.Id.ToString()),
+                    request
+                )?.ToString()
+            };
+        }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         public Tab()
@@ -87,7 +125,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
                     Icon = (view.ViewType.Icon() as WebExpress.WebUI.WebIcon.Icon)?.Class,
                     TemplateId = ResolveTemplateId(view.ViewType),
                     Uri = ResolveContentUri(view.ViewType, request)?.ToString(),
-                    Binding = new Dictionary<string, object> { ["boardservice"] = BoardService(view, request) }
+                    Binding = BuildBinding(view, request)
                 };
             }
         }
@@ -137,7 +175,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
                 Icon = (viewType.Icon() as WebExpress.WebUI.WebIcon.Icon)?.Class,
                 TemplateId = ResolveTemplateId(viewType),
                 Uri = ResolveContentUri(viewType, request)?.ToString(),
-                Binding = new Dictionary<string, object> { ["boardservice"] = BoardService(view, request) }
+                Binding = BuildBinding(view, request)
             };
         }
 

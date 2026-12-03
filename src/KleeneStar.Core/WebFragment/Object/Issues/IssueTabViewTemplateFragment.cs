@@ -27,6 +27,11 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         public IssueTabViewTemplateFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            // every tab keeps its own hierarchy path, sort, grouping and chips: the quickbar of
+            // the pane is scoped to the id of its tab
+            // and its own hierarchy paths, listed and managed through the addresses of the tab
+            Bind = _ => global::KleeneStar.Core.WebControl.TabQuickbarScope.Binding("issuetable");
+
             // icon, name and description feed the template picker of the tab control;
             // the control emits the raw values, so the i18n keys are translated here
             Icon = _ => ObjectViewType.Issues.Icon();

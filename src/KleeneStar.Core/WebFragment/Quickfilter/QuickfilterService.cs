@@ -60,6 +60,19 @@ namespace KleeneStar.Core.WebFragment.Quickfilter
                         .BindParameters(new WorkspaceKeyParameter(context))?
                         .ToString();
 
+                case global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter.DialogView:
+                    // the bar of the asset list stores its filters with the board's, but is
+                    // served by an endpoint of its own, which the dialog has to write to for
+                    // the bar to show the new chip
+                    if (string.IsNullOrWhiteSpace(context))
+                    {
+                        return null;
+                    }
+
+                    return CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter>()?
+                        .BindParameters(new WorkspaceKeyParameter(context))?
+                        .ToString();
+
                 case global::KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_.Quickfilter.ViewKey:
                     // the bar of a saved search is served under the saved search, which the chip
                     // carries as its context
@@ -117,6 +130,7 @@ namespace KleeneStar.Core.WebFragment.Quickfilter
                         .ToString();
 
                 case global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.KanbanQuickfilter.ViewKey:
+                case global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter.DialogView:
                     if (string.IsNullOrWhiteSpace(context))
                     {
                         return null;
