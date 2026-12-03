@@ -29,6 +29,9 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
             : base(fragmentContext)
         {
             Layout = _ => WebExpress.WebUI.WebControl.TypeLayoutView.ToggleGroup;
+            // the switch of the views sits in the header of the tab, beside the tabs, and
+            // is shown there while this tab is the active one
+            SwitchTarget = _ => WebExpress.WebUI.WebControl.SlotTarget.TabToolbar;
         }
 
         /// <summary>

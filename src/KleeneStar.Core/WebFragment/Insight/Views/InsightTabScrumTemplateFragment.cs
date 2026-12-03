@@ -49,6 +49,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             : base(fragmentContext)
         {
             Layout = _ => TypeLayoutView.ToggleGroup;
+            // the switch of the views sits in the header of the tab, beside the tabs, and
+            // is shown there while this tab is the active one
+            SwitchTarget = _ => SlotTarget.TabToolbar;
         }
     }
 
