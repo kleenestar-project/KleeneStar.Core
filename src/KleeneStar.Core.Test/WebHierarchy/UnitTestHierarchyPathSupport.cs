@@ -73,16 +73,17 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
-        /// A class rule may follow a level that yields classes as well as objects.
+        /// A class rule places no objects and stands alone in its level: beside a rule placing
+        /// objects it is refused, in a level of its own it is kept.
         /// </summary>
         [Fact]
-        public void Validate_AcceptsClassRulesBelowAMixedLevel()
+        public void Validate_ClassRulesStandAloneInTheirLevel()
         {
-            CoreHubFixture.Initialize(nameof(Validate_AcceptsClassRulesBelowAMixedLevel));
+            CoreHubFixture.Initialize(nameof(Validate_ClassRulesStandAloneInTheirLevel));
 
-            var path = Path(Level(ClassStructureRule.RuleKey, ObjectHierarchyRule.RuleKey), Level(InheritanceRule.RuleKey));
-
-            Assert.Empty(HierarchyPathSupport.Validate("P", path, _ => true));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone",
+                HierarchyPathSupport.Validate("P", Path(Level(ClassStructureRule.RuleKey, ObjectHierarchyRule.RuleKey), Level(InheritanceRule.RuleKey)), _ => true));
+            Assert.Empty(HierarchyPathSupport.Validate("P", Path(Level(ClassStructureRule.RuleKey), Level(InheritanceRule.RuleKey), Level(ObjectHierarchyRule.RuleKey)), _ => true));
         }
 
         /// <summary>
@@ -108,8 +109,10 @@ namespace KleeneStar.Core.Test.WebHierarchy
 
         /// <summary>
         /// Only combinations that show something are kept: an entry twice in a level, an entry
-        /// a level above already unfolded to all depths, a group in a level of classes and a
-        /// level of groups grouping by a column its objects stand grouped by are refused.
+        /// a level above already unfolded to all depths, an entry placing no objects (a group,
+        /// the class structure, the inheritance) beside any other entry and a level of groups
+        /// grouping by a column its objects stand grouped by are refused; entries placing
+        /// objects (links, sub-objects) share a level.
         /// </summary>
         [Fact]
         public void Validate_Combinations()
@@ -123,7 +126,7 @@ namespace KleeneStar.Core.Test.WebHierarchy
 
             Assert.Contains("kleenestar.core:hierarchypath.error.duplicate", Check(Level(Rule("objecthierarchy"), Rule("objecthierarchy"))));
             Assert.Contains("kleenestar.core:hierarchypath.error.duplicate", Check(Level(Group("a"), Group("a"))));
-            Assert.Contains("kleenestar.core:hierarchypath.error.groups", Check(Level(Group("a"), Group("b"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone", Check(Level(Group("a"), Group("b"))));
             Assert.Empty(Check(Level(Group("a")), Level(Group("b"))));
 
             Assert.Contains("kleenestar.core:hierarchypath.error.exhausted", Check(Level(Rule("objecthierarchy", true)), Level(Rule("objecthierarchy"))));
@@ -131,14 +134,18 @@ namespace KleeneStar.Core.Test.WebHierarchy
             Assert.DoesNotContain("kleenestar.core:hierarchypath.error.exhausted", Check(Level(Rule("objecthierarchy", true)), Level(Rule("objectlink")), Level(Rule("objecthierarchy"))));
             Assert.Empty(Check(Level(Rule("objecthierarchy")), Level(Rule("objecthierarchy"))));
 
-            Assert.Contains("kleenestar.core:hierarchypath.error.groupclasses", Check(Level(Rule("classstructure"), Group("a"))));
-            Assert.Empty(Check(Level(Rule("classstructure"), Rule("objecthierarchy"), Group("a"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone", Check(Level(Rule("classstructure"), Group("a"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone", Check(Level(Rule("classstructure"), Rule("objecthierarchy"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone", Check(Level(Rule("classstructure"), Rule("inheritance"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone", Check(Level(Rule("objecthierarchy"), Group("a"))));
             Assert.Empty(Check(Level(Rule("classstructure")), Level(Group("a"))));
+            Assert.Empty(Check(Level(Rule("objecthierarchy"), Rule("objectlink"))));
+            Assert.Empty(Check(Level(Rule("objectlink"), new HierarchyPathRule { Key = "objectlink", Direction = HierarchyPathRule.Incoming })));
 
             Assert.Contains("kleenestar.core:hierarchypath.error.regroup", Check(Level(Group("a")), Level(Group("a"))));
             Assert.Contains("kleenestar.core:hierarchypath.error.regroup", Check(Level(Group("a")), Level(Group("b")), Level(Group("a"))));
             Assert.Empty(Check(Level(Group("a")), Level(Group("b")), Level(Rule("objecthierarchy"))));
-            Assert.Empty(Check(Level(Group("a")), Level(Rule("objecthierarchy"), Group("a"))));
+            Assert.Contains("kleenestar.core:hierarchypath.error.alone", Check(Level(Group("a")), Level(Rule("objecthierarchy"), Group("a"))));
         }
 
         /// <summary>

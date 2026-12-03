@@ -172,6 +172,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             : base(fragmentContext)
         {
             Table.Fill = _ => true;
+            // the object rows are striped, the structure rows of a hierarchy path are not
+            // (kleenestar.css)
+            Table.Classes = [.. Table.Classes, "ks-object-table"];
 
             Icon = _ => new IconTable();
             Title = _ => "kleenestar.core:view.table.title";
@@ -231,6 +234,8 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
                 .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = InsightTabObjectsPaginationFragment.ContentId });
 
+            // the objects are striped like those of the table (kleenestar.css)
+            List.List.Classes = [.. List.List.Classes, "ks-object-list"];
             Add(List);
         }
     }

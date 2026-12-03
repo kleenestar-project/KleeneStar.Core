@@ -24,6 +24,8 @@ kleenestar.core = kleenestar.core || {}
  *   stays in sight on every tab;
  * - once a path was created or saved, the list reloads and every quickbar of the page offers
  *   the path and switches to it;
+ * - moving up and down is offered by the menu of each entry (HierarchyPathMoveAction); the
+ *   list and the quickbars reload once the move was answered;
  * - removing is offered by the menu of each entry, which asks in the page's form dialog; once
  *   that confirmation removed a path, the list reloads, the detail side is cleared when it showed
  *   the path, and the quickbars drop it.
@@ -36,6 +38,11 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
      * The class marking the confirmation removing a path (HierarchyPathDeleteFormFragment.FormClass).
      */
     static DELETE_FORM = "ks-hierarchypath-delete";
+
+    /**
+     * The event announcing on the document that a path was moved (HierarchyPathMoveAction).
+     */
+    static MOVED_EVENT = "kleenestar.hierarchypath.moved";
 
     /**
      * The id of the list of paths (HierarchyPathManageFragment.ListId).
@@ -79,6 +86,13 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
 
         this._createToolbar();
         this._createStatus();
+
+        // a path moved through the menu of the list: the list and the quickbars show the order
+        this._onMoved = () => {
+            this._list()?.load();
+            this._reloadQuickbars(null);
+        };
+        document.addEventListener(kleenestar.core.HierarchyPathManageCtrl.MOVED_EVENT, this._onMoved);
 
         // the detail side is replaced whenever another path is opened; each new form is
         // arranged once it arrived and once its controllers adopted it
@@ -140,6 +154,7 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
         this._observer?.disconnect();
         this._status?.remove();
         document.removeEventListener(webexpress.webui.Event.SAVED_EVENT, this._onRemoved);
+        document.removeEventListener(kleenestar.core.HierarchyPathManageCtrl.MOVED_EVENT, this._onMoved);
         super.destroy?.();
     }
 
@@ -555,3 +570,27 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
 
 // register the class in the controller
 webexpress.webui.Controller.registerClass("wx-kleenestar-hierarchypath-manage", kleenestar.core.HierarchyPathManageCtrl);
+
+// the move of a path in the menu of the list (HierarchyPathMoveAction): unlike the framework's
+// request action, which sends and forgets, it waits for the answer and announces the move, so
+// the managing dialog shows the new order
+webexpress.webui.Actions.register("kleenestar-hierarchypath-move", {
+    execute(element, prefix, controller, event) {
+        event?.preventDefault?.();
+
+        const uri = element.getAttribute("data-wx-" + prefix + "-uri");
+        if (!uri) {
+            return;
+        }
+
+        const method = (element.getAttribute("data-wx-" + prefix + "-method") || "PUT").toUpperCase();
+
+        webexpress.webapp.ServiceRegistry.request(uri, { method: method }).then((response) => {
+            if (response?.ok === false) {
+                console.error("moving the hierarchy path failed", response.status);
+                return;
+            }
+            document.dispatchEvent(new CustomEvent(kleenestar.core.HierarchyPathManageCtrl.MOVED_EVENT));
+        }).catch((error) => console.error("moving the hierarchy path failed", error));
+    }
+});

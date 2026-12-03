@@ -106,6 +106,12 @@ namespace KleeneStar.Core.WebManager
         {
             ArgumentNullException.ThrowIfNull(path);
 
+            // a new path is listed after those its owner already keeps for the view
+            if (path.Ordinal == 0)
+            {
+                path.Ordinal = Siblings(path).Select(x => x.Ordinal + 1).DefaultIfEmpty(0).Max();
+            }
+
             ModelHub.Add(path);
 
             HierarchyPathAdded?.Invoke(this, path);
@@ -155,6 +161,69 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Release of unmanaged resources reserved during use.
+        /// </summary>
+        /// <summary>
+        /// Moves a path one place up or down among the paths its owner keeps for the same view
+        /// and context, the order the managing list and every quickbar show them in.
+        /// </summary>
+        /// <param name="pathId">The id of the path to move.</param>
+        /// <param name="up">True to move it towards the start, false towards the end.</param>
+        /// <returns>True if the path moved; false if it does not exist or already stands at that end.</returns>
+        public bool Move(Guid pathId, bool up)
+        {
+            var path = GetHierarchyPath(pathId);
+
+            if (path is null)
+            {
+                return false;
+            }
+
+            var siblings = Siblings(path);
+            var index = siblings.FindIndex(x => x.Id == pathId);
+            var target = up ? index - 1 : index + 1;
+
+            if (index < 0 || target < 0 || target >= siblings.Count)
+            {
+                return false;
+            }
+
+            (siblings[index], siblings[target]) = (siblings[target], siblings[index]);
+
+            // the positions are numbered anew, since paths created before any move share one
+            for (var i = 0; i < siblings.Count; i++)
+            {
+                if (siblings[i].Ordinal != i)
+                {
+                    siblings[i].Ordinal = i;
+                    ModelHub.Update(siblings[i]);
+                    HierarchyPathUpdated?.Invoke(this, siblings[i]);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Returns the paths the owner of a path keeps for its view and context, the path itself
+        /// included, in their order.
+        /// </summary>
+        /// <param name="path">The path.</param>
+        /// <returns>The paths, ordered by position and name.</returns>
+        private static List<HierarchyPath> Siblings(HierarchyPath path)
+        {
+            var query = new Query<HierarchyPath>()
+                .WhereEquals(x => x.ViewKey, path.ViewKey)
+                .WhereEquals(x => x.OwnerId, path.OwnerId);
+
+            // the context is compared after materialization: a global view stores null
+            return [.. ModelHub.GetHierarchyPaths(query)
+                .Where(x => string.Equals(x.ContextKey ?? string.Empty, path.ContextKey ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.Ordinal)
+                .ThenBy(x => x.Name)];
+        }
+
+        /// <summary>
+        /// Releases all resources used by the manager.
         /// </summary>
         public void Dispose()
         {

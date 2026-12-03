@@ -729,19 +729,21 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
      */
     _refusal(level, kind, info) {
         const rules = level.rules.filter((x) => !this._isGroup(x));
-        const groups = level.rules.filter((x) => this._isGroup(x));
-        const showsObjects = rules.some((x) => this._kind(x.key)?.yieldsObjects);
+
+        if (kind.group && this._groups.length === 0) {
+            return this._t("group.nocolumn", "The table offers no column to group by.");
+        }
+
+        // an entry placing no objects - a group, the class structure, the inheritance - stands
+        // alone in its level; only links and sub-objects share one
+        if (level.rules.some((x) => this._standsAlone(x))) {
+            return this._t("level.alone", "This level holds an entry that stands alone; add a level.");
+        }
+        if (level.rules.length > 0 && this._standsAlone(kind)) {
+            return this._t("rule.alone", "Stands alone in a level; add a level for it.");
+        }
 
         if (kind.group) {
-            if (this._groups.length === 0) {
-                return this._t("group.nocolumn", "The table offers no column to group by.");
-            }
-            if (groups.length > 0) {
-                return this._t("group.one", "A level holds one group; add a level below to group further.");
-            }
-            if (rules.length > 0 && !showsObjects) {
-                return this._t("group.classesonly", "A level of classes holds no objects to group.");
-            }
             const taken = this._takenFields(level, null, info, true);
             if (this._groups.every((x) => taken.has(x.id))) {
                 return this._t("group.nofree", "Every column is already used for grouping here.");
@@ -751,9 +753,6 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
 
         if (info.objectsOnly && !kind.appliesBelowObjects) {
             return this._t("rule.blocked", "Finds nothing below the objects of the level above.");
-        }
-        if (groups.length > 0 && !showsObjects && !kind.yieldsObjects) {
-            return this._t("rule.withgroup", "Not beside a group: a group needs a level that shows objects.");
         }
         if (kind.followsLinks) {
             return this._linkChoices().every((x) => this._takenLinks(level, null).has(x.value.toLowerCase()))
@@ -767,6 +766,20 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
             return this._t("rule.exhausted", "Finds nothing: a level above already shows all depths of it.");
         }
         return null;
+    }
+
+    /**
+     * Returns whether an entry, or a kind of entry, stands alone in its level, as
+     * HierarchyPathSupport.StandsAlone decides: a group, or a rule placing no objects.
+     * @param {object} entry - The entry or the kind.
+     * @returns {boolean} True if no other entry may share its level.
+     */
+    _standsAlone(entry) {
+        if (entry.group || this._isGroup(entry)) {
+            return true;
+        }
+        const kind = entry.yieldsObjects === undefined ? this._kind(entry.key) : entry;
+        return !!kind && !kind.yieldsObjects;
     }
 
     /**
@@ -1130,11 +1143,10 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
             const groups = level.rules.filter((x) => this._isGroup(x));
             const groupsOnly = groups.length > 0 && groups.length === level.rules.length;
 
-            // one group per level: a second grouping belongs to a level of its own below
-            groups.slice(1).forEach((x) => issue(x, this._t("group.one", "A level holds one group; add a level below to group further.")));
-
-            if (groups.length > 0 && !groupsOnly && !yieldsObjects) {
-                groups.forEach((x) => issue(x, this._t("group.classesonly", "A level of classes holds no objects to group.")));
+            // an entry placing no objects stands alone in its level
+            if (level.rules.length > 1) {
+                level.rules.filter((x) => this._standsAlone(x))
+                    .forEach((x) => issue(x, this._t("rule.alone", "Stands alone in a level; add a level for it.")));
             }
 
             if (groupsOnly) {

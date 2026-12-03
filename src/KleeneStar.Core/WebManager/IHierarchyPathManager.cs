@@ -68,5 +68,14 @@ namespace KleeneStar.Core.WebManager
         /// <param name="pathId">The id of the path to remove.</param>
         /// <returns>The current instance to allow for method chaining.</returns>
         IHierarchyPathManager Remove(Guid pathId);
+
+        /// <summary>
+        /// Moves a path one place up or down among the paths its owner keeps for the same view
+        /// and context, the order the managing list and every quickbar show them in.
+        /// </summary>
+        /// <param name="pathId">The id of the path to move.</param>
+        /// <param name="up">True to move it towards the start, false towards the end.</param>
+        /// <returns>True if the path moved; false if it does not exist or already stands at that end.</returns>
+        bool Move(Guid pathId, bool up);
     }
 }

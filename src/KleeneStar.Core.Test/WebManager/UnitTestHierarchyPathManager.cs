@@ -112,6 +112,39 @@ namespace KleeneStar.Core.Test.WebManager
         /// <summary>
         /// The option id of a stored path parses back to the path.
         /// </summary>
+        /// <summary>
+        /// A new path is listed after those its owner keeps for the view; a move swaps it with
+        /// its neighbour among the owner's paths of the same view and context, an end refuses.
+        /// </summary>
+        [Fact]
+        public void Move_SwapsWithTheNeighbourOfTheOwner()
+        {
+            UnitTestHierarchyPathSupport.Seed(nameof(Move_SwapsWithTheNeighbourOfTheOwner));
+
+            var c = UnitTestHierarchyPathSupport.New("C", "issues", "WS", OwnerId);
+            var a = UnitTestHierarchyPathSupport.New("A", "issues", "WS", OwnerId);
+            var b = UnitTestHierarchyPathSupport.New("B", "issues", "WS", OwnerId);
+            CoreHub.HierarchyPathManager.Add(c);
+            CoreHub.HierarchyPathManager.Add(a);
+            CoreHub.HierarchyPathManager.Add(b);
+            CoreHub.HierarchyPathManager.Add(UnitTestHierarchyPathSupport.New("Elsewhere", "issues", "OTHER", OwnerId));
+
+            string Order() => string.Join(",", CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths("issues", "WS", OwnerId).Select(x => x.Name));
+
+            Assert.Equal("C,A,B", Order());
+
+            Assert.True(CoreHub.HierarchyPathManager.Move(b.Id, true));
+            Assert.Equal("C,B,A", Order());
+
+            Assert.True(CoreHub.HierarchyPathManager.Move(c.Id, false));
+            Assert.Equal("B,C,A", Order());
+
+            Assert.False(CoreHub.HierarchyPathManager.Move(b.Id, true));
+            Assert.False(CoreHub.HierarchyPathManager.Move(a.Id, false));
+            Assert.False(CoreHub.HierarchyPathManager.Move(Guid.NewGuid(), true));
+            Assert.Equal("B,C,A", Order());
+        }
+
         [Fact]
         public void OptionId_RoundTrips()
         {

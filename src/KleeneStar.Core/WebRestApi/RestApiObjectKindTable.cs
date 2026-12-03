@@ -272,58 +272,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The classes.</returns>
         protected virtual IReadOnlyList<Model.Entities.Class> RetrieveClasses(IReadOnlyList<ObjectEntity> population, IRequest request)
         {
-            var classes = new Dictionary<Guid, Model.Entities.Class>();
-            var workspace = ResolveWorkspace(request);
-
-            if (workspace is not null)
-            {
-                var query = new Query<Model.Entities.Class>()
-                    .WhereEquals(x => x.WorkspaceId, workspace.Id)
-                    .WhereEquals(x => x.Kind, Kind);
-
-                foreach (var item in CoreHub.ClassManager.GetClasses(query))
-                {
-                    classes.TryAdd(item.Id, item);
-                }
-            }
-
-            var pending = new Queue<Guid>(population.Select(x => x.ClassId).Concat(classes.Keys).Distinct());
-            var seen = new HashSet<Guid>();
-
-            // the folders and bases above a class belong to its structure, whatever kind they are
-            while (pending.Count > 0)
-            {
-                var id = pending.Dequeue();
-
-                if (id == Guid.Empty || !seen.Add(id))
-                {
-                    continue;
-                }
-
-                if (!classes.TryGetValue(id, out var item))
-                {
-                    item = CoreHub.ClassManager.GetClass(id);
-
-                    if (item is null)
-                    {
-                        continue;
-                    }
-
-                    classes[id] = item;
-                }
-
-                if (item.ParentId is { } parentId)
-                {
-                    pending.Enqueue(parentId);
-                }
-
-                if (item.InheritedId is { } baseId)
-                {
-                    pending.Enqueue(baseId);
-                }
-            }
-
-            return [.. classes.Values];
+            return HierarchyPresentation.Classes(ResolveWorkspace(request)?.Id, Kind, population);
         }
 
         /// <summary>
@@ -692,6 +641,14 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// The cell template of the rows of folders, groups and classes
+        /// (<c>kleenestar.core.table.structure.js</c>). A cell's own template takes precedence over
+        /// its column's, so a structure row, no record, never shows the inline editor of a
+        /// column; <c>kleenestar.css</c> lets its first cell span the row.
+        /// </summary>
+        public const string StructureCellType = "kleenestar-structure";
+
+        /// <summary>
         /// Projects a class to a table row: its name in the first visible column and the class
         /// icon. A class row is structure, not a record of the table, so it offers no menu, no
         /// link and no inline edit.
@@ -710,13 +667,10 @@ namespace KleeneStar.Core.WebRestApi
                 Class = "kleenestar-hierarchy-class",
                 Cells = [.. layout.Select(x => new RestApiTableCell()
                 {
-                    Content = ReferenceEquals(x, first) ? @class.Name : null
+                    Content = ReferenceEquals(x, first) ? @class.Name : null,
+                    Type = StructureCellType
                 })],
                 Options = [],
-                Bind = new Dictionary<string, object>
-                {
-                    ["readonly"] = string.Join(",", layout.Select(x => x.Column.Name).Where(x => !string.IsNullOrEmpty(x)))
-                },
                 Image = @class.Icon?.Uri?.ToString()
             };
         }
@@ -733,17 +687,11 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The table row.</returns>
         private static RestApiTableRow BuildGroupRow(HierarchyNode node, IReadOnlyList<ObjectTableColumnState> layout, IRequest request)
         {
-            var label = node.Group.IsEmpty
-                ? I18N.Translate(request, "kleenestar.core:hierarchypath.group.empty")
-                : node.Group.Label;
-            var count = CountObjects(node);
-
             // the column as the table heads it; one the layout does not hold is named by its id
             var column = layout.FirstOrDefault(x => string.Equals(x.Column.Id, node.Group.Field, StringComparison.OrdinalIgnoreCase))?.Column.Label;
-            var title = string.IsNullOrWhiteSpace(column) ? node.Group.Field : column;
 
             // the prefix keeps a group apart from the records of the table
-            return BuildStructureRow($"group:{node.Group.Id}", "kleenestar-hierarchy-group", $"{title}: {label} ({count})", new IconLayers().Class, layout);
+            return BuildStructureRow($"group:{node.Group.Id}", "kleenestar-hierarchy-group", HierarchyPresentation.GroupText(node, column, request), new IconLayers().Class, layout);
         }
 
         /// <summary>
@@ -766,26 +714,12 @@ namespace KleeneStar.Core.WebRestApi
                 Class = css,
                 Cells = [.. layout.Select(x => new RestApiTableCell()
                 {
-                    Content = ReferenceEquals(x, first) ? text : null
+                    Content = ReferenceEquals(x, first) ? text : null,
+                    Type = StructureCellType
                 })],
                 Options = [],
-                Bind = new Dictionary<string, object>
-                {
-                    ["readonly"] = string.Join(",", layout.Select(x => x.Column.Name).Where(x => !string.IsNullOrEmpty(x)))
-                },
                 Icon = icon
             };
-        }
-
-        /// <summary>
-        /// Counts the objects a group holds directly or in the groups nested inside it, not the
-        /// rows hanging below those objects.
-        /// </summary>
-        /// <param name="node">The group row.</param>
-        /// <returns>The number of objects.</returns>
-        private static int CountObjects(HierarchyNode node)
-        {
-            return node.Children.Sum(x => x.IsGroup ? CountObjects(x) : x.IsObject ? 1 : 0);
         }
 
         /// <summary>

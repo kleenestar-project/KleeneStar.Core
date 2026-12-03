@@ -52,6 +52,8 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
                 .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = AssetTabViewPaginationFragment.ContentId });
 
+            // the objects are striped like those of the table (kleenestar.css)
+            List.List.Classes = [.. List.List.Classes, "ks-object-list"];
             Add(List);
         }
 

@@ -46,6 +46,8 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
                 .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = IssueTabViewPaginationFragment.ContentId });
 
+            // the objects are striped like those of the table (kleenestar.css)
+            List.List.Classes = [.. List.List.Classes, "ks-object-list"];
             Add(List);
         }
 

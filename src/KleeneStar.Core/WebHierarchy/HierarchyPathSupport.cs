@@ -382,6 +382,17 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
+        /// Returns whether an entry stands alone in its level: a grouping, or a rule placing no
+        /// objects (the class structure, the inheritance). An unknown rule is refused on its own.
+        /// </summary>
+        /// <param name="settings">The entry.</param>
+        /// <returns>True if no other entry may share its level.</returns>
+        public static bool StandsAlone(HierarchyPathRule settings)
+        {
+            return settings.IsGroup || CoreHub.HierarchyRuleManager.Get(settings.Key) is { YieldsObjects: false };
+        }
+
+        /// <summary>
         /// Checks the levels of a folder and collects why they are refused.
         /// </summary>
         /// <param name="levels">The levels.</param>
@@ -488,20 +499,15 @@ namespace KleeneStar.Core.WebHierarchy
                     yieldsObjects |= rule.YieldsObjects;
                 }
 
-                // one group per level: a second grouping is a level of its own below, where it
-                // subdivides the groups of this one
-                if (rules.Count(x => x.IsGroup) > 1)
+                // an entry that places no objects - a grouping, the class structure, the
+                // inheritance - stands alone in its level; only entries placing objects (links,
+                // sub-objects) share one. A second grouping subdivides in a level below
+                if (rules.Count > 1 && rules.Any(StandsAlone))
                 {
-                    errors.Add("kleenestar.core:hierarchypath.error.groups");
+                    errors.Add("kleenestar.core:hierarchypath.error.alone");
                 }
 
                 var groupsOnly = fields.Count > 0 && rules.All(x => x.IsGroup);
-
-                // a group gathers objects: a level of classes alone holds none
-                if (fields.Count > 0 && !groupsOnly && !yieldsObjects)
-                {
-                    errors.Add("kleenestar.core:hierarchypath.error.groupclasses");
-                }
 
                 if (groupsOnly)
                 {

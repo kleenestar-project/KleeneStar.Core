@@ -2982,14 +2982,67 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     display: none;
 }
 
-/* hierarchy paths: the class rows of a hierarchical table and the levels editor of the path dialog */
-.kleenestar-hierarchy-class > td:first-child,
-.kleenestar-hierarchy-class .wx-table-cell-first,
-.kleenestar-hierarchy-group > td:first-child,
-.kleenestar-hierarchy-group .wx-table-cell-first,
-.kleenestar-hierarchy-folder > td:first-child,
-.kleenestar-hierarchy-folder .wx-table-cell-first {
+/* hierarchy paths: the structure rows of a hierarchical table - folders, groups, classes - are
+   no records; their first cell spans the row (each row is a grid of its own, the cells name
+   their column), the other cells and the menu column are left out. The first cell starts after
+   the check box and the grip, where the table draws them */
+/* the object tables are striped by their object rows alone: the structure rows of a hierarchy
+   path neither take a stripe nor shift the count */
+.ks-object-table .wx-table .wx-table-body-group > .wx-grid-row:nth-child(odd of :not(.kleenestar-hierarchy-class, .kleenestar-hierarchy-group, .kleenestar-hierarchy-folder)):not(:hover, .active, .wx-row-active) {
+    background-color: var(--wx-table-striped-bg);
+    color: var(--wx-table-striped-color);
+}
+
+/* the object lists (the list view of issues, assets and insights) are striped like the tables,
+   by their objects alone. A list item carries no class of its own, but an object opens its
+   preview and a folder, group or class row of a hierarchy path is no record and opens nothing,
+   so the action tells them apart. The stripe is a touch of the text colour, so it shows in
+   either theme */
+.ks-object-list ul > li.wx-list-item[data-wx-primary-action]:nth-child(odd of .wx-list-item[data-wx-primary-action]):not(:hover, .active, .wx-list-item-active) {
+    background-color: color-mix(in srgb, var(--wx-body-color) 5%, transparent);
+}
+
+/* the structure rows of the list: bold, with the background of those of the table */
+.ks-object-list ul > li.wx-list-item:not([data-wx-primary-action]) {
     font-weight: 600;
+}
+
+.ks-object-list ul > li.wx-list-item:not([data-wx-primary-action]):not(:hover) {
+    background-color: color-mix(in srgb, var(--wx-primary) 7%, var(--wx-body-bg));
+}
+
+/* the list sizes the icon of an item for pictures (width auto), like the table */
+.wx-list i.wx-icon-light.wx-icon-large {
+    width: 1.25em;
+    height: 1.25em;
+    max-height: none;
+    margin: .475em;
+    border-radius: 0;
+}
+
+/* a slightly different background sets them apart from the records: a touch of the primary
+   colour over the page, so it differs from the head and the stripes, which use the recessed
+   surface, in either theme; hover and selection keep theirs, and the rule outweighs the
+   stripes of a striped table */
+.wx-table .wx-table-body-group > .wx-grid-row:is(.kleenestar-hierarchy-class, .kleenestar-hierarchy-group, .kleenestar-hierarchy-folder):not(:hover, .active, .wx-row-active) {
+    background-color: color-mix(in srgb, var(--wx-primary) 7%, var(--wx-body-bg));
+}
+
+:is(.kleenestar-hierarchy-class, .kleenestar-hierarchy-group, .kleenestar-hierarchy-folder) > .wx-grid-cell[data-column-id] ~ .wx-grid-cell {
+    display: none;
+}
+
+:is(.kleenestar-hierarchy-class, .kleenestar-hierarchy-group, .kleenestar-hierarchy-folder) > .wx-grid-cell[data-column-id]:not(.wx-grid-cell[data-column-id] ~ .wx-grid-cell) {
+    grid-column: 1 / -1;
+    font-weight: 600;
+}
+
+:is(.kleenestar-hierarchy-class, .kleenestar-hierarchy-group, .kleenestar-hierarchy-folder):has(> .wx-table-check-column, > .wx-table-drag-handle) > .wx-grid-cell[data-column-id]:not(.wx-grid-cell[data-column-id] ~ .wx-grid-cell) {
+    grid-column: 2 / -1;
+}
+
+:is(.kleenestar-hierarchy-class, .kleenestar-hierarchy-group, .kleenestar-hierarchy-folder):has(> .wx-table-check-column):has(> .wx-table-drag-handle) > .wx-grid-cell[data-column-id]:not(.wx-grid-cell[data-column-id] ~ .wx-grid-cell) {
+    grid-column: 3 / -1;
 }
 
 /* the structure editor of the path dialog: one list of folders, the selected one open in place
