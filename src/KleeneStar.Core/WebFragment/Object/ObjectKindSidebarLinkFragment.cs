@@ -14,7 +14,8 @@ namespace KleeneStar.Core.WebFragment.Object
     /// the per-kind overviews (documents, blogs, issues, …). A concrete subclass binds
     /// one <see cref="IObjectKind"/> descriptor and contributes the section, scope, and
     /// order attributes; everything else — icon, label, target URI, and active-state
-    /// highlighting — derives from the descriptor.
+    /// highlighting — derives from the descriptor. The links stay in the collapsed sidebar
+    /// as icons (<see cref="TypeSidebarMode.Icon"/>), so the kinds remain switchable there.
     /// </summary>
     /// <remarks>
     /// Add-ons introduce the sidebar link of a new kind by deriving from this base with
@@ -49,6 +50,9 @@ namespace KleeneStar.Core.WebFragment.Object
                 : TypeActive.None;
             Badge = ResolveBadge;
             BadgeColor = _ => new PropertyColorBackgroundBadge(TypeColorBackgroundBadge.Secondary);
+            // the kinds are the navigation of the workspace, so they stay in the collapsed
+            // sidebar as icons; the lists below them (recent, tree, timeline) leave it
+            Mode = _ => TypeSidebarMode.Icon;
         }
 
         /// <summary>
