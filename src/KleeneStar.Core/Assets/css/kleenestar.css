@@ -3527,3 +3527,26 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-hierarchypath-remove {
     margin-top: .75rem;
 }
+
+/* the header of the class page and of the tabs of a class: the search takes the row, the
+   quick filters stand to the right of "advanced" (ClassViewSearchFragment, FieldViewSearch-
+   Fragment and its siblings). The bar keeps its chips on one line, so a row too narrow for
+   both puts the bar below the search rather than squeezing it */
+.ks-searchbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: .75rem;
+}
+
+.ks-searchbar > .wx-search-advanced {
+    flex: 1 1 20rem;
+    min-width: 0;
+}
+
+.ks-searchbar > .wx-quickbar {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    margin-bottom: 0;
+}

@@ -54,12 +54,16 @@ namespace KleeneStar.Core.WebFragment.Workflow
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Workflows._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = WorkflowViewSearchFragment.ContentId })
-                .Add(new BindQuickbar { Scope = WorkflowViewQuickfilterFragment.ContentId })
+                .Add(new BindQuickbar { Scope = WorkflowViewSearchFragment.QuickfilterId })
                 .Add(new BindPaging() { Source = WorkflowViewPaginationFragment.ContentId });
 
+            // the designer is what the table is for, so the detail side cannot be closed: without
+            // the close button the bar above the designer goes too and the designer starts level
+            // with the table header (the back button of the narrow layout stays)
             Add(new ControlMasterDetail(MasterDetailId, Table)
             {
                 Fill = _ => true,
+                Closable = _ => false,
                 Detail = new ControlFrame("ks-workflow-editor-detail")
                 {
                     Selector = _ => "#wx-content-main-primary"

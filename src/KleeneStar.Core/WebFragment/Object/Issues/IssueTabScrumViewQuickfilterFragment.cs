@@ -16,8 +16,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// </summary>
     /// <remarks>
     /// Registered as a view header rather than inside the board view item, so the chips are
-    /// shown for the board and the backlog alike — the same placement
-    /// <see cref="Class.ClassViewQuickfilterFragment"/> uses for the class views.
+    /// shown for the board and the backlog alike.
     /// </remarks>
     [Section<SectionViewHeaderSecondary>]
     [Scope<IssueTabScrumViewFragment>]

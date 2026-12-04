@@ -57,6 +57,12 @@ namespace KleeneStar.Core.WebFragment.Class
             Icon = _ => new IconList();
             Title = _ => "kleenestar.core:view.list.title";
 
+            // the open class is what the list is for, so its detail cannot be closed: without
+            // the close button the bar above the class goes too and the class starts level with
+            // the list (the back button of the narrow layout stays). The object overviews
+            // sharing the composite keep theirs.
+            List.Closable = _ => false;
+
             Add(List);
         }
 

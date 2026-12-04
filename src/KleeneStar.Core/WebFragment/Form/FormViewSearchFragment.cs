@@ -3,6 +3,7 @@ using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
@@ -10,8 +11,13 @@ using WebExpress.WebUI.WebSection;
 namespace KleeneStar.Core.WebFragment.Form
 {
     /// <summary>
-    /// Represents a fragment that provides advanced search functionality within a form view.
+    /// Represents the header of the form view: the advanced search and, on the same row to
+    /// the right of it, the quick filters.
     /// </summary>
+    /// <remarks>
+    /// The two share one header rather than standing in two sections one below the other, so
+    /// the tab spends a single row on them (kleenestar.css, <c>ks-searchbar</c>).
+    /// </remarks>
     [Section<SectionViewHeaderPrimary>]
     //[Policy<FormViewPolicy>]
     [Scope<FormViewFragment>]
@@ -32,13 +38,31 @@ namespace KleeneStar.Core.WebFragment.Form
         };
 
         /// <summary>
+        /// Represents the unique identifier of the quick filter control, which is also the
+        /// scope the views follow it by.
+        /// </summary>
+        public static readonly string QuickfilterId = "id_5A8C879ADD8947CBB817298D270BA65A";
+
+        /// <summary>
+        /// Gets the quick filter control for REST-based workspace queries.
+        /// </summary>
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(QuickfilterId)
+        {
+            Scope = _ => QuickfilterId,
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Forms._classid_.Quickfilter>().ToString())
+        };
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
         public FormViewSearchFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(Search);
+            Add(new ControlPanel(null, Search, Quickfilter)
+            {
+                Classes = ["ks-searchbar"]
+            });
         }
 
         /// <summary>
