@@ -348,6 +348,34 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
+        /// An exact folder filter leaves one blocking chain visible and removes unrelated issues.
+        /// </summary>
+        [Fact]
+        public void FolderFilter_ExcludesUnrelatedChainsAndUnplacedIssues()
+        {
+            // arrange
+            CoreHubFixture.Initialize(nameof(FolderFilter_ExcludesUnrelatedChainsAndUnplacedIssues));
+            var rootIssue = Obj("DEV-15019");
+            var blocked = Obj("DEV-15018");
+            var further = Obj("DEV-15017");
+            var otherRoot = Obj("DEV-15016");
+            var otherBlocked = Obj("DEV-15015");
+            var unplaced = Obj("DEV-15014");
+            var path = Filtered(BlockingChains(), "Key = \"DEV-15019\"");
+
+            // act
+            var tree = Build(path, [], [rootIssue, blocked, further, otherRoot, otherBlocked, unplaced],
+                relations: [Link(rootIssue, blocked), Link(blocked, further), Link(otherRoot, otherBlocked)]);
+
+            // validation
+            var root = Assert.Single(tree.Roots);
+            Assert.Equal(rootIssue.Id, root.Id);
+            var child = Assert.Single(root.Children);
+            Assert.Equal(blocked.Id, child.Id);
+            Assert.Equal(further.Id, Assert.Single(child.Children).Id);
+        }
+
+        /// <summary>
         /// A folder filter naming object attributes leaves the class rows alone.
         /// </summary>
         [Fact]

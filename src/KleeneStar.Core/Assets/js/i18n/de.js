@@ -116,6 +116,7 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "hierarchypath.editor.level.remove": "Ebene entfernen",
     "hierarchypath.editor.rules": "Einträge",
     "hierarchypath.editor.entry.add": "Hinzufügen…",
+    "hierarchypath.editor.entry.replace": "Ersetzen…",
     "hierarchypath.editor.entry.remove": "Entfernen",
     "hierarchypath.editor.rule.unknown": "Dieser Eintrag ist nicht verfügbar.",
     "hierarchypath.editor.group.label": "Gruppe",

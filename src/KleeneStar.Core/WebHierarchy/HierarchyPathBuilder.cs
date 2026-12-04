@@ -105,13 +105,12 @@ namespace KleeneStar.Core.WebHierarchy
                 }
             }
 
-            // a match the path does not reach is shown at the end rather than lost; one a level
-            // filter refused was reached and left out on purpose
+            // only matches eligible for a folder can be shown outside its tree
             foreach (var item in context.Population.Where(x => matched.Contains(x.Id) && !placed.Contains(x.Id)))
             {
                 var node = HierarchyNode.Of(item);
 
-                if (context.Admit(null, node))
+                if (folders.Any(folder => Accepts(folder.Levels[0], node)) && context.Admit(null, node))
                 {
                     kept.Add(node);
                 }
@@ -188,7 +187,7 @@ namespace KleeneStar.Core.WebHierarchy
 
             foreach (var root in roots)
             {
-                MarkRelevant(root, matched);
+                MarkRelevant(root, matched, levels[0]);
             }
 
             var kept = Keep(roots, matched, classesOnly, parentKept: true, attached: false);
@@ -540,12 +539,13 @@ namespace KleeneStar.Core.WebHierarchy
         /// </summary>
         /// <param name="level">The level.</param>
         /// <param name="row">The row.</param>
+        /// <param name="includeLinked">Whether linked rows are accepted regardless of their field values.</param>
         /// <returns>True when the row is accepted.</returns>
-        private static bool Accepts(Level level, HierarchyNode row)
+        private static bool Accepts(Level level, HierarchyNode row, bool includeLinked = true)
         {
             // a linked record is attached to the row that links to it, shown whatever the
             // filters say, as the table's own filters treat it
-            if (row.IsLink)
+            if (includeLinked && row.IsLink)
             {
                 return true;
             }
@@ -570,17 +570,19 @@ namespace KleeneStar.Core.WebHierarchy
         /// </summary>
         /// <param name="node">The row.</param>
         /// <param name="matched">The matches of the table.</param>
+        /// <param name="folder">The first level, which carries the filter shared by the folder.</param>
         /// <returns>Whether the row holds a match.</returns>
-        private static bool MarkRelevant(HierarchyNode node, HashSet<Guid> matched)
+        private static bool MarkRelevant(HierarchyNode node, HashSet<Guid> matched, Level folder)
         {
             var below = false;
 
             foreach (var child in node.Children)
             {
-                below |= MarkRelevant(child, matched);
+                below |= MarkRelevant(child, matched, folder);
             }
 
-            node.Relevant = below || (node.IsObject && !node.Refused && matched.Contains(node.Id));
+            node.Relevant = below || (node.IsObject && !node.Refused && matched.Contains(node.Id)
+                && (!node.IsLink || Accepts(folder, node, includeLinked: false)));
 
             return node.Relevant;
         }

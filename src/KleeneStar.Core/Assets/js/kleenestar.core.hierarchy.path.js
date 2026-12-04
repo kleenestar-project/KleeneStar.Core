@@ -597,7 +597,10 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
 
         const actions = document.createElement("div");
         actions.className = "ks-hierarchypath-level-actions";
-        actions.appendChild(this._renderAdd(level, info));
+        actions.appendChild(this._renderEntryMenu(level, info));
+        if (level.rules.length === 1) {
+            actions.appendChild(this._renderEntryMenu(level, info, true));
+        }
 
         item.appendChild(actions);
 
@@ -660,29 +663,36 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Draws the button adding an entry and its menu of the kinds. A kind that would not work
-     * or add nothing here is offered disabled, with the reason in place of its description.
+     * Draws the menu that adds an entry or replaces the sole entry of a level.
+     * Unavailable kinds are disabled and show the reason in place of their description.
      * @param {object} level - The level.
      * @param {object} info - What the levels above leave to this level (_analyze).
+     * @param {boolean} replace - Whether the chosen kind replaces the sole entry.
      * @returns {HTMLElement} The button with its menu.
      */
-    _renderAdd(level, info) {
+    _renderEntryMenu(level, info, replace = false) {
         const wrap = document.createElement("div");
         wrap.className = "ks-hierarchypath-entry-add dropdown";
 
-        const toggle = this._button("plus", this._t("entry.add", "Add…"), "btn-link");
-        toggle.disabled = level.rules.length >= kleenestar.core.HierarchyPathCtrl.MAX_ENTRIES;
+        const toggle = replace
+            ? this._button("pen", this._t("entry.replace", "Replace…"), "btn-link")
+            : this._button("plus", this._t("entry.add", "Add…"), "btn-link");
+        toggle.disabled = !replace && level.rules.length >= kleenestar.core.HierarchyPathCtrl.MAX_ENTRIES;
+        const destination = replace ? { rules: [] } : level;
 
         const menu = document.createElement("div");
         menu.className = "dropdown-menu";
         menu.setAttribute("role", "menu");
 
         for (const kind of this._kinds) {
+            if (replace && kind.key === level.rules[0].key) {
+                continue;
+            }
             const option = document.createElement("button");
             option.type = "button";
             option.className = "dropdown-item ks-hierarchypath-kind";
             option.setAttribute("role", "menuitem");
-            const reason = this._refusal(level, kind, info);
+            const reason = this._refusal(destination, kind, info);
             option.disabled = !!reason;
             if (kind.icon) {
                 option.appendChild(webexpress.webui.Icon.create(kind.icon));
@@ -698,17 +708,21 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
                 const entry = this._entry(kind.key);
                 // a new entry starts with what this level does not hold yet
                 if (kind.group) {
-                    const taken = this._takenFields(level, null, info, true);
+                    const taken = this._takenFields(destination, null, info, true);
                     entry.field = this._groups.find((x) => !taken.has(x.id))?.id || null;
                 } else if (kind.followsLinks) {
-                    const free = this._linkChoices().find((x) => !this._takenLinks(level, null).has(x.value.toLowerCase()));
+                    const free = this._linkChoices().find((x) => !this._takenLinks(destination, null).has(x.value.toLowerCase()));
                     if (free) {
                         const [key, direction] = free.value.split("|");
                         entry.relationTypes = key ? [key] : [];
                         entry.direction = direction;
                     }
                 }
-                level.rules.push(entry);
+                if (replace) {
+                    level.rules[0] = entry;
+                } else {
+                    level.rules.push(entry);
+                }
                 this._commit(true);
             });
             menu.appendChild(option);
