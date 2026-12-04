@@ -5,7 +5,9 @@ namespace KleeneStar.Core.WebInclude
 {
     /// <summary>
     /// Includes <c>Assets/js/widgets/kleenestar.js</c>, the KleeneStar widget types of the
-    /// editable dashboards - the insight view and the dashboard tabs of issues and assets.
+    /// editable dashboards - the insight view and the dashboard tabs of issues and assets - and
+    /// <c>kleenestar.core.dashboard.widget.js</c>, which draws the content the boards compute
+    /// for them (and for the widgets of the plugins).
     /// </summary>
     /// <remarks>
     /// Every page, because the widgets register with the client registry before the controls of
@@ -16,6 +18,7 @@ namespace KleeneStar.Core.WebInclude
     /// </remarks>
     [Asset("/assets/js/i18n/en.js")]
     [Asset("/assets/js/i18n/de.js")]
+    [Asset("/assets/js/kleenestar.core.dashboard.widget.js")]
     [Asset("/assets/js/widgets/kleenestar.js")]
     public sealed class IncludeDashboardWidgetsScript : IInclude
     {

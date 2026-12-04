@@ -2458,3 +2458,16 @@ workspace.star.label=Workspace sternen
 search.star.label=Gespeicherte Suche sternen
 object.star.label=Objekt sternen
 insight.star.label=Insight sternen
+# dashboard widgets (kleenestar.dashboard.md); titles and settings are client strings
+dashboard.widget.wql.invalid=Der Filter ist ungültig: {0}
+dashboard.widget.failed=Das Widget konnte nicht geladen werden.
+dashboard.widget.objects.empty=Keine Objekte gefunden.
+dashboard.widget.count.label=Objekte
+dashboard.widget.breakdown.other=Sonstige
+dashboard.widget.breakdown.none=Keine Angabe
+dashboard.widget.breakdown.unassigned=Nicht zugewiesen
+dashboard.widget.progress.label={0} % erledigt ({1} von {2})
+dashboard.widget.progress.empty=Keine Objekte mit Workflow gefunden.
+dashboard.widget.assigned.anonymous=Melden Sie sich an, um Ihre Arbeit zu sehen.
+dashboard.widget.assigned.empty=Ihnen ist nichts Offenes zugewiesen.
+dashboard.widget.news.empty=Noch keine Beiträge.

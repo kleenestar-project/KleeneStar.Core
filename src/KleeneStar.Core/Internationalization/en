@@ -2457,3 +2457,16 @@ workspace.star.label=Star a workspace
 search.star.label=Star a saved search
 object.star.label=Star an object
 insight.star.label=Star an insight
+# dashboard widgets (kleenestar.dashboard.md); titles and settings are client strings
+dashboard.widget.wql.invalid=The filter is not valid: {0}
+dashboard.widget.failed=The widget could not be loaded.
+dashboard.widget.objects.empty=No objects match.
+dashboard.widget.count.label=Objects
+dashboard.widget.breakdown.other=Other
+dashboard.widget.breakdown.none=None
+dashboard.widget.breakdown.unassigned=Unassigned
+dashboard.widget.progress.label={0} % done ({1} of {2})
+dashboard.widget.progress.empty=No objects with a workflow match.
+dashboard.widget.assigned.anonymous=Sign in to see your work.
+dashboard.widget.assigned.empty=Nothing open is assigned to you.
+dashboard.widget.news.empty=No posts yet.

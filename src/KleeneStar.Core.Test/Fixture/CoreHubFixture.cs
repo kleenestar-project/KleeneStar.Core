@@ -40,6 +40,7 @@ namespace KleeneStar.Core.Test
             ("_objectRendererManager", typeof(ObjectRendererManager)),
             ("_authenticationSourceManager", typeof(AuthenticationSourceManager)),
             ("_insightViewTypeManager", typeof(InsightViewTypeManager)),
+            ("_dashboardWidgetManager", typeof(DashboardWidgetManager)),
             ("_objectExportManager", typeof(ObjectExportManager)),
             ("_hierarchyRuleManager", typeof(HierarchyRuleManager)),
             ("_databaseSeedManager", typeof(DatabaseSeedManager)),

@@ -551,7 +551,7 @@ For programmatic interaction, integration with third-party systems and automatio
 |`/api/1/insights/{insightid}/tab`                   |GET, POST, PUT, DELETE|The tabs: list, add (by template id), reorder, rename, colour, remove.
 |`/api/1/insights/{insightid}/table`, `/list`        |GET, PUT          |Objects tab (`PUT` stores the column layout).
 |`/api/1/insights/{insightid}/quickfilter`, `/boardquickfilter`|GET, POST, PUT, DELETE|Quickfilter bars (table/list with *archived*; Kanban, Scrum, Gantt, calendar).
-|`/api/1/insights/{insightid}/view`                  |GET, PUT          |The board of a dashboard tab (`v=<tab id>`).
+|`/api/1/insights/{insightid}/view`                  |GET, PUT, POST    |The board of a dashboard tab (`v=<tab id>`); POST answers the content of one widget (`kleenestar.dashboard.md`).
 |`/api/1/insights/{insightid}/kanban`                |GET, PUT, …       |The Kanban board of a tab, its settings, lanes and card moves.
 |`/api/1/insights/{insightid}/scrumboard`, `/scrumbacklog`|GET, POST, PUT, PATCH, DELETE|Scrum tab: sprint board and backlog.
 |`/api/1/insights/{insightid}/gantt`, `/calendar`    |GET, PUT          |Gantt and calendar tabs.

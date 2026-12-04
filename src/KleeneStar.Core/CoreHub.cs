@@ -36,6 +36,8 @@ namespace KleeneStar.Core
         private static AuthenticationSourceManager _authenticationSourceManagerDetached;
         private static InsightViewTypeManager _insightViewTypeManager;
         private static InsightViewTypeManager _insightViewTypeManagerDetached;
+        private static DashboardWidgetManager _dashboardWidgetManager;
+        private static DashboardWidgetManager _dashboardWidgetManagerDetached;
         private static ObjectExportManager _objectExportManager;
         private static ObjectExportManager _objectExportManagerDetached;
         private static HierarchyRuleManager _hierarchyRuleManager;
@@ -163,6 +165,11 @@ namespace KleeneStar.Core
         /// Gets the tab types an insight can show.
         /// </summary>
         public static IInsightViewTypeManager InsightViewTypeManager => _insightViewTypeManager ?? (_insightViewTypeManager = ComponentHub?.GetComponentManager<InsightViewTypeManager>()) ?? (_insightViewTypeManagerDetached ??= WebManager.InsightViewTypeManager.CreateDetached());
+
+        /// <summary>
+        /// Gets the widget types the dashboards offer.
+        /// </summary>
+        public static IDashboardWidgetManager DashboardWidgetManager => _dashboardWidgetManager ?? (_dashboardWidgetManager = ComponentHub?.GetComponentManager<DashboardWidgetManager>()) ?? (_dashboardWidgetManagerDetached ??= WebManager.DashboardWidgetManager.CreateDetached());
 
         /// <summary>
         /// Gets the file formats a single object is exported in.

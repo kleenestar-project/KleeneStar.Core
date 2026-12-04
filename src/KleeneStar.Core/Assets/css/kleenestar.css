@@ -3550,3 +3550,171 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     max-width: 100%;
     margin-bottom: 0;
 }
+
+/* ================================================================ dashboard widgets */
+
+/* The content the boards compute for their widgets (kleenestar.core.dashboard.widget.js):
+   lists, a figure, bars, a progress; tones and the stacked bar are the overview's (ks-co-*). */
+.ks-dw-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ks-dw-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--wx-border-color-translucent, var(--wx-border-color));
+}
+
+.ks-dw-item:last-child { border-bottom: 0; }
+
+.ks-dw-icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+}
+
+.ks-dw-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ks-dw-title {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ks-dw-meta {
+    font-size: 0.8rem;
+    color: var(--wx-secondary-color);
+}
+
+.ks-dw-teaser {
+    margin-top: 0.2rem;
+    font-size: 0.85rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.ks-dw-item > .ks-co-chip {
+    flex: none;
+    margin-top: 0.1rem;
+}
+
+.ks-dw-number {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem 0;
+}
+
+.ks-dw-number-value {
+    font-size: 2.5rem;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.ks-dw-number-label {
+    color: var(--wx-secondary-color);
+}
+
+.ks-dw-bars {
+    display: grid;
+    grid-template-columns: minmax(4rem, max-content) minmax(3rem, 1fr) auto;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+}
+
+.ks-dw-bar { display: contents; }
+
+.ks-dw-bar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 12rem;
+}
+
+.ks-dw-bar-track {
+    display: block;
+    height: 0.6rem;
+    border-radius: 999px;
+    background: var(--wx-tertiary-bg);
+    overflow: hidden;
+}
+
+.ks-dw-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ks-co-tone);
+}
+
+.ks-dw-bar-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--wx-secondary-color);
+}
+
+.ks-dw-progress-label {
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+}
+
+.ks-dw-more {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--wx-secondary-color);
+}
+
+.ks-dw-error {
+    color: var(--wx-danger);
+    font-size: 0.9rem;
+}
+
+/* the pager of a list: one quiet line, the range between two arrows, at the right */
+.ks-dw-pager {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--wx-secondary-color);
+}
+
+.ks-dw-pager-range {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ks-dw-pager-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 0.7rem;
+}
+
+.ks-dw-pager-step:hover:not(:disabled) {
+    background: var(--wx-tertiary-bg);
+    color: var(--wx-body-color);
+}
+
+.ks-dw-pager-step:disabled { opacity: 0.35; }
+
+.ks-dw-turning { opacity: 0.6; transition: opacity 0.15s; }
