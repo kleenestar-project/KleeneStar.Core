@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebInsight;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebQuickfilter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,8 @@ using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 using WebExpress.WebIndex.Wql;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
+using AssetQuickfilter = KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.KanbanQuickfilter;
+using IssueQuickfilter = KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_.KanbanQuickfilter;
 
 namespace KleeneStar.Core.WebDashboard
 {
@@ -29,6 +32,10 @@ namespace KleeneStar.Core.WebDashboard
     /// </remarks>
     public sealed class DashboardWidgetContext
     {
+        private string Search { get; init; }
+        private string SearchWql { get; init; }
+        private IReadOnlyList<string> Filters { get; init; } = [];
+
         /// <summary>
         /// Gets the request the widget is computed in.
         /// </summary>
@@ -195,6 +202,19 @@ namespace KleeneStar.Core.WebDashboard
         /// <returns>The copy.</returns>
         public DashboardWidgetContext WithOffset(int offset)
         {
+            return WithQuery(offset, Search, SearchWql, Filters);
+        }
+
+        /// <summary>
+        /// Returns a copy of the context with the dashboard's current query and the requested page.
+        /// </summary>
+        /// <param name="offset">The first entry of the page, counted from zero.</param>
+        /// <param name="search">The plain search term.</param>
+        /// <param name="wql">The advanced search expression.</param>
+        /// <param name="filters">The selected quickfilter identifiers.</param>
+        /// <returns>The context for the requested query and page.</returns>
+        public DashboardWidgetContext WithQuery(int offset, string search, string wql, IReadOnlyList<string> filters)
+        {
             return new DashboardWidgetContext
             {
                 Request = Request,
@@ -205,7 +225,10 @@ namespace KleeneStar.Core.WebDashboard
                 Settings = Settings,
                 Now = Now,
                 Link = Link,
-                Offset = Math.Max(0, offset)
+                Offset = Math.Max(0, offset),
+                Search = search?.Trim(),
+                SearchWql = wql?.Trim(),
+                Filters = filters ?? []
             };
         }
 
@@ -264,33 +287,15 @@ namespace KleeneStar.Core.WebDashboard
 
             if (!string.IsNullOrWhiteSpace(wql))
             {
-                try
+                var parsed = Parse(wql, out error);
+
+                if (parsed is null)
                 {
-                    var statement = WqlWithin.CreateParser<ObjectEntity>().Parse(wql);
-
-                    if (statement is null || statement.HasErrors)
-                    {
-                        // the parser names its reason by an internationalization key
-                        var reason = statement?.Error?.Message;
-                        var text = string.IsNullOrWhiteSpace(reason) ? wql : Translate(reason);
-                        var position = statement?.Error is { } failure && failure.Position >= 0 && failure.Position < wql.Length
-                            ? wql.Substring(failure.Position, Math.Clamp(failure.Length, 1, wql.Length - failure.Position))
-                            : null;
-
-                        error = Translate("kleenestar.core:dashboard.widget.wql.invalid", string.IsNullOrWhiteSpace(position) ? text : $"{text} ({position})");
-
-                        return null;
-                    }
-
-                    query = statement.ToQuery(WqlQueryMode.Translatable);
-                    ordered = statement.Order is not null;
-                }
-                catch (Exception ex)
-                {
-                    error = Translate("kleenestar.core:dashboard.widget.wql.invalid", ex.Message);
-
                     return null;
                 }
+
+                query = parsed;
+                ordered = parsed.OrderBys.Count > 0;
             }
 
             var workspaceIds = Workspaces.Select(x => x.Id).ToList();
@@ -316,7 +321,7 @@ namespace KleeneStar.Core.WebDashboard
                 query = query.OrderByDesc(defaultOrder);
             }
 
-            return query;
+            return ApplyDashboardQuery(query, true, out error);
         }
 
         /// <summary>
@@ -335,6 +340,116 @@ namespace KleeneStar.Core.WebDashboard
                 .Where(x => x.State == WorkspaceState.Active)
                 .Where(x => x.Kind == kind)
                 .OrderByDesc(x => x.Created);
+        }
+
+        /// <summary>
+        /// Builds the query of another kind in the board's workspaces, narrowed by the dashboard
+        /// search.
+        /// </summary>
+        /// <param name="kind">The kind of object.</param>
+        /// <param name="error">The translated reason when the advanced search is invalid.</param>
+        /// <returns>The query, or <see langword="null"/> when the advanced search is invalid.</returns>
+        /// <remarks>
+        /// The quickfilters of the board apply only when the kind is the board's own: its chips
+        /// and the filters defined for its view speak of that kind (an assignee, the fields of
+        /// its classes), and would leave the posts a news widget reads on the board of the
+        /// issues empty as soon as one is active.
+        /// </remarks>
+        public IQuery<ObjectEntity> ObjectsOfKind(string kind, out string error)
+        {
+            var own = Insight is null && string.Equals(kind, Kind, StringComparison.OrdinalIgnoreCase);
+
+            return ApplyDashboardQuery(ObjectsOfKind(kind), own, out error);
+        }
+
+        /// <summary>
+        /// Narrows a widget query by the dashboard search and, when asked, by the selected
+        /// quickfilters.
+        /// </summary>
+        /// <param name="query">The query scoped to the widget and the board.</param>
+        /// <param name="quickfilters">Whether the quickfilters of the board apply.</param>
+        /// <param name="error">The translated reason when the advanced search is invalid.</param>
+        /// <returns>The narrowed query, or <see langword="null"/> when the advanced search is invalid.</returns>
+        /// <remarks>
+        /// Only the filter of the search counts: an <c>order by</c> in it is left out, since the
+        /// widget decides the order of what it shows.
+        /// </remarks>
+        private IQuery<ObjectEntity> ApplyDashboardQuery(IQuery<ObjectEntity> query, bool quickfilters, out string error)
+        {
+            error = null;
+
+            if (!string.IsNullOrWhiteSpace(SearchWql))
+            {
+                var search = Parse(SearchWql, out error);
+
+                if (search is null)
+                {
+                    return null;
+                }
+
+                query = query.And(search);
+            }
+            else if (!string.IsNullOrWhiteSpace(Search))
+            {
+                query = query.Where(ObjectKindBoardFilter.Matches(Search));
+            }
+
+            // the active scope is the board's own; a stored archived chip cannot widen it
+            var filters = quickfilters
+                ? Filters.Where(x => !string.Equals(x, ObjectKindQuickfilter.ArchivedId, StringComparison.OrdinalIgnoreCase)).ToList()
+                : [];
+
+            if (filters.Count == 0)
+            {
+                return query;
+            }
+
+            var viewKey = Insight is not null ? InsightScope.QuickfilterView : Kind switch
+            {
+                ObjectKind.Issue => IssueQuickfilter.ViewKey,
+                ObjectKind.Asset => AssetQuickfilter.ViewKey,
+                _ => null
+            };
+
+            return ObjectKindQuickfilter.Apply(query, filters, Request, viewKey);
+        }
+
+        /// <summary>
+        /// Parses a WQL expression of a widget or of the dashboard search into a query.
+        /// </summary>
+        /// <param name="wql">The expression, not blank.</param>
+        /// <param name="error">The reason, translated, when the expression is not valid.</param>
+        /// <returns>The query, or <see langword="null"/> when the expression is not valid.</returns>
+        private IQuery<ObjectEntity> Parse(string wql, out string error)
+        {
+            error = null;
+
+            try
+            {
+                var statement = WqlWithin.CreateParser<ObjectEntity>().Parse(wql);
+
+                if (statement is null || statement.HasErrors)
+                {
+                    // the parser names its reason by an internationalization key
+                    var reason = statement?.Error?.Message;
+                    var text = string.IsNullOrWhiteSpace(reason) ? wql : Translate(reason);
+                    var position = statement?.Error is { } failure && failure.Position >= 0 && failure.Position < wql.Length
+                        ? wql.Substring(failure.Position, Math.Clamp(failure.Length, 1, wql.Length - failure.Position))
+                        : null;
+
+                    error = Translate("kleenestar.core:dashboard.widget.wql.invalid", string.IsNullOrWhiteSpace(position) ? text : $"{text} ({position})");
+
+                    return null;
+                }
+
+                return statement.ToQuery(WqlQueryMode.Translatable);
+            }
+            catch (Exception ex)
+            {
+                error = Translate("kleenestar.core:dashboard.widget.wql.invalid", ex.Message);
+
+                return null;
+            }
         }
 
         /// <summary>

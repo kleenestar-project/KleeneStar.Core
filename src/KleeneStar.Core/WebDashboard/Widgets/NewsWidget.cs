@@ -33,6 +33,11 @@ namespace KleeneStar.Core.WebDashboard.Widgets
         public int Order => 60;
 
         /// <summary>
+        /// Gets whether the widget applies the dashboard's search and quickfilters.
+        /// </summary>
+        public bool FiltersObjects => true;
+
+        /// <summary>
         /// Computes the list of posts.
         /// </summary>
         /// <param name="context">The board, the reader and the settings.</param>
@@ -41,7 +46,13 @@ namespace KleeneStar.Core.WebDashboard.Widgets
         {
             var limit = context.Number("limit", 5, 1, 20);
             var teaser = context.Flag("teaser", true);
-            var query = context.ObjectsOfKind(ObjectKind.Blog);
+            var query = context.ObjectsOfKind(ObjectKind.Blog, out var error);
+
+            if (query is null)
+            {
+                return DashboardWidgetData.Failure(error);
+            }
+
             var total = CoreHub.ObjectManager.CountObjects(query);
             var offset = context.PageOffset(limit, total);
             var posts = CoreHub.ObjectManager.GetObjects(query.WithPaging(offset, limit)).ToList();

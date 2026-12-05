@@ -15,6 +15,17 @@ A board stands for a **place**, and every widget on it computes within that plac
 
 The place is described by `DashboardWidgetContext` (workspaces, kind, insight, reader, settings). `Objects(wql, out error)` builds the object query of a widget: the widget's WQL expression, narrowed to the board's workspaces, kind and insight, archived objects left out, newest change first when the expression names no `order by`. Reads go through `ObjectManager`, so class permissions and security levels apply as everywhere else; a widget reading something other than objects (polls, appointments) reads it in `Workspaces` through its own manager and its own read check. `ObjectsOfKind(kind)` reads another kind in the same workspaces (the news widget reads blog posts on the issue board).
 
+## Dashboard search and quickfilters
+
+The dashboard shows the standard object search and quickbar above the board as soon as it contains a widget whose type declares `FiltersObjects`. The workspace dashboards share their kind's Kanban quickfilters, and the insight dashboard shares the insight's board quickfilters. Each tab holds its own selection.
+
+The wiring is the framework's: `DashboardFragmentBase` binds the board to its search with `BindSearch` and to the quickbar of the tab with `BindQuickbar`, as the tables do. The framework board keeps the query, hands it to every widget renderer as its third argument and draws the widgets registered as `queryable` again when it changes; it marks itself `wx-dashboard-queryable` while it holds one, which shows the query surface. A widget type that declares `FiltersObjects` on the server is therefore registered with `queryable: true` on the client and passes the query on (`kleenestar.core.DashboardWidget.render(container, data, query)`); `UnitTestDashboardWidgets` checks that the two agree.
+
+A widget request can carry `search`, `wql` and `filters` alongside its type, settings and offset. The query combines the active search and chips with the widget's stored filter before counting, grouping or paging. Changing the query starts paged widgets on the first page. Widget types that declare `FiltersObjects` use the context's object query methods to apply the dashboard query.
+
+- A plain term means what it means on the Kanban board (`ObjectKindBoardFilter.Matches`: key, summary or description). A WQL search is parsed like a widget's filter and answered with the same translated reason when it is invalid; only its filter counts, an `order by` is left out, since the widget orders what it shows.
+- The chips apply to the board's own objects only. `ObjectsOfKind(kind, out error)` narrows another kind by the search alone: the chips and the filters defined for the board's view speak of its kind, and would empty the news widget on the issue board as soon as one is active.
+
 ## The catalog
 
 Widget types are an extension point in the usual form: `IDashboardWidget` items, **public sealed** with a public parameterless constructor, collected by `DashboardWidgetManager` (`CoreHub.DashboardWidgetManager`, a `PluginTypeCatalog<IDashboardWidget>`). A plugin contributes widgets by declaring them; they come and go with the plugin. An item has

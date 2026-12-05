@@ -5,18 +5,24 @@ kleenestar.core = kleenestar.core || {}
  * Draws the KleeneStar widgets whose content the server computes.
  *
  * A widget registered through widgets/kleenestar.js (or a plugin's widget file) calls
- * kleenestar.core.DashboardWidget.render(container, data) from its render function. The content
- * is asked from the board the widget sits on: a POST of { type, params } to the board's own
- * address (RestApiObjectKindDashboard, the insight's View), which computes it in the board's
- * workspace and kind or insight, for the reader. The answer has one of four shapes - list,
- * number, bars, progress - drawn alike for every widget (DashboardWidgetData on the server).
+ * kleenestar.core.DashboardWidget.render(container, data, query) from its render function. The
+ * content is asked from the board the widget sits on: a POST of the type, the settings, the page
+ * and the board's query to the board's own address (RestApiObjectKindDashboard, the insight's
+ * View), which computes it in the board's workspace and kind or insight, for the reader. The
+ * answer has one of four shapes - list, number, bars, progress - drawn alike for every widget
+ * (DashboardWidgetData on the server).
+ *
+ * The query is the framework board's (webexpress.webui.DashboardCtrl.query): the term of the
+ * search box and the chips of the quickbar its BindSearch and BindQuickbar follow. The board hands
+ * it to every renderer and draws the widgets registered as queryable again when it changes; the
+ * server applies it to the types that declare FiltersObjects.
  *
  * The board renders every widget again on each change of its layout, so an answer is kept per
- * widget for a minute and drawn at once while it is fresh; a change of the settings asks anew.
- * A list that shows a part of its entries gets a pager in one line below it (‹ 11–20 / 133 ›);
- * the page a widget is on is kept with the widget until the page is left, not stored.
- * When the board draws a widget, its card is not yet in the page: the board is found once the
- * card is attached.
+ * widget for a minute and drawn at once while it is fresh; a change of the settings or of the
+ * query asks anew and starts a paged list on its first page. A list that shows a part of its
+ * entries gets a pager in one line below it (‹ 11–20 / 133 ›); the page a widget is on is kept
+ * with the widget until the page is left, not stored. When the board draws a widget, its card is
+ * not yet in the page: the board is found once the card is attached.
  */
 kleenestar.core.DashboardWidget = new class {
     /**
@@ -35,30 +41,28 @@ kleenestar.core.DashboardWidget = new class {
     _offsets = new WeakMap();
 
     /**
+     * The key of the settings and query each widget was last drawn for, and its request in
+     * flight, so an obsolete response cannot draw over a newer one or move the pager.
+     */
+    _queries = new WeakMap();
+    _loads = new WeakMap();
+
+    /**
+     * The query of the board each widget was last handed.
+     */
+    _boardQueries = new WeakMap();
+
+    /**
      * Draws the content of a widget into its card body.
      * @param {HTMLElement} container - The card body.
-     * @param {object} data - The widget of the board: id (the type) and params (the settings).
+     * @param {object} data - The widget of the board.
+     * @param {object} [query] - The board's query: search, searchType, filters and revision.
      */
-    render(container, data) {
-        const params = data.params || {};
-        const key = data.id + "|" + JSON.stringify(params);
-        const kept = this._answers.get(data);
-
+    render(container, data, query) {
         container.classList.add("ks-dw");
-
-        // other settings may make another number of pages; the list starts over
-        if (kept && kept.key !== key) {
-            this._offsets.delete(data);
-        }
-
-        if (kept && kept.key === key && kept.offset === this._offset(data)
-            && Date.now() - kept.at < this.FRESH_FOR && kept.content) {
-            this._draw(container, kept.content, data);
-            return;
-        }
-
+        this._boardQueries.set(data, query);
         this._placeholder(container);
-        this._whenAttached(container, () => this._load(container, data, key));
+        this._whenAttached(container, () => this._renderAttached(container, data));
     }
 
     /**
@@ -66,6 +70,67 @@ kleenestar.core.DashboardWidget = new class {
      */
     clear() {
         this._answers = new WeakMap();
+    }
+
+    /**
+     * Translates the board's query into the fields of the widget request.
+     * @param {object} [query] - The board's query.
+     * @returns {object} The search, the expression and the chips, empty without a query.
+     */
+    _request(query) {
+        if (!query) {
+            return {};
+        }
+
+        const wql = query.searchType === "wql";
+
+        return {
+            search: wql ? "" : (query.search || ""),
+            wql: wql ? (query.search || "") : "",
+            filters: [...(query.filters || [])]
+        };
+    }
+
+    /**
+     * Loads or restores the card for the board's current query.
+     * @param {HTMLElement} container - The attached card body.
+     * @param {object} data - The widget of the board.
+     * @param {number} [page] - The offset explicitly requested by the pager.
+     */
+    _renderAttached(container, data, page) {
+        const query = this._boardQueries.get(data);
+        const request = this._request(query);
+        // the revision tells a repeated selection apart: the definition of a chip changed
+        const key = JSON.stringify([data.id, data.params || {}, request, query?.revision ?? 0]);
+
+        if (this._queries.get(data) !== key) {
+            this._queries.set(data, key);
+            this._offsets.delete(data);
+        }
+
+        if (page !== undefined) {
+            this._offsets.set(data, page);
+        }
+
+        const offset = this._offset(data);
+        const kept = this._answers.get(data);
+        if (kept?.key === key && kept.offset === offset && Date.now() - kept.at < this.FRESH_FOR) {
+            this._loads.delete(data);
+            this._draw(container, kept.content, data);
+            return;
+        }
+
+        const pending = this._loads.get(data);
+        if (pending?.key === key && pending.offset === offset && pending.container === container) {
+            return;
+        }
+
+        if (page === undefined) {
+            this._placeholder(container);
+        } else {
+            container.classList.add("ks-dw-turning");
+        }
+        this._load(container, data, key, request);
     }
 
     /**
@@ -107,9 +172,10 @@ kleenestar.core.DashboardWidget = new class {
      * Asks the board for the content of the widget and draws it.
      * @param {HTMLElement} container - The card body.
      * @param {object} data - The widget of the board.
-     * @param {string} key - The type and settings the answer is for.
+     * @param {string} key - The type, settings and query the answer is for.
+     * @param {object} query - The search, the expression and the chips to send.
      */
-    _load(container, data, key) {
+    _load(container, data, key, query) {
         const uri = this._boardUri(container);
 
         if (!uri) {
@@ -117,11 +183,14 @@ kleenestar.core.DashboardWidget = new class {
             return;
         }
 
+        const pending = { key: key, offset: this._offset(data), container: container };
+        this._loads.set(data, pending);
+
         const init = {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify({ type: data.id, params: data.params || {}, offset: this._offset(data) })
+            body: JSON.stringify({ type: data.id, params: data.params || {}, offset: pending.offset, ...query })
         };
 
         const request = window.webexpress?.webapp?.ServiceRegistry?.request
@@ -130,6 +199,11 @@ kleenestar.core.DashboardWidget = new class {
 
         request
             .then((result) => {
+                if (this._loads.get(data) !== pending) {
+                    return;
+                }
+                this._loads.delete(data);
+
                 const content = result && result.ok && result.data
                     ? result.data
                     : { error: (result && result.data && result.data.message) || this._t("dashboard.widget.failed") };
@@ -150,6 +224,10 @@ kleenestar.core.DashboardWidget = new class {
                 }
             })
             .catch(() => {
+                if (this._loads.get(data) !== pending) {
+                    return;
+                }
+                this._loads.delete(data);
                 if (container.isConnected) {
                     this._draw(container, { error: this._t("dashboard.widget.failed") });
                 }
@@ -264,12 +342,6 @@ kleenestar.core.DashboardWidget = new class {
         const lang = document.documentElement.lang || undefined;
         const number = (value) => Number(value).toLocaleString(lang);
 
-        const turn = (offset) => {
-            this._offsets.set(data, offset);
-            container.classList.add("ks-dw-turning");
-            this._load(container, data, data.id + "|" + JSON.stringify(data.params || {}));
-        };
-
         const button = (label, icon, offset, enabled) => {
             const element = document.createElement("button");
             element.type = "button";
@@ -281,7 +353,7 @@ kleenestar.core.DashboardWidget = new class {
             element.addEventListener("click", (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                turn(offset);
+                this._renderAttached(container, data, offset);
             });
             return element;
         };

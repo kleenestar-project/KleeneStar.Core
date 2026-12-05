@@ -3553,6 +3553,26 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 
 /* ================================================================ dashboard widgets */
 
+/* A dashboard tab with its search and quickbar above the board (DashboardFragmentBase); the
+   query surface shows only while the board holds a widget that applies it, which the framework
+   board marks wx-dashboard-queryable. */
+.ks-dashboard {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.ks-dashboard-query {
+    flex: 0 0 auto;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.ks-dashboard:not(:has(.wx-dashboard-queryable)) > .ks-dashboard-query {
+    display: none;
+}
+
 /* The content the boards compute for their widgets (kleenestar.core.dashboard.widget.js):
    lists, a figure, bars, a progress; tones and the stacked bar are the overview's (ks-co-*). */
 .ks-dw-list {

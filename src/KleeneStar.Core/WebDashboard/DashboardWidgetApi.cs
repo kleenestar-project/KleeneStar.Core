@@ -71,7 +71,9 @@ namespace KleeneStar.Core.WebDashboard
                 return new ResponseNotFound();
             }
 
-            context = context.WithOffset(body.Offset);
+            context = widget.FiltersObjects
+                ? context.WithQuery(body.Offset, body.Search, body.Wql, body.Filters)
+                : context.WithOffset(body.Offset);
 
             DashboardWidgetData data;
 
@@ -132,6 +134,21 @@ namespace KleeneStar.Core.WebDashboard
             /// Gets or sets the first entry of the page a list widget is asked for.
             /// </summary>
             public int Offset { get; set; }
+
+            /// <summary>
+            /// Gets or sets the plain search term entered above the board.
+            /// </summary>
+            public string Search { get; set; }
+
+            /// <summary>
+            /// Gets or sets the advanced search expression entered above the board.
+            /// </summary>
+            public string Wql { get; set; }
+
+            /// <summary>
+            /// Gets or sets the selected quickfilter identifiers of the board.
+            /// </summary>
+            public IReadOnlyList<string> Filters { get; set; }
         }
     }
 }

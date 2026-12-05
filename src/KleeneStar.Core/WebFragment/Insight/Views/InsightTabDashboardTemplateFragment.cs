@@ -1,13 +1,10 @@
-using WebExpress.WebApp.WebControl;
-using WebExpress.WebUI.WebControl;
+using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Model.Entities;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
-using WebExpress.WebCore.WebHtml;
-using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Insight.Views
 {
@@ -31,53 +28,23 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
     }
 
     /// <summary>
-    /// The dashboard of an insight: columns of freely arranged widgets, backed by
-    /// <c>/api/1/insights/{insightid}/view</c>, which persists every change of a caller who may
-    /// change the insight. The KleeneStar widget types are registered by
-    /// <see cref="WebInclude.IncludeDashboardWidgetsScript"/>.
+    /// Provides an insight's editable dashboard and its object query controls.
     /// </summary>
     [Section<SectionTabTemplatePrimary>]
     [Scope<InsightTabDashboardTemplateFragment>]
     [Order(0)]
     [Cache]
-    public sealed class InsightTabDashboardFragment : FragmentControlDataDashboard
+    public sealed class InsightTabDashboardFragment : DashboardFragmentBase
     {
         /// <summary>
-        /// Initializes a new instance of the class.
+        /// Initializes the dashboard for the objects of the insight.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
         public InsightTabDashboardFragment(IFragmentContext fragmentContext)
-            : base(fragmentContext)
+            : base(fragmentContext, InsightViewControls.BuildSearch("id_insight_dashboard_search"),
+                InsightViewControls.BuildQuickfilter<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.BoardQuickfilter>("id_insight_dashboard_quickbar"))
         {
-            // the board is the view of the tab, so it takes the height it is handed and its
-            // widgets scroll below a menu bar that stays
-            Fill = _ => true;
-
             ServiceFactory = _ => DataServiceDescriptor.Data(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.View>().ToString());
-
-            EditableColumn = _ => true;
-            MovableColumn = _ => true;
-            DeletableColumn = _ => true;
-            AddableColumn = _ => true;
-            AddableWidget = _ => true;
-            ConfigurableWidget = _ => true;
-            // the board "…" menu stands in the header of the tab, beside the view switch
-            MenuTarget = _ => SlotTarget.TabToolbar;
-        }
-
-        /// <summary>
-        /// Renders the board and points its service island at the board endpoint.
-        /// </summary>
-        /// <param name="renderContext">The context in which the control is rendered.</param>
-        /// <param name="visualTree">The visual tree.</param>
-        /// <returns>The HTML node.</returns>
-        public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
-        {
-            var html = base.Render(renderContext, visualTree);
-            // the target is resolved within the board, so only its own island is pointed at it
-            new Binding().Add(new BindTemplate().Add("boardservice", TypeBindMode.Attr,
-                target: ":scope > wx-service", name: "base-uri")).ApplyUserAttributes(html);
-            return html;
         }
     }
 }

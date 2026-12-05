@@ -25,6 +25,11 @@ namespace KleeneStar.Core.WebDashboard.Widgets
         public int Order => 10;
 
         /// <summary>
+        /// Gets whether the widget applies the dashboard's search and quickfilters.
+        /// </summary>
+        public bool FiltersObjects => true;
+
+        /// <summary>
         /// Computes the list.
         /// </summary>
         /// <param name="context">The board, the reader and the settings.</param>

@@ -124,6 +124,75 @@ namespace KleeneStar.Core.Test.WebDashboard
         }
 
         /// <summary>
+        /// Combines the dashboard search and personal scope with the widget's stored query before paging.
+        /// </summary>
+        /// <param name="search">The plain search term.</param>
+        /// <param name="wql">The advanced search expression.</param>
+        /// <param name="offset">The position requested by the pager.</param>
+        /// <param name="mine">Whether to show objects assigned to the caller.</param>
+        [Theory]
+        [InlineData("mail", null, 0, true)]
+        [InlineData("outlook", null, 1, false)]
+        [InlineData(null, "Summary ~ \"outlook\"", 10, false)]
+        public void ObjectList_CombinesDashboardQueryWithWidgetFilter(string search, string wql, int offset, bool mine)
+        {
+            // arrange
+            var workspace = Seed(nameof(ObjectList_CombinesDashboardQueryWithWidgetFilter) + offset);
+            var board = Board(workspace, new() { ["wql"] = "Summary ~ \"mail\"", ["limit"] = "1" });
+            using var identity = CoreHub.SessionManager.BeginIdentity(AssigneeId);
+
+            // act
+            var data = new ObjectListWidget().Load(board.WithQuery(offset, search, wql,
+                mine ? ["qf_mine", "qf_archived"] : []));
+
+            // validation
+            Assert.Null(data.Error);
+            Assert.Equal("DW-1", Assert.Single(data.Items).Meta);
+            Assert.Null(data.Paging);
+        }
+
+        /// <summary>
+        /// An advanced search that does not parse is answered with the translated reason the
+        /// widget filter gets, not with the text of an exception.
+        /// </summary>
+        [Fact]
+        public void DashboardSearch_InvalidWqlIsAnsweredLikeTheWidgetFilter()
+        {
+            // arrange
+            var workspace = Seed(nameof(DashboardSearch_InvalidWqlIsAnsweredLikeTheWidgetFilter));
+            var widget = new ObjectListWidget().Load(Board(workspace, new() { ["wql"] = "Summary ~ ~ (" }));
+
+            // act
+            var search = new ObjectListWidget().Load(Board(workspace, []).WithQuery(0, null, "Summary ~ ~ (", []));
+
+            // validation
+            Assert.Null(search.Items);
+            Assert.Equal(widget.Error, search.Error);
+            Assert.DoesNotContain("cannot be executed", search.Error);
+        }
+
+        /// <summary>
+        /// The news widget reads another kind than the board: the search narrows its posts, the
+        /// chips of the board do not.
+        /// </summary>
+        [Fact]
+        public void News_TakesTheSearchButNotTheChipsOfTheBoard()
+        {
+            // arrange
+            var workspace = Seed(nameof(News_TakesTheSearchButNotTheChipsOfTheBoard));
+            var board = Board(workspace, []);
+            using var identity = CoreHub.SessionManager.BeginIdentity(AssigneeId);
+
+            // act
+            var chips = new NewsWidget().Load(board.WithQuery(0, null, null, ["qf_mine"]));
+            var search = new NewsWidget().Load(board.WithQuery(0, "release", null, ["qf_mine"]));
+
+            // validation
+            Assert.Equal(2, chips.Items.Count);
+            Assert.Equal("Release 2.0 is out", Assert.Single(search.Items).Title);
+        }
+
+        /// <summary>
         /// A list longer than its limit is paged: the page asked for is shown with the range it
         /// covers, and a page past the end is moved back to the last one.
         /// </summary>
@@ -336,6 +405,37 @@ namespace KleeneStar.Core.Test.WebDashboard
             Assert.Null(CoreHub.DashboardWidgetManager.Get("widget_chart"));
             Assert.Contains("kleenestar_news", offered);
             Assert.DoesNotContain("widget_chart", offered);
+        }
+
+        /// <summary>
+        /// A widget type the server narrows by the dashboard query is registered as queryable
+        /// in the browser, and only such a type: otherwise the board would not draw it again
+        /// when the search or the chips change, or would show a query surface that narrows
+        /// nothing.
+        /// </summary>
+        [Fact]
+        public void Catalog_RegistersTheQueryableWidgetsAsTheServerDeclaresThem()
+        {
+            // arrange
+            var assembly = typeof(IDashboardWidget).Assembly;
+            var resource = assembly.GetManifestResourceNames()
+                .Single(x => x.Replace('\\', '.').EndsWith(".Assets.js.widgets.kleenestar.js", StringComparison.OrdinalIgnoreCase));
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(resource));
+            var script = reader.ReadToEnd();
+            var widgets = assembly.GetTypes()
+                .Where(x => x.IsPublic && x.IsSealed && typeof(IDashboardWidget).IsAssignableFrom(x))
+                .Select(x => (IDashboardWidget)Activator.CreateInstance(x))
+                .ToList();
+
+            // act
+            var registrations = System.Text.RegularExpressions.Regex.Matches(script,
+                    @"DashboardWidgets\.register\(""(?<key>[^""]+)"",\s*\{(?<body>.*?)\r?\n\}\);",
+                    System.Text.RegularExpressions.RegexOptions.Singleline)
+                .ToDictionary(x => x.Groups["key"].Value, x => x.Groups["body"].Value.Contains("queryable: true"));
+
+            // validation
+            Assert.NotEmpty(widgets);
+            Assert.All(widgets, widget => Assert.Equal(widget.FiltersObjects, registrations[widget.Key]));
         }
     }
 }

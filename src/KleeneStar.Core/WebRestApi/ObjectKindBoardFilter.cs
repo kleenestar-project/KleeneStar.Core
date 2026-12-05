@@ -2,6 +2,7 @@ using KleeneStar.Core.WebQuickfilter;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebRestApi
@@ -107,12 +108,24 @@ namespace KleeneStar.Core.WebRestApi
                 return objects;
             }
 
-            return objects.Where
-            (
-                x => (x.Key ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)
-                  || (x.Summary ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)
-                  || (x.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)
-            );
+            return objects.Where(Matches(search).Compile());
+        }
+
+        /// <summary>
+        /// Returns the condition a plain search term places on an object: its key, summary or
+        /// description contains the term, ignoring case.
+        /// </summary>
+        /// <remarks>
+        /// The board applies it in memory and the dashboard widgets as part of their query, so
+        /// both mean the same by a search term.
+        /// </remarks>
+        /// <param name="search">The search term, neither blank nor <see langword="null"/>.</param>
+        /// <returns>The condition.</returns>
+        public static Expression<Func<Model.Entities.Object, bool>> Matches(string search)
+        {
+            return x => (x.Key ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)
+                || (x.Summary ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)
+                || (x.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

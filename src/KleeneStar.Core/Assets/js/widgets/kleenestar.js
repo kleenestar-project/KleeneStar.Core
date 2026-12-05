@@ -103,7 +103,9 @@ webexpress.webui.DashboardWidgets.register("kleenestar_objects", {
         kleenestar.core.dashboardWqlSetting(),
         kleenestar.core.dashboardLimitSetting(10, 50)
     ],
-    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });
 
 webexpress.webui.DashboardWidgets.register("kleenestar_count", {
@@ -119,7 +121,9 @@ webexpress.webui.DashboardWidgets.register("kleenestar_count", {
             default: ""
         }
     ],
-    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });
 
 webexpress.webui.DashboardWidgets.register("kleenestar_breakdown", {
@@ -140,7 +144,9 @@ webexpress.webui.DashboardWidgets.register("kleenestar_breakdown", {
         },
         kleenestar.core.dashboardLimitSetting(8, 20)
     ],
-    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });
 
 webexpress.webui.DashboardWidgets.register("kleenestar_progress", {
@@ -150,7 +156,9 @@ webexpress.webui.DashboardWidgets.register("kleenestar_progress", {
     settings: [
         kleenestar.core.dashboardWqlSetting()
     ],
-    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });
 
 webexpress.webui.DashboardWidgets.register("kleenestar_assigned", {
@@ -161,7 +169,9 @@ webexpress.webui.DashboardWidgets.register("kleenestar_assigned", {
         kleenestar.core.dashboardWqlSetting(),
         kleenestar.core.dashboardLimitSetting(10, 50)
     ],
-    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });
 
 webexpress.webui.DashboardWidgets.register("kleenestar_news", {
@@ -177,5 +187,7 @@ webexpress.webui.DashboardWidgets.register("kleenestar_news", {
             default: "true"
         }
     ],
-    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });

@@ -31,6 +31,11 @@ namespace KleeneStar.Core.WebDashboard
         int Order { get; }
 
         /// <summary>
+        /// Gets whether the widget applies the dashboard's search and quickfilters to its object query.
+        /// </summary>
+        bool FiltersObjects => false;
+
+        /// <summary>
         /// Computes the content of one widget on a board.
         /// </summary>
         /// <param name="context">The board, the reader and the widget's settings.</param>
