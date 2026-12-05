@@ -1811,6 +1811,13 @@ quickfilter.name.placeholder=Geben Sie die Beschriftung des Filters ein.
 quickfilter.query.help=Derselbe WQL-Ausdruck, den auch die erweiterte Suche der Ansicht versteht. Sie können ihn dort ausprobieren, bevor Sie ihn hier speichern.
 quickfilter.query.label=Filterausdruck
 quickfilter.query.placeholder=z. B. State = Active
+quickfilter.refused.change=Sie dürfen diesen Schnellfilter nicht ändern.
+quickfilter.refused.create=Sie dürfen hier keine Schnellfilter anlegen.
+quickfilter.refused.invalid=Der Filterausdruck ist ungültig: {0}
+quickfilter.refused.missing=Den Schnellfilter gibt es nicht mehr.
+quickfilter.refused.name=Geben Sie eine Bezeichnung für den Schnellfilter ein.
+quickfilter.refused.query=Geben Sie einen Filterausdruck ein.
+quickfilter.refused.signin=Melden Sie sich an, um einen Schnellfilter anzulegen.
 quickfilter.shared.help=Ohne diese Option sehen nur Sie den Filter. Eingeschaltet erscheint er in der Filterleiste aller Benutzer dieser Ansicht.
 quickfilter.shared.label=Für alle sichtbar
 

@@ -19,8 +19,8 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// with the chip that opens the editor for a new one.
     /// </summary>
     /// <remarks>
-    /// The filters are stored under the issue list's view key — the same one the board and the
-    /// list use — so a filter defined here shows on all of them and the other way round. The
+    /// The filters belong to the tab: they are stored under the issue overview's view key
+    /// narrowed to the tab the bar names (<c>v</c>), so every tab keeps its own. The
     /// selection is written into the shared query state of
     /// <see cref="IssueTabGanttFragment"/>, which re-queries the plan.
     /// </remarks>

@@ -51,7 +51,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="request">The request the calling identity is taken from.</param>
         /// <param name="viewKey">
         /// The key the user-defined quickfilters of the view are stored under, or
-        /// <see langword="null"/> for a view that offers none.
+        /// <see langword="null"/> for a view that offers none. The filters applied are those of
+        /// the tab the request names as <c>v</c>, every tab keeping its own.
         /// </param>
         /// <returns>The narrowed query.</returns>
         public static IQuery<ObjectEntity> Apply
@@ -95,7 +96,7 @@ namespace KleeneStar.Core.WebRestApi
 
             if (!string.IsNullOrWhiteSpace(viewKey))
             {
-                query = CustomQuickfilterSupport.Apply(filters, query, viewKey);
+                query = CustomQuickfilterSupport.Apply(filters, query, CustomQuickfilterSupport.TabViewKey(viewKey, request));
             }
 
             return query;

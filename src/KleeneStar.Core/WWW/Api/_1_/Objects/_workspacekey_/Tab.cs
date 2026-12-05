@@ -133,7 +133,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
             {
                 ["issuetable"] = uri?.ToString(),
                 ["boardservice"] = BoardService(view, request),
-                [global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageBinding] = manage?.ToString()
+                [global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageBinding] = manage?.ToString(),
+                // the services and the quickfilter dialogs of the pane name the tab (v), so every
+                // tab keeps quickfilters of its own
+                [global::KleeneStar.Core.WebControl.TabQuickbarScope.TabBinding] = view.Id.ToString()
             };
         }
 

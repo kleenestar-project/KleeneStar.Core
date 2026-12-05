@@ -1810,6 +1810,13 @@ quickfilter.name.placeholder=Enter the label of the filter.
 quickfilter.query.help=The same WQL expression the view's advanced search accepts. You can try it out there before storing it here.
 quickfilter.query.label=Filter expression
 quickfilter.query.placeholder=e.g. State = Active
+quickfilter.refused.change=You may not change this quick filter.
+quickfilter.refused.create=You may not create quick filters here.
+quickfilter.refused.invalid=The filter expression is not valid: {0}
+quickfilter.refused.missing=The quick filter no longer exists.
+quickfilter.refused.name=Enter a label for the quick filter.
+quickfilter.refused.query=Enter a filter expression.
+quickfilter.refused.signin=Sign in to create a quick filter.
 quickfilter.shared.help=Without this option only you see the filter. Enabled, it appears in the filter bar of every user of this view.
 quickfilter.shared.label=Visible to everyone
 

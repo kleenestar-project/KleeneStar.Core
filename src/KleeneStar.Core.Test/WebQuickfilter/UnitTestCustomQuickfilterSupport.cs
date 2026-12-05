@@ -1,8 +1,12 @@
 using KleeneStar.Core.Test;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using System;
 using System.Linq;
+using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 
 namespace KleeneStar.Core.Test.WebQuickfilter
@@ -15,6 +19,8 @@ namespace KleeneStar.Core.Test.WebQuickfilter
     public class UnitTestCustomQuickfilterSupport
     {
         private static readonly Guid OwnerId = Guid.Parse("3C4D5E6F-7081-4293-A4B5-C6D7E8F90123");
+
+        private static readonly Guid OtherId = Guid.Parse("4D5E6F70-8192-43A4-B5C6-D7E8F9012345");
 
         /// <summary>
         /// Initializes the hub and seeds the owning identity and the tenants the filters select
@@ -48,7 +54,7 @@ namespace KleeneStar.Core.Test.WebQuickfilter
         /// <param name="query">The WQL expression.</param>
         /// <param name="viewKey">The view the filter belongs to.</param>
         /// <returns>The chip id.</returns>
-        private static string Store(string query, string viewKey = "tenants")
+        private static string Store(string query, string viewKey = "tenants", bool shared = false)
         {
             var now = DateTime.UtcNow;
             var filter = new CustomQuickfilter(Guid.NewGuid())
@@ -57,6 +63,7 @@ namespace KleeneStar.Core.Test.WebQuickfilter
                 ViewKey = viewKey,
                 Query = query,
                 OwnerId = OwnerId,
+                Shared = shared,
                 Created = now,
                 Updated = now
             };
@@ -216,6 +223,213 @@ namespace KleeneStar.Core.Test.WebQuickfilter
             var filterId = Store("=== not a query ===");
 
             Assert.Equal(3, CustomQuickfilterSupport.Apply([filterId], Tenants().AsEnumerable(), "tenants").Count());
+        }
+
+        /// <summary>
+        /// Verifies that an item the stored condition cannot be asked of - a text operator on a
+        /// name that is null - does not match rather than failing the whole memory-backed view.
+        /// </summary>
+        [Fact]
+        public void Apply_OverASequence_SkipsAnItemTheConditionFailsOn()
+        {
+            Seed(nameof(Apply_OverASequence_SkipsAnItemTheConditionFailsOn));
+
+            var filterId = Store("Name ~ \"Acme\"");
+            var tenants = Tenants().AsEnumerable()
+                .Append(new Tenant(Guid.NewGuid()) { Name = null, State = TenantState.Active });
+
+            var result = CustomQuickfilterSupport.Apply([filterId], tenants, "tenants").ToList();
+
+            Assert.Single(result);
+            Assert.Equal("Acme", result[0].Name);
+        }
+
+        /// <summary>
+        /// Creates a request whose address names the given tab as <c>v</c>.
+        /// </summary>
+        /// <param name="tab">The value of the tab parameter, or null for none.</param>
+        /// <returns>The request.</returns>
+        private static IRequest CreateRequest(string tab)
+        {
+            var features = new FeatureCollection();
+            features.Set<IHttpRequestFeature>(new HttpRequestFeature
+            {
+                Method = "GET",
+                Protocol = "HTTP/1.1",
+                Scheme = "http",
+                RawTarget = "/kleenestar/api/1/issues/DEV/quickfilter",
+                QueryString = string.Empty,
+                Headers = new HeaderDictionary { ["Host"] = "localhost" }
+            });
+            features.Set<IHttpConnectionFeature>(new HttpConnectionFeature
+            {
+                LocalIpAddress = System.Net.IPAddress.Loopback,
+                RemoteIpAddress = System.Net.IPAddress.Loopback
+            });
+            features.Set<IHttpRequestIdentifierFeature>(new HttpRequestIdentifierFeature
+            {
+                TraceIdentifier = nameof(UnitTestCustomQuickfilterSupport)
+            });
+
+            var request = new WebExpress.WebCore.WebMessage.HttpContext(features, null!).Request;
+
+            if (tab is not null)
+            {
+                request.AddParameter(new WebExpress.WebCore.WebParameter.Parameter("v", tab, WebExpress.WebCore.WebParameter.ParameterScope.Url));
+            }
+
+            return request;
+        }
+
+        /// <summary>
+        /// Verifies that a request naming a tab narrows the key to that tab, and that one naming
+        /// none - or something that is no tab id - keeps the key of the view.
+        /// </summary>
+        [Fact]
+        public void TabViewKey_NarrowsTheKeyToTheTabTheRequestNames()
+        {
+            var tab = Guid.Parse("0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9");
+
+            Assert.Equal($"issues.{tab:D}", CustomQuickfilterSupport.TabViewKey("issues", CreateRequest(tab.ToString("N"))));
+            Assert.Equal("issues", CustomQuickfilterSupport.TabViewKey("issues", CreateRequest(null)));
+            Assert.Equal("issues", CustomQuickfilterSupport.TabViewKey("issues", CreateRequest("not-a-tab")));
+            Assert.Equal("issues", CustomQuickfilterSupport.TabViewKey("issues", CreateRequest(Guid.Empty.ToString())));
+            Assert.Equal("issues", CustomQuickfilterSupport.TabViewKey("issues", null));
+            Assert.Equal("issues", CustomQuickfilterSupport.BaseViewKey($"issues.{tab:D}"));
+            Assert.Equal("assets.list", CustomQuickfilterSupport.BaseViewKey("assets.list"));
+        }
+
+        /// <summary>
+        /// Verifies that the filters of one tab are neither applied in another tab nor in the
+        /// view without a tab, so every tab keeps its own.
+        /// </summary>
+        [Fact]
+        public void Apply_TheFiltersOfOneTabStayInThatTab()
+        {
+            Seed(nameof(Apply_TheFiltersOfOneTabStayInThatTab));
+
+            var first = Guid.NewGuid();
+            var second = Guid.NewGuid();
+            var filterId = Store("Name = \"Acme\"", $"tenants.{first:D}");
+
+            Assert.Single(CustomQuickfilterSupport.Apply([filterId], Tenants().AsEnumerable(),
+                CustomQuickfilterSupport.TabViewKey("tenants", CreateRequest(first.ToString()))));
+            Assert.Equal(3, CustomQuickfilterSupport.Apply([filterId], Tenants().AsEnumerable(),
+                CustomQuickfilterSupport.TabViewKey("tenants", CreateRequest(second.ToString()))).Count());
+            Assert.Equal(3, CustomQuickfilterSupport.Apply([filterId], Tenants().AsEnumerable(), "tenants").Count());
+        }
+
+        /// <summary>
+        /// Verifies that a private filter is read by its author only and a shared one by everybody.
+        /// </summary>
+        [Fact]
+        public void Read_APrivateFilterIsItsAuthorsAlone()
+        {
+            Seed(nameof(Read_APrivateFilterIsItsAuthorsAlone));
+
+            var privateId = Store("Name = \"Acme\"");
+            var sharedId = Store("Name = \"Globex\"", shared: true);
+
+            using (CoreHub.SessionManager.BeginIdentity(OwnerId))
+            {
+                Assert.NotNull(CustomQuickfilterSupport.Read(privateId, "tenants", null));
+            }
+
+            using (CoreHub.SessionManager.BeginIdentity(OtherId))
+            {
+                Assert.Null(CustomQuickfilterSupport.Read(privateId, "tenants", null));
+                Assert.NotNull(CustomQuickfilterSupport.Read(sharedId, "tenants", null));
+            }
+
+            using (CoreHub.SessionManager.BeginIdentity(Guid.Empty))
+            {
+                Assert.Null(CustomQuickfilterSupport.Read(privateId, "tenants", null));
+            }
+        }
+
+        /// <summary>
+        /// Verifies who may change and remove a filter: its author, and for a shared filter whoever
+        /// the view lets tidy up; a private filter of somebody else is never touched.
+        /// </summary>
+        [Fact]
+        public void UpdateAndDelete_FollowAuthorAndSharing()
+        {
+            Seed(nameof(UpdateAndDelete_FollowAuthorAndSharing));
+
+            var privateId = Store("Name = \"Acme\"");
+            var sharedId = Store("Name = \"Globex\"", shared: true);
+
+            using (CoreHub.SessionManager.BeginIdentity(OtherId))
+            {
+                var payload = new RestApiQuickfilterPayload { Id = privateId, Name = "Taken" };
+
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Update(payload, "tenants", null, _ => true));
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Delete(privateId, "tenants", null, _ => true));
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Delete(sharedId, "tenants", null, _ => false));
+                Assert.True(CustomQuickfilterSupport.Delete(sharedId, "tenants", null, _ => true));
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Delete(sharedId, "tenants", null, _ => true));
+            }
+
+            using (CoreHub.SessionManager.BeginIdentity(OwnerId))
+            {
+                var payload = new RestApiQuickfilterPayload { Id = privateId, Name = "Renamed" };
+
+                Assert.Equal("Renamed", CustomQuickfilterSupport.Update(payload, "tenants", null, _ => false)?.Name);
+                Assert.True(CustomQuickfilterSupport.Delete(privateId, "tenants", null, _ => false));
+            }
+        }
+
+        /// <summary>
+        /// Verifies that nobody signed in defines no filter: the owner is a required reference.
+        /// </summary>
+        [Fact]
+        public void Create_RefusesACallerWhoIsNotSignedIn()
+        {
+            Seed(nameof(Create_RefusesACallerWhoIsNotSignedIn));
+
+            using (CoreHub.SessionManager.BeginIdentity(Guid.Empty))
+            {
+                var payload = new RestApiQuickfilterPayload { Name = "Anonymous", Criteria = "Name = \"Acme\"" };
+
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Create(payload, "tenants", null, null));
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a filter without a label or an expression is refused with a message the
+        /// dialog shows, rather than answered as if the endpoint created no filters at all.
+        /// </summary>
+        [Fact]
+        public void Create_RefusesAFilterWithoutLabelOrExpression()
+        {
+            Seed(nameof(Create_RefusesAFilterWithoutLabelOrExpression));
+
+            using (CoreHub.SessionManager.BeginIdentity(OwnerId))
+            {
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Create(new RestApiQuickfilterPayload { Name = "Test", Criteria = "" }, "tenants", null, null));
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Create(new RestApiQuickfilterPayload { Name = " ", Criteria = "Name = \"Acme\"" }, "tenants", null, null));
+                Assert.NotNull(CustomQuickfilterSupport.Create(new RestApiQuickfilterPayload { Name = "Test", Criteria = "Name = \"Acme\"" }, "tenants", null, null));
+            }
+        }
+
+        /// <summary>
+        /// Verifies that an expression the listed type cannot evaluate is refused when it is
+        /// stored or changed, instead of being stored and silently skipped on every read.
+        /// </summary>
+        [Fact]
+        public void CreateAndUpdate_RefuseAnInvalidExpression()
+        {
+            Seed(nameof(CreateAndUpdate_RefuseAnInvalidExpression));
+
+            using (CoreHub.SessionManager.BeginIdentity(OwnerId))
+            {
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Create<Tenant>(new RestApiQuickfilterPayload { Name = "Broken", Criteria = "=== not a query ===" }, "tenants", null, null));
+
+                var created = CustomQuickfilterSupport.Create<Tenant>(new RestApiQuickfilterPayload { Name = "Valid", Criteria = "Name = \"Acme\"" }, "tenants", null, null);
+
+                Assert.Throws<RestApiRefusal>(() => CustomQuickfilterSupport.Update<Tenant>(new RestApiQuickfilterPayload { Id = created.Id, Criteria = "=== not a query ===" }, "tenants", null, _ => false));
+                Assert.Equal("Name = \"Acme\"", CustomQuickfilterSupport.Read(created.Id, "tenants", null) is { } record ? record.GetType().GetProperty("criteria")?.GetValue(record) : null);
+            }
         }
     }
 }

@@ -30,6 +30,43 @@ namespace KleeneStar.Core.WebFragment.Quickfilter
         /// </returns>
         public static string Resolve(IRenderControlContext renderContext)
         {
+            return WithTab(ResolveView(renderContext), renderContext);
+        }
+
+        /// <summary>
+        /// Adds the tab the dialog was opened from to the address of the endpoint.
+        /// </summary>
+        /// <remarks>
+        /// Every tab of an overview or an insight keeps quickfilters of its own. The bar of a
+        /// tab opens its dialogs with the tab as <c>v</c> (the tab binding adds it), and the
+        /// endpoint stores and reads the filters of that tab only when it is asked with it
+        /// (<see cref="WebQuickfilter.CustomQuickfilterSupport.TabViewKey"/>).
+        /// </remarks>
+        /// <param name="uri">The address of the endpoint, or null.</param>
+        /// <param name="renderContext">The context the dialog is rendered in.</param>
+        /// <returns>The address naming the tab, or the address as it was when the dialog names none.</returns>
+        private static string WithTab(string uri, IRenderControlContext renderContext)
+        {
+            var tab = renderContext?.Request?.GetParameter(WebControl.TabQuickbarScope.TabParameter)?.Value;
+
+            if (string.IsNullOrWhiteSpace(uri) || !Guid.TryParse(tab, out var tabId) || tabId == Guid.Empty)
+            {
+                return uri;
+            }
+
+            var separator = uri.Contains('?') ? "&" : "?";
+
+            return $"{uri}{separator}{WebControl.TabQuickbarScope.TabParameter}={tabId:D}";
+        }
+
+        /// <summary>
+        /// Returns the address of the quickfilter endpoint the named bar is served by, without
+        /// the tab.
+        /// </summary>
+        /// <param name="renderContext">The context the dialog is rendered in.</param>
+        /// <returns>The address, or null when the view has no bar with user-defined filters.</returns>
+        private static string ResolveView(IRenderControlContext renderContext)
+        {
             var view = renderContext?.Request?.GetParameter("view")?.Value;
             var context = renderContext?.Request?.GetParameter("context")?.Value;
 
@@ -71,6 +108,18 @@ namespace KleeneStar.Core.WebFragment.Quickfilter
 
                     return CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Quickfilter>()?
                         .BindParameters(new WorkspaceKeyParameter(context))?
+                        .ToString();
+
+                case global::KleeneStar.Core.WebInsight.InsightScope.QuickfilterView:
+                    // the bars of an insight's tabs are served under the insight, which the chip
+                    // carries as its context; every one of its endpoints stores the same filters
+                    if (!Guid.TryParse(context, out var insightId))
+                    {
+                        return null;
+                    }
+
+                    return CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Quickfilter>()?
+                        .BindParameters(new InsightIdParameter(insightId))?
                         .ToString();
 
                 case global::KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_.Quickfilter.ViewKey:
@@ -140,8 +189,9 @@ namespace KleeneStar.Core.WebFragment.Quickfilter
                         .BindParameters(new WorkspaceKeyParameter(context))?
                         .ToString();
 
+                case global::KleeneStar.Core.WebInsight.InsightScope.QuickfilterView:
                 case global::KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_.Quickfilter.ViewKey:
-                    // a saved search runs over the objects of every workspace
+                    // an insight and a saved search run over the objects of every workspace
                     return CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.Wql>()?.ToString();
 
                 default:

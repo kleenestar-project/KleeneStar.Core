@@ -303,7 +303,7 @@ The content is one tab control, `InsightTabFragment` - a `FragmentControlDataTab
 
 What the tabs show:
 
-- **Objects** - the objects table (column layout stored per reader, insight and tab) and list, with search (text or WQL), quickfilters and paging. Quickfilters defined on an insight are stored under the view key `insight` with the insight id as context.
+- **Objects** - the objects table (column layout stored per reader, insight and tab) and list, with search (text or WQL), quickfilters and paging. Quickfilters defined on an insight are stored per tab, under the view key `insight.{tab id}` with the insight id as context (*Quickfilters per tab* in `kleenestar.search.md`).
 - **Dashboard** - the tab's board of columns and widgets, saved as it is arranged.
 - **Kanban** - the tab's board; a drop is a workflow transition and is refused, with the reason, where the workflow or the caller's rights forbid it.
 - **Scrum** - sprints belong to a workspace, so the backlog lists the sprints of every workspace the objects live in (named `KEY · Sprint` when there are several), refuses a move into a sprint of another workspace, and creates a sprint only when the objects live in exactly one workspace. Every change needs `workspace_write_content` on the workspace it changes. The sprint board shows the objects committed to the running sprint of their workspace.

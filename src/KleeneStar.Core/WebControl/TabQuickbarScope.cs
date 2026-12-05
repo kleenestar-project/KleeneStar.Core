@@ -22,6 +22,14 @@ namespace KleeneStar.Core.WebControl
     /// of the tab - the table that lists the paths of the tab, and the dialog that manages
     /// them - which the tab endpoint supplies with every tab.
     /// </para>
+    /// <para>
+    /// Every tab also keeps quickfilters of its own. The binding adds the tab as the
+    /// <c>v</c> parameter to the address of every data service of the pane and to the dialogs of
+    /// its bar (WebExpress's <see cref="TypeBindMode.Query"/>), which keeps what the page wrote into
+    /// those addresses, such as the class an asset page shows. The endpoints store and apply the
+    /// filters under the key of the tab (<see cref="WebQuickfilter.CustomQuickfilterSupport.TabViewKey"/>);
+    /// the tab endpoint supplies the id as the binding <see cref="TabBinding"/>.
+    /// </para>
     /// </remarks>
     public static class TabQuickbarScope
     {
@@ -29,6 +37,23 @@ namespace KleeneStar.Core.WebControl
         /// The tab field the scope is taken from.
         /// </summary>
         private const string Key = "id";
+
+        /// <summary>
+        /// The query parameter that names the tab an address serves.
+        /// </summary>
+        public const string TabParameter = HierarchyPathContext.Parameter;
+
+        /// <summary>
+        /// The key of the tab binding carrying the id of the tab, which is added to the addresses
+        /// of the pane as <see cref="TabParameter"/>.
+        /// </summary>
+        public const string TabBinding = "tab";
+
+        /// <summary>
+        /// The elements of a pane whose addresses name the tab: every data service, and the add
+        /// chip and the edit prototype of the quickfilter bar.
+        /// </summary>
+        private const string TabAddresses = "wx-service, .wx-quickfilter-add, .wx-quickfilter-edit-action";
 
         /// <summary>
         /// The attribute the quickbar and its bound controls read their scope from.
@@ -55,7 +80,9 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The binding of a tab template.</returns>
         public static IBinding Binding(string tableBinding = null)
         {
-            var bind = new BindTemplate().Add(Key, TypeBindMode.Attr, name: Attribute);
+            var bind = new BindTemplate()
+                .Add(Key, TypeBindMode.Attr, name: Attribute)
+                .Add(TabBinding, TypeBindMode.Query, target: TabAddresses, name: TabParameter);
 
             if (!string.IsNullOrWhiteSpace(tableBinding))
             {

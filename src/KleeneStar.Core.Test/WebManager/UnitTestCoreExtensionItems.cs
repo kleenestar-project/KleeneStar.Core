@@ -22,14 +22,14 @@ namespace KleeneStar.Core.Test.WebManager
         [Fact]
         public void EveryShippedItemIsFindable()
         {
-            var contracts = new[] { typeof(IObjectKind), typeof(IObjectRenderer), typeof(IAuthenticationSource), typeof(IInsightViewType), typeof(IObjectExportFormat), typeof(IHierarchyRule), typeof(IDashboardWidget) };
+            var contracts = new[] { typeof(IObjectKind), typeof(IObjectRenderer), typeof(IAuthenticationSource), typeof(IInsightViewType), typeof(IObjectExportFormat), typeof(IHierarchyRule), typeof(IDashboardWidget), typeof(global::KleeneStar.Core.WebSeed.IDatabaseSeed) };
             var items = typeof(CoreHub).Assembly.GetTypes()
                 .Where(x => x.IsClass && !x.IsAbstract && contracts.Any(c => c.IsAssignableFrom(x)))
                 // a source per configuration entry is registered, not found
                 .Where(x => x != typeof(OpenIdConnectAuthenticationSource))
                 .ToList();
 
-            Assert.Equal(29, items.Count);
+            Assert.Equal(30, items.Count);
             Assert.All(items, x =>
             {
                 Assert.True(x.IsPublic && x.IsSealed, $"{x.FullName} must be public sealed, or no manager finds it.");

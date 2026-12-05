@@ -44,8 +44,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="objects">The candidate objects.</param>
         /// <param name="request">The request carrying the query surface and the caller.</param>
         /// <param name="viewKey">
-        /// The key the user-defined filters of this view are stored under. The board shares
-        /// it with the kind's list, so a filter defined in either place serves both.
+        /// The key the user-defined filters of this view are stored under; the filters applied
+        /// are those of the tab the request names as <c>v</c>, every tab keeping its own.
         /// </param>
         /// <returns>The matching objects.</returns>
         public static IEnumerable<Model.Entities.Object> Apply
@@ -88,7 +88,7 @@ namespace KleeneStar.Core.WebRestApi
             // the filters the user defined are resolved from storage rather than from a chip
             // id handled above, and narrow further so they combine with the scopes and the
             // search
-            return CustomQuickfilterSupport.Apply(filters, objects, viewKey);
+            return CustomQuickfilterSupport.Apply(filters, objects, CustomQuickfilterSupport.TabViewKey(viewKey, request));
         }
 
         /// <summary>

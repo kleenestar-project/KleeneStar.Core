@@ -173,7 +173,8 @@ namespace KleeneStar.Core.WebRestApi
             // the filters the user defined are resolved from storage rather than from a chip
             // id handled above, and narrow further so they combine with the scopes and the
             // search
-            objects = CustomQuickfilterSupport.Apply(filters, objects, ViewKey);
+            // the filters are those of the tab the request names (v), every tab keeping its own
+            objects = CustomQuickfilterSupport.Apply(filters, objects, CustomQuickfilterSupport.TabViewKey(ViewKey, request));
 
             var catalog = BuildCatalog(request);
             var layout = ResolveLayout(catalog, request);

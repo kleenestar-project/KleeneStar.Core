@@ -28,7 +28,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         /// <remarks>
         /// The bar and the table have to agree on it, so it is named once here and read from both.
         /// The filters are additionally narrowed by the workspace, so one workspace's own chips do
-        /// not turn up in every other one.
+        /// not turn up in every other one, and stored per tab (<c>{key}.{tab id}</c>,
+        /// <see cref="CustomQuickfilterSupport.TabViewKey"/>), so every view keeps its own.
         /// </remarks>
         public const string ViewKey = "issues";
 
@@ -92,7 +93,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
             // chips keep their position as the personal ones come and go
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
 
-            foreach (var item in CustomQuickfilterSupport.Items(ViewKey, workspaceKey, request))
+            foreach (var item in CustomQuickfilterSupport.Items(CustomQuickfilterSupport.TabViewKey(ViewKey, request), workspaceKey, request))
             {
                 yield return item;
             }
@@ -111,7 +112,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         /// <returns>The record, or null when the filter is not one of this view's.</returns>
         protected override object RetrieveItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Read(id, ViewKey);
+            return CustomQuickfilterSupport.Read(id, CustomQuickfilterSupport.TabViewKey(ViewKey, request), request);
         }
 
         /// <summary>
@@ -129,7 +130,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         {
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
 
-            return CustomQuickfilterSupport.Create(payload, ViewKey, workspaceKey, request);
+            return CustomQuickfilterSupport.Create<ObjectEntity>(payload, CustomQuickfilterSupport.TabViewKey(ViewKey, request), workspaceKey, request);
         }
 
         /// <summary>
@@ -141,7 +142,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         /// <returns>The changed filter, or null when the id denotes none of this view's.</returns>
         protected override RestApiQuickfilterItem UpdateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
-            return CustomQuickfilterSupport.Update(payload, ViewKey, request);
+            return CustomQuickfilterSupport.Update<ObjectEntity>(payload, CustomQuickfilterSupport.TabViewKey(ViewKey, request), request, global::KleeneStar.Core.WebRestApi.ObjectViewTabs.MayArrange);
         }
 
         /// <summary>
@@ -153,7 +154,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         /// <returns>True when the filter was removed.</returns>
         protected override bool DeleteItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Delete(id, ViewKey);
+            return CustomQuickfilterSupport.Delete(id, CustomQuickfilterSupport.TabViewKey(ViewKey, request), request, global::KleeneStar.Core.WebRestApi.ObjectViewTabs.MayArrange);
         }
     }
 }

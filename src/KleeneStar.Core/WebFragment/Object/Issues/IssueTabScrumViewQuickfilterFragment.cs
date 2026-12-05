@@ -3,6 +3,7 @@ using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
@@ -10,9 +11,7 @@ using WebExpress.WebUI.WebSection;
 namespace KleeneStar.Core.WebFragment.Object.Issues
 {
     /// <summary>
-    /// Quickfilter header of the scrum view: the personal scopes (assigned to me, starred)
-    /// as toggleable chips, writing the active selection into the shared query state of
-    /// <see cref="IssueTabScrumViewStateFragment"/>.
+    /// Offers personal scopes and saved quickfilters in the shared Scrum view header.
     /// </summary>
     /// <remarks>
     /// Registered as a view header rather than inside the board view item, so the chips are
@@ -29,10 +28,42 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         public static readonly string ContentId = "id_3E8B5D2C9A1F42B7C4D6E0F8A9B3C1D5";
 
         /// <summary>
-        /// Gets the quickfilter control offering the personal sprint scopes.
+        /// Gets the quickfilter control offering personal scopes and saved filters.
         /// </summary>
         public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
-            .DataService<WWW.Api._1_.Objects._workspacekey_.ScrumSprintQuickfilter>();
+        {
+            // the chips a user defined offer this from their own menu; the bar appends the
+            // filter they stand for, and the tab binding the tab (v)
+            EditAction = renderContext => new ActionModal("modal-form", DialogUri<global::KleeneStar.Core.WWW.Quickfilters.Edit>(renderContext), TypeModalSize.Large)
+        }.DataService<WWW.Api._1_.Objects._workspacekey_.ScrumSprintQuickfilter>();
+
+        /// <summary>
+        /// Gets the chip that opens the dialog for adding a quickfilter.
+        /// </summary>
+        public ControlQuickfilterItemAdd AddFilter { get; } = new()
+        {
+            Tooltip = _ => "kleenestar.core:quickfilter.add.label",
+            PrimaryAction = renderContext => new ActionModal("modal-form", DialogUri<global::KleeneStar.Core.WWW.Quickfilters.Add>(renderContext), TypeModalSize.Large)
+        };
+
+        /// <summary>
+        /// Returns the address of a quickfilter dialog for the bar. The filters are those of the
+        /// issue overview's key narrowed to the tab, so the dialog writes through the issue
+        /// overview's endpoint; the tab binding adds the tab (v) when the pane is built.
+        /// </summary>
+        /// <typeparam name="TDialog">The dialog page.</typeparam>
+        /// <param name="renderContext">The context the bar is rendered in.</param>
+        /// <returns>The address of the dialog.</returns>
+        private static WebExpress.WebCore.WebUri.IUri DialogUri<TDialog>(IRenderControlContext renderContext)
+            where TDialog : WebExpress.WebCore.WebEndpoint.IEndpoint
+        {
+            var view = WWW.Api._1_.Issues._workspacekey_.Quickfilter.ViewKey;
+            var workspaceKey = renderContext.Request?.GetParameter<KleeneStar.Core.WebParameter.WorkspaceKeyParameter>()?.Value;
+
+            return CoreHub.GetUri<TDialog>()
+                .BindParameters(renderContext.Request)
+                .Concat($"?view={view}&context={workspaceKey}");
+        }
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -47,6 +78,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             // on the ControlDataList one and fails on the receiver type.
             ((IViewStateModelBound)Quickfilter).Resource<IssueSprintBoardResource>().Model("filter");
 
+            Quickfilter.Add(AddFilter);
             Add(Quickfilter);
         }
 

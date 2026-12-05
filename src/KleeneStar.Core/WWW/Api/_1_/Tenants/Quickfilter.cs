@@ -83,7 +83,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         /// <returns>The stored filter, or null when it carries no name or expression.</returns>
         protected override RestApiQuickfilterItem CreateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
-            return CustomQuickfilterSupport.Create(payload, ViewKey, null, request);
+            return CustomQuickfilterSupport.Create<Model.Entities.Tenant>(payload, ViewKey, null, request);
         }
 
         /// <summary>
@@ -95,6 +95,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         /// <returns>The changed filter, or null when the id denotes none of this view's.</returns>
         protected override RestApiQuickfilterItem UpdateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
+            CustomQuickfilterSupport.DemandValid<Model.Entities.Tenant>(payload?.Criteria, request);
+
             return CustomQuickfilterSupport.Update(payload, ViewKey, request);
         }
 
@@ -107,7 +109,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         /// <returns>True when the filter was removed.</returns>
         protected override bool DeleteItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Delete(id, ViewKey);
+            return CustomQuickfilterSupport.Delete(id, ViewKey, request);
         }
     }
 }

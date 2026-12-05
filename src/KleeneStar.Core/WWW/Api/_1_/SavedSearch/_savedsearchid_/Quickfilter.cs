@@ -5,6 +5,7 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
@@ -73,14 +74,15 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_
         /// <param name="context">The query context.</param>
         /// <param name="request">The request naming the saved search.</param>
         /// <param name="payload">The values the client supplied.</param>
-        /// <returns>The stored filter, or null when the caller may not see the saved search.</returns>
+        /// <returns>The stored filter.</returns>
+        /// <exception cref="RestApiRefusal">The caller may not see the saved search, or the filter is incomplete or invalid.</exception>
         protected override RestApiQuickfilterItem CreateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
             var savedSearch = Resolve(request);
 
             return SavedSearchAuthorization.MayRead(savedSearch, request)
-                ? CustomQuickfilterSupport.Create(payload, ViewKey, savedSearch.Id.ToString(), request)
-                : null;
+                ? CustomQuickfilterSupport.Create<Model.Entities.Object>(payload, ViewKey, savedSearch.Id.ToString(), request)
+                : throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.create"));
         }
 
         /// <summary>
@@ -89,12 +91,18 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_
         /// <param name="context">The query context.</param>
         /// <param name="request">The request naming the saved search.</param>
         /// <param name="payload">The values the client supplied.</param>
-        /// <returns>The changed filter, or null when the caller may not change it.</returns>
+        /// <returns>The changed filter.</returns>
+        /// <exception cref="RestApiRefusal">The caller may not change the filter, or the new expression is invalid.</exception>
         protected override RestApiQuickfilterItem UpdateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
-            return MayChange(payload?.Id, request)
-                ? CustomQuickfilterSupport.Update(payload, ViewKey, request)
-                : null;
+            if (!MayChange(payload?.Id, request))
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.change"));
+            }
+
+            CustomQuickfilterSupport.DemandValid<Model.Entities.Object>(payload?.Criteria, request);
+
+            return CustomQuickfilterSupport.Update(payload, ViewKey, request);
         }
 
         /// <summary>
@@ -104,9 +112,12 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_
         /// <param name="request">The request naming the saved search.</param>
         /// <param name="id">The id of the filter.</param>
         /// <returns>True when the filter was removed.</returns>
+        /// <exception cref="RestApiRefusal">The caller may not remove the filter.</exception>
         protected override bool DeleteItem(IQueryContext context, IRequest request, string id)
         {
-            return MayChange(id, request) && CustomQuickfilterSupport.Delete(id, ViewKey);
+            return MayChange(id, request)
+                ? CustomQuickfilterSupport.Delete(id, ViewKey, request)
+                : throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.change"));
         }
 
         /// <summary>

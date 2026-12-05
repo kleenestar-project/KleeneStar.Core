@@ -77,7 +77,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
                     KanbanQuickfilter.ViewKey,
                     WebHierarchy.HierarchyPathContext.Of(workspaceKey, view.Id.ToString()),
                     request
-                )?.ToString()
+                )?.ToString(),
+                // the services and the quickfilter dialogs of the pane name the tab (v), so every
+                // tab keeps quickfilters of its own
+                [WebControl.TabQuickbarScope.TabBinding] = view.Id.ToString()
             };
         }
 

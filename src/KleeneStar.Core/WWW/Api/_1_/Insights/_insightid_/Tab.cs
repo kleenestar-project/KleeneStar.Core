@@ -270,7 +270,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
                 ["boardservice"] = board?.Add(new UriQuery("v", view.Id.ToString())).BindParameters(request).ToString(),
                 ["insighttable"] = table?.ToString(),
                 ["insightview"] = view.Id.ToString(),
-                [global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageBinding] = manage?.ToString()
+                [global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageBinding] = manage?.ToString(),
+                // the services and the quickfilter dialogs of the pane name the tab (v), so every
+                // tab keeps quickfilters of its own
+                [global::KleeneStar.Core.WebControl.TabQuickbarScope.TabBinding] = view.Id.ToString()
             };
         }
     }
