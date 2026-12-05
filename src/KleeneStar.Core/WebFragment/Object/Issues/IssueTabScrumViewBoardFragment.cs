@@ -63,7 +63,8 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
                 DeletableSwimlane = _ => true,
                 MovableSwimlane = _ => true,
                 ConfigurableBoard = _ => true,
-                ConfigurableSwimlane = _ => true
+                ConfigurableSwimlane = _ => true,
+                MenuTarget = _ => SlotTarget.TabToolbar
             };
             board.Resource<IssueSprintBoardResource>();
 

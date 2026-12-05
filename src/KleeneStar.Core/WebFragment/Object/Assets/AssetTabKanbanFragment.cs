@@ -46,7 +46,8 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
             DeletableSwimlane = _ => true,
             MovableSwimlane = _ => true,
             ConfigurableBoard = _ => true,
-            ConfigurableSwimlane = _ => true
+            ConfigurableSwimlane = _ => true,
+            MenuTarget = _ => SlotTarget.TabToolbar
         };
 
         /// <summary>

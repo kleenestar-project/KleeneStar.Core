@@ -128,7 +128,8 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
                 DeletableSwimlane = _ => true,
                 MovableSwimlane = _ => true,
                 ConfigurableBoard = _ => true,
-                ConfigurableSwimlane = _ => true
+                ConfigurableSwimlane = _ => true,
+                MenuTarget = _ => SlotTarget.TabToolbar
             };
         }
 

@@ -48,6 +48,8 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
             AddableColumn = _ => true;
             AddableWidget = _ => true;
             ConfigurableWidget = _ => true;
+            // the board "…" menu stands in the header of the tab, beside the view switch
+            MenuTarget = _ => SlotTarget.TabToolbar;
         }
 
         /// <summary>
