@@ -9,14 +9,14 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// <summary>
     /// Provides the Scrum sprint overview content of the objects index — the active
     /// iteration with progress and burn-down — rendered inside the
-    /// <see cref="IssueTabScrumTemplateFragment"/> tab template below the scrum team
-    /// workload (<see cref="IssueTabScrumSprintTeamFragment"/>, order 0) and above the
-    /// board/backlog view control (<see cref="IssueTabScrumViewFragment"/>, order 2), so
-    /// both views work under the same sprint header. The fragment IS the sprint
-    /// control — it derives from the fragment-aware
-    /// <see cref="FragmentControlDataScrumSprint"/> base and registers in
-    /// <see cref="SectionTabTemplatePrimary"/>, the section the tab template collects
-    /// its content from.
+    /// <see cref="IssueTabScrumTemplateFragment"/> tab template above the board/backlog
+    /// view control (<see cref="IssueTabScrumViewFragment"/>, order 2), so both views work
+    /// under the same sprint header. The fragment IS the sprint control — it derives from
+    /// the fragment-aware <see cref="FragmentControlDataScrumSprint"/> base and registers in
+    /// <see cref="SectionTabTemplatePrimary"/>, the section the tab template collects its
+    /// content from. Its type is the scope of the open area of its header
+    /// (<see cref="SectionScrumSprintPrimary"/>), which holds the scrum team workload
+    /// (<see cref="IssueTabScrumSprintTeamFragment"/>).
     /// </summary>
     [Section<SectionTabTemplatePrimary>]
     [Scope<IssueTabScrumTemplateFragment>]

@@ -9,17 +9,16 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// <summary>
     /// Provides the scrum team workload of the active sprint — the people working in the
     /// sprint with the story points committed to each and the share already completed —
-    /// rendered inside the <see cref="IssueTabScrumTemplateFragment"/> tab template above
-    /// the sprint burn-down (<see cref="IssueTabScrumSprintFragment"/>, order 1) and the
-    /// board/backlog view control (<see cref="IssueTabScrumViewFragment"/>, order 2). The
-    /// fragment IS the scrum team control — it derives from
-    /// <see cref="FragmentControlDataScrumTeam"/> and registers in
-    /// <see cref="SectionTabTemplatePrimary"/>, the section the tab template collects its
-    /// content from. Its data comes from the sprint team endpoint. It leads the tab
-    /// (order 0) and is shared by both panes of the switch.
+    /// rendered inside the sprint overview (<see cref="IssueTabScrumSprintFragment"/>), in
+    /// the open area at the end of its header and of its folded line. The fragment IS the
+    /// scrum team control — it derives from <see cref="FragmentControlDataScrumTeam"/> and
+    /// registers in <see cref="SectionScrumSprintPrimary"/>, the section the sprint overview
+    /// collects its open area from, scoped to the overview's fragment class. Its data comes
+    /// from the sprint team endpoint; like the overview it is shared by both panes of the
+    /// switch.
     /// </summary>
-    [Section<SectionTabTemplatePrimary>]
-    [Scope<IssueTabScrumTemplateFragment>]
+    [Section<SectionScrumSprintPrimary>]
+    [Scope<IssueTabScrumSprintFragment>]
     [Order(0)]
     [Cache]
     public sealed class IssueTabScrumSprintTeamFragment : FragmentControlDataScrumTeam
