@@ -39,6 +39,11 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         public IssueTabScrumTemplateFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            // every tab keeps its own hierarchy path, sort, grouping and chips: the quickbar of
+            // the pane is scoped to the id of its tab, and its services and quickfilter dialogs
+            // name the tab
+            Bind = _ => global::KleeneStar.Core.WebControl.TabQuickbarScope.Binding();
+
             // icon, name and description feed the template picker of the tab control;
             // the control emits the raw values, so the i18n keys are translated here
             Icon = _ => new IconBolt();

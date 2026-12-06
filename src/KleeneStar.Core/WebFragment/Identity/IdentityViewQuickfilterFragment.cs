@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WebFragment.Identity
         /// <summary>
         /// Gets the quick filter control for REST-based identity queries.
         /// </summary>
-        public ControlDataQuickfilter Quickfilter { get; } = new ControlDataQuickfilter(ContentId)
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(ContentId)
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Identities.Quickfilter>().ToString())
         };

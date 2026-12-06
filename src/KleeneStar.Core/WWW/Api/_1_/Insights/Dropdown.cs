@@ -63,14 +63,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// </returns>
         protected override IEnumerable<RestApiDropdownItem> RetrieveItems(IQuery<Model.Entities.Insight> query, IQueryContext context, IRequest request)
         {
+            // the caller's stars; nobody signed in stars nothing, so the entries carry no star
+            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var starred = CoreHub.InsightManager?.GetStarredInsightIds(ownerId) ?? new HashSet<System.Guid>();
+
             // the menu leads into insights, so it offers only those that can be opened; one set
-            // to deleted is found in the overview
+            // to deleted is found in the overview. The menu lists the starred ones first
             return CoreHub.InsightManager?.GetInsights(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
                 .Where(x => x.State == Model.Entities.InsightState.Active)
                 .Select(x => new RestApiDropdownItem()
                 {
                     Id = x.Id,
                     Text = x.Name,
+                    Starred = ownerId == System.Guid.Empty ? null : starred.Contains(x.Id),
                     Image = x.Icon?.Uri?.ToString(),
                     Uri = GetUri(x, request)?.ToString()
                 });

@@ -53,8 +53,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 
         /// <summary>
         /// Applies the scrum view's query surface: the search term of the <c>q</c> parameter
-        /// and the personal-scope quickfilter chips (assigned to me, starred) of the <c>f</c>
-        /// parameter. With neither set the board is unchanged.
+        /// and the quickfilter selections of the <c>f</c> parameter.
         /// </summary>
         /// <remarks>
         /// The search rides along in this override because it is the only in-memory hook the

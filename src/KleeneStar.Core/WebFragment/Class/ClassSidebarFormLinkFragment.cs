@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using System;
 using System.Linq;
 using WebExpress.WebApp.WebSection;
@@ -195,7 +196,7 @@ namespace KleeneStar.Core.WebFragment.Class
                 return null;
             }
 
-            var count = CoreHub.FormManager.GetForms(new ClassIdParameter(classId)).Count();
+            var count = global::KleeneStar.Core.WebManager.FormInheritance.GetOverviewForms(classId).Count();
 
             return count > 0 ? count.ToString() : null;
         }

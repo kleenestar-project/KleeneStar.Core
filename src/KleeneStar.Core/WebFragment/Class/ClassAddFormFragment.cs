@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Core.WebParameter;
 using System.Linq;
@@ -9,20 +9,19 @@ using WebExpress.WebApp.WebSection;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
-using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
-using WebExpress.WebUI.WebPage;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebFragment.Class
 {
     /// <summary>
-    /// Represents a add form fragment for a class.
+    /// Provides a wizard for creating a class.
     /// </summary>
     [Title("kleenestar.core:class.add.title")]
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Classes._workspacekey_.Add>]
     [Cache]
-    public sealed class ClassAddFormFragment : FragmentControlDataFormAdd
+    public sealed class ClassAddFormFragment : FragmentControlDataWizard
     {
         /// <summary>
         /// Gets the hidden input carrying the workspace the class is created in. The page
@@ -30,9 +29,11 @@ namespace KleeneStar.Core.WebFragment.Class
         /// route and travels with the payload; the create endpoint refuses a class that
         /// names none, and the foreign key used to refuse it less helpfully.
         /// </summary>
-        public ControlFormItemInputHidden WorkspaceId { get; } = new()
+        public PresetHiddenInput WorkspaceId { get; } = new()
         {
-            Name = _ => nameof(Model.Entities.Class.WorkspaceId)
+            Name = _ => nameof(Model.Entities.Class.WorkspaceId),
+            Value = ctx => CoreHub.WorkspaceManager?.GetWorkspaceByKey(
+                ctx?.Request?.GetParameter<WorkspaceKeyParameter>()?.Value)?.Id.ToString()
         };
 
         /// <summary>
@@ -63,13 +64,13 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <summary>
         /// Gets the input selection control for the inherited class.
         /// </summary>
-        public ControlDataFormItemInputSelection InheritedSelection { get; } = new()
+        public ControlFormItemInputSelection InheritedSelection { get; } = new ClassWorkspaceSelectionControl(inheritance: true)
         {
             Name = _ => nameof(Model.Entities.Class.InheritedId),
             Label = _ => "kleenestar.core:class.inherited.label",
             Placeholder = _ => "kleenestar.core:class.inherited.placeholder",
-            Help = _ => "kleenestar.core:class.inherited.help",
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Inherited>().ToString())};
+            Help = _ => "kleenestar.core:class.inherited.help"
+        };
 
         /// <summary>
         /// Gets the checkbox control for the abstract flag.
@@ -85,20 +86,20 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <summary>
         /// Gets the input selection control for the parent class.
         /// </summary>
-        public ControlDataFormItemInputSelection ParentSelection { get; } = new()
+        public ControlFormItemInputSelection ParentSelection { get; } = new ClassWorkspaceSelectionControl(inheritance: false)
         {
             Name = _ => nameof(Model.Entities.Class.ParentId),
             Label = _ => "kleenestar.core:class.parent.label",
             Placeholder = _ => "kleenestar.core:class.parent.placeholder",
-            Help = _ => "kleenestar.core:class.parent.help",
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Parent>().ToString())};
+            Help = _ => "kleenestar.core:class.parent.help"
+        };
 
         /// <summary>
-        /// Gets the tag input control for specifying the allowed children classes.
+        /// Gets the selection control for the allowed child classes.
         /// </summary>
-        public ControlFormItemInputTag AllowedChildren { get; } = new()
+        public ControlFormItemInputSelection AllowedChildren { get; } = new ClassWorkspaceSelectionControl(inheritance: false, allowedChildren: true)
         {
-            Name = _ => nameof(Model.Entities.Class.AllowedChildren),
+            Name = _ => nameof(Model.Entities.Class.AllowedChildIds),
             Label = _ => "kleenestar.core:class.allowedchildren.label",
             Placeholder = _ => "kleenestar.core:class.allowedchildren.placeholder",
             Help = _ => "kleenestar.core:class.allowedchildren.help"
@@ -169,25 +170,41 @@ namespace KleeneStar.Core.WebFragment.Class
         public ClassAddFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(WorkspaceId);
-            Add(ClassName);
-            Add(Description);
-            Add(KindSelection);
-            Add(RendererSelection);
-            Add(InheritedSelection);
-            Add(ClassIsAbstract);
-            Add(ParentSelection);
-            Add(AllowedChildren);
-            Add(AccessModifierSelection);
-            Add(ClassSealed);
-            Add(ClassState);
+            var details = new ControlDataWizardPage("step-details")
+            {
+                Title = _ => "kleenestar.core:class.wizard.step.details.title",
+                Subtitle = _ => "kleenestar.core:class.wizard.step.details.subtitle"
+            };
+            details.Add(WorkspaceId);
+            details.Add(ClassName, Description, KindSelection, RendererSelection);
+
+            var structure = new ControlDataWizardPage("step-structure")
+            {
+                Title = _ => "kleenestar.core:class.wizard.step.structure.title",
+                Subtitle = _ => "kleenestar.core:class.wizard.step.structure.subtitle"
+            };
+            structure.Add(InheritedSelection, ParentSelection, AllowedChildren);
+
+            var settings = new ControlDataWizardPage("step-settings")
+            {
+                Title = _ => "kleenestar.core:class.wizard.step.settings.title",
+                Subtitle = _ => "kleenestar.core:class.wizard.step.settings.subtitle"
+            };
+            settings.Add(ClassIsAbstract, AccessModifierSelection, ClassSealed, ClassState);
+
+            Add(details, structure, settings);
+
+            Mode = _ => TypeRestFormMode.Add;
+            FinishLabel = _ => "kleenestar.core:class.add.submit.label";
+            FinishIcon = _ => new IconPlus();
 
             // the kind options come from the extensible object-kind catalog, so add-on
             // kinds automatically become selectable
             KindSelection.Add(CoreHub.ObjectKindManager.Kinds
                 .Select(kind => new ControlFormItemInputSelectionItem(kind.Key)
                 {
-                    Text = _ => kind.Label
+                    Text = _ => kind.Label,
+                    Color = _ => TypeColorSelection.Primary
                 }));
 
             // the renderer options are not filled in here: the catalog is open and a plugin
@@ -197,32 +214,5 @@ namespace KleeneStar.Core.WebFragment.Class
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Classes.Index>();
         }
 
-        /// <summary>
-        /// Renders the control as an HTML node.
-        /// </summary>
-        /// <param name="renderContext">
-        /// The context in which the control is rendered.
-        /// </param>
-        /// <param name="visualTree">
-        /// The visual tree representing the control's structure.
-        /// </param>
-        /// <returns>
-        /// An HTML node representing the rendered control.
-        /// </returns>
-        public override IHtmlNode Render(IRenderControlFormContext renderContext, IVisualTreeControl visualTree)
-        {
-            // the page the form is shown on is workspace scoped, so the workspace it creates
-            // the class in is taken from the request and carried in the hidden input
-            var key = renderContext?.Request?.GetParameter<WorkspaceKeyParameter>()?.Value;
-            var workspace = CoreHub.WorkspaceManager?.GetWorkspaceByKey(key);
-
-            if (workspace is not null)
-            {
-                renderContext.SetValue(WorkspaceId, new ControlFormInputValueString(workspace.Id.ToString()));
-            }
-
-            return base.Render(renderContext, visualTree);
-        }
     }
 }
-

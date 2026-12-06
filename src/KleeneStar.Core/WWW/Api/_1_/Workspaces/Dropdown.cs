@@ -20,11 +20,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
     /// <remarks>
     /// The dropdown is personal to the calling identity. With no search text it surfaces the most
     /// recently visited workspaces first, newest first (a visit to any of a workspace's subpages —
-    /// its content, an object detail page, its class management — counts), with favorites marked by
-    /// a leading star; any favorites that have not been visited recently are appended so they are
-    /// never hidden. As soon as a search term is supplied the dropdown switches to a full-text
-    /// search across every workspace. When the identity has no bookmarks yet it falls back to the
-    /// full list so the dropdown is never empty on first use.
+    /// its content, an object detail page, its class management — counts); any favorites that have
+    /// not been visited recently are appended so they are never hidden. As soon as a search term is
+    /// supplied the dropdown switches to a full-text search across every workspace. When the
+    /// identity has no bookmarks yet it falls back to the full list so the dropdown is never empty
+    /// on first use. Every entry of a signed-in caller says whether it is a favorite
+    /// (<c>starred</c>): the menu lists the favorites first and toggles the star through
+    /// <see cref="Star"/>.
     /// </remarks>
     [Title("Workspace")]
     [Cache]
@@ -80,19 +82,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         protected override IEnumerable<RestApiDropdownItem> RetrieveItems(IQuery<Workspace> query, IQueryContext context, IRequest request)
         {
             var filter = request?.GetParameter("q")?.Value;
+            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var favorites = ownerId == Guid.Empty ? [] : CoreHub.WorkspaceManager.GetFavoriteWorkspaces(ownerId);
+            var favoriteIds = favorites.Select(x => x.Id).ToHashSet();
+
+            // nobody signed in has no favorites, so the entries carry no star
+            bool? Starred(Workspace workspace) => ownerId == Guid.Empty ? null : favoriteIds.Contains(workspace.Id);
 
             // when the user is searching, keep the full searchable list across all workspaces
             if (!string.IsNullOrWhiteSpace(filter) && filter != "null")
             {
                 return CoreHub.WorkspaceManager?.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
-                    .Select(x => ToItem(x, request));
+                    .Select(x => ToItem(x, request, Starred(x)));
             }
 
-            // otherwise surface the personal shortcuts: recent visits first (newest first),
-            // starring those that are favorites, then any favorites not visited recently
-            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
-            var favorites = CoreHub.WorkspaceManager.GetFavoriteWorkspaces(ownerId);
-            var favoriteIds = favorites.Select(x => x.Id).ToHashSet();
+            // otherwise surface the personal shortcuts: recent visits first (newest first), then
+            // any favorites not visited recently
 
             var seen = new HashSet<Guid>();
             var items = new List<RestApiDropdownItem>();
@@ -101,7 +106,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 if (recent is not null && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(recent.Id) && seen.Add(recent.Id))
                 {
-                    items.Add(ToItem(recent, request, pinned: favoriteIds.Contains(recent.Id)));
+                    items.Add(ToItem(recent, request, Starred(recent)));
                 }
             }
 
@@ -109,7 +114,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 if (favorite is not null && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(favorite.Id) && seen.Add(favorite.Id))
                 {
-                    items.Add(ToItem(favorite, request, pinned: true));
+                    items.Add(ToItem(favorite, request, Starred(favorite)));
                 }
             }
 
@@ -118,7 +123,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             if (items.Count == 0)
             {
                 return CoreHub.WorkspaceManager?.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
-                    .Select(x => ToItem(x, request));
+                    .Select(x => ToItem(x, request, Starred(x)));
             }
 
             return items;
@@ -156,21 +161,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
-        /// Projects a workspace onto a dropdown item, optionally marking it as a pinned favorite.
+        /// Projects a workspace onto a dropdown item.
         /// </summary>
         /// <param name="workspace">The workspace to project. Cannot be null.</param>
         /// <param name="request">The request that provides the operational context.</param>
-        /// <param name="pinned">
-        /// When <see langword="true"/>, the display text is prefixed with a star to mark the
-        /// workspace as a favorite.
+        /// <param name="starred">
+        /// Whether the workspace is a favorite of the caller, or <see langword="null"/> when the
+        /// caller has no favorites, which leaves the entry without a star.
         /// </param>
         /// <returns>The dropdown item.</returns>
-        private static RestApiDropdownItem ToItem(Workspace workspace, IRequest request, bool pinned = false)
+        private static RestApiDropdownItem ToItem(Workspace workspace, IRequest request, bool? starred)
         {
             return new RestApiDropdownItem()
             {
                 Id = workspace.Id,
-                Text = (pinned ? "★ " : string.Empty) + workspace.Name,
+                Text = workspace.Name,
+                Starred = starred,
                 Image = workspace.Icon?.Uri?.ToString(),
                 Uri = GetUri(workspace, request)?.ToString()
             };

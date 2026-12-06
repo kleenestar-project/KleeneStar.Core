@@ -139,5 +139,18 @@ namespace KleeneStar.Core.WebRestApi
             /// <summary>Gets or sets the id.</summary>
             public string Id { get; set; }
         }
+
+        /// <summary>
+        /// A payload that stars a record or takes its star away, as the star of a data dropdown
+        /// posts it.
+        /// </summary>
+        public sealed class StarPayload
+        {
+            /// <summary>Gets or sets the id of the record.</summary>
+            public string Id { get; set; }
+
+            /// <summary>Gets or sets whether the record is starred now.</summary>
+            public bool Starred { get; set; }
+        }
     }
 }

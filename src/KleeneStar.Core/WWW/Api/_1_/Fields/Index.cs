@@ -1,10 +1,13 @@
 ﻿using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
+using KleeneStar.Core.WebQuickfilter;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
@@ -112,6 +115,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 State = FieldState.Active,
                 FieldType = data.FieldType,
                 Cardinality = data.Cardinality,
+                CardinalityMin = data.CardinalityMin,
+                CardinalityMax = data.CardinalityMax,
+                CardinalityUnlimited = data.CardinalityUnlimited,
+                Wql = data.Wql,
+                Options = [.. data.Options ?? []],
+                OptionParents = data.OptionParents,
+                ReferenceLevels = data.ReferenceLevels,
                 ValidationRules = data.ValidationRules != null
                     ? [.. data.ValidationRules]
                     : [],
@@ -194,8 +204,50 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             // the class is a reference the record cannot be stored without. Left to the
             // database it surfaces as a foreign key violation the caller cannot act on, so
             // it is named here instead.
-            return base.Validate(existingItem, payload, request)
+            var result = base.Validate(existingItem, payload, request)
                 .ValidateClass(payload, request, existingItem?.ClassId);
+
+            var (wql, sent) = payload.TryRead(nameof(Model.Entities.Field.Wql));
+            if (sent && !WqlFilter.TryValidate<Model.Entities.Object>(wql, out var error))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:field.configure.wql.invalid", error),
+                    nameof(Model.Entities.Field.Wql));
+            }
+
+            if (payload.TryRead(nameof(Model.Entities.Field.OptionParents)).Sent)
+            {
+                var proposed = new Model.Entities.Field { Options = existingItem?.Options ?? [] };
+                payload.BindTo(proposed);
+                if (!FieldOptionHierarchy.TryRead(proposed, out _))
+                {
+                    result.Add(I18N.Translate(request, "kleenestar.core:field.configure.options.hierarchy.invalid"),
+                        nameof(Model.Entities.Field.Options));
+                }
+            }
+
+            var inheritedType = existingItem?.FieldType ?? Model.Entities.FieldType.Text;
+            var proposedField = new Model.Entities.Field { FieldType = inheritedType, ReferenceLevels = existingItem?.ReferenceLevels };
+            payload.BindTo(proposedField);
+            if (proposedField.FieldType == Model.Entities.FieldType.CascadingReference
+                && (inheritedType != proposedField.FieldType || payload.TryRead(nameof(Model.Entities.Field.ReferenceLevels)).Sent))
+            {
+                var levels = CascadingReference.Read(proposedField.ReferenceLevels);
+                if (levels.Count == 0)
+                {
+                    result.Add(I18N.Translate(request, "kleenestar.core:field.configure.referencelevels.invalid"),
+                        nameof(Model.Entities.Field.ReferenceLevels));
+                }
+                else
+                {
+                    foreach (var level in levels.Where(level => !WqlFilter.TryValidate<Model.Entities.Object>(level.Wql, out _)))
+                    {
+                        result.Add(I18N.Translate(request, "kleenestar.core:field.configure.referencelevels.filter.invalid", level.Name),
+                            nameof(Model.Entities.Field.ReferenceLevels));
+                    }
+                }
+            }
+
+            return result;
         }
 
         /// <summary>
@@ -227,6 +279,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             };
 
             fieldMap.BindTo(newItem);
+            ApplyCardinality(newItem, fieldMap);
 
             CoreHub.FieldManager.Add(newItem);
 
@@ -261,10 +314,35 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             newItem = new Model.Entities.Field(id)
             {
                 Icon = CoreHub.GenerateIcon(id),
-                State = FieldState.Active
+                State = FieldState.Active,
+                Cardinality = existingItem?.Cardinality ?? FieldCardinality.Single,
+                CardinalityMin = existingItem?.CardinalityMin ?? 0,
+                CardinalityMax = existingItem?.CardinalityMax ?? 1,
+                CardinalityUnlimited = existingItem?.CardinalityUnlimited ?? false
             };
 
             fieldMap.BindTo(newItem);
+            ApplyCardinality(newItem, fieldMap);
+
+            if (!fieldMap.TryRead(nameof(Model.Entities.Field.Wql)).Sent)
+            {
+                newItem.Wql = existingItem?.Wql;
+            }
+
+            if (!fieldMap.TryRead(nameof(Model.Entities.Field.Options)).Sent)
+            {
+                newItem.Options = [.. existingItem?.Options ?? []];
+            }
+
+            if (!fieldMap.TryRead(nameof(Model.Entities.Field.OptionParents)).Sent)
+            {
+                newItem.OptionParents = existingItem?.OptionParents;
+            }
+
+            if (!fieldMap.TryRead(nameof(Model.Entities.Field.ReferenceLevels)).Sent)
+            {
+                newItem.ReferenceLevels = existingItem?.ReferenceLevels;
+            }
 
             // a clone stays in the class of its original when the payload names none
             newItem.ClassId = newItem.ClassId == Guid.Empty
@@ -292,9 +370,37 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
         {
             var res = base.Update(existingItem, payload, request);
 
+            ApplyCardinality(existingItem, payload);
             CoreHub.FieldManager.Update(existingItem);
 
             return res;
+        }
+
+        /// <summary>
+        /// Keeps the persisted selection mode in step with the configuration or a legacy API submission.
+        /// </summary>
+        /// <param name="field">The field after the submitted properties have been applied.</param>
+        /// <param name="payload">The submitted properties, which may omit the cardinality settings.</param>
+        private static void ApplyCardinality(Model.Entities.Field field, RestApiCrudFormData payload)
+        {
+            if (payload.ContainsKey(nameof(Model.Entities.Field.CardinalityMax))
+                || payload.ContainsKey(nameof(Model.Entities.Field.CardinalityUnlimited)))
+            {
+                field.Cardinality = field.CardinalityUnlimited || field.CardinalityMax > 1
+                    ? FieldCardinality.Multiple : FieldCardinality.Single;
+            }
+            else if (payload.ContainsKey(nameof(Model.Entities.Field.Cardinality)))
+            {
+                if (field.Cardinality == FieldCardinality.Single)
+                {
+                    field.CardinalityMax = 1;
+                    field.CardinalityUnlimited = false;
+                }
+                else if (field.CardinalityMax <= 1)
+                {
+                    field.CardinalityUnlimited = true;
+                }
+            }
         }
 
         /// <summary>

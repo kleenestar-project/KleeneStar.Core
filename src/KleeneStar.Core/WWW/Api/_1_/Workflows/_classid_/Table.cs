@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebMessage;
@@ -71,16 +72,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows._classid_
 
             yield return new RestApiTableColumn()
             {
-                Id = "description",
-                Label = "Description",
-                Visible = true
+                Id = "state",
+                Label = "State",
+                Visible = false
             };
 
             yield return new RestApiTableColumn()
             {
-                Id = "state",
-                Label = "State",
-                Visible = false
+                Id = "definingclass",
+                Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
+                Visible = true
             };
         }
 
@@ -112,7 +113,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows._classid_
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out Guid id) ? id : Guid.Empty;
 
-            query = query.WhereEquals(x => x.ClassId, guid);
+            var definingClasses = ClassStructureScope.Resolve(guid, CoreHub.ClassManager.GetClass);
+            var classIds = definingClasses.Keys.ToArray();
+            query = query.Where(x => classIds.Contains(x.ClassId));
 
             return CoreHub.WorkflowManager.GetWorkflows(query, context)
                 .Select(x => new RestApiTableRow
@@ -124,15 +127,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows._classid_
                              Content = x.Name
                         },
                         new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
                             Content = x.State.ToString()
-                        }
+                        },
+                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
                     ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
-                });
+                    Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
+                    PrimaryAction = new ActionMasterDetail(global::KleeneStar.Core.WebFragment.Workflow.WorkflowViewTableFragment.MasterDetailId)
+                    {
+                        Item = x.Id.ToString(),
+                        Uri = GetUri(x, request)
+                    }.ToJson()
+                })
+                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
         }
 
         /// <summary>
@@ -191,6 +197,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows._classid_
 
                 switch (key.ToLowerInvariant())
                 {
+                    case "local":
+                        var localClassId = ClassStructureScope.GetClassId(request);
+                        query = query.Where(x => x.ClassId == localClassId);
+                        break;
                     case "active":
                         query = query.Where(x => x.State == WorkflowState.Active);
                         break;

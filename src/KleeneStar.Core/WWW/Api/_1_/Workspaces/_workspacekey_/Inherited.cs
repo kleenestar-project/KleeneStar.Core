@@ -5,11 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
-using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.WWW.Api._1_.Workspaces._workspacekey_
 {
@@ -66,20 +66,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces._workspacekey_
                 CollectDescendantIds(current.Id, all, invalidIds);
             }
 
-            var list = new List<RestApiSelectionItem>
-            {
-                new() { Id = Guid.Empty, Text = I18N.Translate(request, "kleenestar.core:workspace.property.none") }
-            };
-
-            list.AddRange(all
+            return all
                 .Where(x => !invalidIds.Contains(x.Id))
-                .Select(x => new RestApiSelectionItem()
+                .Select(x => new RestApiSelectionItem
                 {
                     Id = x.Id,
-                    Text = x.Name
-                }));
-
-            return list.AsQueryable();
+                    Text = $"{x.Name} ({x.Key})",
+                    Color = TypeColorSelection.Primary.ToClass()
+                })
+                .ToList()
+                .AsQueryable();
         }
 
         private static void CollectDescendantIds(Guid parentId, IEnumerable<Workspace> all, ISet<Guid> collector)

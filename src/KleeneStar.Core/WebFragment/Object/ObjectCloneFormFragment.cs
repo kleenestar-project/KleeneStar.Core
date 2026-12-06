@@ -147,7 +147,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 ? create
                 : ObjectFormLayout.ResolveStandardForm(@object.ClassId, FormType.Edit);
             var values = ObjectFieldSheet.LoadValues(@object.Id).ToDictionary(x => x.Key, x => x.Value.Data);
-            var details = ObjectFormLayout.BuildItems(form, @object.ClassId, values: values, include: f =>
+            var details = ObjectFormLayout.BuildItems(form, @object.ClassId, values: values, workspaceId: @object.WorkspaceId, include: f =>
                     !ObjectFieldSheet.IsDescriptionAlias(f)
                     && !string.Equals(f.Name, nameof(Model.Entities.Object.Summary), StringComparison.OrdinalIgnoreCase)
                     && f.FieldType != FieldType.Attachment)

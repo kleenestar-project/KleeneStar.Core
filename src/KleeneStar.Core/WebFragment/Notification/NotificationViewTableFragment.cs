@@ -46,7 +46,7 @@ namespace KleeneStar.Core.WebFragment.Notification
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Notifications.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = NotificationViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = NotificationViewPaginationFragment.ContentId });
 
             Add(Table);

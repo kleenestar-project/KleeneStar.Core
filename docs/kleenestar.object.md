@@ -104,7 +104,7 @@ Because the sidebar links and views compose declaratively via Section/Scope attr
 
 ### Navigation and starring
 
-Every per-kind detail page carries the **same sidebar as its kind overview** — the workspace header and icon, the kind links (Documents, Blogs, Issues), the workspace settings toolbar, and, for documents and blogs, the document tree resp. blog timeline — so navigation stays continuous when moving from the overview into an object. In that tree/timeline the entry of the currently displayed document (or post) is highlighted as **active** and the path down to it is expanded so it is on screen. The kinds thus stay switchable from everywhere. The issue overview is the workspace's content landing page; the former objects overview has been removed entirely (its `/objects/{workspacekey}` route no longer exists), and the organize dialog now lives under `/issues/{workspacekey}/organize`. Only the add-object wizard keeps its `/objects/add` route. Every identity can additionally **star** objects: the star toggle lives in the object headline's more menu and in the issue overview's row menu, and starred issues surface under the issue overview's "Starred" quickfilter. The star is stored per identity on the object visit row (`ObjectVisit.Favorite`), mirroring the combined favorite/recency design of the workspace bookmark.
+Every per-kind detail page carries the **same sidebar as its kind overview** — the workspace header and icon, the kind links (Documents, Blogs, Issues), the workspace settings toolbar, and, for documents and blogs, the document tree resp. blog timeline — so navigation stays continuous when moving from the overview into an object. In that tree/timeline the entry of the currently displayed document (or post) is highlighted as **active** and the path down to it is expanded so it is on screen. The kinds thus stay switchable from everywhere. The issue overview is the workspace's content landing page; the former objects overview has been removed entirely (its `/objects/{workspacekey}` route no longer exists), and the organize dialog now lives under `/issues/{workspacekey}/organize`. Only the add-object wizard keeps its `/objects/add` route. Every identity can additionally **star** objects: the star toggle lives in the object headline's more menu and in the issue overview's row menu, and starred issues surface under the issue overview's "Starred" quickfilter. The star is stored per identity on the object visit row (`ObjectVisit.Favorite`), mirroring the combined favorite/recency design of the workspace bookmark. The per-kind menus of the header (*Documents*, *Blogs*, *Issues*, *Assets*; `RestApiObjectKindDropdown`) show the same star on every entry, like the workspace menu: the recently opened objects of the kind, then the starred ones not opened recently, the starred listed first under *Starred*; the star toggles in the menu itself (`POST /api/1/objects/star` `{ id, starred }`, read through `ObjectManager`, so an object the caller may not read is answered as unknown; nobody signed in sees no stars).
 
 ### Known limitations
 
@@ -381,7 +381,7 @@ For the **document** and **blog** kinds the detail view is deliberately reduced 
 
 The Add Object workflow provides a guided, multi‑step process for creating new objects within **KleeneStar**. It begins with selecting the appropriate workspace, continues with choosing an object template, and concludes with entering the object’s data in a dynamically generated form.
 
-When editing an existing object, this wizard is not used. Instead, the system opens the Add/Edit modal directly and loads the corresponding form for the selected object. This ensures that editing remains fast, focused, and context‑preserving.
+When editing an existing asset or issue, the edit wizard opens for the selected object. The first step contains the title and description. The remaining fields follow in steps based on the populated tabs of the class's edit form and their configured order.
 
 #### Object Management - Select Workspace (Modal)
 
@@ -470,7 +470,7 @@ The step always offers a way on: beside the templates of the chosen class stands
 
 #### Object Management - New/Edit (Modal)
 
-Creating and editing objects is handled through a modal form. For new objects, this form is reached as the final step of the creation wizard. For existing objects, the wizard is skipped entirely, and the modal opens directly in Edit mode.
+Creating an object opens the creation wizard. Editing an asset or issue opens a wizard populated from the existing object, and saving on its final step updates that object. Other kinds use their configured editor.
 
 The form layout is dynamically loaded from the form manager, based on the selected class and the current action (create, edit, or workflow transition). The modal mirrors the structure defined in the form designer, including all fields, layout groups, tabs, and input arrangements. All user input is validated server‑side according to field rules, workflow constraints, and class definitions before the object is saved.
 

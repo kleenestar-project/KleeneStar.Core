@@ -1,0 +1,84 @@
+using KleeneStar.Model.Entities;
+using System;
+using WebExpress.WebCore.WebMessage;
+
+namespace KleeneStar.Core.Test.WWW.Api
+{
+    /// <summary>
+    /// Tests the endpoints the stars of the header menus post to: nobody signed in stars nothing,
+    /// a signed-in caller who names no record is refused rather than answered, and an insight star
+    /// belongs to the identity that set it.
+    /// </summary>
+    [Collection("NonParallelTests")]
+    public class UnitTestStarEndpoints
+    {
+        private static readonly Guid CallerId = Guid.Parse("A9900000-0000-4000-8000-0000000000C5");
+
+        /// <summary>
+        /// Prepares a fresh database with the caller.
+        /// </summary>
+        /// <param name="database">The per-test in-memory database name.</param>
+        private static void Seed(string database)
+        {
+            CoreHubFixture.Initialize(database);
+
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Identities.Add(new Identity { Id = CallerId, Name = "Caller", Email = "caller@kleenestar.test", PasswordHash = "$seed$v1$test" });
+            db.SaveChanges();
+        }
+
+        /// <summary>
+        /// Tests that both star endpoints refuse a caller nobody signed in as.
+        /// </summary>
+        [Fact]
+        public void NobodySignedIn_IsForbidden()
+        {
+            Seed(nameof(NobodySignedIn_IsForbidden));
+
+            Assert.IsType<ResponseForbidden>(new global::KleeneStar.Core.WWW.Api._1_.Workspaces.Star().Update(null));
+            Assert.IsType<ResponseForbidden>(new global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Star().Update(null));
+            Assert.IsType<ResponseForbidden>(new global::KleeneStar.Core.WWW.Api._1_.Objects.Star().Update(null));
+            Assert.IsType<ResponseForbidden>(new global::KleeneStar.Core.WWW.Api._1_.Insights.Star().Update(null));
+        }
+
+        /// <summary>
+        /// Tests that both star endpoints refuse a signed-in caller who names no record.
+        /// </summary>
+        [Fact]
+        public void WithoutRecord_IsBadRequest()
+        {
+            Seed(nameof(WithoutRecord_IsBadRequest));
+
+            using (CoreHub.SessionManager.BeginIdentity(CallerId))
+            {
+                Assert.IsType<ResponseBadRequest>(new global::KleeneStar.Core.WWW.Api._1_.Workspaces.Star().Update(null));
+                Assert.IsType<ResponseBadRequest>(new global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Star().Update(null));
+                Assert.IsType<ResponseBadRequest>(new global::KleeneStar.Core.WWW.Api._1_.Objects.Star().Update(null));
+                Assert.IsType<ResponseBadRequest>(new global::KleeneStar.Core.WWW.Api._1_.Insights.Star().Update(null));
+            }
+        }
+
+        /// <summary>
+        /// Tests that an insight star is stored per identity, taken away again, and refused for
+        /// nobody and for an insight that does not exist.
+        /// </summary>
+        [Fact]
+        public void InsightStar_IsPersonal()
+        {
+            Seed(nameof(InsightStar_IsPersonal));
+
+            var insight = new Insight(Guid.NewGuid()) { Name = "Starred", Created = DateTime.UtcNow, Updated = DateTime.UtcNow };
+            CoreHub.InsightManager.Add(insight);
+
+            Assert.True(CoreHub.InsightManager.SetStarred(CallerId, insight.Id, true));
+            Assert.Contains(insight.Id, CoreHub.InsightManager.GetStarredInsightIds(CallerId));
+            Assert.Empty(CoreHub.InsightManager.GetStarredInsightIds(Guid.NewGuid()));
+
+            Assert.True(CoreHub.InsightManager.SetStarred(CallerId, insight.Id, false));
+            Assert.Empty(CoreHub.InsightManager.GetStarredInsightIds(CallerId));
+
+            Assert.False(CoreHub.InsightManager.SetStarred(Guid.Empty, insight.Id, true));
+            Assert.False(CoreHub.InsightManager.SetStarred(CallerId, Guid.NewGuid(), true));
+        }
+    }
+}

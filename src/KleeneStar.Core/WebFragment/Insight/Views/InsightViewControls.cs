@@ -53,7 +53,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         /// <typeparam name="TResource">The resource the chips narrow.</typeparam>
         /// <param name="id">The element id, unique on the page.</param>
         /// <returns>The quickfilter bar.</returns>
-        public static ControlDataQuickfilter BuildBoardQuickfilter<TResource>(string id)
+        public static ControlDataQuickbar BuildBoardQuickfilter<TResource>(string id)
             where TResource : IDataResource
         {
             var quickfilter = BuildQuickfilter<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.BoardQuickfilter>(id);
@@ -70,10 +70,10 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         /// <typeparam name="TEndpoint">The quickfilter endpoint.</typeparam>
         /// <param name="id">The element id, unique on the page.</param>
         /// <returns>The quickfilter bar.</returns>
-        public static ControlDataQuickfilter BuildQuickfilter<TEndpoint>(string id)
+        public static ControlDataQuickbar BuildQuickfilter<TEndpoint>(string id)
             where TEndpoint : InsightQuickfilterBase
         {
-            var quickfilter = new ControlDataQuickfilter(id)
+            var quickfilter = new ControlDataQuickbar(id)
             {
                 ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<TEndpoint>().ToString()),
                 EditAction = renderContext => new ActionModal

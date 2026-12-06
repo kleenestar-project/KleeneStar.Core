@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -7,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebIndex;
 using WebExpress.WebIndex.Queries;
@@ -25,6 +27,49 @@ namespace KleeneStar.Core.WebQuickfilter
     /// </remarks>
     public static class CustomQuickfilterSupport
     {
+        /// <summary>
+        /// The character that separates the key of a view from the tab its filters belong to.
+        /// </summary>
+        public const char TabSeparator = '.';
+
+        /// <summary>
+        /// Returns the key the filters of the view the request addresses are stored under: the
+        /// key of the view, narrowed to the tab the request names.
+        /// </summary>
+        /// <remarks>
+        /// Every tab of an overview or an insight keeps quickfilters of its own. A tab template
+        /// renders once and is instantiated per tab, so the bar, its dialogs and the data services
+        /// of a pane learn their tab as the <c>v</c> parameter (<see cref="TabQuickbarScope"/>);
+        /// the filters of the tab are then stored under <c>{viewKey}.{tab id}</c>. A request that
+        /// names no tab - a surface outside a tab strip - keeps the key of the view. The tab id
+        /// only narrows the key: what a caller may see, define and change is decided as before.
+        /// </remarks>
+        /// <param name="viewKey">The key of the view.</param>
+        /// <param name="request">The request that may name a tab.</param>
+        /// <returns>The key of the tab, or the key of the view when the request names no tab.</returns>
+        public static string TabViewKey(string viewKey, IRequest request)
+        {
+            var value = request?.GetParameter(TabQuickbarScope.TabParameter)?.Value;
+
+            return !string.IsNullOrWhiteSpace(viewKey) && Guid.TryParse(value, out var tabId) && tabId != Guid.Empty
+                ? $"{viewKey}{TabSeparator}{tabId:D}"
+                : viewKey;
+        }
+
+        /// <summary>
+        /// Returns the key of the view a tab key was formed from.
+        /// </summary>
+        /// <param name="viewKey">A key as stored, with or without a tab.</param>
+        /// <returns>The key without its tab.</returns>
+        public static string BaseViewKey(string viewKey)
+        {
+            var index = viewKey?.LastIndexOf(TabSeparator) ?? -1;
+
+            return index >= 0 && Guid.TryParse(viewKey[(index + 1)..], out _)
+                ? viewKey[..index]
+                : viewKey;
+        }
+
         /// <summary>
         /// Returns the stored quickfilters of a view as items for its bar.
         /// </summary>
@@ -80,12 +125,22 @@ namespace KleeneStar.Core.WebQuickfilter
         /// The context that narrows the view, or null for a view that exists only once.
         /// </param>
         /// <param name="request">The request that provides the operational context.</param>
-        /// <returns>The stored filter as an item, or null when it carries no name or expression.</returns>
+        /// <returns>The stored filter as an item.</returns>
+        /// <exception cref="RestApiRefusal">
+        /// The filter carries no label or no expression, or nobody is signed in. The dialog shows
+        /// the message; answering null instead would read as an endpoint that creates no filters.
+        /// </exception>
         public static RestApiQuickfilterItem Create(RestApiQuickfilterPayload payload, string viewKey, string contextKey, IRequest request)
         {
-            if (string.IsNullOrWhiteSpace(payload?.Name) || string.IsNullOrWhiteSpace(payload?.Criteria))
+            Demand(payload, request);
+
+            // a filter is its author's, and nobody is no author: the owner is a required
+            // reference, which an empty id would break
+            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+
+            if (ownerId == Guid.Empty)
             {
-                return null;
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.signin"));
             }
 
             var now = DateTime.UtcNow;
@@ -95,7 +150,7 @@ namespace KleeneStar.Core.WebQuickfilter
                 Query = payload.Criteria,
                 ViewKey = viewKey,
                 ContextKey = string.IsNullOrWhiteSpace(contextKey) ? null : contextKey,
-                OwnerId = CoreHub.SessionManager.GetCurrentIdentityId(request),
+                OwnerId = ownerId,
                 Shared = ReadShared(request),
                 Created = now,
                 Updated = now
@@ -104,6 +159,66 @@ namespace KleeneStar.Core.WebQuickfilter
             CoreHub.CustomQuickfilterManager.Add(filter);
 
             return ToItem(filter);
+        }
+
+        /// <summary>
+        /// Stores a filter the user defined in the bar's editor, after checking that its expression
+        /// can be evaluated against the type the view lists.
+        /// </summary>
+        /// <remarks>
+        /// A stored expression that does not parse is skipped wherever it is applied, so the chip
+        /// would select nothing without saying why; it is refused while the author is still in the
+        /// dialog instead.
+        /// </remarks>
+        /// <typeparam name="TIndexItem">The type the view lists.</typeparam>
+        /// <param name="payload">The values the client supplied.</param>
+        /// <param name="viewKey">The view the filter belongs to.</param>
+        /// <param name="contextKey">The context that narrows the view, or null for a view that exists only once.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <returns>The stored filter as an item.</returns>
+        /// <exception cref="RestApiRefusal">The filter lacks a label or an expression, the expression is invalid, or nobody is signed in.</exception>
+        public static RestApiQuickfilterItem Create<TIndexItem>(RestApiQuickfilterPayload payload, string viewKey, string contextKey, IRequest request)
+            where TIndexItem : IIndexItem
+        {
+            Demand(payload, request);
+            DemandValid<TIndexItem>(payload.Criteria, request);
+
+            return Create(payload, viewKey, contextKey, request);
+        }
+
+        /// <summary>
+        /// Refuses a new filter without a label or an expression.
+        /// </summary>
+        /// <param name="payload">The values the client supplied.</param>
+        /// <param name="request">The request whose language the message is written in.</param>
+        /// <exception cref="RestApiRefusal">The label or the expression is missing.</exception>
+        private static void Demand(RestApiQuickfilterPayload payload, IRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(payload?.Name))
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.name"));
+            }
+
+            if (string.IsNullOrWhiteSpace(payload.Criteria))
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.query"));
+            }
+        }
+
+        /// <summary>
+        /// Refuses an expression that cannot be evaluated against the type the view lists.
+        /// </summary>
+        /// <typeparam name="TIndexItem">The type the view lists.</typeparam>
+        /// <param name="wql">The expression; blank is left to the caller.</param>
+        /// <param name="request">The request whose language the message is written in.</param>
+        /// <exception cref="RestApiRefusal">The expression does not parse or names what the type does not have.</exception>
+        public static void DemandValid<TIndexItem>(string wql, IRequest request)
+            where TIndexItem : IIndexItem
+        {
+            if (!string.IsNullOrWhiteSpace(wql) && !WqlFilter.TryValidate<TIndexItem>(wql, out var error))
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.invalid", error));
+            }
         }
 
         /// <summary>
@@ -161,8 +276,143 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <returns>The record, or null when the id denotes none of this view's.</returns>
         public static object Read(string filterId, string viewKey)
         {
+            return ToRecord(Resolve(filterId, viewKey));
+        }
+
+        /// <summary>
+        /// Returns the record the edit dialog of a filter loads, provided the caller sees the
+        /// filter: a shared one is everybody's to read, a private one its author's only.
+        /// </summary>
+        /// <param name="filterId">The chip id the client reported.</param>
+        /// <param name="viewKey">The view the filter must belong to.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <returns>The record, or null when there is no such filter here or it is not the caller's to see.</returns>
+        public static object Read(string filterId, string viewKey, IRequest request)
+        {
             var filter = Resolve(filterId, viewKey);
 
+            return filter is not null && (filter.Shared || IsAuthor(filter, request))
+                ? ToRecord(filter)
+                : null;
+        }
+
+        /// <summary>
+        /// Changes a filter the user defined, provided the caller may change it.
+        /// </summary>
+        /// <param name="payload">The values the client supplied.</param>
+        /// <param name="viewKey">The view the filter must belong to.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <param name="mayChangeShared">
+        /// Decides whether a caller who is not the author may change a shared filter of the view,
+        /// for example whoever may arrange its tabs.
+        /// </param>
+        /// <returns>The changed filter as an item.</returns>
+        /// <exception cref="RestApiRefusal">There is no such filter here, or it is not the caller's to change.</exception>
+        public static RestApiQuickfilterItem Update(RestApiQuickfilterPayload payload, string viewKey, IRequest request, Func<IRequest, bool> mayChangeShared)
+        {
+            DemandChange(Resolve(payload?.Id, viewKey), request, mayChangeShared);
+
+            return Update(payload, viewKey, request);
+        }
+
+        /// <summary>
+        /// Changes a filter the user defined, provided the caller may change it and a new
+        /// expression can be evaluated against the type the view lists.
+        /// </summary>
+        /// <typeparam name="TIndexItem">The type the view lists.</typeparam>
+        /// <param name="payload">The values the client supplied.</param>
+        /// <param name="viewKey">The view the filter must belong to.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <param name="mayChangeShared">
+        /// Decides whether a caller who is not the author may change a shared filter of the view.
+        /// </param>
+        /// <returns>The changed filter as an item.</returns>
+        /// <exception cref="RestApiRefusal">There is no such filter here, it is not the caller's to change, or the new expression is invalid.</exception>
+        public static RestApiQuickfilterItem Update<TIndexItem>(RestApiQuickfilterPayload payload, string viewKey, IRequest request, Func<IRequest, bool> mayChangeShared)
+            where TIndexItem : IIndexItem
+        {
+            DemandChange(Resolve(payload?.Id, viewKey), request, mayChangeShared);
+            DemandValid<TIndexItem>(payload.Criteria, request);
+
+            return Update(payload, viewKey, request);
+        }
+
+        /// <summary>
+        /// Removes a filter the user defined, provided the caller may change it.
+        /// </summary>
+        /// <param name="filterId">The chip id the client reported.</param>
+        /// <param name="viewKey">The view the filter must belong to.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <param name="mayChangeShared">
+        /// Decides whether a caller who is not the author may remove a shared filter of the view.
+        /// </param>
+        /// <returns>True when the filter was removed.</returns>
+        /// <exception cref="RestApiRefusal">There is no such filter here, or it is not the caller's to remove.</exception>
+        public static bool Delete(string filterId, string viewKey, IRequest request, Func<IRequest, bool> mayChangeShared)
+        {
+            DemandChange(Resolve(filterId, viewKey), request, mayChangeShared);
+
+            return Delete(filterId, viewKey, request);
+        }
+
+        /// <summary>
+        /// Refuses a change of a filter that is gone or not the caller's to change.
+        /// </summary>
+        /// <param name="filter">The filter, already resolved within the view, or null.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <param name="mayChangeShared">Decides for a shared filter of somebody else.</param>
+        /// <exception cref="RestApiRefusal">The filter is gone, or the caller may not change it.</exception>
+        private static void DemandChange(CustomQuickfilter filter, IRequest request, Func<IRequest, bool> mayChangeShared)
+        {
+            if (filter is null)
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.missing"));
+            }
+
+            if (!MayChange(filter, request, mayChangeShared))
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.change"));
+            }
+        }
+
+        /// <summary>
+        /// Decides whether the caller may change or remove a filter.
+        /// </summary>
+        /// <remarks>
+        /// A filter is its author's. A shared one may also be changed by whoever the view lets
+        /// tidy up what is offered to everybody; a private one nobody else sees is left to its
+        /// author alone.
+        /// </remarks>
+        /// <param name="filter">The filter, already resolved within the view.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <param name="mayChangeShared">Decides for a shared filter of somebody else.</param>
+        /// <returns>True when the caller may change the filter.</returns>
+        private static bool MayChange(CustomQuickfilter filter, IRequest request, Func<IRequest, bool> mayChangeShared)
+        {
+            return filter is not null
+                && (IsAuthor(filter, request) || (filter.Shared && (mayChangeShared?.Invoke(request) ?? false)));
+        }
+
+        /// <summary>
+        /// Determines whether the caller wrote the filter.
+        /// </summary>
+        /// <param name="filter">The filter.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <returns>True when the caller is a signed-in account and the author of the filter.</returns>
+        private static bool IsAuthor(CustomQuickfilter filter, IRequest request)
+        {
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+
+            return identityId != Guid.Empty && filter.OwnerId == identityId;
+        }
+
+        /// <summary>
+        /// Describes a stored filter as the record the edit dialog loads.
+        /// </summary>
+        /// <param name="filter">The filter, or null.</param>
+        /// <returns>The record, or null without a filter.</returns>
+        private static object ToRecord(CustomQuickfilter filter)
+        {
             if (filter is null)
             {
                 return null;
@@ -189,15 +439,12 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <param name="payload">The values the client supplied.</param>
         /// <param name="viewKey">The view the filter must belong to.</param>
         /// <param name="request">The request that provides the operational context.</param>
-        /// <returns>The changed filter as an item, or null when there is no such filter here.</returns>
+        /// <returns>The changed filter as an item.</returns>
+        /// <exception cref="RestApiRefusal">There is no such filter here.</exception>
         public static RestApiQuickfilterItem Update(RestApiQuickfilterPayload payload, string viewKey, IRequest request)
         {
-            var filter = Resolve(payload?.Id, viewKey);
-
-            if (filter is null)
-            {
-                return null;
-            }
+            var filter = Resolve(payload?.Id, viewKey)
+                ?? throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.missing"));
 
             if (!string.IsNullOrWhiteSpace(payload.Name))
             {
@@ -221,15 +468,13 @@ namespace KleeneStar.Core.WebQuickfilter
         /// </summary>
         /// <param name="filterId">The chip id the client reported.</param>
         /// <param name="viewKey">The view the filter must belong to.</param>
-        /// <returns>True when a filter was removed.</returns>
-        public static bool Delete(string filterId, string viewKey)
+        /// <param name="request">The request whose language a refusal is written in.</param>
+        /// <returns>True when the filter was removed.</returns>
+        /// <exception cref="RestApiRefusal">There is no such filter here.</exception>
+        public static bool Delete(string filterId, string viewKey, IRequest request = null)
         {
-            var filter = Resolve(filterId, viewKey);
-
-            if (filter is null)
-            {
-                return false;
-            }
+            var filter = Resolve(filterId, viewKey)
+                ?? throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:quickfilter.refused.missing"));
 
             CoreHub.CustomQuickfilterManager.Remove(filter.Id);
 
@@ -290,7 +535,9 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <remarks>
         /// Views that answer from memory rather than from a query — because their rows are composed
         /// from several sources — narrow the sequence instead. The stored expression is the same
-        /// one either way, only compiled here rather than handed to the query.
+        /// one either way, only compiled here rather than handed to the query. An item the condition
+        /// cannot be asked of (a text operator on a field that is null) does not match instead of
+        /// failing the whole view (<see cref="WqlFilter.Apply{TIndexItem}(Expression{Func{TIndexItem, bool}}, IEnumerable{TIndexItem})"/>).
         /// </remarks>
         /// <typeparam name="TIndexItem">The type the view lists.</typeparam>
         /// <param name="filters">The quickfilter ids reported as active.</param>
@@ -302,7 +549,7 @@ namespace KleeneStar.Core.WebQuickfilter
         {
             foreach (var predicate in Predicates<TIndexItem>(filters, viewKey))
             {
-                items = items.Where(predicate.Compile());
+                items = WqlFilter.Apply(predicate, items);
             }
 
             return items;

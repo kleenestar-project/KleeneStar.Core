@@ -20,9 +20,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     /// issues created by the caller — followed by the filters the user defined.
     /// </summary>
     /// <remarks>
-    /// The view key is the issue list's, so a filter defined here shows on the list too and
-    /// the other way round: they are filters over the workspace's issues, not over one
-    /// presentation of them.
+    /// The view key is the issue list's, narrowed to the tab the request names (<c>v</c>), so
+    /// every tab - list, board, plan or calendar - keeps filters of its own
+    /// (<see cref="CustomQuickfilterSupport.TabViewKey"/>).
     ///
     /// The archived scope the list offers is absent, because the board collects active
     /// objects only and could not honour it. <see cref="ObjectKindBoardFilter"/> translates
@@ -33,7 +33,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     {
         /// <summary>
         /// The key under which the quickfilters a user defined for the workspace's issues
-        /// are stored. Shared with the issue list so both views offer the same filters.
+        /// are stored, narrowed to the tab of each view.
         /// </summary>
         public const string ViewKey = Issues._workspacekey_.Quickfilter.ViewKey;
 
@@ -74,7 +74,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
             // familiar chips keep their position as the personal ones come and go
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
 
-            foreach (var item in CustomQuickfilterSupport.Items(ViewKey, workspaceKey, request))
+            foreach (var item in CustomQuickfilterSupport.Items(CustomQuickfilterSupport.TabViewKey(ViewKey, request), workspaceKey, request))
             {
                 yield return item;
             }
@@ -89,7 +89,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// <returns>The record, or null when the filter is not one of this view's.</returns>
         protected override object RetrieveItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Read(id, ViewKey);
+            return CustomQuickfilterSupport.Read(id, CustomQuickfilterSupport.TabViewKey(ViewKey, request), request);
         }
 
         /// <summary>
@@ -103,7 +103,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         {
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
 
-            return CustomQuickfilterSupport.Create(payload, ViewKey, workspaceKey, request);
+            return CustomQuickfilterSupport.Create<ObjectEntity>(payload, CustomQuickfilterSupport.TabViewKey(ViewKey, request), workspaceKey, request);
         }
 
         /// <summary>
@@ -115,7 +115,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// <returns>The changed filter, or null when the id denotes none of this view's.</returns>
         protected override RestApiQuickfilterItem UpdateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
-            return CustomQuickfilterSupport.Update(payload, ViewKey, request);
+            return CustomQuickfilterSupport.Update<ObjectEntity>(payload, CustomQuickfilterSupport.TabViewKey(ViewKey, request), request, global::KleeneStar.Core.WebRestApi.ObjectViewTabs.MayArrange);
         }
 
         /// <summary>
@@ -127,7 +127,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// <returns>True when the filter was removed.</returns>
         protected override bool DeleteItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Delete(id, ViewKey);
+            return CustomQuickfilterSupport.Delete(id, CustomQuickfilterSupport.TabViewKey(ViewKey, request), request, global::KleeneStar.Core.WebRestApi.ObjectViewTabs.MayArrange);
         }
     }
 }

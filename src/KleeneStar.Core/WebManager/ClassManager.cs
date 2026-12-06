@@ -158,6 +158,17 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The current instance to allow for method chaining.</returns>
         public IClassManager Update(Class classEntity)
         {
+            return Update(classEntity, false);
+        }
+
+        /// <summary>
+        /// Updates the class and optionally replaces its allowed child relationships.
+        /// </summary>
+        /// <param name="classEntity">The class to update.</param>
+        /// <param name="updateAllowedChildren">Whether to replace the allowed child relationships.</param>
+        /// <returns>The current manager.</returns>
+        public IClassManager Update(Class classEntity, bool updateAllowedChildren)
+        {
             ArgumentNullException.ThrowIfNull(classEntity);
 
             classEntity.Kind = Model.Entities.ObjectKind.Normalize(classEntity.Kind);
@@ -166,7 +177,7 @@ namespace KleeneStar.Core.WebManager
             // normalized to null instead of to a default - unlike the kind beside it
             classEntity.Renderer = Model.Entities.ObjectRenderer.Normalize(classEntity.Renderer);
 
-            ModelHub.Update(classEntity);
+            ModelHub.Update(classEntity, updateAllowedChildren);
 
             // the class is the single source of the object kind: stamp the (possibly
             // changed) kind onto every object of the class so the kind overviews

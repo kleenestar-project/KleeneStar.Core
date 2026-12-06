@@ -43,9 +43,11 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             Title = _ => "kleenestar.core:view.list.title";
             List.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = IssueTabViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = IssueTabViewPaginationFragment.ContentId });
 
+            // the objects are striped like those of the table (kleenestar.css)
+            List.List.Classes = [.. List.List.Classes, "ks-object-list"];
             Add(List);
         }
 

@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using System;
 using System.Linq;
 using WebExpress.WebApp.WebSection;
@@ -160,7 +161,8 @@ namespace KleeneStar.Core.WebFragment.Class
                 return null;
             }
 
-            var count = CoreHub.CalendarManager.GetCalendars(new ClassIdParameter(classId)).Count();
+            var count = ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys
+                .Sum(id => CoreHub.CalendarManager.GetCalendars(new ClassIdParameter(id)).Count());
 
             return count > 0 ? count.ToString() : null;
         }

@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// state of <see cref="IssueTabScrumViewStateFragment"/>. The board renders the
     /// <see cref="IssueSprintBoardResource"/> that state feeds, so a chip or a search term
     /// re-queries it without a bind wire — which is what the Kanban control needs, having no
-    /// <c>BindFilter</c> of its own. It resolves the ViewState by that resource binding, so
+    /// <c>BindQuickbar</c> of its own. It resolves the ViewState by that resource binding, so
     /// it does not have to sit inside the ViewState host.
     ///
     /// The board is the master side of a <see cref="ControlMasterDetail"/> whose frame
@@ -63,7 +63,8 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
                 DeletableSwimlane = _ => true,
                 MovableSwimlane = _ => true,
                 ConfigurableBoard = _ => true,
-                ConfigurableSwimlane = _ => true
+                ConfigurableSwimlane = _ => true,
+                MenuTarget = _ => SlotTarget.TabToolbar
             };
             board.Resource<IssueSprintBoardResource>();
 

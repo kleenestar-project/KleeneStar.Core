@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WebFragment.Status
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Statuses._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = StatusViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar { Scope = StatusViewSearchFragment.QuickfilterId })
                 .Add(new BindPaging() { Source = StatusViewPaginationFragment.ContentId });
 
             Add(Table);

@@ -22,20 +22,13 @@ namespace KleeneStar.Core.WebFragment.Object
     /// </summary>
     /// <remarks>
     /// <para>
-    /// It is the writing half of the form renderer, and the only one there is - the issue
-    /// edit dialog and the edit route of a form-rendered document are the same mask, built
-    /// from the same form of the same class, and differ in nothing but where they stand.
-    /// The subclasses therefore carry attributes and no code: which routes the mask appears
-    /// on, in which section, and - on the kinds that offer a choice of renderer - the
-    /// condition that decides whether it is this mask or the WYSIWYG editor.
+    /// The form renderer and the shared edit dialog use this mask wherever the object kind
+    /// uses a single form. The asset and issue wizard uses the same layout builder.
     /// </para>
     /// <para>
     /// <see cref="Summary"/> is not one of the items: every object carries a summary whatever
-    /// its class models, and it is the <em>name</em> of what is being edited rather than one
-    /// of its answers, so it is rendered into the form's <c>header</c>. Opened as a dialog -
-    /// which is how an issue and an asset are edited - the framework lifts that header onto
-    /// the dialog's title bar, so the record is titled by its own summary instead of by a
-    /// generic caption, exactly as the prose editor titles a document.
+    /// its class models, so the mask renders the summary into the form's <c>header</c>.
+    /// The framework lifts that header into the title bar when the mask opens in a dialog.
     /// </para>
     /// <para>
     /// The classification is neither edited nor mentioned here. Who may see the record is
@@ -163,7 +156,7 @@ namespace KleeneStar.Core.WebFragment.Object
             // as text, a person or option no longer offered stays selectable
             var structure = @object is not null
                 ? ObjectFormLayout.BuildItems(form, @object.ClassId, values: ObjectFieldSheet.LoadValues(@object.Id)
-                    .ToDictionary(x => x.Key, x => x.Value.Data)).ToList()
+                    .ToDictionary(x => x.Key, x => x.Value.Data), workspaceId: @object.WorkspaceId).ToList()
                 : [];
 
             if (structure.Count == 0)

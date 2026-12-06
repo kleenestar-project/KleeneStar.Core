@@ -1,4 +1,3 @@
-﻿using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -54,6 +53,11 @@ namespace KleeneStar.Core.WebControl
         /// Gets or sets whether the values are edited in place.
         /// </summary>
         public bool Editable { get; set; }
+
+        /// <summary>
+        /// Gets or sets the presentation overrides selected by the view form.
+        /// </summary>
+        public IReadOnlyDictionary<Guid, FormFieldRefElement> Presentation { get; set; } = new Dictionary<Guid, FormFieldRefElement>();
 
         /// <summary>
         /// Gets or sets the address an inline edit is written to - the object endpoint bound to
@@ -134,8 +138,7 @@ namespace KleeneStar.Core.WebControl
                 return null;
             }
 
-            var fields = CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(@object.ClassId))
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(@object.ClassId)
                 .Where(x => !x.Deprecated && x.State == FieldState.Active)
                 .ToDictionary(x => x.Id);
 
@@ -152,6 +155,7 @@ namespace KleeneStar.Core.WebControl
                 values
             )
             {
+                Presentation = Flatten(tab.Elements).Where(x => fields.TryGetValue(x.FieldId, out var definition) && definition.ClassId == @object.ClassId).GroupBy(x => x.FieldId).ToDictionary(x => x.Key, x => x.First()),
                 Editable = editable,
                 Uri = uri,
                 CollapseEmpty = collapseEmpty
@@ -336,12 +340,12 @@ namespace KleeneStar.Core.WebControl
             }
 
             label.Add(FieldIcon(field.FieldType).Render(renderContext, visualTree, css: "ks-field-icon"));
-            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(field.Name))
+            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride ?? field.DisplayName ?? field.Name : field.DisplayName ?? field.Name))
             {
                 Class = "ks-field-name"
             });
 
-            if (field.Required)
+            if (Presentation.TryGetValue(field.Id, out var requiredPresentation) ? requiredPresentation.RequiredOverride ?? field.Required : field.Required)
             {
                 label.Add(new HtmlElementTextSemanticsSpan(new HtmlText("*"))
                 {
@@ -354,10 +358,14 @@ namespace KleeneStar.Core.WebControl
                 Class = "ks-field-value"
             };
 
-            var input = editable ? CreateInlineInput(field, data) : null;
+            var input = editable ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
 
             if (input is not null)
             {
+                if (Presentation.TryGetValue(field.Id, out var inputPresentation))
+                {
+                    ObjectFormLayout.ApplyPresentation(input, inputPresentation);
+                }
                 cell.Add(RenderEditor(field, input, data, filled, renderContext, visualTree));
             }
             else
@@ -457,25 +465,28 @@ namespace KleeneStar.Core.WebControl
                         return Chip(data, null, color);
                     }
 
-                case FieldType.Selection:
+                case FieldType.Selection when field.Cardinality == FieldCardinality.Single:
                 case FieldType.Choice:
                 case FieldType.Radio:
                 case FieldType.Workflow:
                     return Chip(ObjectValueFormat.Format(renderContext, field, data), "primary", null);
 
                 case FieldType.Tag:
-                case FieldType.MultiSelection:
+                case FieldType.Selection:
                 case FieldType.Tile:
                 case FieldType.Move:
-                case FieldType.Cascading:
                     {
                         var list = new HtmlElementTextContentDiv() { Class = "ks-field-chips" };
                         foreach (var item in SplitList(data))
                         {
-                            list.Add(Chip(item, field.FieldType == FieldType.Tag ? "tag" : "primary", null));
+                            list.Add(Chip(item,
+                                field.FieldType == FieldType.Tag ? "tag" : "primary", null));
                         }
                         return list;
                     }
+
+                case FieldType.Cascading:
+                    return Chip(string.Join(" › ", FieldOptionHierarchy.ResolvePath(field, data)), "primary", null);
 
                 case FieldType.Color:
                     {
@@ -582,8 +593,9 @@ namespace KleeneStar.Core.WebControl
         /// <param name="data">The stored value. An option-typed field offers every item of it the
         /// field's options do not (any more), so a value is shown as what it is rather than as
         /// unset, and kept on a save that changes nothing.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>The input, or <see langword="null"/>.</returns>
-        public static IControlFormItemInput CreateInlineInput(FieldEntity field, string data = null)
+        public static IControlFormItemInput CreateInlineInput(FieldEntity field, string data = null, Guid? workspaceId = null)
         {
             switch (field.FieldType)
             {
@@ -601,6 +613,11 @@ namespace KleeneStar.Core.WebControl
                     ], multi: false);
 
                 case FieldType.Selection:
+                    return CreateSelection(field, WithStored(OptionsOf(field), data), multi: field.Cardinality == FieldCardinality.Multiple);
+
+                case FieldType.Move:
+                    return ObjectFormLayout.CreateMoveInput(field, SplitList(data));
+
                 case FieldType.Choice:
                 case FieldType.Radio:
                 case FieldType.Tile:
@@ -615,14 +632,11 @@ namespace KleeneStar.Core.WebControl
                         return CreateSelection(field, WithStored(options, data), multi: false);
                     }
 
-                case FieldType.MultiSelection:
-                    return CreateSelection(field, WithStored(OptionsOf(field), data), multi: true);
-
                 case FieldType.User:
                     return CreateUserSelection(field, data);
 
                 default:
-                    return ObjectFormLayout.CreateInputForField(field) as IControlFormItemInput;
+                    return ObjectFormLayout.CreateInputForField(field, workspaceId) as IControlFormItemInput;
             }
         }
 
@@ -640,15 +654,16 @@ namespace KleeneStar.Core.WebControl
         /// </remarks>
         /// <param name="field">The field.</param>
         /// <param name="data">The stored value the dialog starts from, or <see langword="null"/>.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>The input, or <see langword="null"/>.</returns>
-        public static IControlFormItemInput CreateDialogInput(FieldEntity field, string data)
+        public static IControlFormItemInput CreateDialogInput(FieldEntity field, string data, Guid? workspaceId = null)
         {
             if (field.FieldType is FieldType.Boolean or FieldType.Avatar or FieldType.Attachment)
             {
                 return ObjectFormLayout.CreateInputForField(field) as IControlFormItemInput;
             }
 
-            var input = CreateInlineInput(field, data);
+            var input = CreateInlineInput(field, data, workspaceId);
 
             if (input is null
                 || IsEmpty(field, data)
@@ -664,8 +679,8 @@ namespace KleeneStar.Core.WebControl
         /// <summary>
         /// Determines whether a typed control of the field can show a stored value as it is: a
         /// colour is <c>#rgb</c> or <c>#rrggbb</c>, a traffic light names a lamp (<c>red</c>,
-        /// <c>yellow</c>, <c>green</c>), a move or cascading control names only configured
-        /// options. Other types are judged by <see cref="CreateInputValue"/> alone.
+        /// <c>yellow</c>, <c>green</c>), and a cascading control names only configured options.
+        /// Other types are judged by <see cref="CreateInputValue"/> alone.
         /// </summary>
         /// <param name="field">The field.</param>
         /// <param name="data">The stored value, not blank.</param>
@@ -679,7 +694,7 @@ namespace KleeneStar.Core.WebControl
             {
                 FieldType.Color => System.Text.RegularExpressions.Regex.IsMatch(value, "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"),
                 FieldType.TrafficLight => value.ToLowerInvariant() is "red" or "yellow" or "green",
-                FieldType.Move or FieldType.Cascading => SplitList(value).All(options.Contains),
+                FieldType.Cascading => SplitList(value).LastOrDefault() is { } leaf && options.Contains(leaf),
                 _ => true
             };
         }
@@ -702,7 +717,7 @@ namespace KleeneStar.Core.WebControl
             var selection = new ControlFormItemInputSelection()
             {
                 Name = _ => field.Name,
-                Label = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,
                 Required = _ => field.Required
@@ -746,6 +761,8 @@ namespace KleeneStar.Core.WebControl
         /// <summary>
         /// Returns the options configured on a field as selection entries.
         /// </summary>
+        /// <param name="field">The field whose configured options are offered.</param>
+        /// <returns>The option values, display labels and colors in their configured order.</returns>
         private static IEnumerable<(string Id, string Text, TypeColorSelection Color)> OptionsOf(FieldEntity field)
         {
             return (field.Options ?? []).Select(x => (x, x, TypeColorSelection.Primary));
@@ -779,7 +796,7 @@ namespace KleeneStar.Core.WebControl
             return new ControlFormItemInputText()
             {
                 Name = _ => field.Name,
-                Label = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,
                 Required = _ => field.Required
@@ -799,7 +816,7 @@ namespace KleeneStar.Core.WebControl
             var selection = new ControlFormItemInputSelection()
             {
                 Name = _ => field.Name,
-                Label = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,
                 MultiSelect = _ => multi,
@@ -873,6 +890,9 @@ namespace KleeneStar.Core.WebControl
                         ? new ControlFormInputValueDate(date)
                         : null;
 
+                case ControlFormItemInputCascading:
+                    return new ControlFormInputValueStringList(FieldOptionHierarchy.ResolvePath(field, data));
+
                 case ControlFormItemInput<ControlFormInputValueStringList>:
                     return new ControlFormInputValueStringList(SplitList(data));
 
@@ -918,8 +938,7 @@ namespace KleeneStar.Core.WebControl
                 FieldType.DateRange or FieldType.Calendar or FieldType.CalendarRange => new IconCalendarDays(),
                 FieldType.Boolean => new IconToggleOn(),
                 FieldType.Selection or FieldType.Choice or FieldType.Radio or FieldType.Tile => new IconList(),
-                FieldType.MultiSelection or FieldType.Move or FieldType.Cascading => new IconListCheck(),
-                FieldType.Reference => new IconLink(),
+                FieldType.Reference or FieldType.CascadingReference => new IconLink(),
                 FieldType.Workflow => new IconSitemap(),
                 FieldType.Attachment => new IconFile(),
                 FieldType.User => new IconUser(),

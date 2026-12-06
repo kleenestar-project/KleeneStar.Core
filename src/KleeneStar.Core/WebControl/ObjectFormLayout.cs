@@ -1,10 +1,8 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using WebExpress.WebApp.WebApiControl;
-using WebExpress.WebApp.WebData;
 using WebExpress.WebUI.WebControl;
 
 using ClassEntity = KleeneStar.Model.Entities.Class;
@@ -144,11 +142,10 @@ namespace KleeneStar.Core.WebControl
         /// </returns>
         public static FormEntity ResolveStandardForm(Guid classId, FormType type)
         {
-            var form = CoreHub.FormManager
-                .GetForms(new ClassIdParameter(classId))
+            var form = global::KleeneStar.Core.WebManager.FormInheritance.GetForms(classId)
                 .FirstOrDefault(f => f.FormType == type && f.State == FormState.Active);
 
-            return form is null ? null : CoreHub.FormManager.GetFormWithStructure(form.Id);
+            return form is null ? null : global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(form.Id);
         }
 
         /// <summary>
@@ -167,33 +164,15 @@ namespace KleeneStar.Core.WebControl
         /// original's on clone, the template presets on create), keyed by field id; they choose
         /// the input (<see cref="ObjectFieldSheet.CreateDialogInput"/>). May be null.</param>
         /// <param name="include">Decides which fields of the class the dialog offers; null offers all.</param>
+        /// <param name="workspaceId">The object's workspace identifier, or null to use the workspace of the selected class.</param>
         /// <returns>The form items, which are empty when the form is null or has no tabs.</returns>
         /// <remarks>
         /// A form with several tabs is reproduced as a tab group like the view form
         /// (<see cref="ObjectFieldSheet"/>); a tab or group without inputs is left out.
         /// </remarks>
-        public static IEnumerable<IControlFormItem> BuildItems(FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null)
+        public static IEnumerable<IControlFormItem> BuildItems(FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null, Guid? workspaceId = null)
         {
-            if (form?.Tabs is null || form.Tabs.Count == 0)
-            {
-                yield break;
-            }
-
-            var fields = CoreHub.FieldManager
-                .GetFields(new ClassIdParameter(classId))
-                .Where(f => !f.Deprecated && f.State == FieldState.Active)
-                .Where(f => include is null || include(f))
-                .ToDictionary(f => f.Id);
-
-            var tabs = form.Tabs
-                .OrderBy(t => t.Position)
-                .Select(t => (Tab: t, Items: t.Elements
-                    .OrderBy(e => e.Position)
-                    .Select(e => BuildElement(e, fields, inputs, values))
-                    .Where(x => x is not null)
-                    .ToList()))
-                .Where(x => x.Items.Count > 0)
-                .ToList();
+            var tabs = BuildTabs(form, classId, inputs, values, include, workspaceId);
 
             if (tabs.Count == 0)
             {
@@ -234,6 +213,42 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
+        /// Builds the controls for each nonempty form tab in display order.
+        /// </summary>
+        /// <param name="form">The form whose structure is reproduced, or null.</param>
+        /// <param name="classId">The class the form belongs to.</param>
+        /// <param name="inputs">The optional collection that receives the inputs.</param>
+        /// <param name="values">The optional stored values used to choose the input controls.</param>
+        /// <param name="include">The optional filter for fields included in the layout.</param>
+        /// <param name="workspaceId">The object's workspace identifier, or null to use the workspace of the selected class.</param>
+        /// <returns>The configured tabs and their controls.</returns>
+        internal static IReadOnlyList<(FormTab Tab, List<IControlFormItem> Items)> BuildTabs(
+            FormEntity form, Guid classId, ICollection<IControlFormItemInput> inputs = null,
+            IReadOnlyDictionary<Guid, string> values = null, Func<FieldEntity, bool> include = null, Guid? workspaceId = null)
+        {
+            if (form?.Tabs is null || form.Tabs.Count == 0)
+            {
+                return [];
+            }
+
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(classId)
+                .Where(f => !f.Deprecated && f.State == FieldState.Active)
+                .Where(f => include is null || include(f))
+                .ToDictionary(f => f.Id);
+
+            workspaceId ??= GetClass(classId)?.WorkspaceId;
+            return form.Tabs
+                .OrderBy(t => t.Position)
+                .Select(t => (Tab: t, Items: t.Elements
+                    .OrderBy(e => e.Position)
+                    .Select(e => BuildElement(e, fields, inputs, values, classId, workspaceId))
+                    .Where(x => x is not null)
+                    .ToList()))
+                .Where(x => x.Items.Count > 0)
+                .ToList();
+        }
+
+        /// <summary>
         /// Recursively maps a form element from the model to a form item control. Field
         /// references resolve to the dialog input of their type
         /// (<see cref="ObjectFieldSheet.CreateDialogInput"/>); group elements map to the layout group control
@@ -246,11 +261,13 @@ namespace KleeneStar.Core.WebControl
         /// </param>
         /// <param name="inputs">Receives the inputs the element contains, or null.</param>
         /// <param name="values">The stored values the dialog starts from, keyed by field id, or null.</param>
+        /// <param name="classId">The selected class, or null for a standalone layout.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>
         /// The corresponding form item, or <c>null</c> when the element type is not supported,
         /// the referenced field is not offered or has no dialog input, or a group holds no input.
         /// </returns>
-        public static IControlFormItem BuildElement(FormElement element, IDictionary<Guid, FieldEntity> fields, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null)
+        public static IControlFormItem BuildElement(FormElement element, IDictionary<Guid, FieldEntity> fields, ICollection<IControlFormItemInput> inputs = null, IReadOnlyDictionary<Guid, string> values = null, Guid? classId = null, Guid? workspaceId = null)
         {
             if (element is FormFieldRefElement fieldRef)
             {
@@ -259,10 +276,12 @@ namespace KleeneStar.Core.WebControl
                     return null;
                 }
 
-                var input = ObjectFieldSheet.CreateDialogInput(field, values is not null && values.TryGetValue(field.Id, out var data) ? data : null);
+                var input = ObjectFieldSheet.CreateDialogInput(field,
+                    values is not null && values.TryGetValue(field.Id, out var data) ? data : null, workspaceId);
 
                 if (input is IControlFormItemInput typed)
                 {
+                    if (classId is null || field.ClassId == classId) { ApplyPresentation(typed, fieldRef); }
                     inputs?.Add(typed);
                 }
 
@@ -275,7 +294,7 @@ namespace KleeneStar.Core.WebControl
 
                 foreach (var child in group.Children.OrderBy(c => c.Position))
                 {
-                    var childItem = BuildElement(child, fields, inputs, values);
+                    var childItem = BuildElement(child, fields, inputs, values, classId, workspaceId);
                     if (childItem is not null)
                     {
                         groupControl.Add(childItem);
@@ -286,6 +305,28 @@ namespace KleeneStar.Core.WebControl
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Applies local presentation values without changing the canonical input name.
+        /// </summary>
+        /// <param name="input">The input whose public presentation properties are updated.</param>
+        /// <param name="presentation">The form field reference carrying optional overrides.</param>
+        public static void ApplyPresentation(IControlFormItemInput input, FormFieldRefElement presentation)
+        {
+            var inputType = input.GetType();
+            if (presentation.LabelOverride is not null)
+            {
+                inputType.GetProperty("Label")?.SetValue(input, (Func<WebExpress.WebUI.WebPage.IRenderControlContext, string>)(_ => presentation.LabelOverride));
+            }
+            if (presentation.HelpOverride is not null)
+            {
+                inputType.GetProperty("Help")?.SetValue(input, (Func<WebExpress.WebUI.WebPage.IRenderControlContext, string>)(_ => presentation.HelpOverride));
+            }
+            if (presentation.RequiredOverride.HasValue)
+            {
+                inputType.GetProperty("Required")?.SetValue(input, (Func<WebExpress.WebUI.WebPage.IRenderControlContext, bool>)(_ => presentation.RequiredOverride.Value));
+            }
         }
 
         /// <summary>
@@ -311,8 +352,9 @@ namespace KleeneStar.Core.WebControl
         /// <see cref="FieldEntity.FieldType"/> to the matching WebUI form item.
         /// </summary>
         /// <param name="field">The field to create the input for.</param>
+        /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
         /// <returns>The input control.</returns>
-        public static IControlFormItem CreateInputForField(FieldEntity field)
+        public static IControlFormItem CreateInputForField(FieldEntity field, Guid? workspaceId = null)
         {
             switch (field.FieldType)
             {
@@ -320,7 +362,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputCheck()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -329,17 +371,20 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputDate()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
 
+                case FieldType.Selection when field.Cardinality == FieldCardinality.Multiple:
+                    return ObjectFieldSheet.CreateInlineInput(field);
+
                 case FieldType.Selection:
                     var combo = new ControlFormItemInputCombo()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -361,7 +406,7 @@ namespace KleeneStar.Core.WebControl
                     var choice = new ControlFormItemInputChoice()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -384,7 +429,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputTag()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -394,7 +439,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputFile()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -408,7 +453,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Format = _ => description ? TypeEditTextFormat.Wysiwyg : TypeEditTextFormat.Default,
@@ -420,7 +465,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Format = _ => TypeEditTextFormat.Multiline,
@@ -431,7 +476,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Format = _ => TypeEditTextFormat.Wysiwyg,
@@ -443,7 +488,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputPassword()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -453,7 +498,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputColor()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -462,7 +507,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputRating()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -471,7 +516,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputSlider()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -480,7 +525,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputRange()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -489,7 +534,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputEstimate()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -498,7 +543,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputTrafficLight()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -507,7 +552,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputDateRange()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
@@ -517,7 +562,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputCalendar()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -526,7 +571,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputCalendarRange()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -535,7 +580,7 @@ namespace KleeneStar.Core.WebControl
                     return new ControlFormItemInputAvatar()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
@@ -550,7 +595,7 @@ namespace KleeneStar.Core.WebControl
                     var tile = new ControlFormItemInputTile()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Help = _ => field.HelpText,
                         Columns = _ => 2,
                         Required = _ => field.Required
@@ -563,64 +608,81 @@ namespace KleeneStar.Core.WebControl
                     return tile;
 
                 case FieldType.Move:
-                    var move = new ControlFormItemInputMove()
-                    {
-                        Name = _ => field.Name,
-                        Label = _ => field.Name,
-                        Help = _ => field.HelpText,
-                        Required = _ => field.Required
-                    };
-                    foreach (var option in field.Options ?? [])
-                    {
-                        move.Add(new ControlFormItemInputMoveItem(option) { Text = _ => option });
-                    }
-                    return move;
+                    return CreateMoveInput(field);
 
                 case FieldType.Cascading:
                     var cascading = new ControlFormItemInputCascading()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
-                    foreach (var option in field.Options ?? [])
+                    FieldOptionHierarchy.TryRead(field, out var parents);
+                    var optionNames = (field.Options ?? []).Where(option => !string.IsNullOrWhiteSpace(option))
+                        .Distinct(StringComparer.Ordinal).ToList();
+                    var nodes = optionNames.ToDictionary(
+                        option => option, option => new ControlFormItemInputCascadingItem(option) { Text = _ => option });
+                    foreach (var option in optionNames)
                     {
-                        cascading.Add(new ControlFormItemInputCascadingItem(option) { Text = _ => option });
+                        var node = nodes[option];
+                        if (parents.TryGetValue(option, out var parent))
+                        {
+                            nodes[parent].Add(node);
+                        }
+                        else
+                        {
+                            cascading.Add(node);
+                        }
                     }
                     return cascading;
 
-                case FieldType.MultiSelection:
-                    var selection = new ControlFormItemInputSelection()
-                    {
-                        Name = _ => field.Name,
-                        Label = _ => field.Name,
-                        Placeholder = _ => field.Placeholder,
-                        Help = _ => field.HelpText,
-                        MultiSelect = _ => true,
-                        Required = _ => field.Required
-                    };
-                    foreach (var option in field.Options ?? [])
-                    {
-                        selection.Add(new ControlFormItemInputSelectionItem(option) { Text = _ => option });
-                    }
-                    return selection;
+                case FieldType.Reference:
+                    return new ObjectReferenceInput(field, workspaceId);
+
+                case FieldType.CascadingReference:
+                    return new CascadingReferenceInput(field);
 
                 case FieldType.Number:
-                case FieldType.Reference:
                 case FieldType.Workflow:
                 case FieldType.User:
                 default:
                     return new ControlFormItemInputText()
                     {
                         Name = _ => field.Name,
-                        Label = _ => field.Name,
+                        Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
                         Required = _ => field.Required
                     };
             }
+        }
+
+        /// <summary>
+        /// Creates a dual list with the configured options followed by any stored selections that are missing.
+        /// </summary>
+        /// <param name="field">The field that defines the available options.</param>
+        /// <param name="storedOptions">The optional selection already stored for this object.</param>
+        /// <returns>The move input control.</returns>
+        internal static ControlFormItemInputMove CreateMoveInput(FieldEntity field, IEnumerable<string> storedOptions = null)
+        {
+            var move = new ControlFormItemInputMove()
+            {
+                Name = _ => field.Name,
+                Label = _ => field.DisplayName ?? field.Name,
+                Help = _ => field.HelpText,
+                Required = _ => field.Required
+            };
+
+            var options = (field.Options ?? []).Concat(storedOptions ?? [])
+                .Where(option => !string.IsNullOrWhiteSpace(option)).Distinct(StringComparer.Ordinal);
+            foreach (var option in options)
+            {
+                move.Add(new ControlFormItemInputMoveItem(option) { Text = _ => option });
+            }
+
+            return move;
         }
 
         /// <summary>
@@ -639,7 +701,7 @@ namespace KleeneStar.Core.WebControl
                 var choice = new ControlFormItemInputChoice()
                 {
                     Name = _ => field.Name,
-                    Label = _ => field.Name,
+                    Label = _ => field.DisplayName ?? field.Name,
                     Help = _ => field.HelpText,
                     Required = _ => field.Required
                 };

@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -58,20 +59,37 @@ namespace KleeneStar.Core.WebRestApi
         protected override IEnumerable<RestApiDropdownItem> RetrieveItems(IQuery<Model.Entities.Object> query, IQueryContext context, IRequest request)
         {
             var filter = request?.GetParameter("q")?.Value;
+            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var kind = Model.Entities.ObjectKind.Normalize(Kind);
+
+            // the caller's starred objects of this kind, as the security level lets the caller
+            // see them; nobody signed in stars nothing, so the entries carry no star
+            var favorites = ownerId == Guid.Empty
+                ? []
+                : CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
+                    .Where(x => x.Kind == kind && CoreHub.SecurityLevelManager?.IsCleared(ownerId, x.SecurityLevelId) != false)
+                    .ToList();
+            var favoriteIds = favorites.Select(x => x.Id).ToHashSet();
+
+            bool? Starred(Model.Entities.Object @object) => ownerId == Guid.Empty ? null : favoriteIds.Contains(@object.Id);
 
             // when the user is searching, search across the objects of this kind (the kind
             // equality is applied in Filter)
             if (!string.IsNullOrWhiteSpace(filter) && filter != "null")
             {
                 return CoreHub.ObjectManager?.GetObjects(query, context)
-                    .Select(x => ToItem(x, request));
+                    .Select(x => ToItem(x, request, Starred(x)));
             }
 
-            // otherwise surface the most recently opened objects of this kind, newest first
-            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            // otherwise the most recently opened objects of this kind, newest first, then the
+            // starred ones not opened recently, so a star is never hidden (the menu lists the
+            // starred first)
+            var recent = CoreHub.ObjectManager.GetRecentObjects(ownerId, MaxRecent, Kind);
+            var recentIds = recent.Select(x => x.Id).ToHashSet();
 
-            return CoreHub.ObjectManager.GetRecentObjects(ownerId, MaxRecent, Kind)
-                .Select(x => ToItem(x, request));
+            return recent
+                .Concat(favorites.Where(x => !recentIds.Contains(x.Id)))
+                .Select(x => ToItem(x, request, Starred(x)));
         }
 
         /// <summary>
@@ -103,12 +121,13 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="object">The object to project. Cannot be null.</param>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>The dropdown item.</returns>
-        private static RestApiDropdownItem ToItem(Model.Entities.Object @object, IRequest request)
+        private static RestApiDropdownItem ToItem(Model.Entities.Object @object, IRequest request, bool? starred)
         {
             return new RestApiDropdownItem()
             {
                 Id = @object.Id,
                 Text = @object.Summary,
+                Starred = starred,
                 Image = ObjectIcon.Uri(@object),
                 Uri = GetUri(@object, request)?.ToString()
             };

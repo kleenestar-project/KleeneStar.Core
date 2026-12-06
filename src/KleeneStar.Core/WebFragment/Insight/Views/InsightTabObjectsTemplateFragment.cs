@@ -35,6 +35,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         public InsightTabObjectsTemplateFragment(IFragmentContext fragmentContext)
             : base(fragmentContext, InsightViewTypes.Objects)
         {
+            // only the objects tab offers the hierarchy paths: its chip lists and manages those
+            // of the tab, through the addresses the tab endpoint supplies
+            Bind = _ => global::KleeneStar.Core.WebControl.TabQuickbarScope.Binding("insighttable");
         }
     }
 
@@ -56,6 +59,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             : base(fragmentContext)
         {
             Layout = _ => TypeLayoutView.ToggleGroup;
+            // the switch of the views sits in the header of the tab, beside the tabs, and
+            // is shown there while this tab is the active one
+            SwitchTarget = _ => SlotTarget.TabToolbar;
         }
     }
 
@@ -104,7 +110,16 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         public InsightTabObjectsQuickfilterFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(InsightViewControls.BuildQuickfilter<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Quickfilter>(ContentId));
+            var quickbar = InsightViewControls.BuildQuickfilter<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Quickfilter>(ContentId);
+
+            // only the objects tab draws a tree, so only its bar offers the hierarchy paths
+            quickbar.Add(global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.Build<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Table>
+            (
+                global::KleeneStar.Core.WebInsight.InsightScope.QuickfilterView,
+                renderContext => renderContext.Request?.GetParameter<global::KleeneStar.Core.WebParameter.InsightIdParameter>()?.Value
+            ));
+
+            Add(quickbar);
         }
     }
 
@@ -163,6 +178,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             : base(fragmentContext)
         {
             Table.Fill = _ => true;
+            // the object rows are striped, the structure rows of a hierarchy path are not
+            // (kleenestar.css)
+            Table.Classes = [.. Table.Classes, "ks-object-table"];
 
             Icon = _ => new IconTable();
             Title = _ => "kleenestar.core:view.table.title";
@@ -173,7 +191,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             );
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = InsightTabObjectsSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = InsightTabObjectsPaginationFragment.ContentId })
                 .Add(new BindTemplate().Add
                 (
@@ -219,9 +237,11 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
 
             List.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = InsightTabObjectsSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = InsightTabObjectsPaginationFragment.ContentId });
 
+            // the objects are striped like those of the table (kleenestar.css)
+            List.List.Classes = [.. List.List.Classes, "ks-object-list"];
             Add(List);
         }
     }

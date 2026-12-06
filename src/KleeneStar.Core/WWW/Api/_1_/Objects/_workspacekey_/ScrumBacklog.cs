@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -366,9 +367,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         }
 
         /// <summary>
-        /// Applies the view's personal-scope quickfilter chips (assigned to me, starred)
-        /// selected in the <c>f</c> parameter. Both scopes are per-identity projections. With
-        /// no chip selected the set is unchanged.
+        /// Applies the personal scopes and saved quickfilters selected in the <c>f</c> parameter.
         /// </summary>
         /// <param name="items">The candidate objects.</param>
         /// <param name="request">The request carrying the selected chips and the caller.</param>
@@ -400,7 +399,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 items = items.Where(x => starredIds.Contains(x.Id));
             }
 
-            return items;
+            // the filters the users defined for the tab narrow further, so they combine with the
+            // personal scopes and the search
+            return CustomQuickfilterSupport.Apply(filters, items, ScrumSprintQuickfilter.TabViewKey(request));
         }
 
         /// <summary>

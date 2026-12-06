@@ -557,3 +557,14 @@ Creation, changes, archiving/restoration, deletion, assignments, and permission 
 ## Conclusion
 
 Server-side form management in **KleeneStar** provides a structured and powerful foundation for creating and managing forms in the class context. The tree-like organization of content and the direct binding to class attributes yield a flexible and extensible model. The central `FormManager` handles all key tasks from storage to event handling. The UI and REST API enable comprehensive operation and integration. For a complete implementation, technical and conceptual details still need to be clarified, particularly around structural changes, performance, accessibility, import/export, and consistent rights management across all layers.
+
+
+## Inherited Standard Forms
+
+The form overview resolves Standard, Create, Edit and View as logical slots across the inheritance chain. Each slot appears once, represented by the closest class definition. Custom forms remain separate entries. Slot resolution happens before search, quick filters and pagination, so filtering cannot reveal a second inherited copy. The sidebar counts the same effective entries.
+
+The effective standard layout combines active base definitions from the oldest ancestor to the selected class, preserving tab and group order within each contribution. Object forms and the form editor resolve inherited field metadata from the same class chain. Definitions remain stored in their owning classes, so later base changes appear on the next load.
+
+The derived form editor marks inherited fields with a badge naming the defining class. Unchanged inherited tabs remain in the base definition. Editing an inherited tab stores a local contribution whose field references take precedence over their inherited placements. Inherited field labels, required flags and help text are configured in the field administration of the derived class. The editor uses these effective values and ignores presentation changes submitted for inherited fields. Local field references retain their existing presentation behavior. Stable field identifiers and canonical names preserve value binding after a display label override. The existing local version check continues to reject concurrent local edits.
+
+The field picker excludes references already used anywhere in the effective form, including inherited tabs and nested groups. Field identifiers remain stable when a label is overridden. Removing a field makes it available again in the current editor state. Layout groups can be added repeatedly. The save endpoint rejects duplicate field references across the complete submitted layout before separating inherited and local contributions.

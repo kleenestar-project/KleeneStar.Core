@@ -120,10 +120,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 .Add(new UriQuery("v", view.Id.ToString()))
                 .BindParameters(request);
 
+            // the chip of the hierarchy paths lists the paths of the tab through the table address
+            // above, and creates them for the tab through this one (HierarchyPathContext)
+            var manage = global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageUri
+            (
+                global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Quickfilter.ViewKey,
+                global::KleeneStar.Core.WebHierarchy.HierarchyPathContext.Of(request?.GetParameter<WorkspaceKeyParameter>()?.Value, view.Id.ToString()),
+                request
+            );
+
             return new Dictionary<string, object>
             {
                 ["issuetable"] = uri?.ToString(),
-                ["boardservice"] = BoardService(view, request)
+                ["boardservice"] = BoardService(view, request),
+                [global::KleeneStar.Core.WebHierarchy.HierarchyPathChip.ManageBinding] = manage?.ToString(),
+                // the services and the quickfilter dialogs of the pane name the tab (v), so every
+                // tab keeps quickfilters of its own
+                [global::KleeneStar.Core.WebControl.TabQuickbarScope.TabBinding] = view.Id.ToString()
             };
         }
 

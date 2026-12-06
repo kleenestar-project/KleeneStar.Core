@@ -25,7 +25,7 @@ namespace KleeneStar.Core.WebManager
     /// field values moved by field name onto the target class (a field it lacks is dropped - the
     /// commit records the removal); the workflow state by name, else by status category, else the
     /// target workflow's entry state; the security level by name, else refused unless the caller
-    /// declassifies; sprint membership, milestone and open approvals - all per workspace - are
+    /// declassifies; sprint membership and open approvals are
     /// ended. Relations, comments, attachments, watchers and the history hang off the object's id
     /// and move with it.
     /// </remarks>
@@ -348,12 +348,7 @@ namespace KleeneStar.Core.WebManager
             // the path follows the new workspace (the parent was moved before, parents first)
             ObjectPathIndex.Added(@object);
 
-            // what belongs to the source workspace ends: the milestone, the open approvals
-            if (ModelHub.GetObjectPlannings([@object.Id]).TryGetValue(@object.Id, out var planning) && planning.MilestoneId.HasValue)
-            {
-                ModelHub.UpdateObjectPlanning(@object.Id, x => x.MilestoneId = null);
-            }
-
+            // pending approvals belong to the source workspace
             foreach (var approval in CoreHub.ApprovalManager.GetApprovals(@object.Id).Where(x => x.State == ApprovalState.Pending))
             {
                 CoreHub.ApprovalManager.Cancel(approval.Id, actor, administrator: true);

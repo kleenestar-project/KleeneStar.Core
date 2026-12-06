@@ -145,18 +145,5 @@ namespace KleeneStar.Core.WebManager
         /// <c>true</c> if the form is the standard form for its class; otherwise, <c>false</c>.
         /// </returns>
         bool IsStandardForm(Guid formId);
-
-        /// <summary>
-        /// Creates the standard form for the specified class.
-        /// </summary>
-        /// <remarks>
-        /// The standard form is the automatically created, non-deletable form that provides
-        /// the three predefined views (new, edit, view) for a class. This method should be
-        /// called when a new class is created to ensure every class has exactly one standard form.
-        /// If a standard form already exists for the class, no action is taken.
-        /// </remarks>
-        /// <param name="classId">The unique identifier of the class for which to create the standard form.</param>
-        /// <returns>The created standard form, or the existing one if it already exists.</returns>
-        Form CreateStandardForm(Guid classId);
     }
 }

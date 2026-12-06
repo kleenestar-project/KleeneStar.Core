@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WebFragment.Tenant
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Tenants.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = TenantViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = TenantViewPaginationFragment.ContentId });
 
             Add(Table);

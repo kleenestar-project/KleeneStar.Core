@@ -1,4 +1,4 @@
-﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebMessage;
@@ -71,13 +72,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms._classid_
 
             yield return new RestApiTableColumn()
             {
-                Id = "description",
-                Label = "Description",
-                Visible = true
-            };
-
-            yield return new RestApiTableColumn()
-            {
                 Id = "type",
                 Label = "Type",
                 Visible = false
@@ -88,6 +82,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms._classid_
                 Id = "state",
                 Label = "State",
                 Visible = false
+            };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "definingclass",
+                Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
+                Visible = true
             };
         }
 
@@ -119,7 +120,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms._classid_
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out Guid id) ? id : Guid.Empty;
 
-            query = query.WhereEquals(x => x.ClassId, guid);
+            var definingClasses = ClassStructureScope.Resolve(guid, CoreHub.ClassManager.GetClass);
+            var formIds = global::KleeneStar.Core.WebManager.FormInheritance.GetOverviewForms(guid)
+                .Select(x => x.Id).ToArray();
+            query = query.Where(x => formIds.Contains(x.Id));
 
             return CoreHub.FormManager.GetForms(query, context)
                 .Select(x => new RestApiTableRow
@@ -131,18 +135,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms._classid_
                              Content = x.Name
                         },
                         new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
                             Content = x.FormType.ToString()
                         },
                         new() {
                             Content = x.State.ToString()
-                        }
+                        },
+                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
                     ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
-                });
+                    Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
+                    PrimaryAction = new ActionMasterDetail(global::KleeneStar.Core.WebFragment.Form.FormViewTableFragment.MasterDetailId)
+                    {
+                        Item = x.Id.ToString(),
+                        Uri = GetUri(x, request)
+                    }.ToJson()
+                })
+                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
         }
 
         /// <summary>
@@ -201,11 +208,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms._classid_
 
                 switch (key.ToLowerInvariant())
                 {
+                    case "local":
+                        var localClassId = ClassStructureScope.GetClassId(request);
+                        query = query.Where(x => x.ClassId == localClassId);
+                        break;
                     case "active":
                         query = query.Where(x => x.State == FormState.Active);
-                        break;
-                    case "type":
-                        query = query.Where(x => x.FormType != FormType.Default);
                         break;
                     default:
                         continue;
@@ -242,14 +250,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms._classid_
                 Text = "webexpress.webapp:header.setting.label"
             };
 
-            if (row.FormType == Model.Entities.FormType.Default)
+            yield return new RestApiOptionEdit(request)
             {
-                yield return new RestApiOptionEdit(request)
-                {
-                    Icon = new IconPen(),
-                    PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-                };
-            }
+                Icon = new IconPen(),
+                PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
+            };
 
             yield return new RestApiOptionClone(request)
             {

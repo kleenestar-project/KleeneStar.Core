@@ -436,6 +436,29 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the ids of the insights an identity has starred. Backs the stars of the
+        /// insights menu in the header.
+        /// </summary>
+        /// <param name="ownerId">The id of the owning identity.</param>
+        /// <returns>The ids of the starred insights. The set may be empty.</returns>
+        public IReadOnlySet<Guid> GetStarredInsightIds(Guid ownerId)
+        {
+            return ownerId == Guid.Empty ? new HashSet<Guid>() : ModelHub.GetStarredInsightIds(ownerId);
+        }
+
+        /// <summary>
+        /// Stars an insight for an identity or takes its star away.
+        /// </summary>
+        /// <param name="ownerId">The id of the owning identity.</param>
+        /// <param name="insightId">The id of the insight.</param>
+        /// <param name="starred">The new state of the star.</param>
+        /// <returns><see langword="true"/> when the star was stored; <see langword="false"/> when the owner or the insight does not exist.</returns>
+        public bool SetStarred(Guid ownerId, Guid insightId, bool starred)
+        {
+            return ownerId != Guid.Empty && ModelHub.UpsertInsightBookmark(ownerId, insightId, starred) is not null;
+        }
+
+        /// <summary>
         /// Copies the tabs and the dashboard of one insight onto another that has none.
         /// </summary>
         /// <param name="sourceId">The insight copied from.</param>

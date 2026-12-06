@@ -23,22 +23,12 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.Object.Assets
 {
     /// <summary>
-    /// The class-tree section of the asset overview sidebar: a section header ("Asset
-    /// classes") followed by the workspace's asset classes as hierarchical sidebar links
-    /// mirroring their inheritance. A click on a class opens the asset overview narrowed to
-    /// the objects of that class and of every class inheriting from it
-    /// (<see cref="ObjectClassFilter"/>); the plain "Assets" kind link above leads back to all
-    /// of them.
+    /// Displays the workspace's asset classes as hierarchical sidebar links.
     /// </summary>
     /// <remarks>
-    /// The tree is drawn from <see cref="Model.Entities.Class.InheritedId"/>, not from
-    /// <see cref="Model.Entities.Class.ParentId"/>: a class whose base class is not one of the listed ones -
-    /// a class of another workspace, a class of another kind, a class the caller may not read
-    /// - is promoted to a root entry. A visited set guards the recursion against an
-    /// inheritance cycle older data may carry. Abstract classes are listed like any other:
-    /// they have no objects of their own, but their entry gathers those of their descendants.
-    /// Each entry is a <see cref="ControlSidebarItemLink"/>, which binds path variables only, so
-    /// the <c>class</c> query of an entry is its own and not the one of the page.
+    /// Classes are nested beneath their explicit parents. A class whose parent is outside
+    /// the visible asset classes appears at the top level. Each link opens the asset overview
+    /// with the corresponding class filter applied.
     /// </remarks>
     [Section<SectionSidebarPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Assets._workspacekey_.Index>]
@@ -156,7 +146,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
 
         /// <summary>
         /// Resolves the set of class ids that must be expanded so the current class is
-        /// visible: the class itself and each of its base classes within the listed set.
+        /// visible: the class itself and each of its parents within the listed set.
         /// </summary>
         /// <param name="classes">The listed classes.</param>
         /// <param name="currentId">The class the page shows, or <c>null</c>.</param>
@@ -173,11 +163,11 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
             var byId = classes.ToDictionary(x => x.Id);
             var cursor = byId.GetValueOrDefault(currentId.Value);
 
-            // walk up the inheritance chain; the visited guard (path.Add) also breaks cycles
+            // visited ids break cycles in the parent chain
             while (cursor is not null && path.Add(cursor.Id))
             {
-                cursor = cursor.InheritedId.HasValue
-                    ? byId.GetValueOrDefault(cursor.InheritedId.Value)
+                cursor = cursor.ParentId is Guid parentId && parentId != Guid.Empty
+                    ? byId.GetValueOrDefault(parentId)
                     : null;
             }
 
@@ -185,48 +175,30 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         }
 
         /// <summary>
-        /// Builds the root link entries, grouping every class under its base class (when the
-        /// base class is listed) and promoting the rest to root entries.
+        /// Builds sidebar entries from the shared class hierarchy.
         /// </summary>
         /// <param name="workspace">The workspace the overview belongs to.</param>
-        /// <param name="classes">The listed classes.</param>
+        /// <param name="classes">The visible asset classes.</param>
         /// <param name="currentId">The class the page shows, or <c>null</c>.</param>
-        /// <param name="activePath">The ids to force-expand so the current class is visible.</param>
-        /// <returns>The root entries, each carrying its derived classes.</returns>
+        /// <param name="activePath">The class identifiers to expand.</param>
+        /// <returns>The top-level entries with their nested links.</returns>
         private static IEnumerable<IControlSidebarItem> BuildEntries(Model.Entities.Workspace workspace, IReadOnlyList<Model.Entities.Class> classes, Guid? currentId, IReadOnlySet<Guid> activePath)
         {
-            var ids = classes.Select(x => x.Id).ToHashSet();
-
-            var derivedByBase = classes
-                .Where(x => x.InheritedId.HasValue && x.InheritedId.Value != x.Id && ids.Contains(x.InheritedId.Value))
-                .GroupBy(x => x.InheritedId.Value)
-                .ToDictionary(g => g.Key, g => (IReadOnlyList<Model.Entities.Class>)[.. g]);
-
-            var visited = new HashSet<Guid>();
-
-            foreach (var root in classes.Where(x => !x.InheritedId.HasValue || !ids.Contains(x.InheritedId.Value)))
-            {
-                if (visited.Add(root.Id))
-                {
-                    yield return BuildEntry(workspace, root, derivedByBase, visited, 0, currentId, activePath);
-                }
-            }
+            return ClassForest.Build(classes).Select(node => BuildEntry(workspace, node, 0, currentId, activePath));
         }
 
         /// <summary>
-        /// Builds a single link entry for a class and, recursively, the classes derived from
-        /// it. Root entries start expanded so the first level of derivation is visible.
+        /// Builds a link and its nested entries for the supplied class node.
         /// </summary>
         /// <param name="workspace">The workspace the overview belongs to.</param>
-        /// <param name="class">The class to render as an entry.</param>
-        /// <param name="derivedByBase">The base-class-id to derived-classes lookup.</param>
-        /// <param name="visited">The set of already-rendered class ids, guarding against cycles.</param>
-        /// <param name="depth">The current nesting depth; the root level is expanded by default.</param>
+        /// <param name="node">The class and its visible children.</param>
+        /// <param name="depth">The nesting depth. Root entries start expanded.</param>
         /// <param name="currentId">The class the page shows, or <c>null</c>.</param>
-        /// <param name="activePath">The ids to force-expand so the current class is visible.</param>
-        /// <returns>The link entry representing <paramref name="class"/> and its subtree.</returns>
-        private static IControlSidebarItem BuildEntry(Model.Entities.Workspace workspace, Model.Entities.Class @class, IReadOnlyDictionary<Guid, IReadOnlyList<Model.Entities.Class>> derivedByBase, ISet<Guid> visited, int depth, Guid? currentId, IReadOnlySet<Guid> activePath)
+        /// <param name="activePath">The class identifiers to expand.</param>
+        /// <returns>The link with its subtree.</returns>
+        private static IControlSidebarItem BuildEntry(Model.Entities.Workspace workspace, ClassNode node, int depth, Guid? currentId, IReadOnlySet<Guid> activePath)
         {
+            var @class = node.Class;
             var description = ProseText.ToPlainText(@class.Description);
 
             var entry = new ControlSidebarItemLink("asset-class-" + @class.Id.ToString("N"))
@@ -241,15 +213,9 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
                 Expanded = _ => depth == 0 || activePath.Contains(@class.Id)
             };
 
-            if (derivedByBase.TryGetValue(@class.Id, out var derived))
+            foreach (var child in node.Children)
             {
-                foreach (var child in derived)
-                {
-                    if (visited.Add(child.Id))
-                    {
-                        entry.Add(BuildEntry(workspace, child, derivedByBase, visited, depth + 1, currentId, activePath));
-                    }
-                }
+                entry.Add(BuildEntry(workspace, child, depth + 1, currentId, activePath));
             }
 
             return entry;
@@ -263,10 +229,8 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
         /// <returns>The address.</returns>
         private static IUri ClassUri(Model.Entities.Workspace workspace, Model.Entities.Class @class)
         {
-            // a fresh address on every call, so the query added here accumulates nowhere
-            return CoreHub.GetUri<global::KleeneStar.Core.WWW.Assets._workspacekey_.Index>()?
-                .BindParameters(new WorkspaceKeyParameter(workspace.Key))?
-                .Add(new UriQuery(ObjectClassFilter.Parameter, @class.Id.ToString()));
+            // the class is a segment of the path: a page address carries no query
+            return ObjectClassFilter.PageUri(workspace.Key, @class.Id);
         }
     }
 }

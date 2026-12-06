@@ -3,6 +3,7 @@ using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
@@ -10,9 +11,13 @@ using WebExpress.WebUI.WebSection;
 namespace KleeneStar.Core.WebFragment.SecurityLevel
 {
     /// <summary>
-    /// Represents a fragment that provides advanced search functionality within a security
-    /// level view.
+    /// Represents the header of the security level view: the advanced search and, on the same
+    /// row to the right of it, the quick filters.
     /// </summary>
+    /// <remarks>
+    /// The two share one header rather than standing in two sections one below the other, so
+    /// the tab spends a single row on them (kleenestar.css, <c>ks-searchbar</c>).
+    /// </remarks>
     [Section<SectionViewHeaderPrimary>]
     [Scope<SecurityLevelViewFragment>]
     [Cache]
@@ -32,13 +37,31 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
         };
 
         /// <summary>
+        /// Represents the unique identifier of the quick filter control, which is also the
+        /// scope the views follow it by.
+        /// </summary>
+        public static readonly string QuickfilterId = "id_3A9C7D2E1B4F42C6A5E8F0D1C2B3A4E5";
+
+        /// <summary>
+        /// Gets the quick filter control for REST-based workspace queries.
+        /// </summary>
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(QuickfilterId)
+        {
+            Scope = _ => QuickfilterId,
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_.Quickfilter>().ToString())
+        };
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
         public SecurityLevelViewSearchFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(Search);
+            Add(new ControlPanel(null, Search, Quickfilter)
+            {
+                Classes = ["ks-searchbar"]
+            });
         }
 
         /// <summary>

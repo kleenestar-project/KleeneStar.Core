@@ -1,4 +1,4 @@
-﻿using WebExpress.WebApp.WebControl;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -23,10 +23,15 @@ namespace KleeneStar.Core.WebFragment.Workflow
     public sealed class WorkflowViewTableFragment : FragmentControlViewItem
     {
         /// <summary>
+        /// Identifies the master detail view addressed by the workflow rows.
+        /// </summary>
+        internal const string MasterDetailId = "ks-workflow-table-detail";
+
+        /// <summary>
         /// Gets the table of control view items used to display 
         /// workspace data.
         /// </summary>
-        public ControlDataTable Table { get; } = new ControlDataTable();
+        public ControlDataTable Table { get; } = new() { Selectable = _ => true };
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -49,10 +54,21 @@ namespace KleeneStar.Core.WebFragment.Workflow
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Workflows._classid_.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = WorkflowViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar { Scope = WorkflowViewSearchFragment.QuickfilterId })
                 .Add(new BindPaging() { Source = WorkflowViewPaginationFragment.ContentId });
 
-            Add(Table);
+            // the designer is what the table is for, so the detail side cannot be closed: without
+            // the close button the bar above the designer goes too and the designer starts level
+            // with the table header (the back button of the narrow layout stays)
+            Add(new ControlMasterDetail(MasterDetailId, Table)
+            {
+                Fill = _ => true,
+                Closable = _ => false,
+                Detail = new ControlFrame("ks-workflow-editor-detail")
+                {
+                    Selector = _ => "#wx-content-main-primary"
+                }
+            });
         }
 
         /// <summary>

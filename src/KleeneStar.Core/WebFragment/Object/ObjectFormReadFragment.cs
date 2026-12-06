@@ -117,12 +117,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 Classes = ["wx-kleenestar-object-form-view"]
             };
 
-            // a class whose view form was never built - which is every class created through
-            // the dialogs, because CreateStandardForm files one form of no type at all - still
-            // has a record to show. The mask on the writing side answers this the same way
-            // (ObjectStructuredEditFormFragmentBase falls back to the system fields when the
-            // class declares no structure), so the sheet must too: a page that reported only
-            // "not configured" would hide the summary and the text the author had just typed
+            // an empty view layout still shows the system fields
             var sheet = BuildSheet(@object, id) ?? BuildSystemSheet(@object, id);
 
             body.Add(sheet);
@@ -199,12 +194,7 @@ namespace KleeneStar.Core.WebFragment.Object
         /// carries whatever its class models, on one section.
         /// </summary>
         /// <remarks>
-        /// <see cref="Model.Entities.FormType.View"/> forms are seeded per class, but
-        /// <c>FormManager.CreateStandardForm</c> - what <c>/api/1/classes</c> calls on create
-        /// and on clone - files a single form and leaves its type at
-        /// <see cref="Model.Entities.FormType.Default"/>, so a class an administrator makes
-        /// has no view form to resolve. The writing side already answers this by falling back
-        /// to the summary and the description; this is the same fallback, read.
+        /// A class with an empty view layout shows its summary and description.
         /// <para>
         /// The two lines are described by unsaved <see cref="Model.Entities.Field"/> instances
         /// named after the properties they stand for, so <see cref="ResolveAnswer"/> aliases

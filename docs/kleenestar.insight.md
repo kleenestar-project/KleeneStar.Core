@@ -210,7 +210,7 @@ The overview and the dialogs manage the insight as a record; the insight page is
 
 ### Global Insight Dropdown (Header)
 
-The insight dropdown (`InsightDropdownFragment`, label *Insights*, pie-chart icon) sits in the primary navigation of the header beside the workspace dropdown. It opens a searchable list of the active insights the caller may read, each leading to its insight page, followed by *Add Insight* (opens the create dialog; offered only to a caller who may create insights, `ContentAuthorization.MayCreateInsight`) and *Insights* (the overview page). The entries come from `/api/1/insights/dropdown`, narrowed by `ContentVisibility.Restrict`; an insight set to deleted is found in the overview only. The dropdown is left out entirely for a caller who is not signed in (`ContentVisibility.MayUseInsights`).
+The insight dropdown (`InsightDropdownFragment`, label *Insights*, pie-chart icon) sits in the primary navigation of the header beside the workspace dropdown. It opens a searchable list of the active insights the caller may read, each leading to its insight page, followed by *Add Insight* (opens the create dialog; offered only to a caller who may create insights, `ContentAuthorization.MayCreateInsight`) and *Insights* (the overview page). The entries come from `/api/1/insights/dropdown`, narrowed by `ContentVisibility.Restrict`; an insight set to deleted is found in the overview only. Every entry carries a star like the workspace menu: the starred insights are listed first under *Starred*, and the star toggles in the menu itself (`POST /api/1/insights/star` `{ id, starred }`), stored per identity as an `InsightBookmark` (excluded from the workspace transfer, removed with its owner or insight). The dropdown is left out entirely for a caller who is not signed in (`ContentVisibility.MayUseInsights`).
 
 The following schematic illustrates the position and function of the dropdown in the overall layout of the web application:
 
@@ -303,12 +303,12 @@ The content is one tab control, `InsightTabFragment` - a `FragmentControlDataTab
 
 What the tabs show:
 
-- **Objects** - the objects table (column layout stored per reader, insight and tab) and list, with search (text or WQL), quickfilters and paging. Quickfilters defined on an insight are stored under the view key `insight` with the insight id as context.
+- **Objects** - the objects table (column layout stored per reader, insight and tab) and list, with search (text or WQL), quickfilters and paging. Quickfilters defined on an insight are stored per tab, under the view key `insight.{tab id}` with the insight id as context (*Quickfilters per tab* in `kleenestar.search.md`).
 - **Dashboard** - the tab's board of columns and widgets, saved as it is arranged.
 - **Kanban** - the tab's board; a drop is a workflow transition and is refused, with the reason, where the workflow or the caller's rights forbid it.
 - **Scrum** - sprints belong to a workspace, so the backlog lists the sprints of every workspace the objects live in (named `KEY · Sprint` when there are several), refuses a move into a sprint of another workspace, and creates a sprint only when the objects live in exactly one workspace. Every change needs `workspace_write_content` on the workspace it changes. The sprint board shows the objects committed to the running sprint of their workspace.
 - **Gantt** and **Calendar** - the objects on a timeline or a calendar grid; dragging writes the dates where the caller may change the object.
-- **Reports** - cumulative flow, velocity, average age, created vs. resolved, resolution time and service level compliance, drawn with the framework's `ChartCtrl` (`InsightReportControl` and `Assets/js/insightreports.js`, included by `IncludeInsightReportsScript`). Range, interval and report are remembered in the browser per insight, and the tab links the current report and the objects as CSV.
+- **Reports** - cumulative flow, velocity, average age, created vs. resolved, resolution time and service level compliance, drawn with the framework's `ChartCtrl` (`InsightReportControl` and `Assets/js/kleenestar.core.insight.reports.js`, included by `IncludeInsightReportsScript`). Range, interval and report are remembered in the browser per insight, and the tab links the current report and the objects as CSV.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -551,7 +551,7 @@ For programmatic interaction, integration with third-party systems and automatio
 |`/api/1/insights/{insightid}/tab`                   |GET, POST, PUT, DELETE|The tabs: list, add (by template id), reorder, rename, colour, remove.
 |`/api/1/insights/{insightid}/table`, `/list`        |GET, PUT          |Objects tab (`PUT` stores the column layout).
 |`/api/1/insights/{insightid}/quickfilter`, `/boardquickfilter`|GET, POST, PUT, DELETE|Quickfilter bars (table/list with *archived*; Kanban, Scrum, Gantt, calendar).
-|`/api/1/insights/{insightid}/view`                  |GET, PUT          |The board of a dashboard tab (`v=<tab id>`).
+|`/api/1/insights/{insightid}/view`                  |GET, PUT, POST    |The board of a dashboard tab (`v=<tab id>`); POST answers the content of one widget (`kleenestar.dashboard.md`).
 |`/api/1/insights/{insightid}/kanban`                |GET, PUT, …       |The Kanban board of a tab, its settings, lanes and card moves.
 |`/api/1/insights/{insightid}/scrumboard`, `/scrumbacklog`|GET, POST, PUT, PATCH, DELETE|Scrum tab: sprint board and backlog.
 |`/api/1/insights/{insightid}/gantt`, `/calendar`    |GET, PUT          |Gantt and calendar tabs.

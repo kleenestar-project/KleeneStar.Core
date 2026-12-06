@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 
@@ -103,6 +104,16 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Creates a selection editor for fields that allow multiple choices.
+        /// </summary>
+        /// <param name="items">The selectable items in display order.</param>
+        /// <returns>The editable selection template.</returns>
+        public static ObjectTableColumnTemplate MultipleSelection(IReadOnlyList<RestApiTableColumnTemplateItem> items)
+        {
+            return new ObjectTableColumnTemplate { Kind = "selection", Editable = true, Items = items };
+        }
+
+        /// <summary>
         /// Serializes the template into the <c>{ type, options }</c> shape the client
         /// template registry consumes. The items travel as an embedded JSON string,
         /// which is the shape the stock combo renderer parses, so the options can be
@@ -116,7 +127,13 @@ namespace KleeneStar.Core.WebRestApi
                 ["editable"] = Editable,
                 ["format"] = Format
             };
-            if (Items.Count > 0)
+            if (Kind == "selection")
+            {
+                options["multiselection"] = true;
+                options["options"] = JsonSerializer.Serialize(Items.Where(item => !string.IsNullOrEmpty(item.Id))
+                    .Select(item => new { id = item.Id, label = item.Text, content = WebUtility.HtmlEncode(item.Text) }), _jsonOptions);
+            }
+            else if (Items.Count > 0)
             {
                 var items = Items.Select(item => new { value = item.Id, text = item.Text }).ToArray();
                 options["options"] = JsonSerializer.Serialize(items, _jsonOptions);

@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WebFragment.Insight
             Table.DataService<global::KleeneStar.Core.WWW.Api._1_.Insights.Table>();
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = InsightViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = InsightViewPaginationFragment.ContentId });
 
             Add(Table);

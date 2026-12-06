@@ -10,7 +10,7 @@ namespace KleeneStar.Core.Test.Load
     /// Measures the paths that grow with the data at the volume of a busy service desk - 60,000
     /// tickets, a year's worth - and fails when one of them leaves its budget: the scheduler
     /// walking every object of a rule's scope, the queue working off a burst of events, the
-    /// team's load, the export of everything.
+    /// export of all objects.
     /// </summary>
     /// <remarks>
     /// Opt-in (<c>KLEENESTAR_LOAD=1</c>), because it takes its time. It runs on a real SQLite
@@ -124,7 +124,6 @@ namespace KleeneStar.Core.Test.Load
                 db.SaveChanges();
             });
 
-            Measure("team load of 200 people", TimeSpan.FromSeconds(60), () => Assert.Equal(200, CoreHub.PlanningManager.GetTeamLoad(WorkspaceId, DateTime.UtcNow).Count));
 
             Measure("export 60,000 rows", TimeSpan.FromSeconds(60), () =>
             {

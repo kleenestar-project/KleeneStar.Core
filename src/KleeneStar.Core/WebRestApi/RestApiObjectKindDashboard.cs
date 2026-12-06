@@ -1,5 +1,5 @@
+using KleeneStar.Core.WebDashboard;
 using KleeneStar.Core.WebParameter;
-using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -7,39 +7,23 @@ using System.Linq;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
-using WebExpress.WebIndex.Queries;
+using WebExpress.WebCore.WebAttribute;
 
 namespace KleeneStar.Core.WebRestApi
 {
     /// <summary>
-    /// Project-wide base for the object dashboard endpoint of a kind's overview tab control. By
-    /// default it is a small, read-only KPI dashboard (total / active / archived) aggregating
-    /// the workspace's objects of the <see cref="Kind"/>. Once the board is customized through
-    /// its "…" menus (<see cref="UpdateColumns"/>, <see cref="UpdateBoard"/>), the persisted
-    /// <see cref="KindDashboard"/> (<see cref="CoreHub.KindDashboardManager"/>) takes over and
-    /// the board behaves like the standalone dashboard: columns and widgets can be added,
-    /// renamed, recolored, reordered, reconfigured and deleted, all persisted through the
-    /// endpoint. A concrete subclass only fixes the kind it aggregates (issue, asset, …); each
-    /// concrete endpoint registers at its own route, so the base must stay abstract.
+    /// Project-wide base for the object dashboard endpoint of a kind's overview tab control. A
+    /// board starts empty; it is built through its "…" menus (<see cref="UpdateColumns"/>,
+    /// <see cref="UpdateBoard"/>) and persisted as a <see cref="KindDashboard"/>
+    /// (<see cref="CoreHub.KindDashboardManager"/>): columns and widgets can be added, renamed,
+    /// recolored, reordered, reconfigured and deleted. The widgets come from the catalog
+    /// (<see cref="CoreHub.DashboardWidgetManager"/>) and ask the board for their content with a
+    /// <c>POST</c> (<see cref="Widget"/>), computed in the board's workspace and kind. A concrete
+    /// subclass only fixes the kind it stands for (issue, asset, …); each concrete endpoint
+    /// registers at its own route, so the base must stay abstract.
     /// </summary>
     public abstract class RestApiObjectKindDashboard : RestApiDashboard
     {
-        /// <summary>
-        /// The widget types the board offers in its "…" add menu once customized. The server
-        /// owns which widgets a board may use; the client resolves each type's render and
-        /// display metadata from its widget registry by id. Mirrors the standalone dashboard's
-        /// set (<see cref="global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.View"/>).
-        /// </summary>
-        private static readonly string[] AvailableWidgetIds =
-        [
-            "widget_kleenestar_note",
-            "widget_info",
-            "widget_bignumber",
-            "widget_progress",
-            "widget_list",
-            "widget_chart"
-        ];
-
         /// <summary>
         /// The JSON serializer options used to round-trip the type-specific widget params, which
         /// are stored on the widget as a serialized string dictionary.
@@ -52,8 +36,7 @@ namespace KleeneStar.Core.WebRestApi
         protected abstract string Kind { get; }
 
         /// <summary>
-        /// Returns the persisted board columns when the board has been customized, otherwise
-        /// the default KPI columns (total / active / archived) for the kind in the workspace.
+        /// Returns the persisted board columns; a board nobody has built yet has none.
         /// </summary>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>The dashboard columns.</returns>
@@ -68,83 +51,52 @@ namespace KleeneStar.Core.WebRestApi
 
             var board = CoreHub.KindDashboardManager.GetBoard(workspace.Id, Kind, BoardViewScope.Workspace(request, workspace.Id, Kind, ObjectViewType.Dashboard));
 
-            if (board is not null)
+            if (board is null)
             {
-                foreach (var column in board.Columns.OrderBy(c => c.Position))
-                {
-                    yield return new RestApiDashboardColumn
-                    {
-                        Id = column.Id.ToString(),
-                        Label = column.Name,
-                        Size = column.Size,
-                        Color = column.Color,
-                        Widgets = MapWidgets(column.Widgets)
-                    };
-                }
-
                 yield break;
             }
 
-            using var context = ModelHub.CreateDbContext();
-
-            var query = new Query<Model.Entities.Object>()
-                .WhereEquals(x => x.WorkspaceId, workspace.Id)
-                .WhereEquals(x => x.Kind, Kind);
-
-            var objects = CoreHub.ObjectManager.GetObjects(query, context).ToList();
-            var active = objects.Count(x => x.State == WorkspaceState.Active);
-            var archived = objects.Count(x => x.State == WorkspaceState.Archived);
-
-            yield return new RestApiDashboardColumn
+            foreach (var column in board.Columns.OrderBy(c => c.Position))
             {
-                Id = "kpi-total",
-                Size = "33%",
-                Label = "Total",
-                Widgets =
-                [
-                    new RestApiDashboardWidgetBigNumber
-                    {
-                        Value = objects.Count.ToString(),
-                        Label = "Objects",
-                        Color = "#3273A3",
-                        Movable = false
-                    }
-                ]
-            };
+                yield return new RestApiDashboardColumn
+                {
+                    Id = column.Id.ToString(),
+                    Label = column.Name,
+                    Size = column.Size,
+                    Color = column.Color,
+                    Widgets = MapWidgets(column.Widgets)
+                };
+            }
+        }
 
-            yield return new RestApiDashboardColumn
+        /// <summary>
+        /// Answers the content of one widget of the board, computed in the board's workspace and
+        /// kind for the reader. The body names the widget type and carries its settings
+        /// (<see cref="DashboardWidgetApi.Load"/>).
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The content as JSON, or not found when the board or the widget is unknown.</returns>
+        [Method(RequestMethod.POST)]
+        public IResponse Widget(IRequest request)
+        {
+            try
             {
-                Id = "kpi-active",
-                Size = "33%",
-                Label = "Active",
-                Widgets =
-                [
-                    new RestApiDashboardWidgetBigNumber
-                    {
-                        Value = active.ToString(),
-                        Label = "Active",
-                        Color = "#A2B284",
-                        Movable = false
-                    }
-                ]
-            };
+                var workspace = GetWorkspace(request);
 
-            yield return new RestApiDashboardColumn
+                if (workspace is null)
+                {
+                    return new ResponseNotFound();
+                }
+
+                // a tab of another overview is refused, as when the board is read
+                BoardViewScope.Workspace(request, workspace.Id, Kind, ObjectViewType.Dashboard);
+
+                return DashboardWidgetApi.Load(request, settings => DashboardWidgetContext.ForWorkspace(request, workspace, Kind, settings));
+            }
+            catch (Exception ex)
             {
-                Id = "kpi-archived",
-                Size = "33%",
-                Label = "Archived",
-                Widgets =
-                [
-                    new RestApiDashboardWidgetBigNumber
-                    {
-                        Value = archived.ToString(),
-                        Label = "Archived",
-                        Color = "#76522A",
-                        Movable = false
-                    }
-                ]
-            };
+                return RestApiFault.BadRequest(request, ex, "The widget could not be loaded.");
+            }
         }
 
         /// <summary>
@@ -156,7 +108,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The available widget descriptors.</returns>
         protected override IEnumerable<RestApiDashboardAvailableWidget> RetrieveAvailableWidgets(IRequest request)
         {
-            return AvailableWidgetIds.Select(id => new RestApiDashboardAvailableWidget { Id = id });
+            return DashboardWidgetApi.AvailableWidgets();
         }
 
         /// <summary>

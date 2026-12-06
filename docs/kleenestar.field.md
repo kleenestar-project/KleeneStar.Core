@@ -368,7 +368,7 @@ Configuration serves the precise control of value multiplicity, validation logic
 
 #### Cardinality
 
-The "Cardinality" category controls how many values a field may accept, thereby defining the allowed multiplicity between single-field and multivalued forms.
+The Cardinality tab in the Configuration step controls how many values a field may accept. An unlimited maximum or a maximum above one enables multiple values.
 
 Using minimum, maximum, and the "Unlimited" option, it is defined whether a field can contain exactly one, optionally one, or multiple values. The minimum count takes effect in combination with "Required" for valid entries. The maximum count limits lists to a defined upper bound. "Unlimited" removes the upper bound and is only meaningful for field types that support multiple values (e.g., lists, sets). For strictly scalar field types (e.g., Boolean), the category is not available. Changes to cardinality may require migration and backfill steps.
 
@@ -490,7 +490,7 @@ Value-label pairs can be maintained, optionally with stable keys, ordering, acti
 
 The "Filter objects" category restricts the permissible target objects for referential fields and thus ensures that only suitable references are set.
 
-A WQL-based filter can be used to define target classes, status, metadata, tenant context, or other criteria. The filter is enforced during selection, validation, and optionally on the server. This prevents invalid links and improves data quality. The category is relevant only for fields that reference other objects. For non-referential types it is hidden. Adjustments to filters may require reindexing of the referenced fields.
+The WQL prompt offers completion and syntax validation against the object model. The saved filter narrows the reference selection across workspaces. For a reference field with a blank filter, the selection offers only objects the caller may read in the current workspace. The object manager enforces read permissions and security levels before paging. Users can search the matching objects by key or summary, and the field stores the selected object identifiers.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -827,3 +827,25 @@ Assignment and management of field policies are performed via the field administ
 ## Conclusion
 
 The "KleeneStar Field Management" document forms the conceptual foundation for implementing field management in the **KleeneStar** system. It describes the essential functional requirements from the areas of data modeling, system architecture, and user interface and presents the lifecycle of a field as well as a differentiated permission model for attributes. The presentation deliberately follows a high-level concept and leaves technical details such as handling of parallel access open. The focus is on the central processes and governance of fields. More complex processes such as migration of large data volumes and asynchronous processing are not covered, and neither are the regulations for data retention. The reference implementation has since answered the other questions this document left open, and they are no longer open: **persistence** is EF Core through `KleeneStarDbContext` and a provider assembly per database; **validation** is the framework's `Validate…` attributes plus the gate of `/api/1/fields`, which names the class a field cannot be stored without instead of leaving it to the foreign key; **user notification** is raised by the `FieldManager` on every change through `CoreHub.AddNotification`; and the **audit system** is the installation-wide, hash-chained log of [kleenestar.audit.md](kleenestar.audit.md), which subscribes to the field manager's events centrally. Overall, the document provides a solid conceptual basis; the questions still unanswered are the ones named above.
+
+## Field Dialogs
+
+Field creation and editing use a shared wizard with steps for basics, presentation, rules and configuration. The configuration step renders controls for the selected field type from the current wizard answers. Returning to an earlier step preserves entered configuration values. The final action submits the field definition and configuration together through the fields CRUD endpoint.
+
+Field configuration remains accessible through its existing route, which opens the same editing wizard. The field table offers one edit action. Loading a configuration step checks administration access to the owning class and does not persist changes.
+
+The Options tab presents the configured choices for Selection, Move and Cascading in a table. Administrators can add or remove choices and reorder them with drag and drop or the row buttons. Selection uses cardinality to determine whether the object form accepts one or several choices. The migration converts legacy Multiple Selection fields to Selection with multiple cardinality and preserves their stored values.
+
+Move presents the available and selected choices in separate lists when editing an object. The selected list includes saved choices that have since been removed from the field configuration, so users can keep or remove them when editing the object.
+
+Cascading adds a hierarchy to the options table. Dropping an option in the middle of a row makes it a child of that row. Dropping it at the top or bottom places it alongside that row. Moving an option also moves its children. The object form offers each level in turn and resolves an existing selection through the current path of its last option.
+
+Cascading Reference manages an ordered list of object selection levels in the field editor. Every level has a name and an optional WQL filter. Each level after the first chooses a source. The child object source follows the parent relationship of the preceding selection by one level. The derived class source offers objects whose class directly inherits from the class of the preceding selection. The reference field source reads the ordinary reference fields of the preceding object and offers the targets already stored in the field selected in the object editor. A sole eligible field is selected automatically. Candidate queries respect object visibility across workspaces. The object editor saves the complete path as ordered object IDs and clears downstream choices whenever an earlier selection changes.
+
+## Inherited Field Settings
+
+Inherited field presentation is managed from the field table of the derived class. Its editing wizard offers independent switches for the display label, required flag and help text. Disabling a switch restores inheritance for that property. An explicit false required flag and an explicitly empty help text remain local values. The canonical field identifier and name remain unchanged.
+
+Effective values are resolved per property from the nearest derived class toward the defining class. The same projection is used by the form editor, object forms and field sheets. Projections do not modify cached field definitions. The settings endpoint requires administration of the target class and refuses fields outside its inheritance chain.
+
+Existing inherited form overrides are migrated into class settings. When several forms supply conflicting values for one property, the most recently updated form supplies that property, with stable identifiers resolving equal timestamps. Local field references retain their previous presentation behavior. The workspace transfer catalog includes the new settings table.

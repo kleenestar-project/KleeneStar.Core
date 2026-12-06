@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebWorkflow;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -39,6 +40,52 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
         /// </summary>
         public WorkflowEditor()
         {
+        }
+
+        /// <summary>
+        /// Retrieves the workflow definition or the available class statuses for the state picker.
+        /// </summary>
+        /// <param name="request">The request identifying the workflow.</param>
+        /// <returns>The requested workflow data or a refusal.</returns>
+        [Method(RequestMethod.GET)]
+        public override IResponse Retrieve(IRequest request)
+        {
+            if (request.GetParameter("statusChoices")?.Value != "1")
+            {
+                return base.Retrieve(request);
+            }
+
+            var id = ContentAuthorization.ReadId(request);
+            using var db = ModelHub.CreateDbContext();
+            var workflow = db.Workflows.AsNoTracking().FirstOrDefault(x => x.Id == id);
+            if (workflow is null)
+            {
+                return new ResponseNotFound();
+            }
+
+            if (!ContentAuthorization.MayAdminister(workflow.ClassId, request) || workflow.BlueprintSourceId is not null)
+            {
+                return new ResponseForbidden();
+            }
+
+            var items = AvailableStatuses(db, workflow.ClassId).AsNoTracking().Include(x => x.Category)
+                .ToList()
+                .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(x => new { id = x.Id, label = x.Name, backgroundColor = x.Category?.Color ?? "#6c757d", image = x.Icon?.Uri?.ToString() });
+            return JsonApi.Json(new { items });
+        }
+
+        /// <summary>
+        /// Queries the active statuses defined by the class and its inheritance chain.
+        /// </summary>
+        /// <param name="db">The current database context.</param>
+        /// <param name="classId">The workflow's class identifier.</param>
+        /// <returns>The statuses eligible for the workflow.</returns>
+        private static IQueryable<Model.Entities.Status> AvailableStatuses(KleeneStarDbContext db, Guid classId)
+        {
+            var classIds = ClassStructureScope.Resolve(classId, id => db.Classes.AsNoTracking().FirstOrDefault(x => x.Id == id))
+                .Keys.ToList();
+            return db.Statuses.Where(x => classIds.Contains(x.ClassId) && x.State == StatusState.Active);
         }
 
         /// <summary>
@@ -144,12 +191,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
         /// <summary>
         /// Persists the workflow definition delivered by the editor's autosave.
         /// </summary>
-        /// <remarks>
-        /// Only what the data model can hold is written back: the state labels and the whole
-        /// transition set. The canvas positions, the state colors and the transition rules have no
-        /// counterpart in the schema, and a state the editor added carries no status category, so
-        /// none of them are persisted.
-        /// </remarks>
         /// <param name="workflowId">
         /// The unique identifier of the workflow to update.
         /// </param>
@@ -184,7 +225,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
 
             var timestamp = DateTime.UtcNow;
 
-            UpdateStates(db, entity, workflow.States, timestamp);
+            UpdateStates(db, entity, workflow.States, request);
             UpdateTransitions(db, entity, workflow.Transitions, timestamp);
 
             // the modification timestamp is the revision the concurrency check compares, so it
@@ -199,114 +240,53 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
         }
 
         /// <summary>
-        /// Reconciles the states of the workflow with the ones posted by the editor: a known state
-        /// has its label, canvas position and entry/end marks applied, an unknown one is created as
-        /// a status of the workflow's class, and one the editor no longer carries stops taking part
-        /// in the workflow.
+        /// Updates workflow participation using existing status identifiers.
         /// </summary>
-        /// <remarks>
-        /// Dropping a state removes only its participation, never the status itself: a status is
-        /// defined per class and may be referenced by objects and by other workflows. A status that
-        /// objects currently sit in keeps its participation even so, because removing it would
-        /// leave those objects pointing at a state the workflow no longer knows.
-        /// </remarks>
-        /// <param name="db">The database context. Cannot be null.</param>
-        /// <param name="workflow">The tracked workflow the states belong to. Cannot be null.</param>
-        /// <param name="states">The states as posted by the editor.</param>
-        /// <param name="timestamp">The modification timestamp to stamp on a changed status.</param>
-        private static void UpdateStates(KleeneStarDbContext db, Model.Entities.Workflow workflow, IEnumerable<RestApiWorkflowState> states, DateTime timestamp)
+        /// <param name="db">The database context tracking the workflow.</param>
+        /// <param name="workflow">The workflow the states belong to.</param>
+        /// <param name="states">The states posted by the editor.</param>
+        /// <param name="request">The request used to localize validation errors.</param>
+        private static void UpdateStates(KleeneStarDbContext db, Model.Entities.Workflow workflow, IEnumerable<RestApiWorkflowState> states, IRequest request)
         {
             if (states is null || workflow.WorkflowStatuses is null)
             {
                 return;
             }
 
-            // the position and the marks sit on the pairing, because a status is defined per
-            // class and can take part in several workflows with a different layout in each
-            var participations = workflow.WorkflowStatuses
-                .Where(ws => ws.Status is not null)
-                .ToDictionary(ws => ws.StatusId);
-
-            // the status name is unique per class, so a rename or an insert must dodge the names
-            // of its siblings
-            var taken = db.Statuses
-                .Where(s => s.ClassId == workflow.ClassId)
-                .Select(s => s.Name)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            var retained = new HashSet<Guid>();
-
+            var participations = workflow.WorkflowStatuses.ToDictionary(x => x.StatusId);
+            var submitted = new Dictionary<Guid, RestApiWorkflowState>();
             foreach (var state in states)
             {
-                if (state is null)
+                if (!Guid.TryParse(state?.Id, out var id) || !submitted.TryAdd(id, state))
                 {
-                    continue;
+                    throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:workflow.editor.status.invalid"));
+                }
+            }
+
+            var newIds = submitted.Keys.Where(id => !participations.ContainsKey(id)).ToList();
+            var eligible = newIds.Count == 0 ? [] : AvailableStatuses(db, workflow.ClassId)
+                .Where(x => newIds.Contains(x.Id)).Select(x => x.Id).ToList();
+            if (eligible.Count != newIds.Count)
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:workflow.editor.status.invalid"));
+            }
+
+            foreach (var (id, state) in submitted)
+            {
+                if (!participations.TryGetValue(id, out var participation))
+                {
+                    participation = new WorkflowStatus { WorkflowId = workflow.Id, StatusId = id };
+                    workflow.WorkflowStatuses.Add(participation);
                 }
 
-                var label = state.Label?.Trim();
-
-                if (Guid.TryParse(state.Id, out var stateId) && participations.TryGetValue(stateId, out var participation))
-                {
-                    retained.Add(stateId);
-
-                    participation.X = state.X;
-                    participation.Y = state.Y;
-                    participation.IsStart = state.IsStart;
-                    participation.IsEnd = state.IsEnd;
-
-                    var status = participation.Status;
-
-                    if (!string.IsNullOrEmpty(label) && !label.Equals(status.Name, StringComparison.Ordinal))
-                    {
-                        taken.Remove(status.Name);
-                        status.Name = MakeUnique(label, taken);
-                        status.Updated = timestamp;
-                        taken.Add(status.Name);
-                    }
-
-                    continue;
-                }
-
-                // the editor mints its own id for a state it created and has no way to ask for a
-                // category, so the status is inserted under a fresh id in the category nominated
-                // as the default
-                var category = db.StatusCategories.FirstOrDefault(c => c.IsDefault);
-
-                if (category is null)
-                {
-                    continue;
-                }
-
-                var added = new Model.Entities.Status()
-                {
-                    Name = MakeUnique(string.IsNullOrEmpty(label) ? "State" : label, taken),
-                    State = StatusState.Active,
-                    ClassId = workflow.ClassId,
-                    CategoryId = category.Id,
-                    Created = timestamp,
-                    Updated = timestamp
-                };
-
-                taken.Add(added.Name);
-
-                var participationAdded = new WorkflowStatus()
-                {
-                    WorkflowId = workflow.Id,
-                    StatusId = added.Id,
-                    Status = added,
-                    X = state.X,
-                    Y = state.Y,
-                    IsStart = state.IsStart,
-                    IsEnd = state.IsEnd
-                };
-
-                db.Statuses.Add(added);
-                workflow.WorkflowStatuses.Add(participationAdded);
-                retained.Add(added.Id);
+                participation.X = state.X;
+                participation.Y = state.Y;
+                participation.IsStart = state.IsStart;
+                participation.IsEnd = state.IsEnd;
             }
 
             var dropped = workflow.WorkflowStatuses
-                .Where(ws => !retained.Contains(ws.StatusId))
+                .Where(ws => !submitted.ContainsKey(ws.StatusId))
                 .Where(ws => !IsOccupied(db, workflow, ws.Status))
                 .ToList();
 
@@ -390,6 +370,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var retained = new HashSet<Guid>();
+            // archived forms stay eligible: archiving a form must not quietly strip it from every
+            // transition on the next autosave; the dialog is simply not shown while it is archived
+            var screenForms = ScreenForms(db, workflow.ClassId, activeOnly: false)
+                .Select(f => f.Id)
+                .ToHashSet();
 
             foreach (var transition in transitions)
             {
@@ -424,6 +409,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
                     current.GuardExpression = ToExpression(transition.Guards?.Select(x => RuleKey(x?.Type)), current.GuardExpression);
                     current.ValidatorExpression = ToExpression(transition.Validators?.Select(x => RuleKey(x?.Type)), current.ValidatorExpression);
                     current.PostFunctionKeys = ToKeys(transition.PostFunctions?.Select(x => RuleKey(x?.Type)));
+                    current.ScreenFormId = ToScreenForm(transition.Form, screenForms);
                     current.Updated = timestamp;
 
                     continue;
@@ -444,6 +430,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
                     GuardExpression = ToExpression(transition.Guards?.Select(x => RuleKey(x?.Type)), null),
                     ValidatorExpression = ToExpression(transition.Validators?.Select(x => RuleKey(x?.Type)), null),
                     PostFunctionKeys = ToKeys(transition.PostFunctions?.Select(x => RuleKey(x?.Type))),
+                    ScreenFormId = ToScreenForm(transition.Form, screenForms),
                     Created = timestamp,
                     Updated = timestamp
                 };
@@ -453,6 +440,43 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
             }
 
             db.Transitions.RemoveRange(existing.Values.Where(t => !retained.Contains(t.Id)));
+        }
+
+        /// <summary>
+        /// Returns the forms of a class a transition may show before it runs: the additional
+        /// forms, which an administrator creates for exactly such a purpose.
+        /// </summary>
+        /// <remarks>
+        /// The create, edit and view forms are left out. They are the masks the object itself is
+        /// created, edited and read through, and a transition that borrowed one would change
+        /// whenever someone rearranged the edit dialog.
+        /// </remarks>
+        /// <param name="db">The database context.</param>
+        /// <param name="classId">The class the workflow belongs to.</param>
+        /// <param name="activeOnly">Whether archived forms are left out.</param>
+        /// <returns>The forms, ordered by name.</returns>
+        private static IQueryable<Model.Entities.Form> ScreenForms(KleeneStarDbContext db, Guid classId, bool activeOnly)
+        {
+            return db.Forms
+                .Where(f => f.ClassId == classId && f.FormType == FormType.Default)
+                .Where(f => !activeOnly || f.State == FormState.Active)
+                .OrderBy(f => f.Name);
+        }
+
+        /// <summary>
+        /// Reads the form a transition is to show out of what the editor posted.
+        /// </summary>
+        /// <remarks>
+        /// A form that is not one of the class's screen forms is not stored: the editor offers
+        /// only those, so anything else is a stale picker or a hand-written payload, and a
+        /// reference to it would open a dialog the transition was never meant to show.
+        /// </remarks>
+        /// <param name="posted">The form id as posted, or empty for none.</param>
+        /// <param name="eligible">The ids of the forms that may be chosen.</param>
+        /// <returns>The form id, or <see langword="null"/> when the transition shows none.</returns>
+        internal static Guid? ToScreenForm(string posted, IReadOnlySet<Guid> eligible)
+        {
+            return Guid.TryParse(posted, out var formId) && eligible.Contains(formId) ? formId : null;
         }
 
         /// <summary>
@@ -585,6 +609,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
                 To = t.TargetId.ToString(),
                 Label = t.Name,
                 Description = t.Description,
+                Form = t.ScreenFormId?.ToString() ?? string.Empty,
                 Color = t.Color,
                 DashArray = t.DashArray,
                 Waypoints = t.Waypoints?
@@ -796,6 +821,36 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
                 request,
                 (key, label) => new RestApiWorkflowGuard { Id = key, Type = key, Label = label }
             );
+        }
+
+        /// <summary>
+        /// Retrieves the forms a transition of the workflow may show before it runs: the active
+        /// additional forms of the class the workflow belongs to.
+        /// </summary>
+        /// <param name="workflowId">The unique identifier of the workflow.</param>
+        /// <param name="context">The query context providing access to the database.</param>
+        /// <param name="request">The current API request.</param>
+        /// <returns>The forms, ordered by name; empty for an unknown workflow.</returns>
+        protected override IEnumerable<RestApiWorkflowForm> RetrieveForms(string workflowId, IQueryContext context, IRequest request)
+        {
+            if (!Guid.TryParse(workflowId, out var guid) || context is not KleeneStarDbContext db)
+            {
+                return [];
+            }
+
+            var classId = db.Workflows
+                .Where(w => w.Id == guid)
+                .Select(w => (Guid?)w.ClassId)
+                .FirstOrDefault();
+
+            if (classId is null)
+            {
+                return [];
+            }
+
+            return [.. ScreenForms(db, classId.Value, activeOnly: true)
+                .AsNoTracking()
+                .Select(f => new RestApiWorkflowForm { Id = f.Id.ToString(), Label = f.Name })];
         }
     }
 }

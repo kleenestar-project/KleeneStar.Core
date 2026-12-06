@@ -64,7 +64,7 @@ namespace KleeneStar.Core.WebInsight
                 };
             }
 
-            foreach (var item in CustomQuickfilterSupport.Items(InsightScope.QuickfilterView, ContextOf(request), request))
+            foreach (var item in CustomQuickfilterSupport.Items(CustomQuickfilterSupport.TabViewKey(InsightScope.QuickfilterView, request), ContextOf(request), request))
             {
                 yield return item;
             }
@@ -79,7 +79,7 @@ namespace KleeneStar.Core.WebInsight
         /// <returns>The filter.</returns>
         protected override object RetrieveItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Read(id, InsightScope.QuickfilterView);
+            return CustomQuickfilterSupport.Read(id, CustomQuickfilterSupport.TabViewKey(InsightScope.QuickfilterView, request), request);
         }
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace KleeneStar.Core.WebInsight
         /// <returns>The created chip.</returns>
         protected override RestApiQuickfilterItem CreateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
-            return CustomQuickfilterSupport.Create(payload, InsightScope.QuickfilterView, ContextOf(request), request);
+            return CustomQuickfilterSupport.Create<ObjectEntity>(payload, CustomQuickfilterSupport.TabViewKey(InsightScope.QuickfilterView, request), ContextOf(request), request);
         }
 
         /// <summary>
@@ -103,7 +103,7 @@ namespace KleeneStar.Core.WebInsight
         /// <returns>The changed chip.</returns>
         protected override RestApiQuickfilterItem UpdateItem(IQueryContext context, IRequest request, RestApiQuickfilterPayload payload)
         {
-            return CustomQuickfilterSupport.Update(payload, InsightScope.QuickfilterView, request);
+            return CustomQuickfilterSupport.Update<ObjectEntity>(payload, CustomQuickfilterSupport.TabViewKey(InsightScope.QuickfilterView, request), request, MayChangeShared);
         }
 
         /// <summary>
@@ -115,7 +115,18 @@ namespace KleeneStar.Core.WebInsight
         /// <returns><see langword="true"/> when it was deleted.</returns>
         protected override bool DeleteItem(IQueryContext context, IRequest request, string id)
         {
-            return CustomQuickfilterSupport.Delete(id, InsightScope.QuickfilterView);
+            return CustomQuickfilterSupport.Delete(id, CustomQuickfilterSupport.TabViewKey(InsightScope.QuickfilterView, request), request, MayChangeShared);
+        }
+
+        /// <summary>
+        /// Decides whether a caller who is not its author may change or remove a shared filter of
+        /// the insight: whoever may arrange the insight's tabs.
+        /// </summary>
+        /// <param name="request">The request naming the insight and the caller.</param>
+        /// <returns>True when the caller may arrange the insight.</returns>
+        private static bool MayChangeShared(IRequest request)
+        {
+            return InsightScope.Resolve(request) is { } insight && InsightScope.MayArrange(insight, request);
         }
 
         /// <summary>

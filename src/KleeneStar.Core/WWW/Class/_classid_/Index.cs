@@ -2,12 +2,16 @@
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebUri;
+using KleeneStar.Core.WebRestApi;
 using System;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebPage;
 using WebExpress.WebCore.WebUri;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WWW.Class._classid_
@@ -21,6 +25,11 @@ namespace KleeneStar.Core.WWW.Class._classid_
     [Cache]
     public sealed class Index : IPage<VisualTreeWebApp>, IScopeGeneral
     {
+        /// <summary>
+        /// Identifies requests from the class list's detail pane.
+        /// </summary>
+        internal const string PreviewParameter = "preview";
+
         private readonly IClassManager _classManager;
 
         /// <summary>
@@ -71,6 +80,65 @@ namespace KleeneStar.Core.WWW.Class._classid_
 
             visualTree.Title = @class?.Name;
             visualTree.Content.MainPanel.Headline.Title = @class?.Name;
+
+            if (@class is not null && renderContext.Request.GetParameter(PreviewParameter)?.Value == "1")
+            {
+                AddPreviewActions(renderContext, visualTree, guid);
+            }
+        }
+
+        /// <summary>
+        /// Adds the full class view link and the overflow actions to the detail pane.
+        /// </summary>
+        /// <param name="renderContext">The context of the class preview request.</param>
+        /// <param name="visualTree">The visual tree containing the headline.</param>
+        /// <param name="classId">The identifier of the class shown in the pane.</param>
+        private static void AddPreviewActions(IRenderContext renderContext, VisualTreeWebApp visualTree, Guid classId)
+        {
+            var headline = visualTree.Content.MainPanel.Headline;
+            var fullUri = CoreHub.GetUri<Index>().BindParameters(new ClassIdParameter(classId));
+            headline.AddSecondary(new ControlButtonLink("class-preview-open")
+            {
+                Text = _ => "kleenestar.core:object.preview.open.label",
+                Tooltip = _ => "kleenestar.core:object.preview.open.label",
+                Icon = _ => new IconArrowUpRightFromSquare(),
+                Uri = _ => fullUri,
+                Outline = _ => true,
+                Size = _ => TypeSizeButton.Small
+            });
+
+            if (!ContentAuthorization.MayAdminister(classId, renderContext.Request))
+            {
+                return;
+            }
+
+            var parameter = new ClassIdParameter(classId);
+            headline.More.AddPrimary(
+                new ControlDropdownItemLink("class-preview-edit")
+                {
+                    Text = _ => "kleenestar.core:class.edit.label",
+                    Icon = _ => new IconPen(),
+                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Edit>().BindParameters(parameter), TypeModalSize.ExtraLarge)
+                },
+                new ControlDropdownItemLink("class-preview-clone")
+                {
+                    Text = _ => "kleenestar.core:class.clone.title",
+                    Icon = _ => new IconClone(),
+                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Clone>().BindParameters(parameter), TypeModalSize.ExtraLarge)
+                },
+                new ControlDropdownItemLink("class-preview-permissions")
+                {
+                    Text = _ => "kleenestar.core:class.permission.label",
+                    Icon = _ => new IconUserShield(),
+                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Permission>().BindParameters(parameter), TypeModalSize.ExtraLarge)
+                });
+            headline.More.AddSecondary(new ControlDropdownItemLink("class-preview-delete")
+            {
+                Text = _ => "kleenestar.core:class.delete.title",
+                Icon = _ => new IconTrash(),
+                Color = _ => TypeColorText.Danger,
+                PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Delete>().BindParameters(parameter), TypeModalSize.Small)
+            });
         }
     }
 }

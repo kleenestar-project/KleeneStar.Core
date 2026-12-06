@@ -36,8 +36,12 @@ namespace KleeneStar.Core
         private static AuthenticationSourceManager _authenticationSourceManagerDetached;
         private static InsightViewTypeManager _insightViewTypeManager;
         private static InsightViewTypeManager _insightViewTypeManagerDetached;
+        private static DashboardWidgetManager _dashboardWidgetManager;
+        private static DashboardWidgetManager _dashboardWidgetManagerDetached;
         private static ObjectExportManager _objectExportManager;
         private static ObjectExportManager _objectExportManagerDetached;
+        private static HierarchyRuleManager _hierarchyRuleManager;
+        private static HierarchyRuleManager _hierarchyRuleManagerDetached;
         private static DatabaseSeedManager _databaseSeedManager;
         private static FormManager _formManager;
         private static PriorityManager _priorityManager;
@@ -51,7 +55,9 @@ namespace KleeneStar.Core
         private static NavigatorLinkManager _navigatorLinkManager;
         private static MaintenanceManager _maintenanceManager;
         private static BrandingManager _brandingManager;
+        private static WorkspaceTransferManager _workspaceTransferManager;
         private static CustomQuickfilterManager _customQuickfilterManager;
+        private static HierarchyPathManager _hierarchyPathManager;
         private static PermissionManager _permissionManager;
         private static IdentityManager _identityManager;
         private static GroupManager _groupManager;
@@ -76,8 +82,6 @@ namespace KleeneStar.Core
         private static ObjectProgressManager _objectProgressManager;
         private static BlueprintManager _blueprintManager;
         private static ApprovalManager _approvalManager;
-        private static PlanningManager _planningManager;
-        private static ValueCatalogManager _valueCatalogManager;
         private static WorkflowGuardManager _workflowGuardManager;
         private static WorkflowValidatorManager _workflowValidatorManager;
         private static WorkflowPostFunctionManager _workflowPostFunctionManager;
@@ -163,9 +167,19 @@ namespace KleeneStar.Core
         public static IInsightViewTypeManager InsightViewTypeManager => _insightViewTypeManager ?? (_insightViewTypeManager = ComponentHub?.GetComponentManager<InsightViewTypeManager>()) ?? (_insightViewTypeManagerDetached ??= WebManager.InsightViewTypeManager.CreateDetached());
 
         /// <summary>
+        /// Gets the widget types the dashboards offer.
+        /// </summary>
+        public static IDashboardWidgetManager DashboardWidgetManager => _dashboardWidgetManager ?? (_dashboardWidgetManager = ComponentHub?.GetComponentManager<DashboardWidgetManager>()) ?? (_dashboardWidgetManagerDetached ??= WebManager.DashboardWidgetManager.CreateDetached());
+
+        /// <summary>
         /// Gets the file formats a single object is exported in.
         /// </summary>
         public static IObjectExportManager ObjectExportManager => _objectExportManager ?? (_objectExportManager = ComponentHub?.GetComponentManager<ObjectExportManager>()) ?? (_objectExportManagerDetached ??= WebManager.ObjectExportManager.CreateDetached());
+
+        /// <summary>
+        /// Gets the relationships a hierarchy path can nest by.
+        /// </summary>
+        public static IHierarchyRuleManager HierarchyRuleManager => _hierarchyRuleManager ?? (_hierarchyRuleManager = ComponentHub?.GetComponentManager<HierarchyRuleManager>()) ?? (_hierarchyRuleManagerDetached ??= WebManager.HierarchyRuleManager.CreateDetached());
 
         /// <summary>
         /// Gets the database seeds the plugins contribute.
@@ -237,9 +251,19 @@ namespace KleeneStar.Core
         public static IBrandingManager BrandingManager => _brandingManager ??= ComponentHub.GetComponentManager<BrandingManager>();
 
         /// <summary>
+        /// Gets the manager that exports workspaces into a zip archive and imports such an archive.
+        /// </summary>
+        public static IWorkspaceTransferManager WorkspaceTransferManager => _workspaceTransferManager ??= ComponentHub.GetComponentManager<WorkspaceTransferManager>();
+
+        /// <summary>
         /// Gets the manager of the quickfilters the users defined themselves.
         /// </summary>
         public static ICustomQuickfilterManager CustomQuickfilterManager => _customQuickfilterManager ??= ComponentHub.GetComponentManager<CustomQuickfilterManager>();
+
+        /// <summary>
+        /// Gets the manager of the hierarchy paths the users defined themselves.
+        /// </summary>
+        public static IHierarchyPathManager HierarchyPathManager => _hierarchyPathManager ??= ComponentHub.GetComponentManager<HierarchyPathManager>();
 
         /// <summary>
         /// Gets the permission manager, which administers the group-to-policy grants on a resource.
@@ -395,16 +419,6 @@ namespace KleeneStar.Core
         /// Gets the multi-step approvals: the policies and the approvals that follow them.
         /// </summary>
         public static IApprovalManager ApprovalManager => _approvalManager ??= ComponentHub.GetComponentManager<ApprovalManager>();
-
-        /// <summary>
-        /// Gets the personal planning: time tracking, estimates, capacities, milestones.
-        /// </summary>
-        public static IPlanningManager PlanningManager => _planningManager ??= ComponentHub.GetComponentManager<PlanningManager>();
-
-        /// <summary>
-        /// Gets the central value catalogs selection fields draw their options from.
-        /// </summary>
-        public static IValueCatalogManager ValueCatalogManager => _valueCatalogManager ??= ComponentHub.GetComponentManager<ValueCatalogManager>();
 
         /// <summary>
         /// Gets the registry of the conditions that decide whether a workflow transition may be

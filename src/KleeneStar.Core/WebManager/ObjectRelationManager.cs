@@ -102,6 +102,29 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns every relation one of the supplied objects is the target of, in as few reads
+        /// as the number of ids allows - the counterpart of <see cref="GetRelationsFrom"/> for a
+        /// walk that follows links backwards, from what is blocked to what blocks it.
+        /// </summary>
+        /// <param name="targetIds">The ids of the target objects.</param>
+        /// <returns>The relations whose target is among the objects.</returns>
+        public IEnumerable<ObjectRelation> GetRelationsTo(IEnumerable<Guid> targetIds)
+        {
+            var result = new List<ObjectRelation>();
+
+            // chunked for the same parameter limit as the reads by source
+            foreach (var chunk in (targetIds ?? []).Distinct().Chunk(500))
+            {
+                var query = new Query<ObjectRelation>()
+                    .Where(x => x.TargetObjectId.HasValue && chunk.Contains(x.TargetObjectId.Value));
+
+                result.AddRange(ModelHub.GetObjectRelations(query));
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// Returns a single relation by its unique identifier.
         /// </summary>
         /// <param name="id">The id of the relation.</param>

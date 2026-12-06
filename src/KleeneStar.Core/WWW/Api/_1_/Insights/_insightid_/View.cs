@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebDashboard;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
@@ -22,22 +23,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     [Cache]
     public sealed class View : RestApiDashboard
     {
-        /// <summary>
-        /// The widget types the board offers in its "…" add menu. The server owns which widgets a
-        /// board may use; the client resolves each type's render and display metadata from its
-        /// widget registry by id. Every id here is registered client-side (the framework
-        /// <c>widgets/default.js</c> widgets plus the KleeneStar <c>widgets/kleenestar.js</c> ones).
-        /// </summary>
-        private static readonly string[] AvailableWidgetIds =
-        [
-            "widget_kleenestar_note",
-            "widget_info",
-            "widget_bignumber",
-            "widget_progress",
-            "widget_list",
-            "widget_chart"
-        ];
-
         /// <summary>
         /// The JSON serializer options used to round-trip the type-specific widget params, which are
         /// stored on the widget as a serialized string dictionary.
@@ -96,7 +81,38 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
             // the server owns which widget types the board may add; the client resolves each entry's
             // title, description and icon from its widget registry (the app widgets from the inlined
             // kleenestar.core i18n, the framework widgets from the framework i18n).
-            return AvailableWidgetIds.Select(id => new RestApiDashboardAvailableWidget { Id = id });
+            return DashboardWidgetApi.AvailableWidgets();
+        }
+
+        /// <summary>
+        /// Answers the content of one widget of the board, computed for the objects the insight
+        /// selects in the workspaces the reader may read. The body names the widget type and
+        /// carries its settings (<see cref="DashboardWidgetApi.Load"/>).
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The content as JSON, or not found when the insight or the widget is unknown.</returns>
+        [Method(RequestMethod.POST)]
+        public IResponse Widget(IRequest request)
+        {
+            try
+            {
+                // the board is the insight's content; a caller who may not read it gets none
+                var insight = global::KleeneStar.Core.WebInsight.InsightScope.ResolveReadable(request);
+
+                if (insight is null)
+                {
+                    return new ResponseNotFound();
+                }
+
+                // a tab of another insight is refused, as when the board is read
+                BoardViewScope.Insight(request, insight.Id, InsightViewTypes.Dashboard);
+
+                return DashboardWidgetApi.Load(request, settings => DashboardWidgetContext.ForInsight(request, insight, settings));
+            }
+            catch (Exception ex)
+            {
+                return RestApiFault.BadRequest(request, ex, "The widget could not be loaded.");
+            }
         }
 
         /// <summary>

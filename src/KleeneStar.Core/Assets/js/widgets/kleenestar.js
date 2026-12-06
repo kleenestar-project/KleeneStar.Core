@@ -1,11 +1,14 @@
+var kleenestar = kleenestar || {}
+kleenestar.core = kleenestar.core || {}
+
 /**
  * Registers the KleeneStar-specific dashboard widgets with the client widget
  * registry. The framework ships the base registry, the widget "…" settings
  * dialog and the default widgets; this file only adds the app's own items.
  *
  * The widget strings live in the app's regular i18n (Internationalization/en|de,
- * namespace "kleenestar.core"); the dashboard fragment bridges them into the
- * client i18n registry ahead of this script, so the I18N lookups below resolve.
+ * namespace "kleenestar.core"); IncludeDashboardWidgetsScript links the client
+ * translations ahead of this script, so the I18N lookups below resolve.
  */
 webexpress.webui.DashboardWidgets.register("widget_kleenestar_note", {
     title: webexpress.webui.I18N.translate("kleenestar.core:dashboard.widget.note.title"),
@@ -49,4 +52,142 @@ webexpress.webui.DashboardWidgets.register("widget_kleenestar_note", {
 
         container.appendChild(note);
     }
+});
+
+/**
+ * Translates a text of the core's dashboard widgets.
+ * @param {string} key - The key below kleenestar.core:dashboard.widget.
+ * @returns {string} The text.
+ */
+kleenestar.core.dashboardText = function (key) {
+    return webexpress.webui.I18N.translate("kleenestar.core:dashboard.widget." + key);
+};
+
+/**
+ * Returns the setting of a WQL filter.
+ * @param {string} [placeholder] - The example shown in the empty field.
+ * @returns {object} The setting.
+ */
+kleenestar.core.dashboardWqlSetting = function (placeholder) {
+    return {
+        key: "wql",
+        label: kleenestar.core.dashboardText("setting.wql"),
+        type: "text",
+        default: "",
+        placeholder: placeholder || kleenestar.core.dashboardText("setting.wql.placeholder")
+    };
+};
+
+/**
+ * Returns the setting of the number of entries.
+ * @param {number} fallback - The number of a new widget.
+ * @param {number} max - The largest number.
+ * @returns {object} The setting.
+ */
+kleenestar.core.dashboardLimitSetting = function (fallback, max) {
+    return {
+        key: "limit",
+        label: kleenestar.core.dashboardText("setting.limit"),
+        type: "number",
+        default: String(fallback),
+        min: 1,
+        max: max
+    };
+};
+
+webexpress.webui.DashboardWidgets.register("kleenestar_objects", {
+    title: kleenestar.core.dashboardText("objects.title"),
+    description: kleenestar.core.dashboardText("objects.description"),
+    icon: "fas fa-list",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        kleenestar.core.dashboardLimitSetting(10, 50)
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_count", {
+    title: kleenestar.core.dashboardText("count.title"),
+    description: kleenestar.core.dashboardText("count.description"),
+    icon: "fas fa-hashtag",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        {
+            key: "label",
+            label: kleenestar.core.dashboardText("setting.label"),
+            type: "text",
+            default: ""
+        }
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_breakdown", {
+    title: kleenestar.core.dashboardText("breakdown.title"),
+    description: kleenestar.core.dashboardText("breakdown.description"),
+    icon: "fas fa-chart-bar",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        {
+            key: "groupBy",
+            label: kleenestar.core.dashboardText("setting.groupby"),
+            type: "select",
+            default: "status",
+            options: ["status", "category", "class", "assignee", "workspace"].map((value) => ({
+                value: value,
+                label: kleenestar.core.dashboardText("setting.groupby." + value)
+            }))
+        },
+        kleenestar.core.dashboardLimitSetting(8, 20)
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_progress", {
+    title: kleenestar.core.dashboardText("progress.title"),
+    description: kleenestar.core.dashboardText("progress.description"),
+    icon: "fas fa-bars-progress",
+    settings: [
+        kleenestar.core.dashboardWqlSetting()
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_assigned", {
+    title: kleenestar.core.dashboardText("assigned.title"),
+    description: kleenestar.core.dashboardText("assigned.description"),
+    icon: "fas fa-user-check",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        kleenestar.core.dashboardLimitSetting(10, 50)
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_news", {
+    title: kleenestar.core.dashboardText("news.title"),
+    description: kleenestar.core.dashboardText("news.description"),
+    icon: "fas fa-newspaper",
+    settings: [
+        kleenestar.core.dashboardLimitSetting(5, 20),
+        {
+            key: "teaser",
+            label: kleenestar.core.dashboardText("setting.teaser"),
+            type: "checkbox",
+            default: "true"
+        }
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
 });

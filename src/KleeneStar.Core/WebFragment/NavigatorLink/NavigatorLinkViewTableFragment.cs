@@ -51,7 +51,7 @@ namespace KleeneStar.Core.WebFragment.NavigatorLink
             Table.MovableRow = _ => true;
 
             Table.Bind = _ => new Binding()
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = NavigatorLinkViewPaginationFragment.ContentId });
 
             Add(Table);

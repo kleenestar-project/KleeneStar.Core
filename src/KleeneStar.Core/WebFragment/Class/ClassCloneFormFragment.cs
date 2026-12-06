@@ -55,15 +55,13 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <summary>
         /// Gets the input selection control for the inherited class.
         /// </summary>
-        public ControlDataFormItemInputSelection InheritedSelection { get; } = new()
+        public ControlFormItemInputSelection InheritedSelection { get; } = new ClassWorkspaceSelectionControl(inheritance: true)
         {
             Name = _ => nameof(Model.Entities.Class.InheritedId),
             Label = _ => "kleenestar.core:class.inherited.label",
             Placeholder = _ => "kleenestar.core:class.inherited.placeholder",
-            Help = _ => "kleenestar.core:class.inherited.help",
-            ServiceFactory = ctx => DataServiceDescriptor
-                .QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Inherited>().ToString())
-                .BindPathVariables(ClassFormBindings.WorkspaceKeyOfClass(ctx))};
+            Help = _ => "kleenestar.core:class.inherited.help"
+        };
 
         /// <summary>
         /// Gets the checkbox control for the abstract flag.
@@ -79,22 +77,20 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <summary>
         /// Gets the input selection control for the parent class.
         /// </summary>
-        public ControlDataFormItemInputSelection ParentSelection { get; } = new()
+        public ControlFormItemInputSelection ParentSelection { get; } = new ClassWorkspaceSelectionControl(inheritance: false)
         {
             Name = _ => nameof(Model.Entities.Class.ParentId),
             Label = _ => "kleenestar.core:class.parent.label",
             Placeholder = _ => "kleenestar.core:class.parent.placeholder",
-            Help = _ => "kleenestar.core:class.parent.help",
-            ServiceFactory = ctx => DataServiceDescriptor
-                .QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Parent>().ToString())
-                .BindPathVariables(ClassFormBindings.WorkspaceKeyOfClass(ctx))};
+            Help = _ => "kleenestar.core:class.parent.help"
+        };
 
         /// <summary>
-        /// Gets the tag input control for specifying the allowed children classes.
+        /// Gets the selection control for the allowed child classes.
         /// </summary>
-        public ControlFormItemInputTag AllowedChildren { get; } = new()
+        public ControlFormItemInputSelection AllowedChildren { get; } = new ClassWorkspaceSelectionControl(inheritance: false, allowedChildren: true)
         {
-            Name = _ => nameof(Model.Entities.Class.AllowedChildren),
+            Name = _ => nameof(Model.Entities.Class.AllowedChildIds),
             Label = _ => "kleenestar.core:class.allowedchildren.label",
             Placeholder = _ => "kleenestar.core:class.allowedchildren.placeholder",
             Help = _ => "kleenestar.core:class.allowedchildren.help"
@@ -182,7 +178,8 @@ namespace KleeneStar.Core.WebFragment.Class
             KindSelection.Add(CoreHub.ObjectKindManager.Kinds
                 .Select(kind => new ControlFormItemInputSelectionItem(kind.Key)
                 {
-                    Text = _ => kind.Label
+                    Text = _ => kind.Label,
+                    Color = _ => TypeColorSelection.Primary
                 }));
 
             // the renderer options are not filled in here: the catalog is open and a plugin

@@ -339,7 +339,15 @@ namespace KleeneStar.Core.WebRestApi
                     return ObjectTableColumnTemplate.Input("tag");
 
                 case FieldType.Selection:
-                    return ObjectTableColumnTemplate.Combo(BuildOptionItems(fields), editable: true);
+                    var selectionFields = fields.ToList();
+                    var cardinalities = selectionFields.Select(field => field.Cardinality == FieldCardinality.Multiple).Distinct().ToList();
+                    if (cardinalities.Count > 1)
+                    {
+                        return ObjectTableColumnTemplate.ReadOnly("text");
+                    }
+                    return cardinalities.SingleOrDefault()
+                        ? ObjectTableColumnTemplate.MultipleSelection(BuildOptionItems(selectionFields))
+                        : ObjectTableColumnTemplate.Combo(BuildOptionItems(selectionFields), editable: true);
 
                 case FieldType.Priority:
                     return ObjectTableColumnTemplate.Combo(BuildPriorityItems(contexts, fields), editable: true);
@@ -360,6 +368,9 @@ namespace KleeneStar.Core.WebRestApi
 
                 case FieldType.Attachment:
                     // attachments are maintained through their own upload pipeline
+                    return ObjectTableColumnTemplate.ReadOnly("text");
+
+                case FieldType.CascadingReference:
                     return ObjectTableColumnTemplate.ReadOnly("text");
 
                 case FieldType.Reference:
@@ -383,7 +394,6 @@ namespace KleeneStar.Core.WebRestApi
                 .SelectMany(f => f.Options ?? [])
                 .Where(o => !string.IsNullOrWhiteSpace(o))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(o => o, StringComparer.OrdinalIgnoreCase)
                 .Select(o => new RestApiTableColumnTemplateItem { Id = o, Text = o }));
 
             return items;

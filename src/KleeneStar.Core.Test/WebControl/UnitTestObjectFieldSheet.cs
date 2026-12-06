@@ -31,7 +31,6 @@ namespace KleeneStar.Core.Test.WebControl
         [InlineData(FieldType.Choice)]
         [InlineData(FieldType.Radio)]
         [InlineData(FieldType.Tile)]
-        [InlineData(FieldType.MultiSelection)]
         public void CreateInlineInput_Options_IsSelection(FieldType type)
         {
             var input = ObjectFieldSheet.CreateInlineInput(Field(type, "A", "B"));
@@ -64,13 +63,17 @@ namespace KleeneStar.Core.Test.WebControl
         /// Verifies that a stored list reaches a selection with the separator it reads.
         /// </summary>
         [Fact]
-        public void CreateInputValue_MultiSelection_SeparatesWithSemicolons()
+        public void CreateInputValue_SelectionWithMultipleCardinality_SeparatesWithSemicolons()
         {
-            var field = Field(FieldType.MultiSelection, "A", "B");
+            // arrange
+            var field = Field(FieldType.Selection, "A", "B");
+            field.Cardinality = FieldCardinality.Multiple;
             var input = ObjectFieldSheet.CreateInlineInput(field);
 
+            // act
             var value = ObjectFieldSheet.CreateInputValue(input, field, "A, B");
 
+            // validation
             Assert.Equal("A;B", Assert.IsType<ControlFormInputValueString>(value).Text);
         }
 
@@ -125,8 +128,14 @@ namespace KleeneStar.Core.Test.WebControl
         [Fact]
         public void CreateInlineInput_KnownStoredOption_IsNotDoubled()
         {
-            var input = ObjectFieldSheet.CreateInlineInput(Field(FieldType.MultiSelection, "A", "B"), "a;B");
+            // arrange
+            var field = Field(FieldType.Selection, "A", "B");
+            field.Cardinality = FieldCardinality.Multiple;
 
+            // act
+            var input = ObjectFieldSheet.CreateInlineInput(field, "a;B");
+
+            // validation
             Assert.Equal(2, Assert.IsType<ControlFormItemInputSelection>(input).Options.Count());
         }
 

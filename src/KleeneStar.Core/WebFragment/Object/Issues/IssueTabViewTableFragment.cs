@@ -55,6 +55,9 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             // height it is handed instead of growing with its rows: the rows then scroll under
             // a column header that stays, and the pager stays in reach below them
             Table.Fill = _ => true;
+            // the object rows are striped, the structure rows of a hierarchy path are not
+            // (kleenestar.css)
+            Table.Classes = [.. Table.Classes, "ks-object-table"];
 
             Icon = _ => new IconTable();
             Title = _ => "kleenestar.core:view.table.title";
@@ -67,7 +70,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             );
             Table.Bind = _ => new Binding()
                 .Add(new BindSearch() { Source = IssueTabViewSearchFragment.ContentId })
-                .Add(new BindFilter())
+                .Add(new BindQuickbar())
                 .Add(new BindPaging() { Source = IssueTabViewPaginationFragment.ContentId })
                 .Add(new BindTemplate().Add
                 (
