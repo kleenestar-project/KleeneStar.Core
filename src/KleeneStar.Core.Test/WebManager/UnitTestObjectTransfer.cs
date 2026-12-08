@@ -103,7 +103,7 @@ namespace KleeneStar.Core.Test.WebManager
             };
 
             var taskA = Make(TaskAId, "SRC-2", "Task A", SrcTaskClass, ObjectKind.Issue, SourceId, EpicId);
-            taskA.SprintId = SprintId;
+            db.ObjectPlannings.Add(new ObjectPlanning { ObjectId = TaskAId, SprintId = SprintId, Rank = 1 });
             var taskB = Make(TaskBId, "SRC-3", "Task B", SrcTaskClass, ObjectKind.Issue, SourceId, EpicId);
             taskB.SecurityLevelId = SrcLevel;
 
@@ -212,7 +212,7 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(EpicId, taskA.ParentId);
             Assert.Equal(TargetId, taskA.WorkspaceId);
             Assert.Equal(DstTaskClass, taskA.ClassId);
-            Assert.Null(taskA.SprintId);
+            Assert.Null(CoreHub.SprintManager.GetPlanning(taskA).SprintId);
             Assert.Null(taskB.SecurityLevelId);
 
             Assert.Equal("Busy", CoreHub.ValueManager.GetValue(TaskAId, DstStatusField)?.Data);

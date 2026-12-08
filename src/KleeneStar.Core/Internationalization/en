@@ -804,7 +804,6 @@ object.kind.issues.column.created=Created
 object.kind.issues.column.creator=Creator
 object.kind.issues.column.description=Description
 object.kind.issues.column.key=Key
-object.kind.issues.column.storypoints=Story points
 object.kind.issues.column.summary=Summary
 object.kind.issues.column.updated=Updated
 object.kind.issues.filter.archived=Archived

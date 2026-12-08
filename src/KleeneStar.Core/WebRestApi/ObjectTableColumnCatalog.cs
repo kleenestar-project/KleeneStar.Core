@@ -258,14 +258,8 @@ namespace KleeneStar.Core.WebRestApi
                     : null
             };
 
-            yield return new ObjectTableColumn
-            {
-                Id = "storypoints",
-                Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.storypoints"),
-                Name = nameof(ObjectEntity.StoryPoints),
-                Template = ObjectTableColumnTemplate.Input("numeric"),
-                Read = (o, _) => o.StoryPoints?.ToString(CultureInfo.InvariantCulture)
-            };
+            // the estimate is no system column: a class that estimates declares an estimate
+            // field, which is offered as a field column like every other field
         }
 
         /// <summary>

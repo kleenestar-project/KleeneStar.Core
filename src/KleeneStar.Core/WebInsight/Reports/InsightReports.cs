@@ -171,8 +171,9 @@ namespace KleeneStar.Core.WebInsight.Reports
                 .SelectMany(x => bySprint.TryGetValue(x.Id, out var list) ? list : [])
                 .ToList();
 
-            // story points where the team estimates, objects where it does not
-            var points = planned.Any(x => x.StoryPoints is > 0);
+            // story points as soon as one object carries an estimate, objects where none does -
+            // the rule of the sprint and the backlog (RestApiScrumEstimate)
+            var points = planned.Any(x => x.StoryPoints is not null);
             double Weight(InsightReportItem item) => points ? item.StoryPoints ?? 0 : 1;
 
             var committed = new List<double?>();

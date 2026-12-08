@@ -85,6 +85,54 @@ To improve traceability and documentation, objects can be enriched with addition
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
+### Standard Fields
+
+Every object in KleeneStar carries a set of built-in attributes that exist independently of its class, its workflow and its object kind. They are columns of the `Object` entity itself, whereas the business fields of a class are stored as `Value` rows (one per field). The standard attributes provide the common foundation for identification, navigation, search, security, auditing and lifecycle management across the platform.
+
+The most visible standard fields are **Summary** and **Description**. The summary is the title of the object (required, at most 64 characters) and is used throughout lists, searches, dashboards, menus and link dialogs. The description is the main content of the object. Like every description in KleeneStar it is an editor document: the prose editor stores its JSON (`{"version":1,"doc":…}`), plain text and markup are derived through `ProseText`, and an untouched editor counts as empty although it is no empty string. Which surface edits it (prose editor, structured form, spreadsheet) is decided by the class's [renderer](kleenestar.renderer.md).
+
+For identification every object has a database id (`RawId`, internal only), a globally unique identifier (`Id`) and a human-readable key (`Key`). The key is unique across all workspaces and is issued by `ObjectManager.NextObjectKey` as `{workspace key}-{number}` (for example `DEV-10000`). A key given up by an object moved to another workspace stays an alias of that object and is never issued again.
+
+Each object belongs to exactly one workspace (`Workspace`) and is an instance of exactly one class (`Class`). The object kind (`Kind`) is not chosen per object: the `ObjectManager` stamps the kind of the class onto every add and update (see *Persistence*). The icon (`Icon`) is a copy written once at creation; the icon shown is always taken from the class (`ObjectIcon`).
+
+The attribute `State` is the **archival state** (`Active` or `Archived`), not a workflow state. The workflow status of an object is not a standard attribute: it is the `Value` of a workflow field of its class, changed only by transitions (`IWorkflowManager.ExecuteTransition`), and a class may carry more than one such field.
+
+For traceability each object records when it was created (`Created`) and last changed (`Updated`), together with the identities that did so (`Creator`, `Updater`). Both identity references are optional: an object written by the system or by nobody signed in carries no creator resp. updater (`Guid.Empty` is never stored). The complete change history is kept by the commits of the object (`kleenestar.commit.md`) and the audit log (`kleenestar.audit.md`); `Updated`/`Updater` only summarize its latest step.
+
+Further standard attributes support the platform functions: the security level (`SecurityLevel`) narrows who may read the object, the portal flag (`PortalRestricted`) keeps a portal request to its participants, the parent (`Parent`) places the object in the object hierarchy (`kleenestar.hierarchy.md`), and the assignee (`Assignee`) names who works on it.
+
+Other information about an object is kept in separate tables and not on the object row: field values (`Value`), relations (`ObjectRelation`), comments, file references, commits and changes, drafts (`ObjectDraft`), visits and stars (`ObjectVisit.Favorite`), watchers, tags and shares. Objects carry **no permission grants** of their own: permissions are granted on class and workspace, and reads are narrowed by the security level and `ContentVisibility` (see *Permissions Model*).
+
+|Attribute        |Type             |Description
+|-----------------|-----------------|------------------------------------------------------------------------------------------------
+|RawId            |int              |Internal database key (`[IndexIgnore]`, left out of the reverse index).
+|Id               |Guid             |Globally unique identifier of the object.
+|Key              |string (≤ 64)    |Human-readable identifier `{workspace key}-{number}`, unique across all workspaces.
+|Summary          |string (≤ 64)    |Title of the object used throughout the user interface; required.
+|Description      |string           |Main content as editor document JSON; empty is `""`, never `null`.
+|Kind             |string (≤ 64)    |Object kind key (`document`, `blog`, `issue`, `asset`, plugin kinds such as `appointment`, `poll`); always the kind of the class.
+|Icon             |ImageIcon        |Copy of the class icon written at creation; not used for display.
+|State            |WorkspaceState   |Archival state: `Active` or `Archived`.
+|Workspace        |Workspace        |Workspace the object belongs to (`WorkspaceId`, required).
+|Class            |Class            |Class defining the fields, forms, workflows, renderer and kind of the object (`ClassId`, required).
+|SecurityLevel    |SecurityLevel    |Optional classification; one of the levels of the class. Without level the object is visible to everyone (`kleenestar.securitylevel.md`).
+|PortalRestricted |bool             |Restricts a portal request to its requester and the identities it was shared with.
+|Parent           |Object           |Optional parent in the object hierarchy (`ParentId`, restricting foreign key); `null` for a root object. An object with children cannot be removed (`HierarchyConflictException` before the `Deleted` commit, hidden children counted); a subtree is deleted recursively or dissolved (`kleenestar.hierarchy.md`).
+|Creator          |Identity         |Identity that created the object (`CreatorId`); `null` when unknown or created by the system.
+|Created          |DateTime         |Time of creation.
+|Updater          |Identity         |Identity that performed the last modification (`UpdaterId`); `null` when unknown.
+|Updated          |DateTime         |Time of the last modification.
+|Assignee         |Identity         |Identity the object is assigned to (`AssigneeId`); `null` when unassigned.
+
+#### Scrum planning (beside the object)
+
+Sprint, rank and estimate are no standard attributes: they matter to the Scrum views of the issue kind only (backlog, sprint board and burndown of the issue overview - `IssueTabScrum…`, `ScrumBacklog`, `SprintManager` - and the Scrum tab of an insight), so the object row does not carry them.
+
+- **Sprint and rank** live in the table `ObjectPlanning`, at most one row per object (unique on the object, removed with it). `SprintId` names the sprint the object is committed to, `null` the product backlog of its workspace; `Rank` is 1-based within the sprint or the backlog, `0` not ranked yet. An object without a row sits unranked in the backlog. The backlog of a workspace lists the issues plus the objects that have a row, so documents and blogs never fill it; a row of another kind arises only when an insight backlog, which takes whatever its query returns, plans one. Rows are read through `ISprintManager.GetPlanning` (once per workspace and reading request) and written by `MoveObjectToSprint`, which keeps the ranks of both groups dense. Deleting a sprint moves its objects behind the backlog; moving an object into another workspace moves it back to the backlog, because sprints belong to a workspace. Planning is no commit: the history shows no sprint moves (entries of the retired properties `sprint`, `sprintrank` and `storypoints` written before stay readable).
+- **The estimate** is the value of the first active field of the type `Estimate` of the object's class, inherited fields included (`WebManager/ObjectEstimate`); it is written as a field change in the commit history. An object whose class has no such field carries no estimate (`null`), one with the field but no value counts as `0`. The Scrum views count in story points when at least one object of the group (sprint, backlog section, team member, velocity) has the field, otherwise they count objects: the backlog then shows neither points nor an estimate input, and sprint overview, burndown and capacity are in items (`RestApiScrumEstimate`, unit `points` or `items`).
+
+The standard attributes are part of every object regardless of the configuration of its class. They are the baseline that search, reporting, security enforcement, auditing and integrations rely on. WQL addresses exactly these attributes: the parser resolves an attribute as a property path of `Object` (`Summary`, `Key`, `State`, also across references such as `Workspace.Key`), and KleeneStar adds the predicate `within("KEY")` for subtrees. The values of class fields, the workflow status included, are `Value` rows and no property of the object, so WQL cannot reach them; views that filter on them (boards, editor add-ons) narrow in memory.
+
 ### Persistence
 
 The **class is the single source of the kind**: `Class.Kind` is chosen in the class add/edit/clone forms ("Object type"), and every object of the class carries that kind. The `ObjectManager` stamps the class kind onto `Object.Kind` on every add and update, and changing a class's kind re-stamps the existing objects of the class, so the kind overviews immediately reflect the change. The object-side copy exists purely for efficient querying (the kind overviews filter on the indexed `Object.Kind` column).

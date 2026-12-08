@@ -47,7 +47,8 @@ namespace KleeneStar.Core.WebInsight.Reports
         public IReadOnlyList<InsightReportState> States { get; init; } = [];
 
         /// <summary>
-        /// Gets the story points the object is estimated at, if any.
+        /// Gets the story points the object is estimated at: zero when it is not estimated yet,
+        /// <see langword="null"/> when its class carries no estimate (<see cref="KleeneStar.Core.WebManager.ObjectEstimate"/>).
         /// </summary>
         public int? StoryPoints { get; init; }
 
