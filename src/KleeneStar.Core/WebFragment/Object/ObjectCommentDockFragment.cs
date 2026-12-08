@@ -109,6 +109,10 @@ namespace KleeneStar.Core.WebFragment.Object
             // the editors of a new, an edited and an answering comment offer the objects to
             // link from the link dialog, like every other rich-text editor of the application
             Comments.LinksService<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
+
+            // the thread names its authors; the users service turns the names into the
+            // portraits the avatars of the thread show
+            Comments.UsersService<global::KleeneStar.Core.WWW.Api._1_.CommentUsers.Index>();
             Composer.LinksService<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
         }
 

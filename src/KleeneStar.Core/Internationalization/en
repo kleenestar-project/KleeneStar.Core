@@ -1020,6 +1020,7 @@ object.transition.screen.title=Change status
 object.transition.screen.submit=Change status
 object.updated.label=Updated
 object.updater.label=Updated by
+object.userfield.api.title=Object user field
 object.view.dashboard.title=Object Dashboard
 object.view.kanban.title=Kanban Board
 object.kanban.refused.permission=You may not change the status of this card.
@@ -1606,6 +1607,7 @@ comment.state.active.label=Active
 comment.state.deleted.label=Deleted
 comment.state.edited.label=Edited
 comment.state.hidden.label=Hidden
+comment.users.api.title=Comment authors
 comment.visibility.internal-team.label=Service team only
 comment.visibility.public.label=Public
 

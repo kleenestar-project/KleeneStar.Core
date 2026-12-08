@@ -1817,6 +1817,12 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     color: var(--wx-secondary-color);
 }
 
+/* a user field in the details is the framework's person row (ObjectFieldSheet.RenderPerson);
+   the row's caption would repeat the field label beside it */
+.ks-field-person .wx-assignment-caption {
+    display: none;
+}
+
 .ks-person-muted .ks-person-avatar {
     background: transparent;
     border: 1.5px dashed var(--wx-border-color);

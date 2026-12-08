@@ -1021,6 +1021,7 @@ object.transition.screen.title=Status ändern
 object.transition.screen.submit=Status ändern
 object.updated.label=Aktualisiert
 object.updater.label=Aktualisiert von
+object.userfield.api.title=Benutzerfeld eines Objekts
 object.view.dashboard.title=Objekt-Dashboard
 object.view.kanban.title=Kanban-Board
 object.kanban.refused.permission=Sie dürfen den Status dieser Karte nicht ändern.
@@ -1607,6 +1608,7 @@ comment.state.active.label=Aktiv
 comment.state.deleted.label=Gelöscht
 comment.state.edited.label=Bearbeitet
 comment.state.hidden.label=Ausgeblendet
+comment.users.api.title=Kommentarautoren
 comment.visibility.internal-team.label=Nur Service-Team
 comment.visibility.public.label=Öffentlich
 

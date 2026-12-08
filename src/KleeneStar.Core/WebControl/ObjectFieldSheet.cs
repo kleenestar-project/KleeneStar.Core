@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
@@ -12,8 +13,10 @@ using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
+using AssigneeApi = global::KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_.Index;
 using FieldEntity = KleeneStar.Model.Entities.Field;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
+using UserFieldApi = global::KleeneStar.Core.WWW.Api._1_.UserField._objectkey_.Index;
 
 namespace KleeneStar.Core.WebControl
 {
@@ -358,9 +361,14 @@ namespace KleeneStar.Core.WebControl
                 Class = "ks-field-value"
             };
 
-            var input = editable ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
+            // a person is shown and changed through its own row, not an inline input
+            var input = editable && field.FieldType != FieldType.User ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
 
-            if (input is not null)
+            if (field.FieldType == FieldType.User)
+            {
+                cell.Add(RenderPerson(field, data, editable, renderContext, visualTree));
+            }
+            else if (input is not null)
             {
                 if (Presentation.TryGetValue(field.Id, out var inputPresentation))
                 {
@@ -434,6 +442,56 @@ namespace KleeneStar.Core.WebControl
             }
 
             return html;
+        }
+
+        /// <summary>
+        /// Renders the person of a user field as the framework's person row
+        /// (<see cref="ControlDataAssignment"/>), the row the assignee of the people card is:
+        /// the portrait or the initials in a circle beside the name and, for a caller who may
+        /// change the object, "assign to me" and the search for another account, stored through
+        /// <c>/api/1/userfield/{objectkey}?field={id}</c>.
+        /// </summary>
+        /// <param name="field">The user field.</param>
+        /// <param name="data">The stored display name, or <see langword="null"/>.</param>
+        /// <param name="editable">Whether the caller may change the value.</param>
+        /// <param name="renderContext">The render context.</param>
+        /// <param name="visualTree">The visual tree.</param>
+        /// <returns>The row.</returns>
+        private IHtmlNode RenderPerson
+        (
+            FieldEntity field,
+            string data,
+            bool editable,
+            IRenderControlContext renderContext,
+            IVisualTreeControl visualTree
+        )
+        {
+            var person = UserFieldApi.ToItem(data);
+            var self = editable
+                ? AssigneeApi.ToItem(CoreHub.SessionManager.GetCurrentIdentityId(renderContext?.Request))
+                : null;
+
+            // the row's own caption repeats the label beside it and is hidden by kleenestar.css
+            var row = new ControlDataAssignment($"{Id}-{field.Id:N}")
+            {
+                Classes = ["ks-field-person"],
+                Placeholder = _ => "kleenestar.core:object.detail.empty",
+                Assignee = _ => person,
+                Self = _ => self,
+                MayChange = _ => editable,
+                Readonly = _ => !editable
+            };
+
+            if (editable)
+            {
+                var query = $"{UserFieldApi.FieldParameter}={field.Id}";
+
+                row
+                    .DataService<UserFieldApi>(x => x.WithBaseUri(x.BaseUri + (x.BaseUri?.Contains('?') == true ? "&" : "?") + query))
+                    .UsersService<global::KleeneStar.Core.WWW.Api._1_.WatcherUsers._objectkey_.Index>();
+            }
+
+            return row.Render(renderContext, visualTree);
         }
 
         /// <summary>

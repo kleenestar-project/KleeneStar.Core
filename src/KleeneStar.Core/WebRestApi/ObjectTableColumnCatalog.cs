@@ -205,7 +205,7 @@ namespace KleeneStar.Core.WebRestApi
             };
 
             // the assignee travels as the identity id, because that is what the object
-            // stores; the combo maps it to the display name on both sides
+            // stores; the avatar cell maps it to the person, portrait and name, on both sides
             var identities = ResolveIdentityItems();
 
             yield return new ObjectTableColumn
@@ -214,7 +214,7 @@ namespace KleeneStar.Core.WebRestApi
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.assignee"),
                 Name = nameof(ObjectEntity.AssigneeId),
                 DefaultVisible = true,
-                Template = ObjectTableColumnTemplate.Combo(identities, editable: true),
+                Template = ObjectTableColumnTemplate.Avatar(identities, editable: true),
                 Read = (o, _) => o.AssigneeId?.ToString()
             };
 
@@ -222,7 +222,7 @@ namespace KleeneStar.Core.WebRestApi
             {
                 Id = "creator",
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.creator"),
-                Template = ObjectTableColumnTemplate.Combo(identities, editable: false),
+                Template = ObjectTableColumnTemplate.Avatar(identities, editable: false),
                 Read = (o, _) => o.CreatorId?.ToString()
             };
 
@@ -487,10 +487,11 @@ namespace KleeneStar.Core.WebRestApi
                 .GetIdentities(query)
                 .Where(x => x.State == IdentityState.Active)
                 .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(x => new RestApiTableColumnTemplateItem
+                .Select(x => new ObjectTableColumnTemplate.PersonItem
                 {
                     Id = x.Id.ToString(),
-                    Text = x.Name
+                    Text = x.Name,
+                    Image = ObjectBoardProjection.AvatarImage(x)
                 }));
 
             return items;
