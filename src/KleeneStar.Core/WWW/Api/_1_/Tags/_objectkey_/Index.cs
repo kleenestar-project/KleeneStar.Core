@@ -102,14 +102,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Tags._objectkey_
         protected override RestApiTagItem CreateTag(RestApiTagPayload payload, IRequest request)
         {
             var @object = ResolveWritable(request);
-            var name = payload?.Value?.Trim();
+            var name = Model.Entities.ObjectTag.Normalize(payload?.Value);
 
             if (@object is null || string.IsNullOrWhiteSpace(name))
             {
                 return null;
             }
 
-            var tag = CoreHub.ObjectTagManager.Add(@object.Id, name, ObjectTagBadge.DeriveColor(name));
+            // tags carry no color of their own: every tag is shown in the info color the tag
+            // controls are given
+            var tag = CoreHub.ObjectTagManager.Add(@object.Id, name, null);
 
             return tag is null ? null : ToItem(tag);
         }
@@ -162,7 +164,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Tags._objectkey_
         }
 
         /// <summary>
-        /// Projects a stored label onto the tag control's item.
+        /// Projects a stored label onto the tag control's item: its name only. A stored color is
+        /// not passed on, since all tags are shown alike in the info color of the tag controls
+        /// (<see cref="WebFragment.Object.ObjectPropertyTagCardFragment"/>,
+        /// <see cref="WebFragment.Object.ObjectEngagementFragment"/>); a color in the item would
+        /// win over it.
         /// </summary>
         /// <param name="tag">The label.</param>
         /// <returns>The item.</returns>
@@ -170,8 +176,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tags._objectkey_
         {
             return new RestApiTagItem
             {
-                Value = tag.Name,
-                Color = string.IsNullOrWhiteSpace(tag.Color) ? ObjectTagBadge.DeriveColor(tag.Name) : tag.Color
+                Value = tag.Name
             };
         }
     }
