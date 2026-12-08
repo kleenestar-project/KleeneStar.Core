@@ -1053,6 +1053,53 @@ body:has(.ks-welcome) #wx-header-notifications {
     display: none !important;
 }
 
+/* ================================================================ notification bell */
+
+/* The bell is WebExpress's dropdown and has no badge. NotificationBellLinkFragment writes the
+   unread count onto the entry that opens the center; kleenestar.core.notification.badge.js
+   copies it onto the bell's container as data-ks-unread, and the badge is drawn here, over the
+   top end corner of the button. It lets clicks through to the button beneath it. */
+#wx-header-notifications {
+    position: relative;
+}
+
+#wx-header-notifications[data-ks-unread]::after {
+    content: attr(data-ks-unread);
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    transform: translate(35%, -25%);
+    min-width: 1.1rem;
+    height: 1.1rem;
+    padding: 0 0.3rem;
+    border-radius: 0.55rem;
+    background: var(--wx-danger, #dc3545);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.1rem;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* the menu scrolls once the notifications outgrow it; the entry into the center stays at its
+   foot, on the menu's surface so the entries scrolling beneath it do not show through, and
+   draws the line the divider before it drew (it would scroll away with the list). The menu's
+   bottom padding moves into the entry, so no gap opens below it for the list to show through */
+#wx-header-notifications .dropdown-menu {
+    padding-bottom: 0;
+}
+
+#wx-header-notifications .dropdown-menu > li:has(> #notification-center) {
+    position: sticky;
+    bottom: 0;
+    margin-top: 0.5rem;
+    padding-block: 0.25rem 0.5rem;
+    border-top: 1px solid var(--wx-border-color);
+    background: var(--wx-body-bg);
+}
+
 /* a dialog page that serves no form (the permission dialogs) is shown by the modal as a clone of
    its whole #wx-content-main - headline included, while the modal's title bar already carries the
    page title. The clone keeps the headline's inline display, hence the !important */

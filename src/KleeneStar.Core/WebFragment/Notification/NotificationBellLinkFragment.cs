@@ -32,8 +32,13 @@ namespace KleeneStar.Core.WebFragment.Notification
     /// children one after another without a wrapping tag, so each one lands in the dropdown as
     /// its own item.
     ///
-    /// The unread count rides in the trailing link's label. The bell has no badge and no way to
-    /// set one — see the remedy note in the memory of this project.
+    /// The unread count rides in the trailing link's label and in its <c>data-unread</c>
+    /// attribute. The bell has no badge of its own and no way to set one: the dropdown control
+    /// copies the attribute onto the menu link it builds, and the badge script
+    /// (<see cref="WebInclude.IncludeNotificationBadgeScript"/>) reads it from there and paints
+    /// the count onto the bell. The trailing link stays pinned to the foot of the menu while the
+    /// notifications above it scroll (kleenestar.css, <i>notification bell</i>), which is why it
+    /// carries its own top border instead of following a divider that would scroll away.
     /// </remarks>
     [Section<SectionAppNotificationPrimary>]
     [Scope<IScopeGeneral>]
@@ -49,6 +54,20 @@ namespace KleeneStar.Core.WebFragment.Notification
         /// the menu without turning it into the list it links to.
         /// </summary>
         private const int PreviewCount = 10;
+
+        /// <summary>
+        /// The id of the trailing entry that opens the center. The stylesheet pins it to the
+        /// foot of the menu and the badge script finds the unread count on it, so both have to
+        /// use the same id.
+        /// </summary>
+        public const string CenterItemId = "notification-center";
+
+        /// <summary>
+        /// The attribute of the trailing entry carrying the unread count as the badge shows it.
+        /// It is written only when something is unread. It has to match the name the badge
+        /// script reads.
+        /// </summary>
+        public const string UnreadAttribute = "data-unread";
 
         private readonly INotificationCenterManager _notificationCenterManager;
 
@@ -95,12 +114,9 @@ namespace KleeneStar.Core.WebFragment.Notification
                 nodes.Add(BuildItem(notification, renderContext).Render(renderContext, visualTree));
             }
 
-            if (notifications.Count > 0)
-            {
-                nodes.Add(new ControlDropdownItemDivider().Render(renderContext, visualTree));
-            }
-
-            nodes.Add(BuildCenterItem(renderContext).Render(renderContext, visualTree));
+            // no divider before the center entry: it stays pinned while the list scrolls and
+            // draws its own separating line, which a divider scrolling away would not
+            nodes.Add(RenderCenterItem(renderContext, visualTree));
 
             return nodes;
         }
@@ -129,23 +145,33 @@ namespace KleeneStar.Core.WebFragment.Notification
         }
 
         /// <summary>
-        /// Builds the trailing entry that opens the notification center, carrying the number
-        /// of unread notifications when there are any.
+        /// Renders the trailing entry that opens the notification center, carrying the number
+        /// of unread notifications in its label and, for the badge on the bell, in its
+        /// <see cref="UnreadAttribute"/> when there are any.
         /// </summary>
         /// <param name="renderContext">The render context used for translating and counting.</param>
-        /// <returns>The dropdown entry.</returns>
-        private ControlDropdownItemLink BuildCenterItem(IRenderControlContext renderContext)
+        /// <param name="visualTree">The visual tree used for rendering the entry.</param>
+        /// <returns>The rendered dropdown entry.</returns>
+        private IHtmlNode RenderCenterItem(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
             var label = I18N.Translate(renderContext, "kleenestar.core:notification.center.showall");
             var unread = _notificationCenterManager.GetUnreadCount(renderContext?.Request);
             var badge = CountBadgeFormat.Format(unread, renderContext?.Request?.Culture);
 
-            return new ControlDropdownItemLink("notification-center")
+            var html = new ControlDropdownItemLink(CenterItemId)
             {
                 Icon = _ => new IconBell(),
                 Text = _ => string.IsNullOrEmpty(badge) ? label : $"{label} ({badge})",
                 Uri = _ => BindUri(CoreHub.GetUri<global::KleeneStar.Core.WWW.Notifications.Index>(), renderContext)
-            };
+            }
+                .Render(renderContext, visualTree);
+
+            if (!string.IsNullOrEmpty(badge) && html is IHtmlElement element)
+            {
+                element.AddUserAttribute(UnreadAttribute, badge);
+            }
+
+            return html;
         }
 
         /// <summary>
