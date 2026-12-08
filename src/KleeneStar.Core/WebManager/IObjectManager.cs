@@ -146,6 +146,33 @@ namespace KleeneStar.Core.WebManager
         IReadOnlyList<System.Guid> GetClassIds(IQuery<Object> query);
 
         /// <summary>
+        /// Returns the ids of the objects that satisfy the supplied filter criteria, without
+        /// loading the objects. Narrowed like <see cref="GetObjects(IQuery{Object})"/>.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The ids.</returns>
+        IReadOnlyList<System.Guid> GetObjectIds(IQuery<Object> query);
+
+        /// <summary>
+        /// Returns the distinct parent ids of the objects that satisfy the supplied filter
+        /// criteria, without loading the objects. Narrowed like
+        /// <see cref="GetObjects(IQuery{Object})"/>: only readable objects name their parent,
+        /// and the parent itself may still be one the caller cannot read.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The distinct parent ids.</returns>
+        IReadOnlyList<System.Guid> GetParentIds(IQuery<Object> query);
+
+        /// <summary>
+        /// Counts the objects that satisfy the supplied filter criteria per parent, without
+        /// loading them. Narrowed like <see cref="GetObjects(IQuery{Object})"/>, so a parent is
+        /// answered with the number of children the caller may read.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The number of matching objects by parent id; a parent without any is absent.</returns>
+        IReadOnlyDictionary<System.Guid, int> CountChildren(IQuery<Object> query);
+
+        /// <summary>
         /// Returns the active objects the supplied identity has most recently opened, newest
         /// first, capped at <paramref name="count"/>. Backs the "recently used" section of the
         /// object dropdown in the application header.

@@ -1595,15 +1595,6 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-bottom: 0;
 }
 
-/* -------------------------------------------------------------- organize tree */
-
-/* The node icons of the framework's data tree (WorkspaceObjectsOrganizeFragment) keep the size of
-   img.wx-icon inside #wx-content, where .wx-content img { height: auto } of the content stylesheet
-   has the same specificity, comes later and draws a picture at its natural size. */
-.wx-tree-label-container > img.wx-icon {
-    height: 1.2em;
-}
-
 /* -------------------------------------------------------------- saved searches */
 
 /* the save and share buttons of the search page (SavedSearchAdvancedSearch), placed by the
