@@ -775,6 +775,9 @@ namespace KleeneStar.Core.WebControl
             var selection = new ControlFormItemInputSelection()
             {
                 Name = _ => field.Name,
+                // the framework's selection of people draws every portrait round, in the list
+                // and in the chosen chip alike
+                Classes = ["wx-avatar-selection"],
                 Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,

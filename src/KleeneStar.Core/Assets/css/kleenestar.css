@@ -3498,8 +3498,6 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     display: none !important;
 }
 
-/* the share field of a hierarchy path shows the avatars of the accounts round */
-.ks-hierarchypath-share img.wx-icon { width: 1.4em; height: 1.4em; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 0.4em; }
 .ks-hierarchypath-status {
     font-size: .875rem;
 }
