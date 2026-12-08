@@ -1861,6 +1861,16 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     display: none;
 }
 
+/* the person row is taller than a line of text (the portrait), so the label, which the rows
+   otherwise keep at the top for values running over several lines, is centred on it */
+.ks-field-row:has(> .ks-field-value .ks-field-person) {
+    align-items: center;
+}
+
+.ks-field-row:has(> .ks-field-value .ks-field-person) > .ks-field-label {
+    padding-top: 0;
+}
+
 .ks-person-muted .ks-person-avatar {
     background: transparent;
     border: 1.5px dashed var(--wx-border-color);
