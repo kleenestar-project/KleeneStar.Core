@@ -5,6 +5,7 @@ using KleeneStar.Model.Forms;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -22,10 +23,26 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
     /// itself, which carries a generated id - by its label, which is the field's name. The stored
     /// structure holds field <em>references</em> only, so the field type remains defined by the field, while labels, required flags and help text
     /// can be overridden by local form references without changing the underlying field.
+    /// <para>
+    /// The administrators of the class edit the form through a draft (<see cref="FormEditorDraft"/>):
+    /// GET answers the draft where one exists, and PUT <b>is</b> the publication, which applies
+    /// the structure and ends the draft in one transaction. A publication is checked against the
+    /// published version (<see cref="RetrieveVersion"/>), not the one the draft carries.
+    /// </para>
     /// </remarks>
     [Title("Form structure")]
     public sealed class FormEditor : RestApiFormEditor<Model.Entities.Form>
     {
+        /// <summary>
+        /// The options a drafted structure is stored and read with: the node discriminator
+        /// <c>kind</c> need not lead, as in what the editor sends.
+        /// </summary>
+        private static readonly JsonSerializerOptions _draftJson = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            AllowOutOfOrderMetadataProperties = true
+        };
+
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
@@ -57,6 +74,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// collection may be empty if no items are found.
         /// </returns>
         protected override IEnumerable<RestApiFormEditorFieldItem> RetrieveCatalog(string formId, IQueryContext context, IRequest request)
+        {
+            return Catalog(formId);
+        }
+
+        /// <summary>
+        /// Builds the field catalog of a form: the active fields of its class and the classes it
+        /// inherits from, which the QuickAdd picker offers and which give a field node its label.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <returns>The catalog; empty for an unknown form.</returns>
+        internal static IEnumerable<RestApiFormEditorFieldItem> Catalog(string formId)
         {
             var guid = Guid.TryParse(formId, out var g) ? g : Guid.Empty;
             var form = CoreHub.FormManager.GetForm(guid);
@@ -106,6 +134,55 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// </returns>
         protected override RestApiFormEditorItem RetrieveItem(string formId, IQueryContext context, IRequest request)
         {
+            var published = Published(formId);
+
+            // the editor opens on the unpublished draft where one exists - for those who may
+            // draft; anyone else is shown what the masks in use are built from
+            if (published is null || !Guid.TryParse(formId, out var guid) || !MayDraft(guid, request)
+                || CoreHub.FormManager.GetDraft(guid) is not { } draft)
+            {
+                return published;
+            }
+
+            return Refresh(ReadDraft(draft.Content), published, Catalog(formId));
+        }
+
+        /// <summary>
+        /// Answers the published version a publication is checked against. The structure
+        /// <see cref="RetrieveItem"/> answers may be the draft, which carries the version it was
+        /// started from, so a publication is refused when someone else published since.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The current API request.</param>
+        /// <returns>The published version, or <c>null</c> for an unknown form.</returns>
+        protected override int? RetrieveVersion(string formId, IQueryContext context, IRequest request)
+        {
+            return Guid.TryParse(formId, out var guid) ? CoreHub.FormManager.GetForm(guid)?.Version : null;
+        }
+
+        /// <summary>
+        /// Determines whether the caller may draft and publish the form: the administrators of
+        /// its class. The detail page offers the draft mode to them only, and the draft endpoint
+        /// refuses everyone else.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <param name="request">The current request.</param>
+        /// <returns><c>true</c> when the caller may draft the form.</returns>
+        internal static bool MayDraft(Guid formId, IRequest request)
+        {
+            var form = CoreHub.FormManager.GetForm(formId);
+
+            return form is not null && global::KleeneStar.Core.WebRestApi.ContentAuthorization.MayAdminister(form.ClassId, request);
+        }
+
+        /// <summary>
+        /// Projects the published structure of a form, including the tabs it inherits.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <returns>The published structure, or <c>null</c> for an unknown form.</returns>
+        internal static RestApiFormEditorItem Published(string formId)
+        {
             if (!Guid.TryParse(formId, out var guid))
             {
                 return null;
@@ -113,12 +190,102 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
 
             var form = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid);
 
-            if (form is null)
+            return form is null ? null : Project(form);
+        }
+
+        /// <summary>
+        /// Writes a drafted structure as it is stored.
+        /// </summary>
+        /// <param name="item">The structure as the editor sent it.</param>
+        /// <returns>The JSON.</returns>
+        internal static string WriteDraft(RestApiFormEditorItem item)
+        {
+            return JsonSerializer.Serialize(item, _draftJson);
+        }
+
+        /// <summary>
+        /// Reads a stored drafted structure.
+        /// </summary>
+        /// <param name="content">The JSON.</param>
+        /// <returns>The structure.</returns>
+        internal static RestApiFormEditorItem ReadDraft(string content)
+        {
+            return JsonSerializer.Deserialize<RestApiFormEditorItem>(content ?? "{}", _draftJson) ?? new RestApiFormEditorItem();
+        }
+
+        /// <summary>
+        /// Brings the field nodes of a draft up to date with their fields: the type always, the
+        /// label when it is neither the field's nor the one the published form gives it.
+        /// </summary>
+        /// <remarks>
+        /// The labels of field nodes are locked, so a draft carrying the label of a field renamed
+        /// since would be refused on its next save. Its own nodes are left alone: a group, and a
+        /// field node the editor built with a generated id, which is resolved by its label.
+        /// </remarks>
+        /// <param name="draft">The drafted structure.</param>
+        /// <param name="published">The published structure.</param>
+        /// <param name="catalog">The field catalog of the form.</param>
+        /// <returns>The drafted structure.</returns>
+        internal static RestApiFormEditorItem Refresh(RestApiFormEditorItem draft, RestApiFormEditorItem published, IEnumerable<RestApiFormEditorFieldItem> catalog)
+        {
+            var fields = new Dictionary<string, RestApiFormEditorFieldItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (var field in catalog ?? [])
             {
-                return null;
+                fields.TryAdd(field.Id, field);
             }
 
-            return Project(form);
+            var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var field in FieldNodes(published?.Tabs))
+            {
+                labels.TryAdd(field.Id ?? string.Empty, field.Label);
+            }
+
+            foreach (var node in FieldNodes(draft.Tabs))
+            {
+                if (node.Id is null || !fields.TryGetValue(node.Id, out var field))
+                {
+                    continue;
+                }
+
+                node.Type = field.Type;
+
+                if (node.Label != field.Label && !(labels.TryGetValue(node.Id, out var label) && label == node.Label))
+                {
+                    node.Label = field.Label;
+                }
+            }
+
+            draft.ClassName = published?.ClassName ?? draft.ClassName;
+
+            return draft;
+        }
+
+        /// <summary>
+        /// Enumerates the field nodes of a structure, groups descended.
+        /// </summary>
+        /// <param name="tabs">The tabs of the structure.</param>
+        /// <returns>The field nodes.</returns>
+        private static IEnumerable<RestApiFormEditorFieldItem> FieldNodes(IEnumerable<RestApiFormEditorTabItem> tabs)
+        {
+            var pending = new Stack<RestApiFormEditorNodeItem>(Enumerable.Reverse((tabs ?? []).Where(t => t is not null).SelectMany(t => t.Children ?? []).ToList()));
+
+            while (pending.Count > 0)
+            {
+                switch (pending.Pop())
+                {
+                    case RestApiFormEditorFieldItem field:
+                        yield return field;
+                        break;
+
+                    case RestApiFormEditorGroupItem group:
+                        foreach (var child in Enumerable.Reverse((group.Children ?? []).ToList()))
+                        {
+                            pending.Push(child);
+                        }
+
+                        break;
+                }
+            }
         }
 
         /// <summary>
@@ -177,7 +344,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             }).ToList();
             var snapshot = ToSnapshot(item, effective);
 
-            CoreHub.FormManager.SaveFormStructure(guid, snapshot, item.Version);
+            // a save of the editor publishes: where the form was drafted, the draft ends in the
+            // transaction that applies the structure (the editor itself never deletes it)
+            CoreHub.FormManager.SaveFormStructure(guid, snapshot, item.Version, discardDraft: true);
 
             // the stored structure carries fresh element ids, and the answer is what the editor
             // could resynchronize from; the version it does read is the stored one

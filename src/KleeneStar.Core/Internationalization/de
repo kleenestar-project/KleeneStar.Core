@@ -2404,6 +2404,8 @@ field.override.required=Pflichtfeld überschreiben
 field.override.hint=Aktivieren Sie einen Schalter für einen lokalen Wert dieser Klasse. Deaktivieren Sie ihn, um den Wert der Basisklasse zu erben.
 
 workflow.editor.status.invalid=Wählen Sie einen aktiven Klassenstatus und verwenden Sie jeden Status nur einmal.
+workflow.editor.draft.forbidden=Nur die Administratoren der Klasse können diesen Workflow als Entwurf bearbeiten und veröffentlichen.
+form.editor.draft.forbidden=Nur die Administratoren der Klasse können dieses Formular als Entwurf bearbeiten und veröffentlichen.
 # Hierarchiepfade (kleenestar.hierarchyview.md)
 hierarchypath.api.title=Hierarchiepfade
 hierarchypath.chip.label=Hierarchie

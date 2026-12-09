@@ -87,6 +87,40 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the unpublished draft of a workflow.
+        /// </summary>
+        /// <param name="workflowId">The id of the workflow.</param>
+        /// <returns>The draft, or <c>null</c> when the workflow has none.</returns>
+        public WorkflowDraft GetDraft(Guid workflowId)
+        {
+            return ModelHub.GetWorkflowDraft(workflowId);
+        }
+
+        /// <summary>
+        /// Stores the workflow as its unpublished draft, unless it was edited on top of another
+        /// revision than the one stored.
+        /// </summary>
+        /// <param name="workflowId">The id of the workflow.</param>
+        /// <param name="content">The drafted workflow (JSON) as the designer sent it.</param>
+        /// <param name="expectedRevision">The revision the workflow was edited on top of.</param>
+        /// <param name="updaterId">The identity that wrote the change, or <c>null</c>.</param>
+        /// <returns>The stored draft, or <c>null</c> when the revision is stale or the workflow
+        /// does not exist.</returns>
+        public WorkflowDraft StoreDraft(Guid workflowId, string content, int expectedRevision, Guid? updaterId)
+        {
+            return ModelHub.StoreWorkflowDraft(workflowId, content, expectedRevision, updaterId);
+        }
+
+        /// <summary>
+        /// Discards the unpublished draft of a workflow. No-op when the workflow has none.
+        /// </summary>
+        /// <param name="workflowId">The id of the workflow.</param>
+        public void RemoveDraft(Guid workflowId)
+        {
+            ModelHub.RemoveWorkflowDraft(workflowId);
+        }
+
+        /// <summary>
         /// Returns a workflow based on its id.
         /// </summary>
         /// <param name="workflowId">The id of the workflow.</param>

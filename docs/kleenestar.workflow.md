@@ -506,6 +506,24 @@ The designer **is** the page rather than a block on it, and takes the height the
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
+##### Draft and publish
+
+The designer uses the draft mode WebExpress's workflow editor brings (`ControlDataWorkflow.DraftServiceFactory`,
+`RestApiWorkflowDraft`). For the administrators of the workflow's class every change goes to the
+workflow's draft (`WorkflowDraft`, one per workflow, shared by everyone editing it), which the objects
+moving through the workflow never see; the footer shows **Publish** and **Discard draft**. A workflow
+managed by its blueprint is not drafted (`WorkflowEditor.MayDraft`), and anyone else is offered no draft.
+
+- `/api/1/workflows/workfloweditordraft?id={workflowId}` (`WorkflowEditorDraft`): GET answers
+  `{ draft, updated, revision }`, PUT stores the states and transitions (catalogs are not stored), DELETE
+  discards it. A save carries the `draftRevision` it was edited on top of; a stale one is answered `409`
+  (checked again inside the store through the row's concurrency token). The draft is held to the statuses
+  the class offers (`RetrieveStateCatalog`), as its publication is.
+- `/api/1/workflows/workfloweditor` (`WorkflowEditor`): GET answers the drafted states (name, colour and
+  symbol refreshed from their statuses) and transitions where a draft exists and the caller may draft;
+  PUT **is** the publication. The version stays the published workflow's, so a publication is refused when
+  someone else published since; it applies the workflow and deletes the draft in the same `SaveChanges`.
+
 #### Workflow Designer - Tabular View (Page)
 
 The tabular workflow management allows faithful maintenance of states and transitions without a graphical canvas. States and transitions are displayed in separate tables with clear columns for keys, labels, typings, as well as rules and actions. Inline actions allow quick editing, configuration of guards, validators, and post functions. Drafts are stored revision-safely. Before publication, the system checks the reachability of all end states and reference integrity to forms.

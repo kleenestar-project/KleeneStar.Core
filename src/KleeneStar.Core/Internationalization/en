@@ -2403,6 +2403,8 @@ field.override.required=Override required flag
 field.override.hint=Enable a switch to use a local value for this class. Disable it to inherit the value from the base class.
 
 workflow.editor.status.invalid=Choose an active class status and use each status only once.
+workflow.editor.draft.forbidden=Only the administrators of the class can draft and publish this workflow.
+form.editor.draft.forbidden=Only the administrators of the class can draft and publish this form.
 # hierarchy paths (kleenestar.hierarchyview.md)
 hierarchypath.api.title=Hierarchy paths
 hierarchypath.chip.label=Hierarchy

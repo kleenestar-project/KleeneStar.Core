@@ -332,6 +332,25 @@ The Form Designer is the central tool for designing and maintaining forms within
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
+#### Draft and publish
+
+The designer uses the draft mode WebExpress's form editor brings (`ControlDataFormEditor.DraftServiceFactory`,
+`RestApiFormEditorDraft`). For the administrators of the form's class every change goes to the form's
+draft (`FormDraft`, one per form, shared by everyone editing it), which the masks in use never see; the
+footer shows **Publish** and **Discard draft**. Anyone else is offered no draft (`Draft` resolves to
+false) and their saves are refused.
+
+- `/api/1/forms/formeditordraft?id={formId}` (`FormEditorDraft`): GET answers `{ draft, updated, revision }`,
+  PUT stores the structure, DELETE discards it. A save carries the `draftRevision` it was edited on top of;
+  a stale one is answered `409` (checked again inside the store through the row's concurrency token). A
+  draft is held to the rules of its publication: field labels are locked, every field node has to name a
+  field of the class once (refusals as `RestApiRefusal`).
+- `/api/1/forms/formeditor` (`FormEditor`): GET answers the draft where one exists and the caller may draft
+  (field types and stale field labels refreshed from the class); PUT **is** the publication. It is checked
+  against the published version (`RetrieveVersion`), applies the structure and deletes the draft in the
+  same transaction (`IFormManager.SaveFormStructure(..., discardDraft: true)`). The client never deletes a
+  draft as part of publishing.
+
 ### Form Management - New/Edit (Modal)
 
 The "Add Form" and "Edit Form" modals in the **KleeneStar** web application provide the central interface for creating and maintaining forms within a selected class. They offer a structured and user-friendly UI focused on managing form-specific properties.

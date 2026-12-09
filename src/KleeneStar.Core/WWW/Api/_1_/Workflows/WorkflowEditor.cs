@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -31,10 +32,25 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
     /// <see cref="Transition.PostFunctionKeys"/>). The rule <em>key</em> travels in the entry's
     /// <c>type</c>, because that is the one field the editor preserves from a picked catalog
     /// entry; the label is only shown.
+    /// <para>
+    /// The administrators of the class edit the workflow through a draft
+    /// (<see cref="WorkflowEditorDraft"/>): GET answers the drafted states and transitions where a
+    /// draft exists, and PUT <b>is</b> the publication, which applies the workflow and ends the
+    /// draft in the same <c>SaveChanges</c>. The version stays the published workflow's, so a
+    /// publication is refused when someone else published since the draft was started.
+    /// </para>
     /// </remarks>
     [Title("Workflow editor")]
     public sealed class WorkflowEditor : RestApiWorkflow
     {
+        /// <summary>
+        /// The options a drafted workflow is read with.
+        /// </summary>
+        private static readonly JsonSerializerOptions _draftJson = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
@@ -81,11 +97,107 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
         /// <param name="db">The current database context.</param>
         /// <param name="classId">The workflow's class identifier.</param>
         /// <returns>The statuses eligible for the workflow.</returns>
-        private static IQueryable<Model.Entities.Status> AvailableStatuses(KleeneStarDbContext db, Guid classId)
+        internal static IQueryable<Model.Entities.Status> AvailableStatuses(KleeneStarDbContext db, Guid classId)
         {
             var classIds = ClassStructureScope.Resolve(classId, id => db.Classes.AsNoTracking().FirstOrDefault(x => x.Id == id))
                 .Keys.ToList();
             return db.Statuses.Where(x => classIds.Contains(x.ClassId) && x.State == StatusState.Active);
+        }
+
+        /// <summary>
+        /// Determines whether the caller may draft and publish the workflow: the administrators
+        /// of its class, unless the workflow is a copy managed by its blueprint. The detail page
+        /// offers the draft mode to them only, and the draft endpoint refuses everyone else.
+        /// </summary>
+        /// <param name="workflowId">The id of the workflow.</param>
+        /// <param name="request">The current request.</param>
+        /// <returns><c>true</c> when the caller may draft the workflow.</returns>
+        internal static bool MayDraft(Guid workflowId, IRequest request)
+        {
+            var workflow = CoreHub.WorkflowManager.GetWorkflow(workflowId);
+
+            return workflow is not null
+                && workflow.BlueprintSourceId is null
+                && ContentAuthorization.MayAdminister(workflow.ClassId, request);
+        }
+
+        /// <summary>
+        /// Writes a drafted workflow as it is stored: its states and transitions, without the
+        /// catalogs, which are read afresh on every load.
+        /// </summary>
+        /// <param name="workflow">The workflow as the designer sent it.</param>
+        /// <returns>The JSON.</returns>
+        internal static string WriteDraft(RestApiWorkflowResult workflow)
+        {
+            return JsonSerializer.Serialize(new RestApiWorkflowResult
+            {
+                Id = workflow.Id,
+                Name = workflow.Name,
+                Description = workflow.Description,
+                State = workflow.State,
+                Version = workflow.Version,
+                States = workflow.States ?? [],
+                Transitions = workflow.Transitions ?? []
+            });
+        }
+
+        /// <summary>
+        /// Reads a stored drafted workflow.
+        /// </summary>
+        /// <param name="content">The JSON.</param>
+        /// <returns>The workflow.</returns>
+        internal static RestApiWorkflowResult ReadDraft(string content)
+        {
+            return JsonSerializer.Deserialize<RestApiWorkflowResult>(content ?? "{}", _draftJson) ?? new RestApiWorkflowResult();
+        }
+
+        /// <summary>
+        /// Returns the draft the designer opens on, when the caller may draft and one exists.
+        /// </summary>
+        /// <param name="workflowId">The id of the workflow.</param>
+        /// <param name="request">The current request.</param>
+        /// <returns>The drafted workflow, or <c>null</c>.</returns>
+        private static RestApiWorkflowResult Drafted(Guid workflowId, IRequest request)
+        {
+            if (CoreHub.WorkflowManager.GetDraft(workflowId) is not { } draft || !MayDraft(workflowId, request))
+            {
+                return null;
+            }
+
+            return ReadDraft(draft.Content);
+        }
+
+        /// <summary>
+        /// Brings the drafted states up to date with their statuses: name, colour and symbol are
+        /// the status's, so a status renamed since the draft was saved neither shows its old name
+        /// nor fails the catalog check of the next save.
+        /// </summary>
+        /// <param name="db">The database context.</param>
+        /// <param name="states">The drafted states.</param>
+        /// <returns>The states.</returns>
+        internal static List<RestApiWorkflowState> Refresh(KleeneStarDbContext db, IEnumerable<RestApiWorkflowState> states)
+        {
+            var list = (states ?? []).Where(x => x is not null).ToList();
+            var ids = list.Select(x => Guid.TryParse(x.Id, out var id) ? id : Guid.Empty).Where(x => x != Guid.Empty).ToList();
+            var statuses = ids.Count == 0 || db is null ? [] : db.Statuses
+                .AsNoTracking()
+                .Include(x => x.Category)
+                .Where(x => ids.Contains(x.Id))
+                .ToList()
+                .ToDictionary(x => x.Id);
+
+            foreach (var state in list)
+            {
+                if (Guid.TryParse(state.Id, out var id) && statuses.TryGetValue(id, out var status))
+                {
+                    state.Label = status.Name;
+                    state.BackgroundColor = status.Category?.Color ?? "#6c757d";
+                    state.ForegroundColor = "#ffffff";
+                    state.Image = status.Icon?.Uri?.ToString();
+                }
+            }
+
+            return list;
         }
 
         /// <summary>
@@ -231,6 +343,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
             // the modification timestamp is the revision the concurrency check compares, so it
             // has to advance on every write, including one that only moved a transition
             entity.Updated = timestamp;
+
+            // a save of the designer publishes: where the workflow was drafted, the draft ends
+            // with the same SaveChanges that applies it (the designer itself never deletes it)
+            db.WorkflowDrafts.RemoveRange(db.WorkflowDrafts.Where(d => d.WorkflowId == guid));
 
             db.SaveChanges();
 
@@ -542,12 +658,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
             }
 
             var db = context as KleeneStarDbContext;
-            var workflow = db.Workflows
+
+            // the designer opens on the unpublished draft where one exists - for those who may
+            // draft; anyone else is shown the workflow the objects move through
+            if (Drafted(guid, request) is { } draft)
+            {
+                return Refresh(db, draft.States);
+            }
+
+            return PublishedStates(db, guid);
+        }
+
+        /// <summary>
+        /// Projects the active states of the published workflow.
+        /// </summary>
+        /// <param name="db">The database context.</param>
+        /// <param name="workflowId">The id of the workflow.</param>
+        /// <returns>The states, empty for an unknown workflow.</returns>
+        internal static List<RestApiWorkflowState> PublishedStates(KleeneStarDbContext db, Guid workflowId)
+        {
+            var workflow = db?.Workflows
                 .Include(w => w.WorkflowStatuses)
                     .ThenInclude(ws => ws.Status)
                         .ThenInclude(s => s.Category)
                 .AsNoTracking()
-                .FirstOrDefault(w => w.Id == guid);
+                .FirstOrDefault(w => w.Id == workflowId);
 
             if (workflow?.WorkflowStatuses is null)
             {
@@ -594,6 +729,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
             if (!Guid.TryParse(workflowId, out var guid))
             {
                 return [];
+            }
+
+            if (Drafted(guid, request) is { } draft)
+            {
+                return draft.Transitions ?? [];
             }
 
             var db = context as KleeneStarDbContext;
