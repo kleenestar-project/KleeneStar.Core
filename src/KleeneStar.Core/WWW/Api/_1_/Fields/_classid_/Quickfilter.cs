@@ -47,6 +47,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                 Id = "qf_active",
                 Name = "Active"
             };
+
+            yield return new RestApiQuickfilterItem()
+            {
+                Id = "qf_placed",
+                Name = I18N.Translate(request, "kleenestar.core:field.quickfilter.placed")
+            };
         }
     }
 }

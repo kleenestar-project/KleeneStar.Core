@@ -842,6 +842,10 @@ Cascading adds a hierarchy to the options table. Dropping an option in the middl
 
 Cascading Reference manages an ordered list of object selection levels in the field editor. Every level has a name and an optional WQL filter. Each level after the first chooses a source. The child object source follows the parent relationship of the preceding selection by one level. The derived class source offers objects whose class directly inherits from the class of the preceding selection. The reference field source reads the ordinary reference fields of the preceding object and offers the targets already stored in the field selected in the object editor. A sole eligible field is selected automatically. Candidate queries respect object visibility across workspaces. The object editor saves the complete path as ordered object IDs and clears downstream choices whenever an earlier selection changes.
 
+## Form Placement
+
+The field table of a class shows in its Forms column how many forms of the class place the field. It counts the forms listed in the class's Forms tab, each by its effective structure: the contributions of the base classes' matching standard forms are included, and a field placed twice in one form counts once. The In a form quick filter limits the table to fields with at least one placement; it combines with the other quick filters. Both read `FormInheritance.CountPlacements` and judge the published forms, not editor drafts.
+
 ## Inherited Field Settings
 
 Inherited field presentation is managed from the field table of the derived class. Its editing wizard offers independent switches for the display label, required flag and help text. Disabling a switch restores inheritance for that property. An explicit false required flag and an explicitly empty help text remain local values. The canonical field identifier and name remain unchanged.
