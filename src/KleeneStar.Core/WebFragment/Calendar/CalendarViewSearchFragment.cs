@@ -3,6 +3,7 @@ using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
@@ -10,7 +11,8 @@ using WebExpress.WebUI.WebSection;
 namespace KleeneStar.Core.WebFragment.Calendar
 {
     /// <summary>
-    /// Advanced-search input for the calendar view, backed by the calendar WQL endpoint.
+    /// Advanced-search input and quickfilter bar of the calendar view, side by side like on the
+    /// other class structure pages; the search is backed by the calendar WQL endpoint.
     /// </summary>
     [Section<SectionViewHeaderPrimary>]
     [Scope<CalendarViewFragment>]
@@ -30,13 +32,30 @@ namespace KleeneStar.Core.WebFragment.Calendar
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Calendars.Wql>().ToString())};
 
         /// <summary>
+        /// Stable HTML content id and scope of the quickfilter bar the table follows.
+        /// </summary>
+        public static readonly string QuickfilterId = "id_6F9DA3F9E4E45F3BC3F9CF9D7AD5EEC3";
+
+        /// <summary>
+        /// Gets the quickfilter bar.
+        /// </summary>
+        public ControlDataQuickbar Quickfilter { get; } = new(QuickfilterId)
+        {
+            Scope = _ => QuickfilterId,
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Calendars._classid_.Quickfilter>().ToString())
+        };
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The fragment context.</param>
         public CalendarViewSearchFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(Search);
+            Add(new ControlPanel(null, Search, Quickfilter)
+            {
+                Classes = ["ks-searchbar"]
+            });
         }
 
         /// <summary>
