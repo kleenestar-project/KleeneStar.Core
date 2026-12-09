@@ -3591,9 +3591,15 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     column-gap: .75rem;
 }
 
-.ks-searchbar > .wx-search-advanced {
+.ks-searchbar > .wx-search-advanced,
+.ks-searchbar > .wx-search {
     flex: 1 1 20rem;
     min-width: 0;
+}
+
+/* a narrowed relation administration cannot be reordered, so it offers no grip */
+.ks-relation-editor-narrowed .wx-relation-editor-grip > * {
+    visibility: hidden;
 }
 
 .ks-searchbar > .wx-quickbar {

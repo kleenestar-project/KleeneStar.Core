@@ -844,7 +844,7 @@ Cascading Reference manages an ordered list of object selection levels in the fi
 
 ## Form Placement
 
-The field table of a class shows in its Forms column how many forms of the class place the field. It counts the forms listed in the class's Forms tab, each by its effective structure: the contributions of the base classes' matching standard forms are included, and a field placed twice in one form counts once. The In a form quick filter limits the table to fields with at least one placement; it combines with the other quick filters. Both read `FormInheritance.CountPlacements` and judge the published forms, not editor drafts.
+The field table of a class shows in its Forms column how many forms of the class place the field. It counts the forms listed in the class's Forms tab, each by its effective structure: the contributions of the base classes' matching standard forms are included, and a field placed twice in one form counts once. The In use quick filter limits the table to fields with at least one placement; it combines with the other quick filters. Both read `FormInheritance.CountPlacements` and judge the published forms, not editor drafts.
 
 ## Inherited Field Settings
 
