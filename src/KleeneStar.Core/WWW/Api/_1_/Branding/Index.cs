@@ -1,7 +1,10 @@
 ﻿using WebExpress.WebCore.WebRestApi;
 using KleeneStar.Model;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using KleeneStar.Core.WebRestApi;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -61,7 +64,30 @@ namespace KleeneStar.Core.WWW.Api._1_.Branding
         /// <returns>The field validation result.</returns>
         protected override IRestApiValidationResult Validate(Model.Entities.Branding existingItem, RestApiCrudFormData payload, IRequest request)
         {
+            // without an icon of its own the form was handed the application's icon (see
+            // Retrieve); sent back unchanged it means "no change", not "store a copy of it",
+            // so the field is taken out of the payload and the default stays a default
+            var applicationIcon = existingItem?.Icon is null ? ApplicationIcon()?.Uri?.ToString() : null;
+            var (submitted, sent) = payload.TryRead(nameof(Model.Entities.Branding.Icon));
+
+            if (sent && applicationIcon is not null && string.Equals(submitted, applicationIcon, StringComparison.Ordinal))
+            {
+                payload.Detach(nameof(Model.Entities.Branding.Icon), out _);
+            }
+
             return AvatarStorage.Validate(payload, nameof(Model.Entities.Branding.Icon), base.Validate(existingItem, payload, request), existingItem?.Icon);
+        }
+
+        /// <summary>
+        /// Returns the icon the application is presented under while the installation chose
+        /// none: the one its <c>[Icon]</c> attribute declares.
+        /// </summary>
+        /// <returns>The icon, or null when the application is not running.</returns>
+        private static ImageIcon ApplicationIcon()
+        {
+            var uri = CoreHub.ApplicationContext?.Icon?.ToUri();
+
+            return uri is null ? null : new ImageIcon(uri);
         }
 
         /// <summary>
@@ -80,13 +106,25 @@ namespace KleeneStar.Core.WWW.Api._1_.Branding
         /// <param name="context">The context in which the query is executed. Cannot be null.</param>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>The filtered set of records; may be empty.</returns>
+        /// <remarks>
+        /// A record without an icon of its own is answered with the application's icon, so the
+        /// settings form shows the icon the header shows rather than an empty field. The stored
+        /// record is not touched: the answer is a copy, given to reads only - an update loads its
+        /// record here as well and must see the stored one - and <see cref="Validate"/> takes
+        /// the unchanged icon out of an update again.
+        /// </remarks>
         protected override IEnumerable<Model.Entities.Branding> Retrieve(IQuery<Model.Entities.Branding> query, IQueryContext context, IRequest request)
         {
-            return CoreHub.BrandingManager.GetBrandings(query, context);
+            var records = CoreHub.BrandingManager.GetBrandings(query, context);
+
+            return request?.Method is RequestMethod.GET or RequestMethod.HEAD
+                ? records.Select(WithApplicationIcon)
+                : records;
         }
 
         /// <summary>
-        /// Retrieves the branding in preparation for an update.
+        /// Retrieves the branding in preparation for an update: the values the settings form
+        /// is filled with.
         /// </summary>
         /// <param name="query">The query parameters. Cannot be null.</param>
         /// <param name="request">The request context.</param>
@@ -94,8 +132,33 @@ namespace KleeneStar.Core.WWW.Api._1_.Branding
         protected override IRestApiCrudResultRetrieve RetrieveForUpdate(IQuery<Model.Entities.Branding> query, IRequest request)
         {
             // the record is the singleton the manager already holds, so the query is not applied
-            // here and a fresh installation yields the empty default rather than nothing
-            return RetrieveForUpdate(request, CoreHub.BrandingManager.GetBranding());
+            // here and a fresh installation yields the empty default rather than nothing; the
+            // form shows the application's icon while the installation chose none
+            return RetrieveForUpdate(request, WithApplicationIcon(CoreHub.BrandingManager.GetBranding()));
+        }
+
+        /// <summary>
+        /// Answers a record without an icon of its own with the application's icon.
+        /// </summary>
+        /// <remarks>
+        /// The answer is a copy: the record may be the instance the manager caches, which a
+        /// reader must not change.
+        /// </remarks>
+        /// <param name="branding">The stored record.</param>
+        /// <returns>The record itself, or a copy carrying the application's icon.</returns>
+        private static Model.Entities.Branding WithApplicationIcon(Model.Entities.Branding branding)
+        {
+            var applicationIcon = branding?.Icon is null ? ApplicationIcon() : null;
+
+            return applicationIcon is null
+                ? branding
+                : new Model.Entities.Branding(branding.Id)
+                {
+                    RawId = branding.RawId,
+                    Title = branding.Title,
+                    Icon = applicationIcon,
+                    WelcomeText = branding.WelcomeText
+                };
         }
 
         /// <summary>
