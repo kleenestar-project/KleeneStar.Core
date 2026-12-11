@@ -263,6 +263,7 @@ namespace KleeneStar.Core.WebControl
 
             var editable = Editable && Uri is not null;
             var empty = new List<IHtmlNode>();
+            var emptyNames = new List<string>();
 
             foreach (var field in _fields)
             {
@@ -274,6 +275,7 @@ namespace KleeneStar.Core.WebControl
                 if (CollapseEmpty && !filled)
                 {
                     empty.Add(row);
+                    emptyNames.Add(LabelOf(field));
                 }
                 else
                 {
@@ -283,14 +285,28 @@ namespace KleeneStar.Core.WebControl
 
             if (empty.Count > 0)
             {
+                // a quiet row under the filled fields: the chevron of the sections, what opening
+                // it shows (how many fields and which), and what closing it does once it is open
                 var summary = new HtmlElementInteractiveSummary
                 (
-                    new HtmlText(string.Format
+                    new HtmlElementTextSemanticsSpan() { Class = "wx-icon-light wx-icon-light-chevron-down ks-field-sheet-more-chevron" },
+                    new HtmlElementTextSemanticsSpan(new HtmlText(string.Format
                     (
                         renderContext?.Request?.Culture ?? CultureInfo.InvariantCulture,
-                        I18N.Translate(renderContext, "kleenestar.core:object.detail.more"),
+                        I18N.Translate(renderContext, empty.Count == 1 ? "kleenestar.core:object.detail.more.one" : "kleenestar.core:object.detail.more"),
                         empty.Count
-                    ))
+                    )))
+                    {
+                        Class = "ks-field-sheet-more-show"
+                    },
+                    new HtmlElementTextSemanticsSpan(new HtmlText(I18N.Translate(renderContext, "kleenestar.core:object.detail.less")))
+                    {
+                        Class = "ks-field-sheet-more-hide"
+                    },
+                    new HtmlElementTextSemanticsSpan(new HtmlText(string.Join(", ", emptyNames)))
+                    {
+                        Class = "ks-field-sheet-more-names"
+                    }
                 )
                 {
                     Class = "ks-field-sheet-more-summary"
@@ -310,6 +326,17 @@ namespace KleeneStar.Core.WebControl
             }
 
             return sheet;
+        }
+
+        /// <summary>
+        /// Returns the label a row shows for a field: the form's override, else the field's own.
+        /// </summary>
+        /// <param name="field">The field.</param>
+        /// <returns>The label.</returns>
+        private string LabelOf(FieldEntity field)
+        {
+            return (Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride : null)
+                ?? field.DisplayName ?? field.Name;
         }
 
         /// <summary>
@@ -343,7 +370,7 @@ namespace KleeneStar.Core.WebControl
             }
 
             label.Add(FieldIcon(field.FieldType).Render(renderContext, visualTree, css: "ks-field-icon"));
-            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride ?? field.DisplayName ?? field.Name : field.DisplayName ?? field.Name))
+            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(LabelOf(field)))
             {
                 Class = "ks-field-name"
             });

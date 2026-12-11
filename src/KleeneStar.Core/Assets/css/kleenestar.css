@@ -352,16 +352,92 @@
     margin-top: 0.35rem;
 }
 
+/* the browser wraps the folded rows in a box of its own, which would cut them off the subgrid
+   and stack every name above its value; only while open, since closed the box is what hides them */
+.ks-field-sheet-more[open]::details-content {
+    display: contents;
+}
+
+/* the fold reads as a quiet row with the sections' chevron, not as the browser's triangle: what
+   opening it shows (count and names), and once open, how to put the fields away again */
 .ks-field-sheet-more-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
     padding: 0.35rem 0.5rem;
+    border-radius: var(--wx-border-radius-sm, 4px);
     color: var(--wx-secondary-color);
     font-size: 0.875em;
     cursor: pointer;
     user-select: none;
+    list-style: none;
+}
+
+.ks-field-sheet-more-summary::-webkit-details-marker,
+.ks-field-sheet-more-summary::marker {
+    display: none;
+    content: "";
 }
 
 .ks-field-sheet-more-summary:hover {
+    background: var(--wx-tertiary-bg);
+}
+
+.ks-field-sheet-more-summary:hover > .ks-field-sheet-more-show,
+.ks-field-sheet-more-summary:hover > .ks-field-sheet-more-hide {
     color: var(--wx-primary);
+}
+
+.ks-field-sheet-more-summary:focus-visible {
+    outline: 2px solid var(--wx-primary);
+    outline-offset: 1px;
+}
+
+.ks-field-sheet-more-chevron {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    transform: rotate(-90deg);
+    transition: transform 0.15s ease;
+}
+
+.ks-field-sheet-more[open] > .ks-field-sheet-more-summary > .ks-field-sheet-more-chevron {
+    transform: none;
+}
+
+.ks-field-sheet-more-show,
+.ks-field-sheet-more-hide {
+    flex: none;
+    font-weight: 500;
+}
+
+.ks-field-sheet-more-names {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wx-tertiary-color, var(--wx-secondary-color));
+}
+
+.ks-field-sheet-more-names::before {
+    content: "· ";
+}
+
+.ks-field-sheet-more-hide,
+.ks-field-sheet-more[open] > .ks-field-sheet-more-summary > .ks-field-sheet-more-show,
+.ks-field-sheet-more[open] > .ks-field-sheet-more-summary > .ks-field-sheet-more-names {
+    display: none;
+}
+
+.ks-field-sheet-more[open] > .ks-field-sheet-more-summary > .ks-field-sheet-more-hide {
+    display: inline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ks-field-sheet-more-chevron {
+        transition: none;
+    }
 }
 
 @container (max-width: 28rem) {
