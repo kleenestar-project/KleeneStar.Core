@@ -70,6 +70,7 @@ workspace.abstract.label=Abstrakt
 workspace.abstract.help=Ein abstrakter Arbeitsbereich dient als Basis gleichartiger Arbeitsbereiche: Sie erben seine Klassen. Er enthält keine eigenen Objekte.
 workspace.abstract.badge=abstrakt
 workspace.abstract.validation.sealed=Ein abstrakter Arbeitsbereich ist Basis für andere und kann nicht versiegelt werden.
+workspace.abstract.validation.objects=Dieser Arbeitsbereich enthält neben seiner Startseite {0} Objekt(e). Ein abstrakter Arbeitsbereich enthält keine eigenen Objekte: Verschieben oder löschen Sie diese zuerst.
 workspace.abstract.object.refused=Dieser Arbeitsbereich ist abstrakt: Er dient als Basis für andere Arbeitsbereiche und enthält keine eigenen Objekte.
 # die Startseite eines Arbeitsbereichs: das Dokument, auf dem seine DokumentenÃ¼bersicht öffnet.
 # Wird im Menü dieser Übersicht gewählt und gilt für alle — anders als der Stern an einem

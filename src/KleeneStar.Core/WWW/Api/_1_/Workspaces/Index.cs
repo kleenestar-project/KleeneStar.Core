@@ -319,8 +319,61 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             }
 
             ValidateInheritance(result, existingItem, payload, request);
+            ValidateAbstract(result, existingItem, payload, request);
 
             return result;
+        }
+
+        /// <summary>
+        /// Refuses to mark a workspace abstract while it holds objects other than its home
+        /// page. An abstract workspace holds no objects of its own and offers no place to work
+        /// with them: its kind links and lists leave the sidebar, the create wizard skips it,
+        /// a move into it is refused. Objects kept there would be stranded, so the switch
+        /// waits until they are moved or deleted.
+        /// </summary>
+        /// <remarks>
+        /// Only the switch from concrete to abstract is checked: a new workspace and a clone
+        /// (a POST, which hands in the original as <paramref name="existingItem"/>) start
+        /// without objects, and a workspace that already is abstract stays as it is. The home
+        /// page is the one object every workspace has and is exempt; the opening post of the
+        /// template is an ordinary blog post and counts.
+        /// </remarks>
+        /// <param name="result">The result the errors are collected in.</param>
+        /// <param name="existingItem">The persisted workspace (the original on a clone), otherwise null.</param>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="request">The request, for the method and the culture of the message.</param>
+        private static void ValidateAbstract(IRestApiValidationResult result, Workspace existingItem, RestApiCrudFormData payload, IRequest request)
+        {
+            if (existingItem is null || existingItem.Abstract || request?.Method == RequestMethod.POST)
+            {
+                return;
+            }
+
+            var (abstractRaw, abstractSent) = ReadRaw(payload, nameof(Workspace.Abstract));
+
+            if (!abstractSent || !ReadBool(abstractRaw))
+            {
+                return;
+            }
+
+            var workspaceId = existingItem.Id;
+            var homeId = existingItem.HomeId ?? Guid.Empty;
+            int count;
+
+            // the rule is about what the workspace holds, not about what the caller may read:
+            // an object hidden by its security level would otherwise be stranded unseen
+            using (CoreHub.SecurityLevelManager.BeginUnrestricted())
+            {
+                count = CoreHub.ObjectManager.CountObjects(new Query<Model.Entities.Object>()
+                    .Where(x => x.WorkspaceId == workspaceId && x.Id != homeId));
+            }
+
+            if (count > 0)
+            {
+                const string key = "kleenestar.core:workspace.abstract.validation.objects";
+
+                result.Add(request is null ? I18N.Translate(key, count) : I18N.Translate(request, key, count), nameof(Workspace.Abstract));
+            }
         }
 
         /// <summary>

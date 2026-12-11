@@ -42,6 +42,7 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
     [Scope<global::KleeneStar.Core.WWW.Blog._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Blog._objectkey_.Edit>]
     [Condition<global::KleeneStar.Core.WebPermission.PolicyCondition<WorkspaceViewPolicy>>]
+    [Condition<global::KleeneStar.Core.WebFragment.Object.WorkspaceConcreteCondition>]
     [Order(10)]
     [Cache]
     public sealed class BlogSidebarTimelineFragment : FragmentControlSidebarItemLink

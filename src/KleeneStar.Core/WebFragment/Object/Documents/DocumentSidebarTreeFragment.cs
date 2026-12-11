@@ -41,6 +41,7 @@ namespace KleeneStar.Core.WebFragment.Object.Documents
     [Scope<global::KleeneStar.Core.WWW.Document._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Document._objectkey_.Edit>]
     [Condition<global::KleeneStar.Core.WebPermission.PolicyCondition<WorkspaceViewPolicy>>]
+    [Condition<global::KleeneStar.Core.WebFragment.Object.WorkspaceConcreteCondition>]
     [Order(10)]
     [Cache]
     public sealed class DocumentSidebarTreeFragment : FragmentControlSidebarItemLink

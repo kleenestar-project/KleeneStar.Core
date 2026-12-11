@@ -15,6 +15,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
     [Scope<global::KleeneStar.Core.WWW.Assets._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Asset._objectkey_.Index>]
     [Condition<global::KleeneStar.Core.WebPermission.PolicyCondition<WorkspaceViewPolicy>>]
+    [Condition<global::KleeneStar.Core.WebFragment.Object.WorkspaceConcreteCondition>]
     [Order(20)]
     [Cache]
     public sealed class AssetRecentSidebarFragment : ObjectRecentSidebarFragment

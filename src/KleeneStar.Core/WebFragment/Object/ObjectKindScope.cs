@@ -8,9 +8,9 @@ using WebExpress.WebIndex.Queries;
 namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
-    /// Answers the two questions the objects sidebar asks about a kind in the workspace of
-    /// the current request: whether the kind is configured there at all, and how many
-    /// objects of it there are.
+    /// Answers the questions the objects sidebar asks about the workspace of the current
+    /// request: whether it is abstract, whether a kind is configured there at all, and how
+    /// many objects of it there are.
     /// </summary>
     /// <remarks>
     /// A kind exists in a workspace exactly when a class of that kind does. The seeded
@@ -52,6 +52,22 @@ namespace KleeneStar.Core.WebFragment.Object
             return CoreHub.ClassManager
                 .GetClasses(query)
                 .Any(x => x.State == ClassState.Active);
+        }
+
+        /// <summary>
+        /// Determines whether the workspace addressed by the request is abstract: a base of
+        /// other workspaces that holds no objects of its own.
+        /// </summary>
+        /// <param name="request">The request the question is asked for.</param>
+        /// <returns>
+        /// True for an abstract workspace; false for a concrete one and for a route that
+        /// addresses no existing workspace.
+        /// </returns>
+        public static bool IsAbstract(IRequest request)
+        {
+            var workspaceId = ResolveWorkspaceId(request);
+
+            return workspaceId is Guid id && CoreHub.WorkspaceManager.GetWorkspace(id)?.Abstract == true;
         }
 
         /// <summary>
