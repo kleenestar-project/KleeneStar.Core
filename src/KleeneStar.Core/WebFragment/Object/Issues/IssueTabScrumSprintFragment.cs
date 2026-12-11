@@ -1,5 +1,6 @@
 using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
+using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -31,7 +32,10 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         public IssueTabScrumSprintFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<WWW.Api._1_.Objects._workspacekey_.ScrumSprint>().ToString());
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<WWW.Api._1_.Objects._workspacekey_.ScrumSprint>().ToString())
+                // a change of any object - an assignee, an estimate, a card moved, by anybody -
+                // reads the figures again
+                .WithDomain(DataChangedNotifier.DomainName(typeof(Model.Entities.Object)));
         }
     }
 }

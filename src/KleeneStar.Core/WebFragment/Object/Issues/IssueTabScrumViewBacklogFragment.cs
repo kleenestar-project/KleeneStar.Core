@@ -56,6 +56,10 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             // state stay local to it
             Backlog.Resource<IssueScrumBacklogResource>();
 
+            // the assign dialog offers the accounts the view's ViewState answers through its
+            // users service
+            Backlog.UsersService<WWW.Api._1_.AssigneeUsers.Index>();
+
             // the pane shows the reduced reading view, the same one the list view shows; the
             // bridge page resolves the object id the backlog reports in its selection event
             // onto the object key the per-kind route is addressed by, and "{id}" is

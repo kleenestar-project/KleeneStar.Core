@@ -77,6 +77,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
                 .State(_ => { })
                 .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBoard>(service => service.Method(HttpMethod.Get))
                 .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBacklog>(service => service.Method(HttpMethod.Get))
+                .Service<global::KleeneStar.Core.WWW.Api._1_.AssigneeUsers.Index>(service => service.Method(HttpMethod.Get))
                 .Resource<InsightScrumBoardResource>(resource => resource
                     .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBoard>()
                     .Param("f", "filter")
@@ -177,6 +178,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
 
             var backlog = new ControlDataScrumBacklog();
             backlog.Resource<InsightScrumBacklogResource>();
+            backlog.UsersService<global::KleeneStar.Core.WWW.Api._1_.AssigneeUsers.Index>();
 
             Add(InsightBoard.WithDetail(id, backlog, doubleClick: false));
         }

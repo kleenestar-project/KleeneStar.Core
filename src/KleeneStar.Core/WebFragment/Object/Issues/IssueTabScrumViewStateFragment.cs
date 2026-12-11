@@ -49,6 +49,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
                 .State(_ => { })
                 .Service<WWW.Api._1_.Objects._workspacekey_.ScrumSprintKanban>(service => service.Method(HttpMethod.Get))
                 .Service<WWW.Api._1_.Objects._workspacekey_.ScrumBacklog>(service => service.Method(HttpMethod.Get))
+                .Service<WWW.Api._1_.AssigneeUsers.Index>(service => service.Method(HttpMethod.Get))
                 .Resource<IssueSprintBoardResource>(resource => resource
                     .Service<WWW.Api._1_.Objects._workspacekey_.ScrumSprintKanban>()
                     .Param("f", "filter")

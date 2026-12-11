@@ -982,6 +982,7 @@ object.add.workspace.search=Arbeitsbereich suchen…
 
 object.attachment.api.title=Objektanhänge
 object.assignee.api.title=Objektzuweisung
+object.assignee.users.api.title=Zuweisbare Personen
 object.assignee.assignme.label=Mir zuweisen
 object.assignee.assignto.label=Zuweisen an …
 object.assignee.label=Zugewiesen an

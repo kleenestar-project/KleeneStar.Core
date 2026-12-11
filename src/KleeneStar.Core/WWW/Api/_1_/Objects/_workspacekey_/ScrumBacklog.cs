@@ -25,7 +25,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     /// editing, activation and deletion as well as item move/rank/estimation are
     /// persisted through the sprint manager.
     /// </summary>
+    /// <remarks>
+    /// <see cref="IncludeSubPathsAttribute"/> is REQUIRED: the control writes sprints at
+    /// <c>{base}/sprints/{id}</c> and items at <c>{base}/items/{id}</c> (assignee and estimate),
+    /// <c>{base}/items/{id}/move</c> and <c>{base}/items/{id}/rank</c>. Without it those sub-paths
+    /// 404 and every change silently reverts on the next load.
+    /// </remarks>
     [Title("kleenestar.core:object.view.scrum.backlog.title")]
+    [IncludeSubPaths(true)]
     [Cache]
     public sealed class ScrumBacklog : RestApiScrumBacklog<Sprint, Model.Entities.Object>
     {
@@ -273,9 +280,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 ObjectEstimate.Set(existingItem, payload.Points, CoreHub.SessionManager.GetCurrentIdentityId(request));
             }
 
-            if (payload.AssigneeId is not null)
+            // the dialog always sends the assignee it shows, so an empty one clears the
+            // assignment; an id that names no active account changes nothing
+            var assigneeId = ScrumAssignee.Resolve(payload.AssigneeId, existingItem.AssigneeId);
+            if (assigneeId != existingItem.AssigneeId)
             {
-                existingItem.AssigneeId = Guid.TryParse(payload.AssigneeId, out var assigneeId) ? assigneeId : null;
+                existingItem.AssigneeId = assigneeId;
                 CoreHub.ObjectManager.Update(existingItem);
             }
 
