@@ -93,8 +93,9 @@ namespace KleeneStar.Core.WebFragment.Form
                 .Select(field => (field.Id, Owner: CoreHub.ClassManager.GetClass(field.ClassId)?.Name))
                 .Where(field => !string.IsNullOrEmpty(field.Owner))
                 .ToDictionary(field => field.Id.ToString(), field => $"{inheritedLabel}: {field.Owner}");
-            var inheritedTabs = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(form.Id).Tabs
-                .Where(tab => tab.FormId != form.Id).Select(tab => tab.Id.ToString()).ToArray();
+            // a tab base classes contribute to cannot be removed, even where the form extends it
+            _ = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(form.Id, out var inherited);
+            var inheritedTabs = inherited.Keys.Select(id => id.ToString()).ToArray();
 
             return state.Set("nodeBadges", badges).Set("inheritedTabs", inheritedTabs);
         }

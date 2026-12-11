@@ -93,13 +93,33 @@ namespace KleeneStar.Core.WebManager
         /// <returns>A detached effective form, or null when the form does not exist.</returns>
         public static Form GetStructure(Guid formId)
         {
+            return GetStructure(formId, out _);
+        }
+
+        /// <summary>
+        /// Loads a form with the active contributions of matching standard forms in its base classes.
+        /// A tab named like a tab of a base class (case ignored) extends that tab: its elements
+        /// follow the inherited ones instead of opening a tab of the same name a second time.
+        /// </summary>
+        /// <param name="formId">The local representative form identifier.</param>
+        /// <param name="inherited">
+        /// Per effective tab identifier, the number of leading top-level elements base classes
+        /// contribute to it; a tab the form alone defines is missing.
+        /// </param>
+        /// <returns>A detached effective form, or null when the form does not exist.</returns>
+        public static Form GetStructure(Guid formId, out IReadOnlyDictionary<Guid, int> inherited)
+        {
+            var counts = new Dictionary<Guid, int>();
+            inherited = counts;
+
             var form = CoreHub.FormManager.GetFormWithStructure(formId);
             if (form is null || Slot(form) is not string slot)
             {
                 return form;
             }
 
-            var tabs = new List<FormTab>();
+            // the contributions from the oldest ancestor to the form itself
+            var contributions = new List<Form>();
             foreach (var id in ClassStructureScope.Resolve(form.ClassId, CoreHub.ClassManager.GetClass).Keys.Reverse())
             {
                 var contribution = id == form.ClassId ? form : CoreHub.FormManager
@@ -108,27 +128,96 @@ namespace KleeneStar.Core.WebManager
                     .OrderBy(x => x.Id)
                     .Select(x => CoreHub.FormManager.GetFormWithStructure(x.Id))
                     .FirstOrDefault();
-                if (contribution is null)
+                if (contribution is not null)
                 {
-                    continue;
-                }
-
-                foreach (var tab in contribution.Tabs.OrderBy(x => x.Position))
-                {
-                    tab.Position = tabs.Count;
-                    tabs.Add(tab);
+                    contributions.Add(contribution);
                 }
             }
 
+            // a field reference of a closer class supersedes the placements of its base classes
             var seen = new HashSet<Guid>();
-            for (var index = tabs.Count - 1; index >= 0; index--)
+            for (var index = contributions.Count - 1; index >= 0; index--)
             {
-                tabs[index].Elements = Narrow(tabs[index].Elements, seen);
+                foreach (var tab in contributions[index].Tabs.OrderBy(x => x.Position).Reverse())
+                {
+                    tab.Elements = Narrow(tab.Elements, seen);
+                }
+            }
+
+            var tabs = new List<FormTab>();
+            var byName = new Dictionary<string, FormTab>(StringComparer.OrdinalIgnoreCase);
+            foreach (var contribution in contributions)
+            {
+                var local = contribution.Id == form.Id;
+                var opened = new List<FormTab>();
+                foreach (var tab in contribution.Tabs.OrderBy(x => x.Position))
+                {
+                    if (!byName.TryGetValue(Key(tab), out var target))
+                    {
+                        tabs.Add(tab);
+                        opened.Add(tab);
+                        if (!local)
+                        {
+                            counts[tab.Id] = tab.Elements.Count;
+                        }
+
+                        continue;
+                    }
+
+                    var elements = target.Elements.OrderBy(x => x.Position)
+                        .Concat(tab.Elements.OrderBy(x => x.Position)).ToList();
+                    for (var position = 0; position < elements.Count; position++)
+                    {
+                        elements[position].Position = position;
+                    }
+
+                    target.Elements = elements;
+                    if (!local)
+                    {
+                        counts[target.Id] = elements.Count;
+                    }
+                    else if (target.FormId != form.Id)
+                    {
+                        // the form extends the inherited tab, so the merged tab is (also) its own
+                        var count = counts[target.Id];
+                        counts.Remove(target.Id);
+                        target.Id = tab.Id;
+                        target.FormId = tab.FormId;
+                        counts[target.Id] = count;
+                    }
+                }
+
+                // a tab extends the tabs of base classes, never a sibling of its own form
+                foreach (var tab in opened)
+                {
+                    byName.TryAdd(Key(tab), tab);
+                }
             }
 
             form.Tabs = tabs.Where(tab => tab.Elements.Count > 0 || tab.FormId == form.Id).ToList();
+            for (var position = 0; position < form.Tabs.Count; position++)
+            {
+                form.Tabs[position].Position = position;
+            }
+
+            foreach (var id in counts.Where(x => x.Value == 0 || form.Tabs.All(tab => tab.Id != x.Key)).Select(x => x.Key).ToList())
+            {
+                counts.Remove(id);
+            }
+
             return form;
         }
+
+        /// <summary>
+        /// Returns the name by which tabs of different classes are matched.
+        /// </summary>
+        /// <param name="tab">The tab.</param>
+        /// <returns>The trimmed name.</returns>
+        private static string Key(FormTab tab)
+        {
+            return tab.Name?.Trim() ?? string.Empty;
+        }
+
         /// <summary>
         /// Removes base placements superseded by field references in a closer class.
         /// </summary>

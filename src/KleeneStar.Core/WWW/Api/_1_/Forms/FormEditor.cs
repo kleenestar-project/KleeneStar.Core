@@ -331,23 +331,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 throw new UnauthorizedAccessException($"Form '{guid}' may be changed by the administrators of its class only.");
             }
 
-            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid);
-            // validate the complete submitted layout before unchanged inherited tabs are excluded
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid, out var inherited);
+            // validate the complete submitted layout before the inherited parts are excluded
             _ = ToSnapshot(item, effective);
             var expectedTabs = Project(effective).Tabs.ToDictionary(tab => tab.Id);
-            var inheritedIds = effective.Tabs.Where(tab => tab.FormId != guid)
-                .Select(tab => tab.Id.ToString()).ToHashSet();
-            item.Tabs = (item.Tabs ?? []).Where(tab =>
-            {
-                if (!inheritedIds.Contains(tab.Id) || !expectedTabs.TryGetValue(tab.Id, out var expected))
-                {
-                    return true;
-                }
-
-                var left = ToSnapshot(new RestApiFormEditorItem { Tabs = [expected] }, effective).Tabs[0];
-                var right = ToSnapshot(new RestApiFormEditorItem { Tabs = [tab] }, effective).Tabs[0];
-                return left.Name != right.Name || !SameNodes(left.Children, right.Children);
-            }).ToList();
+            item.Tabs = (item.Tabs ?? [])
+                .Where(tab => tab is not null)
+                .Select(tab => LocalPart(tab, expectedTabs, inherited, effective))
+                .Where(tab => tab is not null)
+                .ToList();
             var snapshot = ToSnapshot(item, effective);
 
             // a save of the editor publishes: where the form was drafted, the draft ends in the
@@ -357,6 +349,47 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             // the stored structure carries fresh element ids, and the answer is what the editor
             // could resynchronize from; the version it does read is the stored one
             return Project(global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid));
+        }
+
+        /// <summary>
+        /// Returns the part of a submitted tab the form itself stores.
+        /// </summary>
+        /// <remarks>
+        /// A tab that base classes contribute to starts with their elements. While these are
+        /// unchanged (and the tab keeps its name), the form stores only the elements after them,
+        /// under the same name, so the tab goes on extending the inherited one; a tab nothing is
+        /// added to is not stored at all. A tab whose inherited part was changed is stored
+        /// whole, and its field references supersede the inherited placements.
+        /// </remarks>
+        /// <param name="tab">The tab as the editor sent it.</param>
+        /// <param name="expectedTabs">The effective tabs as the editor loaded them, by id.</param>
+        /// <param name="inherited">The number of inherited leading elements per effective tab.</param>
+        /// <param name="effective">The effective form.</param>
+        /// <returns>The tab to store, or <c>null</c> when the form adds nothing to it.</returns>
+        private static RestApiFormEditorTabItem LocalPart(RestApiFormEditorTabItem tab, IReadOnlyDictionary<string, RestApiFormEditorTabItem> expectedTabs, IReadOnlyDictionary<Guid, int> inherited, Model.Entities.Form effective)
+        {
+            if (!Guid.TryParse(tab.Id, out var id) || !inherited.TryGetValue(id, out var count)
+                || !expectedTabs.TryGetValue(tab.Id, out var expected))
+            {
+                return tab;
+            }
+
+            var children = (tab.Children ?? []).Where(node => node is not null).ToList();
+            if (children.Count < count)
+            {
+                return tab;
+            }
+
+            var left = ToSnapshot(new RestApiFormEditorItem { Tabs = [new RestApiFormEditorTabItem { Name = expected.Name, Children = expected.Children.Take(count).ToList() }] }, effective).Tabs[0];
+            var right = ToSnapshot(new RestApiFormEditorItem { Tabs = [new RestApiFormEditorTabItem { Name = tab.Name, Children = children.Take(count).ToList() }] }, effective).Tabs[0];
+            if (!string.Equals(left.Name, right.Name, StringComparison.OrdinalIgnoreCase) || !SameNodes(left.Children, right.Children))
+            {
+                return tab;
+            }
+
+            var rest = children.Skip(count).ToList();
+
+            return rest.Count == 0 ? null : new RestApiFormEditorTabItem { Id = tab.Id, Name = expected.Name, Children = rest };
         }
 
         /// <summary>

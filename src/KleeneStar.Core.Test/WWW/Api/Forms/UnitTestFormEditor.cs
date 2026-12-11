@@ -379,8 +379,9 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
         /// Seeds inherited standard layouts with distinct fields and matching form slots.
         /// </summary>
         /// <param name="database">The isolated database name.</param>
+        /// <param name="localTab">The name of the derived form's tab.</param>
         /// <returns>The base standard form identifier.</returns>
-        private static Guid SeedInheritance(string database)
+        private static Guid SeedInheritance(string database, string localTab = "PC")
         {
             Seed(database);
             var hardwareId = Guid.NewGuid();
@@ -412,7 +413,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
             {
                 FormName = "Standard",
-                Tabs = [new Model.Forms.TabSnapshot { Name = "PC", Children = [new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId }] }]
+                Tabs = [new Model.Forms.TabSnapshot { Name = localTab, Children = [new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId }] }]
             }, 0);
             return baseFormId;
         }
@@ -527,6 +528,84 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             // validation
             Assert.Contains("only occur once", failure.Message);
             Assert.Equal(1, CoreHub.FormManager.GetFormWithStructure(FormId).Version);
+        }
+
+        /// <summary>
+        /// Verifies that a derived tab named like an inherited one extends it instead of opening
+        /// a second tab of the same name.
+        /// </summary>
+        [Fact]
+        public void DerivedTabOfSameNameExtendsInheritedTab()
+        {
+            // arrange
+            SeedInheritance(nameof(DerivedTabOfSameNameExtendsInheritedTab), " hardware ");
+
+            // act
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(FormId, out var inherited);
+            var item = Retrieve();
+
+            // validation
+            var tab = Assert.Single(effective.Tabs);
+            Assert.Equal("Hardware", tab.Name);
+            Assert.Equal(FormId, tab.FormId);
+            Assert.Equal(1, inherited[tab.Id]);
+            var editorTab = Assert.Single(item.Tabs);
+            Assert.IsType<RestApiFormEditorGroupItem>(editorTab.Children.First());
+            Assert.Equal(TitleFieldId.ToString(), Assert.IsType<RestApiFormEditorFieldItem>(editorTab.Children.Last()).Id);
+        }
+
+        /// <summary>
+        /// Verifies that saving an extended inherited tab stores only the extension.
+        /// </summary>
+        [Fact]
+        public void ExtendedInheritedTabStoresOnlyTheExtension()
+        {
+            // arrange
+            var baseFormId = SeedInheritance(nameof(ExtendedInheritedTabStoresOnlyTheExtension), "Hardware");
+            var item = Retrieve();
+            var tab = Assert.Single(item.Tabs);
+            tab.Children = tab.Children.Concat([new RestApiFormEditorFieldItem { Id = PriorityFieldId.ToString(), Label = "Priority", Type = "string" }]).ToList();
+
+            // act
+            Update(item);
+            var reloaded = Retrieve();
+
+            // validation
+            var local = Assert.Single(CoreHub.FormManager.GetFormWithStructure(FormId).Tabs);
+            Assert.Equal("Hardware", local.Name);
+            Assert.Equal(new[] { TitleFieldId, PriorityFieldId },
+                local.Elements.OrderBy(x => x.Position).Cast<FormFieldRefElement>().Select(x => x.FieldId));
+            Assert.Equal(3, Assert.Single(reloaded.Tabs).Children.Count());
+            Assert.Equal(1, CoreHub.FormManager.GetFormWithStructure(baseFormId).Version);
+        }
+
+        /// <summary>
+        /// Verifies that an inherited tab the derived form adds a field to is extended under its
+        /// name, and that removing the addition again leaves no local tab behind.
+        /// </summary>
+        [Fact]
+        public void InheritedTabExtensionRoundTrip()
+        {
+            // arrange
+            SeedInheritance(nameof(InheritedTabExtensionRoundTrip));
+            var item = Retrieve();
+            item.Tabs.First().Children = item.Tabs.First().Children
+                .Concat([new RestApiFormEditorFieldItem { Id = PriorityFieldId.ToString(), Label = "Priority", Type = "string" }]).ToList();
+
+            // act
+            Update(item);
+            var extended = Retrieve();
+            var extendedNames = extended.Tabs.Select(x => x.Name).ToList();
+            var extendedCount = extended.Tabs.First().Children.Count();
+            extended.Tabs.First().Children = extended.Tabs.First().Children.Take(1).ToList();
+            Update(extended);
+            var restored = Retrieve();
+
+            // validation
+            Assert.Equal(new[] { "Hardware", "PC" }, extendedNames);
+            Assert.Equal(2, extendedCount);
+            Assert.Equal(new[] { "Hardware", "PC" }, restored.Tabs.Select(x => x.Name));
+            Assert.Equal("PC", Assert.Single(CoreHub.FormManager.GetFormWithStructure(FormId).Tabs).Name);
         }
 
     }
