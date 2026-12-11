@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Model.Entities;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -6,7 +7,7 @@ namespace KleeneStar.Core.Test.WebManager
     /// <summary>
     /// Provides unit tests for <see cref="KleeneStar.Core.WebManager.SprintManager"/>.
     /// Covers CRUD round-trips, the single-active-sprint rule, sprint assignment of
-    /// objects with dense re-ranking, story-point estimation and event emission.
+    /// objects with dense re-ranking, the estimate field and event emission.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestSprintManager
@@ -14,11 +15,12 @@ namespace KleeneStar.Core.Test.WebManager
         private static readonly Guid WorkspaceId = Guid.Parse("7A1B7C4D-91E2-4F5A-8B3C-D4E5F6A7B8C9");
         private static readonly Guid OtherWorkspaceId = Guid.Parse("8B2C8D5E-A2F3-405B-9C4D-E5F6A7B8C9D0");
         private static readonly Guid ClassId = Guid.Parse("9C3D9E6F-B304-416C-AD5E-F6A7B8C9D0E1");
+        private static readonly Guid PlainClassId = Guid.Parse("AD4EAF70-C415-427D-BE6F-07B8C9D0E1F2");
         private static readonly int[] expected = [1, 2, 3];
 
         /// <summary>
-        /// Seeds the in-memory database with two workspaces and a class the sprint
-        /// objects attach to.
+        /// Seeds the in-memory database with two workspaces, a class the sprint objects attach
+        /// to, which estimates through a field of the type Estimate, and a class without one.
         /// </summary>
         /// <param name="connectionString">The per-test in-memory database name.</param>
         private static void Seed(string connectionString)
@@ -40,6 +42,12 @@ namespace KleeneStar.Core.Test.WebManager
             if (!db.Classes.Any(x => x.Id == ClassId))
             {
                 db.Classes.Add(new Class { Id = ClassId, Name = "Story", WorkspaceId = WorkspaceId });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), Name = "Story Points", FieldType = FieldType.Estimate, ClassId = ClassId, State = FieldState.Active });
+            }
+
+            if (!db.Classes.Any(x => x.Id == PlainClassId))
+            {
+                db.Classes.Add(new Class { Id = PlainClassId, Name = "Task", WorkspaceId = WorkspaceId });
             }
 
             db.SaveChanges();
@@ -144,9 +152,9 @@ namespace KleeneStar.Core.Test.WebManager
             var sprint = SampleSprint("Sprint 1");
             CoreHub.SprintManager.AddSprint(sprint);
 
-            var first = SampleObject("SPR-1", 1);
-            var second = SampleObject("SPR-2", 2);
-            var third = SampleObject("SPR-3", 3);
+            var first = SampleObject("SPR-1");
+            var second = SampleObject("SPR-2");
+            var third = SampleObject("SPR-3");
             CoreHub.ObjectManager.Add(first);
             CoreHub.ObjectManager.Add(second);
             CoreHub.ObjectManager.Add(third);
@@ -158,13 +166,14 @@ namespace KleeneStar.Core.Test.WebManager
 
             Assert.Single(committed);
             Assert.Equal(second.Id, committed[0].Id);
-            Assert.Equal(1, committed[0].SprintRank);
+            Assert.Equal(1, Rank(committed[0]));
+            Assert.Equal(sprint.Id, CoreHub.SprintManager.GetPlanning(committed[0]).SprintId);
 
             Assert.Equal(2, backlog.Count);
             Assert.Equal(first.Id, backlog[0].Id);
-            Assert.Equal(1, backlog[0].SprintRank);
+            Assert.Equal(1, Rank(backlog[0]));
             Assert.Equal(third.Id, backlog[1].Id);
-            Assert.Equal(2, backlog[1].SprintRank);
+            Assert.Equal(2, Rank(backlog[1]));
         }
 
         /// <summary>
@@ -179,9 +188,9 @@ namespace KleeneStar.Core.Test.WebManager
             var sprint = SampleSprint("Sprint 1");
             CoreHub.SprintManager.AddSprint(sprint);
 
-            var first = SampleObject("SPR-1", 1);
-            var second = SampleObject("SPR-2", 2);
-            var third = SampleObject("SPR-3", 3);
+            var first = SampleObject("SPR-1");
+            var second = SampleObject("SPR-2");
+            var third = SampleObject("SPR-3");
             CoreHub.ObjectManager.Add(first);
             CoreHub.ObjectManager.Add(second);
             CoreHub.ObjectManager.Add(third);
@@ -196,25 +205,67 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(third.Id, committed[0].Id);
             Assert.Equal(first.Id, committed[1].Id);
             Assert.Equal(second.Id, committed[2].Id);
-            Assert.Equal(expected, committed.Select(x => x.SprintRank).ToArray());
+            Assert.Equal(expected, committed.Select(Rank).ToArray());
         }
 
         /// <summary>
-        /// Verifies that <c>SetStoryPoints</c> persists and clears the estimate.
+        /// Verifies that the estimate is written into and read from the estimate field of the
+        /// class, and that clearing it leaves an object that can still be estimated.
         /// </summary>
         [Fact]
-        public void SetStoryPoints_PersistsAndClears()
+        public void ObjectEstimate_PersistsAndClearsInEstimateField()
         {
-            Seed(nameof(SetStoryPoints_PersistsAndClears));
+            Seed(nameof(ObjectEstimate_PersistsAndClearsInEstimateField));
 
-            var entity = SampleObject("SPR-1", 1);
+            var entity = SampleObject("SPR-1");
             CoreHub.ObjectManager.Add(entity);
 
-            CoreHub.SprintManager.SetStoryPoints(entity.Id, 8);
-            Assert.Equal(8, CoreHub.ObjectManager.GetObject(entity.Id).StoryPoints);
+            Assert.Equal(0, ObjectEstimate.Of(entity));
 
-            CoreHub.SprintManager.SetStoryPoints(entity.Id, null);
-            Assert.Null(CoreHub.ObjectManager.GetObject(entity.Id).StoryPoints);
+            Assert.True(ObjectEstimate.Set(entity, 8, Guid.Empty));
+            Assert.Equal(8, ObjectEstimate.Of(entity));
+
+            var field = ObjectEstimate.Field(ClassId);
+            Assert.Equal("8", CoreHub.ValueManager.GetValue(entity.Id, field.Id)?.Data);
+
+            Assert.True(ObjectEstimate.Set(entity, null, Guid.Empty));
+            Assert.Equal(0, ObjectEstimate.Of(entity));
+        }
+
+        /// <summary>
+        /// Verifies that an object whose class has no estimate field carries no estimate and
+        /// that writing one is refused.
+        /// </summary>
+        [Fact]
+        public void ObjectEstimate_WithoutEstimateField_IsNull()
+        {
+            Seed(nameof(ObjectEstimate_WithoutEstimateField_IsNull));
+
+            var entity = SampleObject("SPR-1", PlainClassId);
+            CoreHub.ObjectManager.Add(entity);
+
+            Assert.Null(ObjectEstimate.Of(entity));
+            Assert.False(ObjectEstimate.Set(entity, 5, Guid.Empty));
+            Assert.Null(ObjectEstimate.Of(entity));
+        }
+
+        /// <summary>
+        /// Verifies that an object never planned reads as unranked in the backlog, without a
+        /// stored planning row.
+        /// </summary>
+        [Fact]
+        public void GetPlanning_NeverPlanned_IsBacklogUnranked()
+        {
+            Seed(nameof(GetPlanning_NeverPlanned_IsBacklogUnranked));
+
+            var entity = SampleObject("SPR-1");
+            CoreHub.ObjectManager.Add(entity);
+
+            var planning = CoreHub.SprintManager.GetPlanning(entity);
+
+            Assert.Null(planning.SprintId);
+            Assert.Equal(0, planning.Rank);
+            Assert.Equal(Guid.Empty, planning.Id);
         }
 
         /// <summary>
@@ -230,8 +281,8 @@ namespace KleeneStar.Core.Test.WebManager
             var sprint = SampleSprint("Sprint 1");
             CoreHub.SprintManager.AddSprint(sprint);
 
-            var committed = SampleObject("SPR-1", 1);
-            var waiting = SampleObject("SPR-2", 1);
+            var committed = SampleObject("SPR-1");
+            var waiting = SampleObject("SPR-2");
             CoreHub.ObjectManager.Add(committed);
             CoreHub.ObjectManager.Add(waiting);
             CoreHub.SprintManager.MoveObjectToSprint(committed.Id, sprint.Id);
@@ -249,7 +300,7 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(2, backlog.Count);
             Assert.Equal(waiting.Id, backlog[0].Id);
             Assert.Equal(committed.Id, backlog[1].Id);
-            Assert.Equal(2, backlog[1].SprintRank);
+            Assert.Equal(2, Rank(backlog[1]));
         }
 
         /// <summary>
@@ -272,20 +323,27 @@ namespace KleeneStar.Core.Test.WebManager
         };
 
         /// <summary>
-        /// Creates a sample backlog object attached to the primary workspace.
+        /// Returns the rank of an object in its sprint or the backlog.
+        /// </summary>
+        /// <param name="entity">The object.</param>
+        /// <returns>The rank; zero when not ranked.</returns>
+        private static int Rank(ObjectEntity entity) => CoreHub.SprintManager.GetPlanning(entity).Rank;
+
+        /// <summary>
+        /// Creates a sample backlog object attached to the primary workspace; the backlog
+        /// orders the never planned objects by creation.
         /// </summary>
         /// <param name="key">The unique object key.</param>
-        /// <param name="rank">The initial backlog rank.</param>
+        /// <param name="classId">The class; defaults to the estimating class.</param>
         /// <returns>A new object with a fresh GUID.</returns>
-        private static ObjectEntity SampleObject(string key, int rank) => new()
+        private static ObjectEntity SampleObject(string key, Guid? classId = null) => new()
         {
             Id = Guid.NewGuid(),
             Key = key,
             Summary = $"Summary of {key}",
             State = WorkspaceState.Active,
             WorkspaceId = WorkspaceId,
-            ClassId = ClassId,
-            SprintRank = rank,
+            ClassId = classId ?? ClassId,
             Created = DateTime.UtcNow,
             Updated = DateTime.UtcNow
         };

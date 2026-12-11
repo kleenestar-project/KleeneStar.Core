@@ -89,6 +89,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
 
             yield return new RestApiTableColumn()
             {
+                Id = "forms",
+                Label = I18N.Translate(request, "kleenestar.core:field.table.forms"),
+                Visible = true
+            };
+
+            yield return new RestApiTableColumn()
+            {
                 Id = "cardinality",
                 Label = "Cardinality",
                 Visible = false
@@ -148,6 +155,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         /// </returns>
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Field> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
+            query = ClassStructureScope.Unpaged(query, out var skip, out var take);
+
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out Guid id) ? id : Guid.Empty;
 
@@ -156,6 +165,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             query = query.Where(x => classIds.Contains(x.ClassId));
 
             var effective = global::KleeneStar.Core.WebManager.ClassFields.All(guid).ToDictionary(x => x.Id);
+            var placements = global::KleeneStar.Core.WebManager.FormInheritance.CountPlacements(guid);
             return CoreHub.FieldManager.GetFields(query, context)
                 .Select(x => effective.GetValueOrDefault(x.Id) ?? x)
                 .Select(x =>
@@ -171,6 +181,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                             CreateNameCell(x.DisplayName ?? x.Name, editAction),
                             new() { Content = ProseText.ToPlainText(x.Description) },
                             new() { Content = I18N.Translate(request, x.FieldType.Text()) },
+                            new() { Content = placements.GetValueOrDefault(x.Id).ToString() },
                             new() { Content = x.Cardinality.ToString() },
                             new() { Content = x.Required ? "Yes" : "No" },
                             new() { Content = x.AccessModifier.ToString() },
@@ -181,7 +192,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                         Uri = GetUri(x, request)?.ToString()
                     };
                 })
-                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
+                .Page(skip, take, RetrieveDefaultColumns(request), columns, request);
+        }
+
+        /// <summary>
+        /// Counts the rows of the table, so the pager offers every page.
+        /// </summary>
+        /// <param name="query">The filtered query before paging.</param>
+        /// <param name="context">The query context shared with the row retrieval.</param>
+        /// <param name="request">The request naming the class.</param>
+        /// <returns>The number of rows.</returns>
+        protected override int RetrieveTotal(IQuery<Model.Entities.Field> query, IQueryContext context, IRequest request)
+        {
+            return RetrieveRows(query, context, RetrieveDefaultColumns(request), request).Count();
         }
 
         /// <summary>
@@ -247,12 +270,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                     case "active":
                         query = query.Where(x => x.State == FieldState.Active);
                         break;
+                    case "placed":
+                        var placed = PlacedFieldIds(request);
+                        query = query.Where(x => placed.Contains(x.Id));
+                        break;
                     default:
                         continue;
                 }
             }
 
             return query;
+        }
+
+        /// <summary>
+        /// Returns the fields that at least one form of the selected class places.
+        /// </summary>
+        /// <param name="request">The request carrying the class identifier.</param>
+        /// <returns>The identifiers of the placed fields.</returns>
+        private static Guid[] PlacedFieldIds(IRequest request)
+        {
+            return global::KleeneStar.Core.WebManager.FormInheritance
+                .CountPlacements(ClassStructureScope.GetClassId(request))
+                .Keys
+                .ToArray();
         }
 
         /// <summary>

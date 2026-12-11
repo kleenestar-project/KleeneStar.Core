@@ -31,7 +31,8 @@ namespace KleeneStar.Core.WebFragment.Branding
         /// <remarks>
         /// The avatar control is what the profile picture uses: it takes a dropped or picked image
         /// and submits it inline, which the REST endpoint stores as a file. See
-        /// <see cref="WWW.Api._1_.Branding.Index"/>.
+        /// <see cref="WWW.Api._1_.Branding.Index"/>. While the installation chose no icon, the
+        /// endpoint answers the application's icon, so the field shows what the header shows.
         /// </remarks>
         public ControlFormItemInputAvatar Icon { get; } = new()
         {

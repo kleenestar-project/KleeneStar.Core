@@ -330,7 +330,6 @@ namespace KleeneStar.Core.WebManager
                 @object.Kind = targetClass.Kind;
                 @object.Key = CoreHub.ObjectManager.NextObjectKey(targetWorkspaceId);
                 @object.SecurityLevelId = level;
-                @object.SprintId = null;
                 @object.UpdaterId = operation.IdentityId;
                 @object.Updated = DateTime.UtcNow;
 
@@ -344,6 +343,13 @@ namespace KleeneStar.Core.WebManager
             }
 
             ModelHub.AddObjectKeyAlias(oldKey, @object.Id);
+
+            // sprints belong to the source workspace: a committed object goes to the end of the
+            // target's backlog
+            if (ModelHub.GetObjectPlanning(@object.Id)?.SprintId is not null)
+            {
+                CoreHub.SprintManager.MoveObjectToSprint(@object.Id, null);
+            }
 
             // the path follows the new workspace (the parent was moved before, parents first)
             ObjectPathIndex.Added(@object);

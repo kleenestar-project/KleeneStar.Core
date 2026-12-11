@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebInsight;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
@@ -110,7 +111,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         {
             var items = InsightScope.GetObjects(InsightScope.ResolveReadable(request))
                 .Where(x => x.State == WorkspaceState.Active)
-                .OrderBy(x => x.SprintRank)
+                .OrderBy(x => CoreHub.SprintManager.GetPlanning(x).Rank)
                 .ThenBy(x => x.Key)
                 .AsEnumerable();
 
@@ -305,7 +306,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         /// <returns>The update result.</returns>
         protected override IRestApiCrudResultUpdate RankItem(Model.Entities.Object existingItem, RestApiScrumRankPayload payload, IRequest request)
         {
-            var target = payload.SprintId is null ? existingItem.SprintId : ParseSprintId(payload.SprintId);
+            var target = payload.SprintId is null ? CoreHub.SprintManager.GetPlanning(existingItem).SprintId : ParseSprintId(payload.SprintId);
 
             CoreHub.SprintManager.MoveObjectToSprint(existingItem.Id, target, payload.Rank);
 
@@ -323,7 +324,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         {
             if (payload.Points is not null)
             {
-                CoreHub.SprintManager.SetStoryPoints(existingItem.Id, payload.Points);
+                ObjectEstimate.Set(existingItem, payload.Points, CoreHub.SessionManager.GetCurrentIdentityId(request));
             }
 
             if (payload.AssigneeId is not null)

@@ -81,13 +81,31 @@ lists, quickfilters) and the WQL prompt know it; `WqlFilter` parses through
 `Hierarchy:MaxDepth`) with key, class icon and detail page per crumb.
 
 **Organize dialog.** *Organize objects* (`Issues/{workspacekey}/organize`, opened as
-`modal-organize` from the overflow menu with `?select=<object id>`) is the framework's
-`ControlDataTree` over `/api/1/organize/{workspacekey}`, a `RestApiTree<Object>`: one level per
-expansion, node id = object id, label key and summary, class icon, no address. The roots are the
-objects without a parent and those whose parent the caller may not read; the home page is no node.
-A drop is `PUT { node, target, position }`: `child` puts the node under the target, `above`/`below`
-under the target's visible parent; the move runs through `ObjectMove.Attempt` (authorization,
-hierarchy rules, lock), and a refusal is a `RestApiRefusal` the tree takes back.
+`modal-organize` from the overflow menu with `?select=<object id>`) is WebExpress's hierarchy
+editor (`ControlDataHierarchyEditor`, `wx-webapp-hierarchy-editor`; `WebExpress.WebApp/docs/js/hierarchy.editor.md`)
+over `/api/1/organize/{workspacekey}`, which derives from `RestApiHierarchyEditor<Object>`. The
+framework speaks the protocol and keeps the shared rules (levels in pages, search with paths, reveal,
+moves of many nodes each on its own, no node into its own subtree, `expectedParent` refuses a node
+moved meanwhile); the endpoint answers from the objects of the workspace. Nothing is read that is
+not shown.
+
+- **Reading.** A level is a page (default 50, at most 200) of `{ items, total, offset }`; a node is an
+  object: `label` its key, `description` its summary, `icon` its class icon, `parent` its visible
+  parent, `children` the number of its readable children. Counting and paging run in the database
+  through `IObjectManager.CountObjects`, `GetObjectIds`, `GetParentIds` and `CountChildren`
+  (projections narrowed like every object read). The top level holds the objects without a parent
+  and those whose parent the caller may not read; the home page is no node; a level is ordered by key
+  number (key length, then key). `?q=` matches key or summary and answers each match with its
+  visible path; `?reveal=<id>` opens the dialog on the object it was opened for.
+- **Moving.** `PUT { nodes: [{ id, expectedParent }], parent }`, at most 500 nodes, each through
+  `ObjectMove.Attempt` (authorization, hierarchy rules, lock) inside one `ObjectChangeNotices.Batch()`
+  (`BeginMove`); answers `{ moved, refused: [{ id, label, error }] }`. A node below a parent the
+  caller cannot read stands at the top level and is not detached by a move to the top level.
+- **Dialog.** Drag and drop (onto a row, beside it, onto the top-level zone), ticking on one level or
+  in the search results, the picker of the new parent, "show more", the shield of the page beneath
+  the modal and the change flash of the moved rows are the editor's; a ticked object below another
+  ticked one is not sent, since it moves with it. After a move the shown levels are read again and
+  the outcome is listed.
 
 **Live updates.** `WebManager/ObjectChangeNotices` announces every `ObjectManager.Add/Update/Remove`
 on the data change channel (domain of `Object`), so lists of other readers reload; bursts are folded

@@ -206,6 +206,39 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the ids of the objects that satisfy the supplied filter criteria, without
+        /// loading the objects.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The ids.</returns>
+        public IReadOnlyList<Guid> GetObjectIds(IQuery<Model.Entities.Object> query)
+        {
+            return ModelHub.GetObjectIds(Restrict(query));
+        }
+
+        /// <summary>
+        /// Returns the distinct parent ids of the objects that satisfy the supplied filter
+        /// criteria, without loading the objects.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The distinct parent ids.</returns>
+        public IReadOnlyList<Guid> GetParentIds(IQuery<Model.Entities.Object> query)
+        {
+            return ModelHub.GetObjectParentIds(Restrict(query));
+        }
+
+        /// <summary>
+        /// Counts the objects that satisfy the supplied filter criteria per parent, without
+        /// loading them.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The number of matching objects by parent id; a parent without any is absent.</returns>
+        public IReadOnlyDictionary<Guid, int> CountChildren(IQuery<Model.Entities.Object> query)
+        {
+            return ModelHub.CountObjectsByParent(Restrict(query));
+        }
+
+        /// <summary>
         /// Retrieves a collection of objects that satisfy the specified filter criteria.
         /// </summary>
         /// <param name="query">

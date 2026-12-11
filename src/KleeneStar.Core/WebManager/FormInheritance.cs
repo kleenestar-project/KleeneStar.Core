@@ -59,6 +59,34 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Counts, per field, the forms of the class overview that place it in their effective
+        /// structure (contributions of base classes included, each form counted once).
+        /// </summary>
+        /// <param name="classId">The selected class.</param>
+        /// <returns>
+        /// The number of forms per field identifier; a field no form places is missing.
+        /// </returns>
+        public static IReadOnlyDictionary<Guid, int> CountPlacements(Guid classId)
+        {
+            var counts = new Dictionary<Guid, int>();
+            foreach (var form in GetOverviewForms(classId))
+            {
+                var structure = GetStructure(form.Id);
+                var placed = WebControl.ObjectFieldSheet
+                    .Flatten((structure?.Tabs ?? []).SelectMany(x => x.Elements ?? []))
+                    .Select(x => x.FieldId)
+                    .ToHashSet();
+
+                foreach (var fieldId in placed)
+                {
+                    counts[fieldId] = counts.GetValueOrDefault(fieldId) + 1;
+                }
+            }
+
+            return counts;
+        }
+
+        /// <summary>
         /// Loads a form with the active contributions of matching standard forms in its base classes.
         /// </summary>
         /// <param name="formId">The local representative form identifier.</param>

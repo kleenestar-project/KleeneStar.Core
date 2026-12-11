@@ -117,6 +117,10 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
+            // tags are stored in lower case (ObjectTag.Normalize), so the lookup for an existing
+            // one has to ask for that spelling too
+            name = ObjectTag.Normalize(name);
+
             using var db = ModelHub.CreateDbContext();
 
             if (!db.Objects.AsNoTracking().Any(o => o.Id == objectId))

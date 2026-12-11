@@ -293,6 +293,8 @@ The relations themselves are **installation-wide** rather than owned by a class 
 
 The drag handle rearranges the relations, and the whole resulting order travels in one request rather than a single moved id, because a drag changes the position of every row below it. The order is a property of the type, so the object surfaces group by it as well.
 
+Above the table sit a search box and a quickfilter bar, like on the other class structure pages. The search matches the id and both labels; the quickfilters *Active* and *In use* (`/api/1/relationtypes/quickfilter`) keep the active relations and those at least one stored relation uses. Both narrow the rows only: the counts in the caption stay those of the catalog. The page renders the editor as `wx-kleenestar-relation-editor` (`kleenestar.core.relation.editor.js`), which answers the framework's search and quickbar binds by reading again with `q` and `f`. While the rows are narrowed the grip is hidden and a drag is refused, because an order written from part of the catalog would rank the hidden relations arbitrarily.
+
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Class Content──────────────────────────────────────────────────────────────────────┐ ║
@@ -576,7 +578,8 @@ The definitions are managed via the following endpoints:
 
 |Endpoint                                  |HTTP Method |Description
 |------------------------------------------|------------|--------------------------------------------------------------------
-|`/api/1/relationtypes/{classId}`          |GET         |The catalog, narrowed to the relations accepting the class. Supports `q`, `class` and `system`.
+|`/api/1/relationtypes/{classId}`          |GET         |The catalog, narrowed to the relations accepting the class. Supports `q`, `class`, `system` and the quickfilters `f` (`qf_active`, `qf_used`).
+|`/api/1/relationtypes/quickfilter`        |GET         |The quickfilters *Active* and *In use* of the class relations page.
 |`/api/1/relationtypes/{classId}`          |POST        |Defines a relation.
 |`/api/1/relationtypes/{classId}/order`    |POST        |Rearranges the relations; the whole resulting order travels.
 |`/api/1/relationtypes/{classId}/{id}`     |PUT         |Changes a relation.

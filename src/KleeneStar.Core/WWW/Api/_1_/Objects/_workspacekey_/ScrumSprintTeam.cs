@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
@@ -64,7 +65,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// Builds the scrum team members from the active sprint's committed issues: one
         /// member per assignee, with the summed committed points and the summed points of
         /// the issues already in the "done" status category. Unassigned issues do not
-        /// belong to a person and are excluded.
+        /// belong to a person and are excluded. A sprint without any estimate counts the
+        /// issues instead (<see cref="RestApiScrumEstimate"/>).
         /// </summary>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>The team members, ordered by committed points (desc) then name.</returns>
@@ -87,7 +89,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 
             var items = CoreHub.SprintManager.GetSprintObjects(workspace.Id, activeSprint.Id)
                 .Where(x => string.Equals(x.Kind, Model.Entities.ObjectKind.Issue, StringComparison.OrdinalIgnoreCase)
-                    && x.State == WorkspaceState.Active);
+                    && x.State == WorkspaceState.Active)
+                .ToList();
+
+            // points as soon as one issue of the sprint carries an estimate, otherwise issues
+            var estimates = ObjectEstimate.Of(items);
+            var byPoints = estimates.Values.Any(x => x is not null);
 
             var categories = ObjectBoardProjection.GetOrderedCategories();
             var categoriesById = categories.ToDictionary(x => x.Id, x => x);
@@ -112,14 +119,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 
                 var category = ObjectBoardProjection.ResolveCategory(item.Id, classContext, categoriesById);
                 var isDone = string.Equals(ObjectBoardProjection.CategoryItemStatus(category), DoneStatus, StringComparison.OrdinalIgnoreCase);
-                var points = item.StoryPoints ?? 0;
+                var points = byPoints ? estimates.GetValueOrDefault(item.Id) ?? 0 : 1;
 
                 var current = byAssignee.TryGetValue(assigneeId, out var value) ? value : (Points: 0, Completed: 0);
                 byAssignee[assigneeId] = (current.Points + points, current.Completed + (isDone ? points : 0));
             }
 
             return byAssignee
-                .Select(kv => ToMember(kv.Key, kv.Value.Points, kv.Value.Completed))
+                .Select(kv => ToMember(kv.Key, kv.Value.Points, kv.Value.Completed, byPoints ? RestApiScrumEstimate.Points : RestApiScrumEstimate.Items))
                 .OrderByDescending(x => x.Points)
                 .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -130,10 +137,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// resolving the person's name, initials, avatar colour, and image.
         /// </summary>
         /// <param name="assigneeId">The assignee identity id.</param>
-        /// <param name="points">The committed story points.</param>
-        /// <param name="completed">The completed story points.</param>
+        /// <param name="points">The committed story points, or items.</param>
+        /// <param name="completed">The completed story points, or items.</param>
+        /// <param name="unit">The unit both figures are counted in.</param>
         /// <returns>The scrum team member.</returns>
-        private static RestApiScrumTeamMember ToMember(Guid assigneeId, int points, int completed)
+        private static RestApiScrumTeamMember ToMember(Guid assigneeId, int points, int completed, string unit)
         {
             var identity = CoreHub.IdentityManager.GetIdentity(assigneeId);
             var name = identity?.Name ?? assigneeId.ToString();
@@ -146,7 +154,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 Color = ObjectBoardProjection.AvatarColor(assigneeId),
                 Image = identity?.Avatar?.Uri?.ToString(),
                 Points = points,
-                Completed = completed
+                Completed = completed,
+                Unit = unit
             };
         }
     }

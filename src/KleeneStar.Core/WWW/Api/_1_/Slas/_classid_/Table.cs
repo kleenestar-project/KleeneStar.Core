@@ -102,6 +102,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
         /// </returns>
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<SlaPolicy> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
+            query = ClassStructureScope.Unpaged(query, out var skip, out var take);
+
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out var id) ? id : Guid.Empty;
 
@@ -126,7 +128,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()
                 })
-                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
+                .Page(skip, take, RetrieveDefaultColumns(request), columns, request);
+        }
+
+        /// <summary>
+        /// Counts the rows of the table, so the pager offers every page.
+        /// </summary>
+        /// <param name="query">The filtered query before paging.</param>
+        /// <param name="context">The query context shared with the row retrieval.</param>
+        /// <param name="request">The request naming the class.</param>
+        /// <returns>The number of rows.</returns>
+        protected override int RetrieveTotal(IQuery<SlaPolicy> query, IQueryContext context, IRequest request)
+        {
+            return RetrieveRows(query, context, RetrieveDefaultColumns(request), request).Count();
         }
 
         /// <summary>

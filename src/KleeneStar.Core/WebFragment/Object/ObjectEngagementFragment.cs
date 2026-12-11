@@ -90,6 +90,8 @@ namespace KleeneStar.Core.WebFragment.Object
                 line.Add(new ControlDataTag("object-tags-" + id)
                 {
                     Readonly = _ => !mayWrite,
+                    // all tags alike, as on the property card of the other kinds
+                    Color = _ => new PropertyColorTag(TypeColorTag.Info),
                     Placeholder = _ => "kleenestar.core:object.tags.placeholder",
                     Classes = ["ks-object-tags"],
                     ServiceFactory = ctx => DataServiceDescriptor.QueryData

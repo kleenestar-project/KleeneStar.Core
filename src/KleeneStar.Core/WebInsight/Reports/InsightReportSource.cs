@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -73,6 +74,7 @@ namespace KleeneStar.Core.WebInsight.Reports
                 .ToDictionary(x => x.Key, x => x.ToList());
 
             var items = new List<InsightReportItem>(objects.Count);
+            var estimates = ObjectEstimate.Of(objects);
 
             foreach (var entity in objects)
             {
@@ -87,8 +89,8 @@ namespace KleeneStar.Core.WebInsight.Reports
                     Id = entity.Id,
                     Created = entity.Created,
                     States = InsightReportItem.Normalize(entity.Created, states),
-                    StoryPoints = entity.StoryPoints,
-                    SprintId = entity.SprintId
+                    StoryPoints = estimates.GetValueOrDefault(entity.Id),
+                    SprintId = CoreHub.SprintManager.GetPlanning(entity).SprintId
                 });
             }
 

@@ -531,7 +531,6 @@ namespace KleeneStar.Core.WebManager
                 State = WorkspaceState.Active,
                 SecurityLevelId = source.SecurityLevelId,
                 AssigneeId = source.AssigneeId,
-                StoryPoints = source.StoryPoints,
                 Icon = source.Icon,
                 CreatorId = operation.IdentityId,
                 UpdaterId = operation.IdentityId,

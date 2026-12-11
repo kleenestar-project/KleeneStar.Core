@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using System;
 using System.Linq;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebApp.WebData;
@@ -36,6 +37,14 @@ namespace KleeneStar.Core.WebFragment.Form
             : base(fragmentContext)
         {
             ServiceFactory = renderContext => DataServiceDescriptor.QueryData(GetUri(renderContext).ToString());
+
+            // the administrators of the class draft: every change goes to the draft, which the
+            // masks in use never see, and the form is replaced only by Publish. Anyone else the
+            // editor is offered to has no draft to resume - their saves are refused anyway
+            DraftServiceFactory = renderContext => DataServiceDescriptor.DraftData(GetDraftUri(renderContext)?.ToString());
+            Draft = renderContext => renderContext?.Request?.GetParameter<FormIdParameter>() is { } formId
+                && Guid.TryParse(formId.Value, out var guid)
+                && global::KleeneStar.Core.WWW.Api._1_.Forms.FormEditor.MayDraft(guid, renderContext.Request);
 
             // the editor is the whole page rather than a block among others, so it takes the
             // height the content region offers instead of growing with the form it edits:
@@ -109,6 +118,22 @@ namespace KleeneStar.Core.WebFragment.Form
                 .BindParameters(renderContext.Request);
 
             return restUri;
+        }
+
+        /// <summary>
+        /// Generates the URI of the draft endpoint of the form. The editor sends no parameters to
+        /// it, so the form id rides along in the address as it does for the form endpoint.
+        /// </summary>
+        /// <param name="renderContext">The rendering context.</param>
+        /// <returns>The draft endpoint, or null if its base URI cannot be resolved.</returns>
+        private static IUri GetDraftUri(IRenderControlContext renderContext)
+        {
+            var formIdParam = renderContext.Request.GetParameter<FormIdParameter>();
+
+            return CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Forms.FormEditorDraft>()?
+                .Add(new UriQuery("id", formIdParam?.Value.ToString()))
+                .BindParameters(formIdParam)
+                .BindParameters(renderContext.Request);
         }
     }
 }
