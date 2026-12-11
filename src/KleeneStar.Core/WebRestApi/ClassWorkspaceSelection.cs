@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Model.Entities;
@@ -56,7 +57,8 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Restricts eligible classes to the current workspace and readable base workspaces.
+        /// Restricts eligible classes to the current workspace and the readable base workspaces
+        /// that reach it (<see cref="WorkspaceInheritance.Reaches"/>).
         /// </summary>
         /// <param name="query">The class query to restrict.</param>
         /// <param name="context">The query context used to load classes.</param>
@@ -70,6 +72,7 @@ namespace KleeneStar.Core.WebRestApi
                 return [];
             }
 
+            var tenantIds = workspace.TenantIds;
             var visited = new HashSet<Guid> { workspace.Id };
             var allowed = new List<Guid> { workspace.Id };
             var next = workspace.InheritedId;
@@ -82,7 +85,10 @@ namespace KleeneStar.Core.WebRestApi
                     break;
                 }
 
-                if (ancestor.AccessModifier is WorkspaceAccessModifier.Public or WorkspaceAccessModifier.Protected
+                // the classes of a base reach the workspace through its access modifier and the
+                // tenants both belong to: public across tenants, protected and internal within a
+                // shared tenant, private not at all
+                if (WorkspaceInheritance.Reaches(ancestor, tenantIds)
                     && ContentVisibility.MayRead(id))
                 {
                     allowed.Add(id);

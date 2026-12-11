@@ -374,7 +374,7 @@ namespace KleeneStar.Core.Test.WebFragment
             var pages = frag.Pages.ToList();
 
             Assert.Equal(2, pages.Count);
-            Assert.Equal(9, pages.Sum(x => x.Items.Count()));
+            Assert.Equal(10, pages.Sum(x => x.Items.Count()));
 
             foreach (var p in typeof(WorkspaceWizardFragmentBase).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {

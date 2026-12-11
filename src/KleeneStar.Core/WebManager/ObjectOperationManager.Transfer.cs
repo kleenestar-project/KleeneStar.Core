@@ -57,6 +57,12 @@ namespace KleeneStar.Core.WebManager
                 return Refuse("kleenestar.core:transfer.refused.workspace", root, null);
             }
 
+            // an abstract workspace holds no objects of its own
+            if (target.Abstract)
+            {
+                return Refuse("kleenestar.core:transfer.refused.abstract", root, null);
+            }
+
             // the subtree, judged like every recursive operation: hidden or unchangeable members block
             var limit = Settings.RecursiveLimit;
             var below = ObjectHierarchy.GetDescendantIds(rootId);

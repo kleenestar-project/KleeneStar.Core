@@ -483,6 +483,11 @@ namespace KleeneStar.Core.WebManager
         internal const string HomeOutsideTree = "The home page of a workspace stands outside its page tree.";
 
         /// <summary>
+        /// The reason a write is refused that would put an object into an abstract workspace.
+        /// </summary>
+        internal const string AbstractWorkspace = "An abstract workspace holds no objects of its own.";
+
+        /// <summary>
         /// Adds a object to the manager.
         /// </summary>
         /// <remarks>
@@ -498,6 +503,13 @@ namespace KleeneStar.Core.WebManager
             ArgumentNullException.ThrowIfNull(objectEntity);
 
             objectEntity.Kind = DeriveKind(objectEntity);
+
+            // an abstract workspace is a base for others and holds no objects of its own; only
+            // the documents it sets itself up with are written into it
+            if (!WorkspaceSetup.Active && CoreHub.WorkspaceManager?.GetWorkspace(objectEntity.WorkspaceId)?.Abstract == true)
+            {
+                throw new InvalidOperationException(AbstractWorkspace);
+            }
 
             var parent = objectEntity.ParentId is Guid parentId ? ObjectHierarchy.Read(parentId) : null;
 

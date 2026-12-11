@@ -689,6 +689,9 @@ namespace KleeneStar.Core.WebFragment.Object
                     Workspaces = [.. CoreHub.WorkspaceManager
                         .GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(new Query<WorkspaceEntity>()))
                         .Where(x => x.State == WorkspaceState.Active)
+
+                        // an abstract workspace is a base for others and takes no objects
+                        .Where(x => !x.Abstract)
                         .OrderBy(x => x.Name)],
                     Classes = [.. classes.OrderBy(x => x.WorkspaceId).ThenBy(x => x.Name)],
                     Templates = [.. templates.Where(x => classesOfTemplates[x.Id].Any(known.Contains))],

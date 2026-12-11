@@ -633,7 +633,11 @@ namespace KleeneStar.Core.WebManager
                 Updated = DateTime.UtcNow
             };
 
-            CoreHub.ObjectManager.Add(page);
+            // the pages the workspace is presented by are written into an abstract workspace as well
+            using (WorkspaceSetup.Begin())
+            {
+                CoreHub.ObjectManager.Add(page);
+            }
 
             return page;
         }

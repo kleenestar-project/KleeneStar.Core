@@ -547,6 +547,25 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
+        /// Refuses a new object in an abstract workspace, before a key is drawn for it.
+        /// </summary>
+        /// <remarks>
+        /// An abstract workspace is a base for workspaces of the same kind and holds no objects
+        /// of its own. <see cref="IObjectManager.Add"/> refuses them as well; this answers the
+        /// refusal in the caller's language.
+        /// </remarks>
+        /// <param name="newItem">The object about to be created.</param>
+        /// <param name="request">The request, for the culture of the message.</param>
+        /// <exception cref="RestApiRefusal">The workspace is abstract.</exception>
+        private static void RefuseAbstractWorkspace(Model.Entities.Object newItem, IRequest request)
+        {
+            if (CoreHub.WorkspaceManager.GetWorkspace(newItem.WorkspaceId)?.Abstract == true)
+            {
+                throw new RestApiRefusal(I18N.Translate(request, "kleenestar.core:workspace.abstract.object.refused"));
+            }
+        }
+
+        /// <summary>
         /// Resolves the identity a new object is attributed to, as the value its creator and
         /// updater references take.
         /// </summary>
@@ -603,6 +622,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             DeriveReferences(fieldMap, newItem);
             PlaceBelowOpenDocument(fieldMap, newItem);
+            RefuseAbstractWorkspace(newItem, request);
             EnsureKey(newItem);
 
             var template = ResolveTemplate(fieldMap);
@@ -871,6 +891,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             }
 
             DeriveReferences(fieldMap, newItem);
+            RefuseAbstractWorkspace(newItem, request);
             EnsureKey(newItem);
 
             using (CoreHub.CommitManager.BeginCommit(newItem.Id, CommitType.Created, currentUser))

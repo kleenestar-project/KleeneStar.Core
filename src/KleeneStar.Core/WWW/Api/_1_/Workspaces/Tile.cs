@@ -1,6 +1,7 @@
 ﻿using KleeneStar.Core.WebIcon;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WWW.Workspaces._workspacekey_;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -172,7 +173,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 }
             }
 
-            return query;
+            return WorkspaceListFilter.Apply(query, filters);
         }
 
         /// <summary>

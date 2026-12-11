@@ -55,9 +55,21 @@ workspace.wizard.step.settings.title=Einstellungen
 workspace.wizard.step.settings.subtitle=Von welchem Arbeitsbereich er erbt, wer ihn sehen darf, welchen Mandanten er zugeordnet ist und sein Zustand.
 workspace.favorite.add.label=Zu Favoriten hinzufügen
 workspace.favorite.remove.label=Aus Favoriten entfernen
-workspace.inherited.help=Der übergeordnete Arbeitsbereich, von dem dieser Arbeitsbereich Eigenschaften und Verhalten erbt.
+workspace.inherited.help=Der Arbeitsbereich, von dem dieser Arbeitsbereich seine Klassen erbt. Ein privater oder versiegelter Arbeitsbereich kann nicht geerbt werden, über Mandanten hinweg nur ein öffentlicher.
 workspace.inherited.label=Vererbung
 workspace.inherited.placeholder=Wählen Sie den übergeordneten Arbeitsbereich, von dem geerbt werden soll.
+workspace.inherited.option.abstract={0} ({1}), abstrakt
+workspace.inherited.validation.missing=Der Arbeitsbereich, von dem geerbt werden soll, existiert nicht.
+workspace.inherited.validation.cycle=„{0}“ erbt von diesem Arbeitsbereich; von ihm zu erben würde einen Kreis schließen.
+workspace.inherited.validation.sealed=„{0}“ ist versiegelt und kann nicht geerbt werden.
+workspace.inherited.validation.private=„{0}“ ist privat und kann nicht geerbt werden.
+workspace.inherited.validation.tenant=„{0}“ gehört zu einem anderen Mandanten. Über Mandanten hinweg kann nur ein öffentlicher Arbeitsbereich geerbt werden.
+workspace.inherited.validation.broader=Ein Arbeitsbereich darf nicht sichtbarer sein als der Arbeitsbereich, von dem er erbt („{0}“). Wählen Sie denselben oder einen restriktiveren Zugriffsmodifikator.
+workspace.derived.validation.conflict=„{0}“ erbt von diesem Arbeitsbereich und könnte das nicht mehr: Eine versiegelte oder private Basis, ein anderer Mandant oder ein weniger sichtbarer Zugriffsmodifikator unterbricht die Vererbung.
+workspace.abstract.label=Abstrakt
+workspace.abstract.help=Ein abstrakter Arbeitsbereich dient als Basis gleichartiger Arbeitsbereiche: Sie erben seine Klassen. Er enthält keine eigenen Objekte.
+workspace.abstract.validation.sealed=Ein abstrakter Arbeitsbereich ist Basis für andere und kann nicht versiegelt werden.
+workspace.abstract.object.refused=Dieser Arbeitsbereich ist abstrakt: Er dient als Basis für andere Arbeitsbereiche und enthält keine eigenen Objekte.
 # die Startseite eines Arbeitsbereichs: das Dokument, auf dem seine DokumentenÃ¼bersicht öffnet.
 # Wird im Menü dieser Übersicht gewählt und gilt für alle — anders als der Stern an einem
 # Dokument, der einer Person gehört
@@ -120,6 +132,7 @@ workspace.property.no=nein
 workspace.property.none=Keine
 workspace.property.yes=ja
 workspace.quickfilter.all.label=Alle Arbeitsbereiche
+workspace.quickfilter.abstract.label=Abstrakt
 workspace.sealed.help=Ein versiegelter Arbeitsbereich kann nicht geerbt werden. Er dient als Endpunkt in der Vererbungshierarchie.
 workspace.sealed.label=Versiegelt
 workspace.sidebar.objects.label=Objekte
@@ -2251,6 +2264,7 @@ operation.notification.transfer=In einen anderen Arbeitsbereich verschoben.
 # ein Objekt in einen anderen Arbeitsbereich verschieben
 object.transfer.label=In anderen Arbeitsbereich verschieben …
 transfer.refused.workspace=Wählen Sie einen anderen Arbeitsbereich als den eigenen des Objekts.
+transfer.refused.abstract=Der Ziel-Arbeitsbereich ist abstrakt und enthält keine eigenen Objekte.
 transfer.refused.classes=Für folgende Klassen ist keine Klasse des Ziel-Arbeitsbereichs gewählt: {0}.
 transfer.refused.create=Sie dürfen im Ziel-Arbeitsbereich keine Objekte der Klasse „{0}“ anlegen.
 transfer.refused.level=Die Sicherheitsstufe „{0}“ hat in der Zielklasse keine Entsprechung; stufen Sie herab oder wählen Sie eine andere Klasse.

@@ -122,6 +122,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             yield return new RestApiTableColumn()
             {
+                Id = "abstract",
+                Label = "Abstract",
+                Visible = false
+            };
+
+            yield return new RestApiTableColumn()
+            {
                 Id = "accessmodifier",
                 Label = "Access Modifier",
                 Visible = false
@@ -235,6 +242,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                         Content = x.Sealed.ToString()
                     },
                     new() {
+                        Content = x.Abstract.ToString()
+                    },
+                    new() {
                         Content = x.AccessModifier.ToString()
                     },
                     new() {
@@ -323,7 +333,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 }
             }
 
-            return query;
+            return WorkspaceListFilter.Apply(query, filters);
         }
 
         /// <summary>

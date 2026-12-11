@@ -127,6 +127,18 @@ namespace KleeneStar.Core.WebFragment.Workspace
         };
 
         /// <summary>
+        /// Gets the checkbox control for the abstract flag: the workspace is a base for workspaces
+        /// of the same kind and holds no objects of its own.
+        /// </summary>
+        public ControlFormItemInputCheck WorkspaceAbstract { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Workspace.Abstract),
+            Label = _ => "kleenestar.core:workspace.abstract.label",
+            Help = _ => "kleenestar.core:workspace.abstract.help",
+            Layout = _ => TypeLayoutCheck.Switch
+        };
+
+        /// <summary>
         /// Gets the multi-select naming the tenants the workspace is assigned to.
         /// </summary>
         public ControlDataFormItemInputSelection Tenant { get; } = new()
@@ -163,6 +175,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
             };
             settings.Add(InheritedSelection);
             settings.Add(AccessModifierSelection);
+            settings.Add(WorkspaceAbstract);
             settings.Add(WorkspaceSealed);
             settings.Add(Tenant);
             settings.Add(WorkspaceState);

@@ -336,6 +336,45 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// An abstract workspace holds no objects of its own: adding one is refused.
+        /// </summary>
+        [Fact]
+        public void Add_ObjectIntoAbstractWorkspace_IsRefused()
+        {
+            Seed(nameof(Add_ObjectIntoAbstractWorkspace_IsRefused));
+
+            var workspace = Sample("base1");
+            workspace.Abstract = true;
+            CoreHub.WorkspaceManager.Add(workspace);
+            DocumentClass(workspace.Id, "Page");
+
+            Assert.Throws<InvalidOperationException>(() => Document(workspace.Id, "Not here"));
+            Assert.Empty(CoreHub.ObjectManager.GetObjects(new Query<Model.Entities.Object>().WhereEquals(x => x.WorkspaceId, workspace.Id)));
+        }
+
+        /// <summary>
+        /// The home page of an abstract workspace is written all the same: it is part of the
+        /// workspace's own setup, not an object of its content.
+        /// </summary>
+        [Fact]
+        public void EnsureHome_InAbstractWorkspace_WritesHomePage()
+        {
+            Seed(nameof(EnsureHome_InAbstractWorkspace_WritesHomePage));
+
+            var workspace = Sample("base2");
+            workspace.Abstract = true;
+            CoreHub.WorkspaceManager.Add(workspace);
+
+            var home = CoreHub.WorkspaceManager.EnsureHome(workspace.Id);
+
+            Assert.NotNull(home);
+            Assert.Equal(home.Id, CoreHub.WorkspaceManager.GetWorkspace(workspace.Id).HomeId);
+
+            // the exemption ends with the setup
+            Assert.Throws<InvalidOperationException>(() => Document(workspace.Id, "Afterwards"));
+        }
+
+        /// <summary>
         /// Ensuring twice writes one page: the second call answers the page the first wrote.
         /// </summary>
         [Fact]

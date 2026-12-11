@@ -214,6 +214,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 State = WorkspaceState.Active,
                 InheritedId = data.InheritedId,
                 Sealed = data.Sealed,
+                Abstract = data.Abstract,
                 AccessModifier = data.AccessModifier,
                 Tenants = data.Tenants
             };
@@ -317,7 +318,112 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 ValidateName(result, name, nameSent, existingItem, request);
             }
 
+            ValidateInheritance(result, existingItem, payload, request);
+
             return result;
+        }
+
+        /// <summary>
+        /// Checks the workspace as it would be stored against the inheritance rules
+        /// (<see cref="WorkspaceInheritance.Check"/>): an abstract workspace is not sealed; the
+        /// base exists, closes no circle, is not sealed, reaches the workspace through its access
+        /// modifier and tenants, and is not less visible than the workspace; and the workspaces
+        /// derived from an edited one can still inherit from it.
+        /// </summary>
+        /// <remarks>
+        /// A field the payload leaves out keeps its stored value. On a clone the framework hands
+        /// in the original as <paramref name="existingItem"/>: the copy starts from its values but
+        /// is a new workspace, so nothing derives from it yet.
+        /// </remarks>
+        /// <param name="result">The result the errors are collected in.</param>
+        /// <param name="existingItem">The persisted workspace (the original on a clone), otherwise null.</param>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="request">The request, for the culture the messages are written in.</param>
+        private static void ValidateInheritance(IRestApiValidationResult result, Workspace existingItem, RestApiCrudFormData payload, IRequest request)
+        {
+            var cloning = existingItem is not null && request?.Method == RequestMethod.POST;
+            var (abstractRaw, abstractSent) = ReadRaw(payload, nameof(Workspace.Abstract));
+            var (sealedRaw, sealedSent) = ReadRaw(payload, nameof(Workspace.Sealed));
+            var (modifierRaw, modifierSent) = ReadRaw(payload, nameof(Workspace.AccessModifier));
+            var (inheritedRaw, inheritedSent) = ReadRaw(payload, nameof(Workspace.InheritedId));
+            var (tenantsRaw, tenantsSent) = ReadRaw(payload, nameof(Workspace.TenantIds));
+
+            var proposed = new Workspace(cloning || existingItem is null ? Guid.NewGuid() : existingItem.Id)
+            {
+                Name = existingItem?.Name,
+                Abstract = abstractSent ? ReadBool(abstractRaw) : existingItem?.Abstract ?? false,
+                Sealed = sealedSent ? ReadBool(sealedRaw) : existingItem?.Sealed ?? false,
+                AccessModifier = modifierSent
+                    ? (WorkspaceAccessModifier)new Model.Converters.WorkspaceAccessModifierConverter().FromRaw(modifierRaw, typeof(WorkspaceAccessModifier))
+                    : existingItem?.AccessModifier ?? WorkspaceAccessModifier.Public,
+                InheritedId = inheritedSent
+                    ? (Guid?)new Model.Converters.OptionalReferenceConverter().FromRaw(inheritedRaw, typeof(Guid?))
+                    : existingItem?.InheritedId,
+                Tenants = tenantsSent
+                    ? [.. (new Model.Converters.GuidListConverter().FromRaw(tenantsRaw, typeof(List<Guid>)) as List<Guid> ?? [])
+                        .Select(x => new Tenant { Id = x })]
+                    : [.. existingItem?.Tenants ?? []]
+            };
+
+            // the rules are judged on the stored workspaces, whoever may read them: a base the
+            // caller cannot see is refused by the selection, not let through here
+            using var context = ModelHub.CreateDbContext();
+            var existingId = existingItem?.Id;
+            var derived = cloning || existingItem is null
+                ? []
+                : CoreHub.WorkspaceManager.GetWorkspaces(new Query<Workspace>().Where(x => x.InheritedId == existingId), context).ToList();
+
+            foreach (var (key, argument) in WorkspaceInheritance.Check(proposed, CoreHub.WorkspaceManager.GetWorkspace, derived))
+            {
+                var field = key.Contains(".abstract.", StringComparison.Ordinal)
+                    ? nameof(Workspace.Abstract)
+                    : key.Contains(".derived.", StringComparison.Ordinal)
+                        ? nameof(Workspace.AccessModifier)
+                        : nameof(Workspace.InheritedId);
+
+                result.Add(request is null ? I18N.Translate(key, argument) : I18N.Translate(request, key, argument), field);
+            }
+        }
+
+        /// <summary>
+        /// Reads a check box value: true for <c>true</c>, <c>on</c> or <c>1</c>.
+        /// </summary>
+        /// <param name="raw">The submitted value.</param>
+        /// <returns>The flag.</returns>
+        private static bool ReadBool(object raw)
+        {
+            if (raw is bool flag)
+            {
+                return flag;
+            }
+
+            var text = raw?.ToString()?.Trim();
+
+            return bool.TryParse(text, out var parsed)
+                ? parsed
+                : string.Equals(text, "on", StringComparison.OrdinalIgnoreCase) || text == "1";
+        }
+
+        /// <summary>
+        /// Reads a field out of the submitted payload as it was sent, under either spelling of
+        /// its name (see <see cref="ReadField"/>).
+        /// </summary>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="field">The name of the field, as the property spells it.</param>
+        /// <returns>The raw value, and whether the payload carried the field at all.</returns>
+        private static (object Value, bool Sent) ReadRaw(RestApiCrudFormData payload, string field)
+        {
+            if (payload is null)
+            {
+                return (null, false);
+            }
+
+            if (payload.TryGetValue(field.ToLowerInvariant(), out var lower))
+            {
+                return (lower, true);
+            }
+
+            return payload.TryGetValue(field, out var exact) ? (exact, true) : (null, false);
         }
 
         /// <summary>

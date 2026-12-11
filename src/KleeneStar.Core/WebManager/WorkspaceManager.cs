@@ -403,7 +403,11 @@ namespace KleeneStar.Core.WebManager
                 Updated = now
             };
 
-            CoreHub.ObjectManager.Add(home);
+            // the home page is written into an abstract workspace as well
+            using (WorkspaceSetup.Begin())
+            {
+                CoreHub.ObjectManager.Add(home);
+            }
 
             // read again: the update below must not write back a copy of the workspace that is
             // older than what the add left behind

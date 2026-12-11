@@ -148,6 +148,7 @@ To ensure transparency and traceability, every relevant action related to worksp
 ║         ¦       │ Updated:DateTime                   │  │ <<Enum>>                │  ║
 ║         ¦       │ Inherited:IWorkspace               │  │ WorkspaceAccessModifier │  ║
 ║         ¦       │ Sealed:Bool                        │  ├─────────────────────────┤  ║
+║         ¦       │ Abstract:Bool                      │  │                         │  ║
 ║         ¦       │ Tenant:IEnumerable<ITenant>        │  │ Private                 │  ║
 ║         ¦       │ Classes:                           │  │ Protected               │  ║
 ║         ¦       │   IEnumerable<IClass>              │  │ Public                  │  ║
@@ -173,6 +174,7 @@ To ensure transparency and traceability, every relevant action related to worksp
 ║                  │ Updated:DateTime                   │                              ║
 ║                  │ Inherited:IWorkspace               │                              ║
 ║                  │ Sealed:Bool                        │                              ║
+║                  │ Abstract:Bool                      │                              ║
 ║                  │ Tenant:IEnumerable<ITenant>        │                              ║
 ║                  │ Classes:                           │                              ║
 ║                  │   IEnumerable<IClass>              │                              ║
@@ -194,7 +196,24 @@ Access modifiers follow a monotonic visibility rule across the inheritance hiera
 
 A workspace can also be assigned to multiple tenants simultaneously. This allows shared visibility and reuse across organizational boundaries, provided that access modifiers and inheritance rules are respected.
 
-The modifier sealed introduces an inheritance boundary. A sealed workspace can be inherited, but it cannot itself be extended further. Once a workspace is marked as sealed, it becomes a terminal node in the inheritance chain. This is useful for stabilizing reference implementations, locking down shared templates, or preventing unintended specialization.
+The modifier sealed introduces an inheritance boundary. A sealed workspace cannot be inherited: it is a terminal node in the inheritance chain. This is useful for stabilizing reference implementations or preventing unintended specialization.
+
+### Abstract Workspaces
+
+A workspace can be marked as **abstract** (`Workspace.Abstract`, the *Abstract* switch in the settings step of the create, edit and clone wizards). An abstract workspace serves as the base of workspaces of the same kind: they inherit its classes, which are offered as bases of their own classes. Like an abstract class it is not instantiated: it holds no objects of its own. The object create wizard does not offer it, `/api/1/objects` refuses a create or clone in it with a translated message, a move into it is refused, the portal lists neither it nor its classes, and `ObjectManager.Add` refuses every other writer. The only exemption are the documents the workspace sets itself up with, its home page and the opening post of its template, which are written inside `WorkspaceSetup.Begin()`. Marking a workspace that already holds objects as abstract keeps them; only new ones are refused. An abstract workspace cannot be sealed. The inheritance selections list abstract workspaces first and mark them. Being no place to work in, an abstract workspace is left out of the workspace dropdown (search, visits and favorites alike) and of the overview table and tiles (`WebRestApi/WorkspaceListFilter`). The quickfilter *Abstract* (`qf_abstract`) shows the abstract workspaces alone, and in the inheritance tree an abstract base appears as a context row above the workspaces derived from it.
+
+### Inheritance Rules
+
+The rules are implemented once in `WebManager/WorkspaceInheritance` and applied by the inheritance selections (`/api/1/workspaces/inherited`, `/api/1/workspaces/{key}/inherited`), by the class selections across workspaces (`ClassWorkspaceSelection`) and by the validation of `/api/1/workspaces`:
+
+|Modifier of the base|Reaches
+|--------------------|--------------------------------------------------------------
+|Private             |nobody; a private workspace is no base
+|Protected           |the workspaces derived from it within a shared tenant
+|Internal            |every workspace of a shared tenant
+|Public              |every workspace, across tenants
+
+Two workspaces share a tenant when their tenant lists overlap, or when neither names a tenant (both then belong to the installation itself). Saving a workspace is refused when its base does not exist, closes a circle, is sealed, is private, does not reach it through modifier and tenants, or is less visible than the workspace (monotonic visibility: Private < Protected < Internal < Public). Saving a base is refused when a workspace derived from it could no longer inherit from it, for example because the base is sealed, narrowed below the derived workspace or moved to another tenant. While the create dialog is filled in the tenants of the new workspace are not known yet, so its selection offers every base that is neither sealed nor private and saving judges the tenant; the edit dialog offers only the bases that reach the stored tenants.
 
 ## UI Concepts and Pages
 
@@ -356,9 +375,9 @@ The content of the modal dynamically adapts to the respective use case. In edit 
 ║│     ║│          Active: [✓]                                                 │║---- │║
 ║│ Issu║│Access Modifier*: [ Private                                        ▼] │║ […] │║
 ║│ ├─ I║│          Sealed: [✓]                                                 │║ […] │║
+║│     ║│        Abstract: [ ]                                                 │║ […] │║
 ║│ ├─ P║│       Inherited: [ None                                           ▼] │║ […] │║
 ║│ └─ S║│     Description: [                                                 ] │║ […] │║
-║│     ║│                                                                      │║ […] │║
 ║│     ║│       Blueprint: [ None                                           ▼] │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║

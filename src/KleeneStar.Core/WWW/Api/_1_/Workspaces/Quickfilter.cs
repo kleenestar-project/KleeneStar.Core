@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using KleeneStar.Core.WebRestApi;
+using System.Collections.Generic;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 
@@ -39,6 +41,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = "qf_active",
                 Name = "Active"
+            };
+
+            // abstract workspaces are bases, not places to work in: the lists leave them out
+            // unless this filter asks for them (WorkspaceListFilter)
+            yield return new RestApiQuickfilterItem()
+            {
+                Id = WorkspaceListFilter.AbstractFilterId,
+                Name = I18N.Translate(request, "kleenestar.core:workspace.quickfilter.abstract.label")
             };
         }
     }
