@@ -68,6 +68,7 @@ workspace.inherited.validation.broader=Ein Arbeitsbereich darf nicht sichtbarer 
 workspace.derived.validation.conflict=„{0}“ erbt von diesem Arbeitsbereich und könnte das nicht mehr: Eine versiegelte oder private Basis, ein anderer Mandant oder ein weniger sichtbarer Zugriffsmodifikator unterbricht die Vererbung.
 workspace.abstract.label=Abstrakt
 workspace.abstract.help=Ein abstrakter Arbeitsbereich dient als Basis gleichartiger Arbeitsbereiche: Sie erben seine Klassen. Er enthält keine eigenen Objekte.
+workspace.abstract.badge=abstrakt
 workspace.abstract.validation.sealed=Ein abstrakter Arbeitsbereich ist Basis für andere und kann nicht versiegelt werden.
 workspace.abstract.object.refused=Dieser Arbeitsbereich ist abstrakt: Er dient als Basis für andere Arbeitsbereiche und enthält keine eigenen Objekte.
 # die Startseite eines Arbeitsbereichs: das Dokument, auf dem seine DokumentenÃ¼bersicht öffnet.

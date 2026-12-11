@@ -68,6 +68,7 @@ workspace.inherited.validation.broader=A workspace cannot be more visible than t
 workspace.derived.validation.conflict="{0}" inherits from this workspace and could no longer do so: a sealed or private base, another tenant or a less visible access modifier breaks the inheritance.
 workspace.abstract.label=Abstract
 workspace.abstract.help=An abstract workspace serves as the base of workspaces of the same kind: they inherit its classes. It holds no objects of its own.
+workspace.abstract.badge=abstract
 workspace.abstract.validation.sealed=An abstract workspace is a base for others and cannot be sealed.
 workspace.abstract.object.refused=This workspace is abstract: it serves as a base for other workspaces and holds no objects of its own.
 # the home page of a workspace: the document its document overview opens on. Chosen from the more

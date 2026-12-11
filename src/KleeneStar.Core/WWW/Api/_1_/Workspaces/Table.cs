@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Net;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebArrange;
 using WebExpress.WebApp.WebRestApi;
@@ -204,6 +205,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
+        /// Builds the key cell of a workspace: the key, and for an abstract workspace a badge
+        /// that says so, because in the inheritance tree an abstract base stands among the
+        /// workspaces as the context of those derived from it.
+        /// </summary>
+        /// <param name="workspace">The workspace.</param>
+        /// <param name="request">The request, for the language of the badge.</param>
+        /// <returns>The cell.</returns>
+        private static RestApiTableCell KeyCell(Workspace workspace, IRequest request)
+        {
+            if (!workspace.Abstract)
+            {
+                return new RestApiTableCell { Content = workspace.Key };
+            }
+
+            var key = WebUtility.HtmlEncode(workspace.Key);
+            var badge = WebUtility.HtmlEncode(I18N.Translate(request, "kleenestar.core:workspace.abstract.badge"));
+
+            return new RestApiTableCell
+            {
+                Content = $"{key}<span class=\"badge rounded-pill text-bg-secondary ms-2\">{badge}</span>",
+                Html = true
+            };
+        }
+
+        /// <summary>
         /// Builds the row of a workspace, with its cells in the order of the columns.
         /// </summary>
         /// <param name="item">The workspace.</param>
@@ -220,9 +246,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 Id = x.Id.ToString(),
                 Cells =
                 [
-                    new RestApiTableCell() {
-                         Content = x.Key
-                    },
+                    KeyCell(x, request),
                     new() {
                         Content = x.Name
                     },
