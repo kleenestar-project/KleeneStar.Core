@@ -134,13 +134,15 @@ namespace KleeneStar.Core.WebManager
                 }
             }
 
-            // a field reference of a closer class supersedes the placements of its base classes
+            // a placement of an overridden field stands for the field that overrides it, and a
+            // field reference of a closer class supersedes the placements of its base classes
+            var overridden = ClassFields.Overridden(form.ClassId);
             var seen = new HashSet<Guid>();
             for (var index = contributions.Count - 1; index >= 0; index--)
             {
                 foreach (var tab in contributions[index].Tabs.OrderBy(x => x.Position).Reverse())
                 {
-                    tab.Elements = Narrow(tab.Elements, seen);
+                    tab.Elements = Narrow(tab.Elements, seen, overridden);
                 }
             }
 
@@ -223,20 +225,34 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="elements">The detached nodes to filter.</param>
         /// <param name="seen">The field identifiers already supplied by closer definitions.</param>
+        /// <param name="overridden">The overriding field per overridden inherited field.</param>
         /// <returns>The remaining nodes in their original order.</returns>
-        private static List<FormElement> Narrow(IEnumerable<FormElement> elements, HashSet<Guid> seen)
+        private static List<FormElement> Narrow(IEnumerable<FormElement> elements, HashSet<Guid> seen, IReadOnlyDictionary<Guid, Guid> overridden)
         {
             var result = new List<FormElement>();
             foreach (var element in elements.OrderBy(x => x.Position))
             {
-                if (element is FormFieldRefElement field && seen.Add(field.FieldId))
+                if (element is FormFieldRefElement field)
                 {
-                    result.Add(element);
+                    if (overridden.TryGetValue(field.FieldId, out var overriding))
+                    {
+                        // the presentation set for the inherited field does not carry over
+                        field.FieldId = overriding;
+                        field.Field = null;
+                        field.LabelOverride = null;
+                        field.RequiredOverride = null;
+                        field.HelpOverride = null;
+                    }
+
+                    if (seen.Add(field.FieldId))
+                    {
+                        result.Add(element);
+                    }
                 }
                 else if (element is FormGroupElement group)
                 {
                     var wasEmpty = group.Children.Count == 0;
-                    group.Children = Narrow(group.Children, seen);
+                    group.Children = Narrow(group.Children, seen, overridden);
                     if (wasEmpty || group.Children.Count > 0)
                     {
                         result.Add(group);

@@ -15,14 +15,53 @@ namespace KleeneStar.Core.WebManager
         /// <summary>
         /// Returns the fields defined by a class and its base classes, closest class first.
         /// </summary>
+        /// <remarks>
+        /// A field a closer class defines under the name of an inherited field (case ignored)
+        /// overrides it: the inherited field is left out, and the form placements of the base
+        /// classes stand for the overriding field (<see cref="Overridden"/>).
+        /// </remarks>
         /// <param name="classId">The selected class identifier.</param>
         /// <returns>The field definitions in the inheritance chain.</returns>
         public static IEnumerable<Field> All(Guid classId)
         {
             var chain = ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys.ToArray();
             var overrides = CoreHub.FieldManager.GetOverrides(chain);
-            return chain.SelectMany(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id)))
-                .Select(field => Apply(field, chain, overrides));
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return [.. chain.SelectMany(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id)))
+                .Where(field => names.Add(NameOf(field)))
+                .Select(field => Apply(field, chain, overrides))];
+        }
+
+        /// <summary>
+        /// Returns the inherited fields a closer class overrides by defining a field of the same
+        /// name, each mapped to the field that overrides it.
+        /// </summary>
+        /// <param name="classId">The selected class identifier.</param>
+        /// <returns>The overriding field identifier per overridden field identifier.</returns>
+        public static IReadOnlyDictionary<Guid, Guid> Overridden(Guid classId)
+        {
+            var chain = ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys.ToArray();
+            var closest = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<Guid, Guid>();
+            foreach (var field in chain.SelectMany(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id))))
+            {
+                if (!closest.TryAdd(NameOf(field), field.Id))
+                {
+                    result[field.Id] = closest[NameOf(field)];
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Returns the name by which fields of different classes are matched.
+        /// </summary>
+        /// <param name="field">The field.</param>
+        /// <returns>The trimmed name, or the identifier of a field without a name.</returns>
+        private static string NameOf(Field field)
+        {
+            return string.IsNullOrWhiteSpace(field.Name) ? field.Id.ToString() : field.Name.Trim();
         }
 
         /// <summary>

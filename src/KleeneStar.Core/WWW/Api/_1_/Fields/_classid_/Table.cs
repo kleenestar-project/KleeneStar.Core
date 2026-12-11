@@ -166,8 +166,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
 
             var effective = global::KleeneStar.Core.WebManager.ClassFields.All(guid).ToDictionary(x => x.Id);
             var placements = global::KleeneStar.Core.WebManager.FormInheritance.CountPlacements(guid);
+            // an inherited field a closer class overrides by name is represented by the overriding one
             return CoreHub.FieldManager.GetFields(query, context)
-                .Select(x => effective.GetValueOrDefault(x.Id) ?? x)
+                .Where(x => effective.ContainsKey(x.Id))
+                .Select(x => effective[x.Id])
                 .Select(x =>
                 {
                     var inherited = x.ClassId != guid;

@@ -555,6 +555,51 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
         }
 
         /// <summary>
+        /// Verifies that a field a derived class defines under the name of an inherited field
+        /// overrides it: the class lists it once, and the inherited placement shows the
+        /// overriding field once, even where the derived form places it as well.
+        /// </summary>
+        /// <param name="placeLocally">Whether the derived form places the overriding field too.</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FieldOfSameNameOverridesInheritedField(bool placeLocally)
+        {
+            // arrange
+            var database = nameof(FieldOfSameNameOverridesInheritedField) + placeLocally;
+            SeedInheritance(database, "Hardware");
+            var overridingId = Guid.NewGuid();
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Add(new Field { Id = overridingId, ClassId = ClassId, Name = "serial", FieldType = FieldType.Text, State = FieldState.Active });
+                db.SaveChanges();
+            }
+
+            if (placeLocally)
+            {
+                CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
+                {
+                    FormName = "Standard",
+                    Tabs = [new Model.Forms.TabSnapshot { Name = "Hardware", Children = [
+                        new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId },
+                        new Model.Forms.FieldRefSnapshot { FieldId = overridingId }] }]
+                }, 1);
+            }
+
+            // act
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(ClassId).ToList();
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(FormId);
+            var placed = global::KleeneStar.Core.WebControl.ObjectFieldSheet
+                .Flatten(effective.Tabs.SelectMany(tab => tab.Elements)).Select(x => x.FieldId).ToList();
+
+            // validation
+            Assert.Equal(overridingId, Assert.Single(fields, x => string.Equals(x.Name, "Serial", StringComparison.OrdinalIgnoreCase)).Id);
+            Assert.Single(effective.Tabs);
+            Assert.Equal(1, placed.Count(x => x == overridingId));
+            Assert.Equal(2, placed.Count);
+        }
+
+        /// <summary>
         /// Verifies that saving an extended inherited tab stores only the extension.
         /// </summary>
         [Fact]

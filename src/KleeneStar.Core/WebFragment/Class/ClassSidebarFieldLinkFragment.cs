@@ -195,8 +195,8 @@ namespace KleeneStar.Core.WebFragment.Class
                 return null;
             }
 
-            var count = ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).Keys
-                .Sum(id => CoreHub.FieldManager.GetFields(new ClassIdParameter(id)).Count());
+            // overridden inherited fields are not counted twice
+            var count = global::KleeneStar.Core.WebManager.ClassFields.All(classId).Count();
 
             return count > 0 ? count.ToString() : null;
         }
