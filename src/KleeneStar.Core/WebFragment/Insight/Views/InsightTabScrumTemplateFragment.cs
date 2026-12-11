@@ -176,7 +176,8 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             Icon = _ => new IconListCheck();
             Title = _ => "kleenestar.core:view.backlog.title";
 
-            var backlog = new ControlDataScrumBacklog();
+            // the "…" menu stands in the header of the tab, as on the Scrum tab of a workspace
+            var backlog = new ControlDataScrumBacklog() { MenuTarget = _ => SlotTarget.TabToolbar };
             backlog.Resource<InsightScrumBacklogResource>();
             backlog.UsersService<global::KleeneStar.Core.WWW.Api._1_.AssigneeUsers.Index>();
 
