@@ -66,9 +66,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 return null;
             }
 
+            var structure = FormEditor.ReadDraft(draft.Content);
+
+            // the editor shows the published description as words (see FormEditor.Refresh)
+            structure.FormDescription = FormEditor.Published(formId)?.FormDescription ?? structure.FormDescription;
+
             return new RestApiFormEditorDraftItem
             {
-                Structure = FormEditor.ReadDraft(draft.Content),
+                Structure = structure,
                 // SQLite hands the stored UTC time back without its kind
                 Updated = DateTime.SpecifyKind(draft.Updated, DateTimeKind.Utc),
                 Revision = draft.Revision

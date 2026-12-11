@@ -314,6 +314,32 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
         }
 
         /// <summary>
+        /// A description written through the form's dialog is a prose document: the editor,
+        /// which prints the description as text in its preview, is shown its words, and a save
+        /// that sends the words back unchanged keeps the document.
+        /// </summary>
+        [Fact]
+        public void RetrieveItem_ShowsTheWordsOfADescriptionDocument()
+        {
+            Seed(nameof(RetrieveItem_ShowsTheWordsOfADescriptionDocument));
+
+            const string document = "{\"version\":1,\"doc\":{\"type\":\"doc\",\"children\":[{\"type\":\"p\",\"children\":[{\"type\":\"text\",\"text\":\"Checked before go-live.\"}]}]}}";
+            using (var db = CoreHubFixture.CreateDbContext(nameof(RetrieveItem_ShowsTheWordsOfADescriptionDocument)))
+            {
+                db.Forms.Single(x => x.Id == FormId).Description = document;
+                db.SaveChanges();
+            }
+
+            var loaded = Retrieve();
+            Assert.Equal("Checked before go-live.", loaded.FormDescription);
+
+            Update(new RestApiFormEditorItem { FormName = "Standard", FormDescription = loaded.FormDescription, Version = 0, Tabs = [] });
+
+            Assert.Equal(document, CoreHub.FormManager.GetForm(FormId).Description);
+            Assert.Equal("Checked before go-live.", Retrieve().FormDescription);
+        }
+
+        /// <summary>
         /// A save that names an unknown form is refused, not answered with an empty structure.
         /// </summary>
         [Fact]

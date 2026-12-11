@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -257,6 +258,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
 
             draft.ClassName = published?.ClassName ?? draft.ClassName;
 
+            // the editor never edits the description (the form's dialog does), so a draft shows
+            // the published one: a draft started before the dialog changed it would carry the
+            // old words, and one stored by an earlier version the serialized editor document
+            draft.FormDescription = published is null ? ProseText.ToPlainText(draft.FormDescription) : published.FormDescription;
+
             return draft;
         }
 
@@ -396,10 +402,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             // every save; a blank name is not a rename, because the form is addressed by it
             var name = string.IsNullOrWhiteSpace(item.FormName) ? form.Name : item.FormName.Trim();
 
+            // the description is a prose document the editor is shown as its words (see
+            // Project); words that came back unchanged keep the stored document
+            var description = item.FormDescription?.Trim();
+            if (string.Equals(description ?? string.Empty, ProseText.ToPlainText(form.Description)?.Trim() ?? string.Empty, StringComparison.Ordinal))
+            {
+                description = form.Description;
+            }
+
             return new FormStructureSnapshot
             {
                 FormName = name,
-                FormDescription = item.FormDescription?.Trim(),
+                FormDescription = description,
                 Tabs = [.. (item.Tabs ?? []).Where(t => t is not null).Select((t, index) => new TabSnapshot
                 {
                     Name = string.IsNullOrWhiteSpace(t.Name) ? $"Tab {index + 1}" : t.Name.Trim(),
@@ -466,7 +480,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 ClassName = form.Class?.Name,
                 FormId = form.Id.ToString(),
                 FormName = form.Name,
-                FormDescription = form.Description,
+                // the description is stored as a prose document, and the editor prints it as
+                // text in its preview: it is shown the words
+                FormDescription = ProseText.ToPlainText(form.Description),
                 Version = form.Version,
                 Tabs = (form.Tabs ?? []).OrderBy(t => t.Position).Select(t => new RestApiFormEditorTabItem()
                 {
