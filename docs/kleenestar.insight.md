@@ -533,8 +533,6 @@ The sitemap defines the pages of insight management and their addresses. The ins
 |`/insight/{insightid}/delete`        |Insight Deletion       |Modal for confirming and performing the permanent deletion (`insight_delete`).
 |`/insight/{insightid}/permission`    |Insight Permissions    |Modal for managing the group-policy assignments of an insight (`insight_manage_profiles`).
 
-The start page's *Choose start page* leads to the insight overview.
-
 ## API Interfaces (REST Endpoints)
 
 For programmatic interaction, integration with third-party systems and automation, **KleeneStar** offers the insights through its REST API under `/api/1`. The interface exchanges JSON (the CRUD endpoint also accepts the form data the dialogs post), authenticates through the session or a personal access token, and authorizes per insight. An insight is addressed by its id, on the CRUD endpoint as the `id` parameter (`?id=<insightid>`), on the tab endpoints as a path segment.

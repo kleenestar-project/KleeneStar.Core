@@ -2029,8 +2029,6 @@ audit.target.workspace=Workspace
 audit.title=Audit Log
 audit.value.empty=--
 
-landing.action.choose=Choose start page
-landing.action.create=New issue
 landing.activity.card=Latest activity
 landing.activity.empty=Nobody has worked on anything you can see yet.
 landing.activity.sentence={1} {0}

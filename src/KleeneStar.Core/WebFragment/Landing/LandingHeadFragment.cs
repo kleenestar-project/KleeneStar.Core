@@ -7,15 +7,14 @@ using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
-using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Landing
 {
     /// <summary>
-    /// The head of the landing page: the date line, the greeting, the sentence saying what the
-    /// page is, and the two actions that belong to arriving - choosing a different start page
-    /// and raising an issue.
+    /// The head of the landing page: the date line, the greeting and the sentence saying what
+    /// the page is. It carries no actions: creating goes through the header's <i>Create</i>,
+    /// the insights through the header's <i>Insights</i>.
     /// </summary>
     /// <remarks>
     /// The greeting addresses the reader by their first name and follows the time of day, so
@@ -24,8 +23,7 @@ namespace KleeneStar.Core.WebFragment.Landing
     /// are the organization's and not theirs.
     /// <para>
     /// The head is rendered here rather than through the page headline because it carries a
-    /// kicker above the title and actions beside it, which the headline control does not
-    /// express. The page therefore leaves <c>Headline.Title</c> unset and the framework hides
+    /// kicker above the title, which the headline control does not express. The page therefore leaves <c>Headline.Title</c> unset and the framework hides
     /// the empty header.
     /// </para>
     /// </remarks>
@@ -73,7 +71,7 @@ namespace KleeneStar.Core.WebFragment.Landing
             var head = new HtmlElementTextContentDiv
             (
                 new HtmlElementTextContentDiv(new HtmlText(kicker)) { Class = "ks-landing-kicker" },
-                BuildRow(renderContext, visualTree)
+                BuildText(renderContext)
             )
             {
                 Id = "landing-head",
@@ -84,15 +82,13 @@ namespace KleeneStar.Core.WebFragment.Landing
         }
 
         /// <summary>
-        /// Builds the row carrying the greeting and the lede on the left and the actions on
-        /// the right.
+        /// Builds the greeting and the lede beneath it.
         /// </summary>
         /// <param name="renderContext">The render context.</param>
-        /// <param name="visualTree">The visual tree.</param>
-        /// <returns>The row element.</returns>
-        private IHtmlNode BuildRow(IRenderControlContext renderContext, IVisualTreeControl visualTree)
+        /// <returns>The element carrying greeting and lede.</returns>
+        private IHtmlNode BuildText(IRenderControlContext renderContext)
         {
-            var text = new HtmlElementTextContentDiv
+            return new HtmlElementTextContentDiv
             (
                 new HtmlElementSectionH1(new HtmlText(BuildGreeting(renderContext))) { Class = "ks-landing-greeting" },
                 new HtmlElementTextContentP(new HtmlText(I18N.Translate(renderContext, "kleenestar.core:landing.description")))
@@ -100,11 +96,6 @@ namespace KleeneStar.Core.WebFragment.Landing
                     Class = "ks-landing-lede"
                 }
             );
-
-            return new HtmlElementTextContentDiv(text, BuildActions(renderContext, visualTree))
-            {
-                Class = "ks-landing-head-row"
-            };
         }
 
         /// <summary>
@@ -153,53 +144,6 @@ namespace KleeneStar.Core.WebFragment.Landing
             var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
             return parts.Length == 0 ? null : parts[0];
-        }
-
-        /// <summary>
-        /// Builds the two actions of the head: replacing the start page, and raising an issue.
-        /// </summary>
-        /// <remarks>
-        /// "Choose start page" leads to the insights, because that is what a reader who has
-        /// outgrown this page replaces it with. The landing page says so itself rather than
-        /// leaving the reader to discover that it can be left behind.
-        /// </remarks>
-        /// <param name="renderContext">The render context.</param>
-        /// <param name="visualTree">The visual tree.</param>
-        /// <returns>The actions element.</returns>
-        private static IHtmlNode BuildActions(IRenderControlContext renderContext, IVisualTreeControl visualTree)
-        {
-            var choose = new ControlButtonLink("landing-choose-start")
-            {
-                Text = _ => "kleenestar.core:landing.action.choose",
-                Icon = _ => new IconTableCells(),
-                Uri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Index>(),
-                Outline = _ => true,
-                BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Secondary)
-            };
-
-            // the same modal the add button of every kind overview opens, so raising an issue
-            // from here is the identical act and not a second, parallel path into creation
-            var create = new ControlButton("landing-new-issue")
-            {
-                Text = _ => "kleenestar.core:landing.action.create",
-                Icon = _ => new IconPlus(),
-                BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Highlight),
-                PrimaryAction = _ => new ActionModal
-                (
-                    "modal-form",
-                    CoreHub.GetUri<global::KleeneStar.Core.WWW.Objects.Add>(),
-                    TypeModalSize.ExtraLarge
-                )
-            };
-
-            return new HtmlElementTextContentDiv
-            (
-                LandingHtml.Render(choose, renderContext, visualTree),
-                LandingHtml.Render(create, renderContext, visualTree)
-            )
-            {
-                Class = "ks-landing-head-actions"
-            };
         }
     }
 }

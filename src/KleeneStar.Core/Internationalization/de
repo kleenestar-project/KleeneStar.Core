@@ -2030,8 +2030,6 @@ audit.target.workspace=Workspace
 audit.title=Audit Log
 audit.value.empty=--
 
-landing.action.choose=Startseite wählen
-landing.action.create=Neuer Vorgang
 landing.activity.card=Letzte Aktivität
 landing.activity.empty=Noch hat niemand an etwas gearbeitet, das Sie sehen können.
 landing.activity.sentence=hat {0} {1}
