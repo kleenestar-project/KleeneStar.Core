@@ -118,14 +118,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = "sealed",
                 Label = "Sealed",
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "abstract",
                 Label = "Abstract",
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
             };
 
             yield return new RestApiTableColumn()
@@ -263,7 +265,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                         Content = x.Inherited?.Name
                     },
                     new() {
-                        Content = x.Sealed.ToString()
+                                Content = x.Sealed.ToString()
                     },
                     new() {
                         Content = x.Abstract.ToString()
