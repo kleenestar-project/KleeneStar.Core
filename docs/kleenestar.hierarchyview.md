@@ -28,6 +28,10 @@ Presets are built in, not stored (`WebHierarchy/HierarchyPathPresets`). They can
 
 The chip starts on `hp_parent` (`ControlQuickbarArrangeItem.Default`); the reader's choice is kept per bar in the browser. `hp_flat` resolves to no path, like a table request without `h`: the flat list. It is a preset so the chip lists it with an icon under *Built-in*; the framework's own entry for none, which the chip always puts first and without section, is hidden by `kleenestar.css` wherever `hp_flat` is offered. Blocking chains are no preset: a path of one link level (`blocks`, outgoing, *all depths*) draws them.
 
+The CSS rule finds `hp_flat` by the `data-option` of its star button, so it works in starrable chips only; a chip without stars must not offer `hp_flat`, or it lists *Flat* twice.
+
+The workspace overview borrows `hp_inheritance` (id, label, icon) for its own chip, without hierarchy paths: its table (`/api/1/workspaces/table`) declares it through the framework's `ConfigureArrange` (`HierarchyBy` on `Workspace.InheritedId`, readable workspaces as `RetrieveSource`, so a hidden parent is never a context row), and the chip starts on it. The chip is not starrable, so the flat list is the framework's own entry for none, which is named *Flat* as well. One name per arrangement everywhere: *Flat*, *Inheritance*.
+
 ## Semantics
 
 **Folders.** Every folder builds its tree on its own, from the same matches. A path of one folder shows that tree directly - no folder row, the folder needs no name. With several, each folder that holds a row is a row at the top (`HierarchyNode.Folder`, `HierarchyFolder`; table row `folder:{id}`, class `kleenestar-hierarchy-folder`, icon `IconFolder`), in the order of the path, its id derived from position and name so the expanded state survives a reload; a folder that holds nothing for the table's filters is left out. An object may appear in several folders. A match no folder places is added at the end, outside the folders. A folder row, like a group row, has no menu, link or inline edit.

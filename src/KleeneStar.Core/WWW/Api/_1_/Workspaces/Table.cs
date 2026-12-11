@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebHierarchy;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using KleeneStar.Core.WebRestApi;
+using WebExpress.WebApp.WebArrange;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -160,43 +162,89 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Workspace> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
             return CoreHub.WorkspaceManager.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
-                .Select(x => new RestApiTableRow
-                {
-                    Id = x.Id.ToString(),
-                    Cells =
-                    [
-                        new RestApiTableCell() {
-                             Content = x.Key
-                        },
-                        new() {
-                            Content = x.Name
-                        },
-                        new() {
-                            Content = string.Join(";", x.Categories)
-                        },
-                        new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
-                            Content = x.State.ToString()
-                        },
-                        new() {
-                            Content = x.Inherited?.Name
-                        },
-                        new() {
-                            Content = x.Sealed.ToString()
-                        },
-                        new() {
-                            Content = x.AccessModifier.ToString()
-                        },
-                        new() {
-                            Content = x.Tenants != null ? string.Join(";", x.Tenants.Select(t => t.Name)) : string.Empty
-                        }
-                    ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString(),
-                    Image = x.Icon?.Uri?.ToString()
-                });
+                .Select(x => CreateRow(x, columns, context, request));
+        }
+
+        /// <summary>
+        /// Declares the arrangement the quickbar offers, named, iconed and identified like the
+        /// preset of the object tables: the inheritance tree, each workspace under the one it
+        /// inherits from. The flat list is the chip's own entry for none (<i>Flat</i>); the
+        /// preset <c>hp_flat</c> is not offered, because <c>kleenestar.css</c> hides that entry
+        /// only in a starrable chip, which this one is not, and the list would name it twice.
+        /// </summary>
+        /// <param name="definitions">The definitions to add to.</param>
+        protected override void ConfigureArrange(ArrangeDefinitions<Workspace> definitions)
+        {
+            var inheritance = HierarchyPathPresets.Get(HierarchyPathPresets.Inheritance);
+
+            definitions.HierarchyBy(inheritance.Id, x => x.InheritedId, inheritance.Label, inheritance.Icon);
+        }
+
+        /// <summary>
+        /// Returns the workspaces the caller may read, unfiltered; the arrangement applies the
+        /// query of the request to them and loads from them the ancestors a filter hides, so
+        /// a workspace the caller may not read never appears, not even as the context of a
+        /// derived one.
+        /// </summary>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The readable workspaces.</returns>
+        protected override IQueryable<Workspace> RetrieveSource(IQueryContext context, IRequest request)
+        {
+            return CoreHub.WorkspaceManager
+                .GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(new Query<Workspace>()), context)
+                .AsQueryable();
+        }
+
+        /// <summary>
+        /// Builds the row of a workspace, with its cells in the order of the columns.
+        /// </summary>
+        /// <param name="item">The workspace.</param>
+        /// <param name="columns">The columns of the table.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The row.</returns>
+        protected override RestApiTableRow CreateRow(Workspace item, IEnumerable<RestApiTableColumn> columns, IQueryContext context, IRequest request)
+        {
+            var x = item;
+
+            return new RestApiTableRow
+            {
+                Id = x.Id.ToString(),
+                Cells =
+                [
+                    new RestApiTableCell() {
+                         Content = x.Key
+                    },
+                    new() {
+                        Content = x.Name
+                    },
+                    new() {
+                        Content = string.Join(";", x.Categories)
+                    },
+                    new() {
+                        Content = ProseText.ToPlainText(x.Description)
+                    },
+                    new() {
+                        Content = x.State.ToString()
+                    },
+                    new() {
+                        Content = x.Inherited?.Name
+                    },
+                    new() {
+                        Content = x.Sealed.ToString()
+                    },
+                    new() {
+                        Content = x.AccessModifier.ToString()
+                    },
+                    new() {
+                        Content = x.Tenants != null ? string.Join(";", x.Tenants.Select(t => t.Name)) : string.Empty
+                    }
+                ],
+                Options = GetOptions(x, request).Select(o => o.ToJson()),
+                Uri = GetUri(x, request)?.ToString(),
+                Image = x.Icon?.Uri?.ToString()
+            };
         }
 
         /// <summary>

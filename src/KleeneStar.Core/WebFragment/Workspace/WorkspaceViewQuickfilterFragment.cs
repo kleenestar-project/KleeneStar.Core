@@ -4,6 +4,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
 
@@ -39,6 +40,16 @@ namespace KleeneStar.Core.WebFragment.Workspace
         public WorkspaceViewQuickfilterFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            // workspaces inherit from one another, so the list starts as the inheritance tree;
+            // Flat is the plain list
+            Quickfilter.Add(new ControlDataQuickhierarchyItem()
+            {
+                Text = _ => "kleenestar.core:hierarchypath.chip.label",
+                Icon = _ => new IconSitemap(),
+                RestEndpoint = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workspaces.Table>(),
+                Default = _ => global::KleeneStar.Core.WebHierarchy.HierarchyPathPresets.Inheritance
+            });
+
             Add(Quickfilter);
         }
 
