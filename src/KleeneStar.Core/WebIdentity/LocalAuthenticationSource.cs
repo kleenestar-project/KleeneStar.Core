@@ -58,7 +58,9 @@ namespace KleeneStar.Core.WebIdentity
             {
                 try
                 {
-                    ModelHub.SetPasswordHash(account.Id, IdentityPassword.Hash(account, password), account.PasswordChanged ?? DateTime.UtcNow);
+                    // only over the hash just verified: a password changed meanwhile must not be
+                    // undone by a fresh hash of the old one; the next sign-in rehashes instead
+                    ModelHub.ReplacePasswordHash(account.Id, account.PasswordHash, IdentityPassword.Hash(account, password), account.PasswordChanged ?? DateTime.UtcNow);
                 }
                 catch (Exception ex)
                 {

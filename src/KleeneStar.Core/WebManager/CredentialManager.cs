@@ -165,12 +165,61 @@ namespace KleeneStar.Core.WebManager
                 return new CredentialResult(CredentialOutcome.WeakPassword, errors);
             }
 
-            // the owner chose this password, so nobody else knows it: a required change is done
-            ModelHub.SetPasswordHash(account.Id, IdentityPassword.Hash(account, newPassword), DateTime.UtcNow, changeRequired: false);
+            if (!ReplaceConfirmed(account, currentPassword, IdentityPassword.Hash(account, newPassword)))
+            {
+                return CredentialResult.Of(CredentialOutcome.WrongPassword);
+            }
 
             PasswordChanged?.Invoke(this, account);
 
             return CredentialResult.Of(CredentialOutcome.Succeeded);
+        }
+
+        /// <summary>
+        /// Stores a new password hash, provided the stored one still belongs to the confirmed
+        /// current password.
+        /// </summary>
+        /// <remarks>
+        /// The hash is replaced only where it is still the one compared, in the same statement
+        /// (<see cref="ModelHub.ReplacePasswordHash"/>): two changes confirmed with the same
+        /// password do not both succeed, the second finds the first one's hash and is refused.
+        ///
+        /// A stored hash that moved is not by itself a refusal. Verifying may store a fresh
+        /// hash of the very same password - this check's own, or a sign-in's at the same time -
+        /// when the scheme asks for one; the change is still confirmed then and goes on against
+        /// that hash. Only a hash the current password no longer matches refuses it. The owner
+        /// chose the new password, so nobody else knows it: a required change is done with it.
+        /// </remarks>
+        /// <param name="account">The account, as read before the current password was checked.</param>
+        /// <param name="currentPassword">The confirmed current password.</param>
+        /// <param name="newHash">The hash of the new password.</param>
+        /// <returns><see langword="true"/> when the new hash was stored.</returns>
+        private static bool ReplaceConfirmed(Identity account, string currentPassword, string newHash)
+        {
+            var expected = account.PasswordHash;
+
+            // a few rounds suffice: each one needs a fresh hash of the same password written in
+            // between, and a scheme asks for that once per raise of its work factor
+            for (var round = 0; round < 3; round++)
+            {
+                if (ModelHub.ReplacePasswordHash(account.Id, expected, newHash, DateTime.UtcNow, changeRequired: false))
+                {
+                    return true;
+                }
+
+                var stored = ModelHub.GetPasswordHash(account.Id);
+
+                if (stored is null
+                    || string.Equals(stored, expected, StringComparison.Ordinal)
+                    || IdentityPassword.Verify(account, stored, currentPassword ?? string.Empty) == PasswordVerificationResult.Failed)
+                {
+                    return false;
+                }
+
+                expected = stored;
+            }
+
+            return false;
         }
 
         /// <summary>
