@@ -2088,6 +2088,9 @@ landing.watched.title=Watched issues
 # authentication sources, passwords and reset links
 audit.action.passwordchanged=password changed
 audit.action.passwordresetissued=password link issued
+audit.action.elevated=action confirmed
+audit.action.elevationfailed=confirmation refused
+audit.action.elevationdropped=confirmations given up
 authentication.source.local=Internal (KleeneStar)
 password.reset.done=Your password is set. You can now sign in with it.
 password.reset.signin=Go to sign-in

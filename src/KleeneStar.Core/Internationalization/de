@@ -2089,6 +2089,9 @@ landing.watched.title=Beobachtete Vorgänge
 # authentication sources, passwords and reset links
 audit.action.passwordchanged=Passwort geändert
 audit.action.passwordresetissued=Passwort-Link ausgestellt
+audit.action.elevated=Aktion bestätigt
+audit.action.elevationfailed=Bestätigung abgelehnt
+audit.action.elevationdropped=Bestätigungen aufgegeben
 authentication.source.local=Intern (KleeneStar)
 password.reset.done=Dein Passwort ist gesetzt. Du kannst dich jetzt damit anmelden.
 password.reset.signin=Zur Anmeldung

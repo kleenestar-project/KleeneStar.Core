@@ -92,6 +92,33 @@ under a Web Lock across tabs, and reloads a page rendered after the deadline onc
 presenting the same single-use refresh credential would end the grant as a replay. *Stay signed
 in* is the login controls' checkbox; without it the cookies live for the browser session.
 
+## Confirming privileged actions
+
+WebExpress refuses a privileged action (`IPrivilegedAction`, required by `[Elevation<T>]` or
+`IElevationManager.Demand`) until the signed-in user confirms it, much like UAC (WebCore user
+guide, *Privileged actions*). Every setting page requires the framework's `ManageSettingsAction`:
+the user enters the password again before the settings open, and the confirmation covers every
+setting page until it is given up (the bar on the setting pages) or after a pause of 15 minutes.
+A navigation without a confirmation is answered with the WebApp's prompt page (inherited by
+`WebIdentity/IdentityProvider`); a control's request is prompted for by the WebUI transport.
+
+- **The password** is checked by `WebIdentity/AccountPasswordElevationVerifier`, which replaces the
+  framework's `password` method: that one asks the application's local identity providers, and
+  KleeneStar's provider lists no accounts. It resolves the stored account by the identity's id,
+  serves active accounts whose source `AcceptsPassword` (internal and LDAP) and asks
+  `IAuthenticationSource.VerifyPassword`. The framework throttles failed proofs per identity.
+- **OpenID Connect accounts** have no password here, so they cannot confirm a `Credential` action:
+  an installation whose administrators sign in only that way sets
+  `WebExpress:Security:ElevateSettings` to `false` (or adds a verifier). The pause is
+  `WebExpress:Security:ElevateSettingsLifetime` in seconds (at most 3600).
+- **Personal access tokens** never confirm anything: an endpoint automation has to reach must not
+  be marked privileged. KleeneStar marks no endpoint of its own yet; the setting pages' REST
+  endpoints are guarded by their authorization only.
+- **Audit**: `AuditManager.ConnectSecurity` records the framework's `IElevationManager.Audited`
+  steps as `Elevated`, `ElevationFailed` (wrong proof, or a stale or foreign challenge) and
+  `ElevationDropped`, with action, subject and method as deltas. A challenge and each use of a
+  confirmation stay in the framework's log. The proof reaches neither.
+
 ## LDAP and Active Directory
 
 Directories are a plugin, not part of the core: `KleeneStar.Ldap` registers one source per

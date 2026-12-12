@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using WebExpress.WebCore.WebElevation;
 
 namespace KleeneStar.Core.WebManager
 {
@@ -203,6 +204,74 @@ namespace KleeneStar.Core.WebManager
                 [AuditDelta.Added("expires", x.Expires.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture), AuditValueKind.Timestamp)],
                 AuditOutcome.Succeeded,
                 AuditSeverity.Notice
+            );
+
+            // the confirmations of privileged actions (WebExpress's elevation, like UAC); a
+            // challenge and every use of a confirmation are only logged by the framework
+            if (CoreHub.ComponentHub?.ElevationManager is { } elevationManager)
+            {
+                elevationManager.Audited += (_, x) => RecordElevation(x);
+            }
+        }
+
+        /// <summary>
+        /// Records a confirmation of a privileged action that was given, refused or given up.
+        /// </summary>
+        /// <remarks>
+        /// The framework announces the step with metadata only - the proof never reaches the
+        /// event - and the log keeps the action, the resource it concerned and the method. A
+        /// challenge and every use of a confirmation are left to the framework's log: they would
+        /// bury the decisions under the requests that merely ran under them.
+        /// </remarks>
+        /// <param name="args">The step the elevation manager announced.</param>
+        private void RecordElevation(ElevationAuditEventArgs args)
+        {
+            var (action, outcome, severity) = args?.Outcome switch
+            {
+                ElevationAuditOutcome.Granted => (AuditAction.Elevated, AuditOutcome.Succeeded, AuditSeverity.Notice),
+                ElevationAuditOutcome.Failed => (AuditAction.ElevationFailed, AuditOutcome.Failed, AuditSeverity.Warning),
+                ElevationAuditOutcome.Rejected => (AuditAction.ElevationFailed, AuditOutcome.Denied, AuditSeverity.Warning),
+                ElevationAuditOutcome.Dropped => (AuditAction.ElevationDropped, AuditOutcome.Succeeded, AuditSeverity.Info),
+                _ => ((AuditAction?)null, AuditOutcome.Succeeded, AuditSeverity.Info)
+            };
+
+            if (action is null)
+            {
+                return;
+            }
+
+            var identityId = args.Identity?.Id ?? Guid.Empty;
+            var deltas = new List<AuditDelta>();
+
+            void Add(string name, string value)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    deltas.Add(AuditDelta.Added(name, value, AuditValueKind.Text));
+                }
+            }
+
+            Add("action", args.Action?.Action?.FullName);
+            Add("subject", args.Subject);
+            Add("method", args.Method);
+            Add("application", args.Application?.ApplicationId?.ToString());
+
+            using var activity = BeginActivity
+            (
+                AuditOrigin.User,
+                identityId,
+                "kleenestar.elevation",
+                args.ClientAddress?.ToString()
+            );
+
+            Record
+            (
+                AuditCategory.Security,
+                action.Value,
+                new AuditTarget(AuditTargetType.Identity, identityId == Guid.Empty ? null : identityId, args.Identity?.Name),
+                deltas,
+                outcome,
+                severity
             );
         }
 
