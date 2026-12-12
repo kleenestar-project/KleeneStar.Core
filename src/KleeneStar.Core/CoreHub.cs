@@ -118,6 +118,13 @@ namespace KleeneStar.Core
         public static WebManager.HierarchySettings HierarchySettings { get; internal set; } = new();
 
         /// <summary>
+        /// Gets the settings of the administrator account (<c>Plugins:kleenestar.core:Administrator</c>):
+        /// its initial password, whether it has to be changed, and the recovery of the access.
+        /// Holds the defaults until the application binds the configured ones.
+        /// </summary>
+        public static Model.Settings.AdministratorSettings AdministratorSettings { get; internal set; } = new();
+
+        /// <summary>
         /// Gets the workspace manager responsible for managing workspaces within the application.
         /// </summary>
         public static IWorkspaceManager WorkspaceManager => _workspaceManager ??= ComponentHub.GetComponentManager<WorkspaceManager>();

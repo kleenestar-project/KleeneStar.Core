@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebSeed;
 using KleeneStar.Model;
+using KleeneStar.Model.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -65,14 +66,17 @@ namespace KleeneStar.Core
         /// Migration ids a database may have recorded that no longer exist, each with the ids
         /// that describe the same schema now.
         /// </summary>
+        /// <remarks>
+        /// An entry is only right when the replacements create exactly the schema the retired id
+        /// left behind: the history is rewritten without touching a table, so a column the
+        /// replacements add would be missing and the host would start on a broken schema. A
+        /// squashed migration that adds anything is therefore no replacement; a database of the
+        /// retired id then fails its start with the explanation of <c>MigrateWithLegacyDbReset</c>
+        /// instead. Empty since the migrations were folded into <c>20261212172705_InitialCreate</c>,
+        /// which adds columns to every earlier schema.
+        /// </remarks>
         public static readonly IReadOnlyDictionary<string, string[]> RetiredMigrations =
-            new Dictionary<string, string[]>(StringComparer.Ordinal)
-            {
-                ["20261129091508_InitialCreate"] =
-                [
-                    "20261211150102_InitialCreate"
-                ]
-            };
+            new Dictionary<string, string[]>(StringComparer.Ordinal);
 
         /// <summary>
         /// Migrates and seeds the database.
@@ -80,8 +84,12 @@ namespace KleeneStar.Core
         /// <param name="db">The database context.</param>
         /// <param name="cluster">The cluster manager, or null where none exists (tests).</param>
         /// <param name="log">The log, or null.</param>
+        /// <param name="administrator">
+        /// The settings of the administrator account a fresh database is created with, or
+        /// <see langword="null"/> for the built-in choices.
+        /// </param>
         /// <exception cref="TimeoutException">Another replica held the startup lock past <see cref="LockTimeout"/>.</exception>
-        public static void Run(KleeneStarDbContext db, IClusterManager cluster, ILog log)
+        public static void Run(KleeneStarDbContext db, IClusterManager cluster, ILog log, AdministratorSettings administrator = null)
         {
             using var startup = AcquireClusterLock(cluster, log);
 
@@ -94,7 +102,7 @@ namespace KleeneStar.Core
 
             using (AcquireDatabaseLock(db))
             {
-                KleeneStarDbSeeder.SeedAsync(db).GetAwaiter().GetResult();
+                KleeneStarDbSeeder.SeedAsync(db, administrator).GetAwaiter().GetResult();
             }
         }
 

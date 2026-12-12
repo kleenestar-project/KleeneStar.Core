@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebIdentity;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
+using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -152,12 +153,20 @@ namespace KleeneStar.Core.WebManager
 
             var errors = ValidatePassword(account, newPassword);
 
+            // a change to the password the account already has changes nothing, and would clear
+            // a required change with the very password somebody else gave the owner
+            if (errors.Count == 0 && IdentityPassword.Verify(account, newPassword) != PasswordVerificationResult.Failed)
+            {
+                errors = ["kleenestar.core:password.validation.unchanged"];
+            }
+
             if (errors.Count > 0)
             {
                 return new CredentialResult(CredentialOutcome.WeakPassword, errors);
             }
 
-            ModelHub.SetPasswordHash(account.Id, IdentityPassword.Hash(account, newPassword), DateTime.UtcNow);
+            // the owner chose this password, so nobody else knows it: a required change is done
+            ModelHub.SetPasswordHash(account.Id, IdentityPassword.Hash(account, newPassword), DateTime.UtcNow, changeRequired: false);
 
             PasswordChanged?.Invoke(this, account);
 
@@ -255,9 +264,17 @@ namespace KleeneStar.Core.WebManager
                 return new CredentialResult(CredentialOutcome.WeakPassword, errors);
             }
 
+            // a link that sets the password the account already has does not clear a required
+            // change: that password may still be known to whoever gave it. The link is not
+            // refused for it, because a refusal that leaves the link open would let its holder
+            // test guesses of the current password; the next sign-in asks for the change instead
+            var unchanged = account.PasswordChangeRequired
+                && IdentityPassword.IsUsable(account.PasswordHash)
+                && IdentityPassword.Verify(account, newPassword) != PasswordVerificationResult.Failed;
+
             // the link is re-read and spent inside the same save that sets the password, so two
             // submissions of one link cannot both succeed
-            if (ModelHub.CompletePasswordReset(reset.Id, IdentityPassword.Hash(account, newPassword)) is null)
+            if (ModelHub.CompletePasswordReset(reset.Id, IdentityPassword.Hash(account, newPassword), keepChangeRequired: unchanged) is null)
             {
                 return CredentialResult.Of(CredentialOutcome.InvalidLink);
             }

@@ -12,9 +12,11 @@ namespace KleeneStar.Core.WWW.Profile
     /// Security page — password, two-factor authentication, recovery codes, login alerts.
     /// </summary>
     /// <remarks>
-    /// The password card is <see cref="WebFragment.Profile.ProfilePasswordFormFragment"/>: the
-    /// form for an internal account, a pointer to its source for an external one. The rows
-    /// below it describe what is not built yet.
+    /// The password card is <see cref="WebFragment.Profile.ProfilePasswordFragment"/>: when the
+    /// password was last set and the button that opens the password dialog
+    /// (<see cref="WebFragment.Profile.ProfilePasswordModalFragment"/>) for an internal account,
+    /// a pointer to its source for an external one. The rows below it describe what is not
+    /// built yet.
     /// </remarks>
     [Title("kleenestar.core:profile.security.title")]
     [WebIcon<IconShieldHalved>]

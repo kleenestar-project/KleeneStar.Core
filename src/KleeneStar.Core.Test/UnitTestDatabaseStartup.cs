@@ -120,39 +120,57 @@ namespace KleeneStar.Core.Test
         }
 
         /// <summary>
-        /// Tests that a database whose history names a retired migration id starts: the history
-        /// is rewritten into the ids describing the same schema, the migrations after them are
-        /// applied, nothing is created twice and the data stays.
+        /// Tests that every retired migration id is replaced by migrations this build knows and
+        /// is no longer one of them itself, so the history rewrite has somewhere to go.
         /// </summary>
         [Fact]
-        public void RetiredMigrationIdIsReplaced()
+        public void RetiredMigrationsNameKnownReplacements()
+        {
+            using var db = ModelHub.CreateDbContext();
+            var known = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
+
+            foreach (var (retired, replacements) in DatabaseStartup.RetiredMigrations)
+            {
+                Assert.DoesNotContain(retired, known);
+                Assert.NotEmpty(replacements);
+                Assert.Subset(known, replacements.ToHashSet(StringComparer.Ordinal));
+            }
+        }
+
+        /// <summary>
+        /// Tests that a database of an initial migration folded into the current one is not
+        /// rewritten onto the current schema, which adds columns it lacks: its start fails with
+        /// the explanation, and its data stays.
+        /// </summary>
+        [Fact]
+        public void FoldedInitialMigrationFailsWithExplanation()
         {
             // arrange
-            var (retired, replacements) = DatabaseStartup.RetiredMigrations.First();
+            const string folded = "20261129091508_InitialCreate";
 
-            // the database holds the schema the retired id stood for, nothing newer
             using (var db = ModelHub.CreateDbContext())
             {
-                Assert.DoesNotContain(retired, db.Database.GetMigrations());
-                db.Database.Migrate(replacements.Max(StringComparer.Ordinal));
+                Assert.DoesNotContain(folded, db.Database.GetMigrations());
+                Assert.DoesNotContain(folded, DatabaseStartup.RetiredMigrations.Keys);
+
+                DatabaseStartup.Run(db, null, null);
             }
 
             Execute
             (
                 "DELETE FROM __EFMigrationsHistory; " +
-                $"INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('{retired}', '10.0.0'); " +
+                $"INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('{folded}', '10.0.0'); " +
                 "CREATE TABLE Marker (Id INTEGER PRIMARY KEY); INSERT INTO Marker (Id) VALUES (42);"
             );
 
             // act
             using var started = ModelHub.CreateDbContext();
-            DatabaseStartup.Run(started, null, null);
+            var ex = Assert.Throws<InvalidOperationException>(() => DatabaseStartup.Run(started, null, null));
 
             // validation
+            Assert.Contains(folded, ex.Message);
             Assert.Equal(42L, Scalar("SELECT Id FROM Marker;"));
-            Assert.Empty(started.Database.GetPendingMigrations());
-            Assert.Equal(started.Database.GetMigrations().Order(), started.Database.GetAppliedMigrations().Order());
-            Assert.Subset(started.Database.GetAppliedMigrations().ToHashSet(), replacements.ToHashSet());
+            Assert.Equal(folded, Scalar("SELECT MigrationId FROM __EFMigrationsHistory;"));
         }
 
         /// <summary>

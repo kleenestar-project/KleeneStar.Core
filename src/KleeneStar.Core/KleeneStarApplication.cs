@@ -59,6 +59,10 @@ namespace KleeneStar.Core
             // the limits of the object hierarchy (Hierarchy:MaxDepth), from the same section
             CoreHub.HierarchySettings = WebManager.HierarchySettings.From(applicationContext.PluginContext?.Settings);
 
+            // the administrator account (Administrator:InitialPassword, RequirePasswordChange,
+            // RecoverAccess), from the same section
+            CoreHub.AdministratorSettings = AdministratorSettings.From(applicationContext.PluginContext?.Settings);
+
             // the external sources an administrator configured (Authentication:OpenIdConnect in
             // the same section); a source that cannot be built is logged and skipped, and its
             // accounts cannot sign in until it is fixed
@@ -73,7 +77,7 @@ namespace KleeneStar.Core
             using var db = ModelHub.CreateDbContext();
 
             // migrate and seed under a lock, since replicas sharing the database start at once
-            DatabaseStartup.Run(db, componentHub?.ClusterManager, componentHub?.LogManager?.DefaultLog);
+            DatabaseStartup.Run(db, componentHub?.ClusterManager, componentHub?.LogManager?.DefaultLog, CoreHub.AdministratorSettings);
         }
 
         /// <summary>
@@ -108,6 +112,30 @@ namespace KleeneStar.Core
             ConnectBlueprints();
 
             StartAutomation();
+
+            RecoverAdministratorAccess();
+        }
+
+        /// <summary>
+        /// Restores the access to the administrator account and prints a one-time reset link on
+        /// the console, while <c>Administrator:RecoverAccess</c> is set
+        /// (<see cref="WebIdentity.AdministratorRecovery"/>).
+        /// </summary>
+        /// <remarks>
+        /// Runs last: the audit log is connected by then, so the issued link is recorded, and the
+        /// sitemap the link is built on has had the longest time to come up. A failure is logged
+        /// and the start continues.
+        /// </remarks>
+        private static void RecoverAdministratorAccess()
+        {
+            try
+            {
+                WebIdentity.AdministratorRecovery.Run(CoreHub.AdministratorSettings, CoreHub.ComponentHub?.LogManager?.DefaultLog);
+            }
+            catch (Exception ex)
+            {
+                CoreHub.ComponentHub?.LogManager?.DefaultLog?.Exception(ex);
+            }
         }
 
         /// <summary>
