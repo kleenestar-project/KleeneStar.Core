@@ -573,6 +573,30 @@ namespace KleeneStar.Core
         }
 
         /// <summary>
+        /// Creates a notification about a record that has just been removed.
+        /// </summary>
+        /// <remarks>
+        /// The entry keeps the name and icon of the record but no target: the page of a removed
+        /// record no longer exists, and a link to it would only lead to a not-found page. Use
+        /// <see cref="AddNotification(string, string, object, int)"/> instead when the record
+        /// handed over survives the removal (the object a comment was removed from).
+        /// </remarks>
+        /// <param name="header">The i18n key of the title/heading. Cannot be null.</param>
+        /// <param name="message">The i18n key of the body text. Cannot be null.</param>
+        /// <param name="entity">The record that was removed. May be null.</param>
+        /// <param name="durability">
+        /// The duration, in milliseconds, that the notification remains visible. Specify -1
+        /// to use the default duration.
+        /// </param>
+        /// <returns>An object representing the created notification.</returns>
+        public static INotification AddRemovalNotification(string header, string message, object entity, int durability = 5000)
+        {
+            var subject = NotificationSubject.Describe(entity);
+
+            return AddNotification(header, message, durability, subject?.Label, null, subject?.IconUri);
+        }
+
+        /// <summary>
         /// Opens a scope in which no notification is raised - neither the toast nor the entry in
         /// the notification center.
         /// </summary>

@@ -518,7 +518,7 @@ namespace KleeneStar.Core.WebManager
                 WorkspaceRemoved?.Invoke(this, workspace);
 
                 // remove notification (only when a workspace was actually removed)
-                CoreHub.AddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.workspace.deleted", workspace);
+                CoreHub.AddRemovalNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.workspace.deleted", workspace);
             }
 
             return this;

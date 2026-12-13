@@ -174,7 +174,7 @@ namespace KleeneStar.Core.WebManager
                 ModelHub.Remove(insight);
                 InsightRemoved?.Invoke(this, insight);
 
-                CoreHub.AddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.insight.deleted", insight);
+                CoreHub.AddRemovalNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.insight.deleted", insight);
             }
 
             return this;

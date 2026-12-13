@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebManager;
 using System;
+using System.Linq;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
@@ -12,12 +13,14 @@ namespace KleeneStar.Core.WWW.Notifications
 {
     /// <summary>
     /// Marks the notification named by the <c>id</c> query parameter as seen and continues to
-    /// whatever it was about. The URL is <c>/notifications/read?id={guid}</c>.
+    /// whatever it was about. The URL is <c>/notifications/read?id={guid}&amp;target={path}</c>.
     /// </summary>
     /// <remarks>
-    /// This is the target of the notification itself rather than a separate button: opening a
-    /// notification is what marks it read, and the redirect then lands on the object it
-    /// announced. A notification without a target returns to the center.
+    /// The bell and the notification center open an entry in the detail dialog
+    /// (<c>/api/1/notifications/detail</c>), which marks it read itself. This page remains for
+    /// the explicit mark as read command and for links recorded before the dialog existed: it
+    /// marks the entry, and the redirect then lands on the page the notification announced. A
+    /// notification without a target returns to the center.
     /// </remarks>
     [Scope<IScopeGeneral>]
     public sealed class Read : IPage<VisualTreeWebApp>, IScopeGeneral
@@ -63,7 +66,9 @@ namespace KleeneStar.Core.WWW.Notifications
         /// <remarks>
         /// Only a path of this host is accepted. The target travels through the query string,
         /// so anything else would turn the link into an open redirect — a notification that
-        /// forwards to a foreign site is exactly the shape a phishing link wants.
+        /// forwards to a foreign site is exactly the shape a phishing link wants. Browsers read
+        /// a backslash like a slash (<c>/\host</c> is <c>//host</c>) and drop control
+        /// characters, so a target containing either is refused as well.
         /// </remarks>
         /// <param name="target">The target carried by the link, or <see langword="null"/>.</param>
         /// <returns>The URI to redirect to.</returns>
@@ -71,7 +76,9 @@ namespace KleeneStar.Core.WWW.Notifications
         {
             if (!string.IsNullOrWhiteSpace(target) &&
                 target.StartsWith('/') &&
-                !target.StartsWith("//", StringComparison.Ordinal))
+                !target.StartsWith("//", StringComparison.Ordinal) &&
+                !target.Contains('\\') &&
+                !target.Any(char.IsControl))
             {
                 return new UriEndpoint(target);
             }

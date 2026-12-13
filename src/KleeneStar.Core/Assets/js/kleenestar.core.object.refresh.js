@@ -62,7 +62,7 @@ kleenestar.core.ObjectRefresh = new class {
      * The regions of a detail page that show the record. Everything outside - the navigation,
      * the sidebar, the dialogs - is about the application, not about the object.
      */
-    REGIONS = ["wx-breadcrumb", "wx-header-notifications", "wx-content"];
+    REGIONS = ["wx-breadcrumb", "wx-content"];
 
     /**
      * The controls that only frame their children and leave them in place, so a change inside

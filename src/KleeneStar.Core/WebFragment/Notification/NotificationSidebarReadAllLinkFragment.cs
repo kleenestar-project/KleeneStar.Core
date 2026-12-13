@@ -68,14 +68,20 @@ namespace KleeneStar.Core.WebFragment.Notification
         }
 
         /// <summary>
-        /// Convert the fragment to HTML.
+        /// Renders the link with a stable id for live updates of the unread count.
         /// </summary>
         /// <param name="renderContext">The context in which the fragment is rendered.</param>
         /// <param name="visualTree">The visual tree used for rendering the fragment.</param>
         /// <returns>An HTML node representing the rendered fragment.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            return base.Render(renderContext, visualTree);
+            var link = base.Render(renderContext, visualTree);
+            if (link is IHtmlElement element)
+            {
+                element.Id = "notification-read-all";
+            }
+
+            return link;
         }
     }
 }

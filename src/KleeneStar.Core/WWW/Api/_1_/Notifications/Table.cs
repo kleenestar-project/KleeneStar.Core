@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebFragment.Notification;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -5,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -56,6 +58,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
             {
                 Id = "event",
                 Label = I18N.Translate(request, "kleenestar.core:notification.center.column.event"),
+                Width = 260,
                 Visible = true
             };
 
@@ -84,7 +87,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
             {
                 Id = "state",
                 Label = I18N.Translate(request, "kleenestar.core:notification.center.column.state"),
-                Visible = true
+                Visible = false
             };
 
             yield return new RestApiTableColumn()
@@ -124,7 +127,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
                     Id = x.Id.ToString(),
                     Cells =
                     [
-                        new RestApiTableCell() { Content = I18N.Translate(request, x.TitleKey) },
+                        EventCell(x, request),
                         new() { Content = I18N.Translate(request, x.MessageKey) },
                         new() { Content = x.Subject },
                         new() { Content = DescribeActor(x, request) },
@@ -146,8 +149,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
                     Image = x.SubjectIcon ?? ResolveActorImage(x),
                     Icon = ResolveEventIcon(x),
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
+                    PrimaryAction = NotificationDetailModalFragment.Open(x.Id, request).ToJson()
                 });
+        }
+
+        /// <summary>
+        /// Appends a localized badge to the event name while the notification is unread.
+        /// </summary>
+        /// <param name="notification">The notification displayed in the row.</param>
+        /// <param name="request">The request that determines the display language.</param>
+        /// <returns>The event cell with the current read state.</returns>
+        private static RestApiTableCell EventCell(UserNotification notification, IRequest request)
+        {
+            var title = I18N.Translate(request, notification.TitleKey);
+            if (notification.Read)
+            {
+                return new RestApiTableCell { Content = title };
+            }
+
+            var label = WebUtility.HtmlEncode(I18N.Translate(request, "kleenestar.core:notification.center.state.unread"));
+
+            return new RestApiTableCell
+            {
+                Content = $"{WebUtility.HtmlEncode(title)}<span class=\"badge rounded-pill text-bg-danger ms-2\">{label}</span>",
+                Html = true
+            };
         }
 
         /// <summary>
@@ -216,7 +242,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
         /// <param name="notification">The notification the row shows.</param>
         /// <param name="request">The triggering request.</param>
         /// <returns>The name of the actor.</returns>
-        private static string DescribeActor(UserNotification notification, IRequest request)
+        internal static string DescribeActor(UserNotification notification, IRequest request)
         {
             if (!notification.ActorId.HasValue)
             {
@@ -304,22 +330,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
                 Icon = new IconTrashCan(),
                 Uri = BuildUri<global::KleeneStar.Core.WWW.Notifications.Delete>(row, request)
             };
-        }
-
-        /// <summary>
-        /// Returns the target a row navigates to: opening a notification marks it as seen and
-        /// continues to what it announced.
-        /// </summary>
-        /// <param name="row">The notification the row shows.</param>
-        /// <param name="request">The triggering request.</param>
-        /// <returns>The row target.</returns>
-        private static IUri GetUri(UserNotification row, IRequest request)
-        {
-            var uri = BuildUri<global::KleeneStar.Core.WWW.Notifications.Read>(row, request);
-
-            return string.IsNullOrWhiteSpace(row.TargetUri)
-                ? uri
-                : uri?.Add(new UriQuery("target", row.TargetUri));
         }
 
         /// <summary>

@@ -1656,6 +1656,8 @@ notification.center.showall=Show all
 notification.center.state.read=Read
 notification.center.state.unread=Unread
 notification.center.title=Notifications
+notification.center.detail.title=Notification
+notification.center.detail.missing=This notification is no longer available.
 notification.center.unread=New
 
 notification.title.created=Created

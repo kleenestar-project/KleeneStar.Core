@@ -180,7 +180,7 @@ namespace KleeneStar.Core.WebManager
                 ModelHub.Update(savedSearch);
                 SavedSearchRemoved?.Invoke(this, savedSearch);
 
-                CoreHub.AddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.savedsearch.deleted", savedSearch);
+                CoreHub.AddRemovalNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.savedsearch.deleted", savedSearch);
             }
 
             return this;

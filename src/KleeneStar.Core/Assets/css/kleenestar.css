@@ -1152,6 +1152,24 @@ body:has(.ks-welcome) #wx-header-notifications {
     padding-bottom: 0;
 }
 
+#wx-header-notifications .dropdown-item > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#wx-header-notifications .dropdown-item[data-unread-label]::after {
+    content: attr(data-unread-label);
+    flex: none;
+    margin-inline-start: auto;
+    padding: 0.2em 0.6em;
+    border-radius: 1rem;
+    background: var(--wx-danger, #dc3545);
+    color: #fff;
+    font-size: 0.75em;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
 #wx-header-notifications .dropdown-menu > li:has(> #notification-center) {
     position: sticky;
     bottom: 0;
@@ -1159,6 +1177,57 @@ body:has(.ks-welcome) #wx-header-notifications {
     padding-block: 0.25rem 0.5rem;
     border-top: 1px solid var(--wx-border-color);
     background: var(--wx-body-bg);
+}
+
+.ks-notification-detail {
+    overflow-wrap: anywhere;
+}
+
+.ks-notification-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.ks-notification-summary > div {
+    flex: 1 1 15rem;
+    min-width: 0;
+}
+
+.ks-notification-summary p {
+    margin: 0;
+}
+
+.ks-notification-summary a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-inline-start: auto;
+    color: inherit;
+}
+
+.ks-notification-summary a:is(:hover, :focus-visible) {
+    background: var(--wx-tertiary-bg);
+}
+
+.ks-notification-detail dl {
+    display: grid;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    gap: 0.4rem 1rem;
+    padding-block-start: 0.9rem;
+    border-block-start: 1px solid var(--wx-border-color);
+    margin-bottom: 0;
+}
+
+.ks-notification-detail dt {
+    color: var(--wx-secondary-color);
+    font-weight: 500;
+}
+
+.ks-notification-detail dd {
+    margin: 0;
 }
 
 /* a dialog page that serves no form (the permission dialogs) is shown by the modal as a clone of

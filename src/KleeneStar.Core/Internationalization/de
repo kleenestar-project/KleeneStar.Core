@@ -1657,6 +1657,8 @@ notification.center.showall=Alle anzeigen
 notification.center.state.read=Gelesen
 notification.center.state.unread=Ungelesen
 notification.center.title=Benachrichtigungen
+notification.center.detail.title=Benachrichtigung
+notification.center.detail.missing=Diese Benachrichtigung ist nicht mehr verfügbar.
 notification.center.unread=Neu
 
 notification.title.created=Erstellt
