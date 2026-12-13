@@ -72,6 +72,58 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Returns the icon of an attachment: the picture glyph for a file that is a picture,
+        /// whatever its stored type says, otherwise the icon of its content type and name.
+        /// </summary>
+        /// <param name="attachment">The attachment.</param>
+        /// <returns>The icon to display next to the file.</returns>
+        public static Icon ResolveIcon(Attachment attachment)
+        {
+            return IsPicture(attachment)
+                ? new IconFileImage()
+                : ResolveIcon(attachment?.ContentType, attachment?.FileName);
+        }
+
+        /// <summary>
+        /// Returns whether an attachment is shown as a picture. A read payload decides by its
+        /// signature (<see cref="AttachmentImage.IsImage"/>); the file lists read attachments
+        /// without it and go by the stored type and the name
+        /// (<see cref="AttachmentImage.IsAnnounced"/>).
+        /// </summary>
+        /// <param name="attachment">The attachment. May be null.</param>
+        /// <returns><see langword="true"/> for a picture.</returns>
+        public static bool IsPicture(Attachment attachment)
+        {
+            if (attachment is null)
+            {
+                return false;
+            }
+
+            return attachment.Content is { Length: > 0 } content
+                ? AttachmentImage.IsImage(content)
+                : AttachmentImage.IsAnnounced(attachment.ContentType, attachment.FileName);
+        }
+
+        /// <summary>
+        /// Builds the address of the preview of an attachment that is a picture
+        /// (<see cref="IsPicture"/>): the preview resource with the attachment id carried in the
+        /// <c>id</c> query parameter. The file surfaces show it in place of the glyph.
+        /// </summary>
+        /// <param name="attachment">The attachment.</param>
+        /// <returns>The preview URI, or <c>null</c> for a file that is no picture or when the
+        /// resource is not registered.</returns>
+        public static IUri ResolvePreviewUri(Attachment attachment)
+        {
+            if (!IsPicture(attachment))
+            {
+                return null;
+            }
+
+            return CoreHub.GetUri<global::KleeneStar.Core.WWW.Attachments.Preview>()?
+                .Add(new UriQuery("id", attachment.Id.ToString()));
+        }
+
+        /// <summary>
         /// Builds the download URI for the supplied attachment: the binary download resource
         /// with the attachment id carried in the <c>id</c> query parameter.
         /// </summary>
