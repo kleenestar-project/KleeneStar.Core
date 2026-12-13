@@ -99,6 +99,33 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
         }
 
         /// <summary>
+        /// Counts the reader's matching notifications before the framework applies paging.
+        /// </summary>
+        /// <param name="query">The filters and ordering selected by the reader.</param>
+        /// <param name="context">The database context shared with the page query.</param>
+        /// <param name="request">The request identifying the reader and the sidebar scope.</param>
+        /// <returns>The total number of matching notifications.</returns>
+        protected override int RetrieveTotal(IQuery<UserNotification> query, IQueryContext context, IRequest request)
+        {
+            return SelectNotifications(query, context, request).Count();
+        }
+
+        /// <summary>
+        /// Applies the table query to the notifications visible in the selected sidebar scope.
+        /// </summary>
+        /// <param name="query">The table query with optional paging.</param>
+        /// <param name="context">The database context for the table.</param>
+        /// <param name="request">The request identifying the reader and the sidebar scope.</param>
+        /// <returns>The matching notifications of the current reader.</returns>
+        private static IQueryable<UserNotification> SelectNotifications(IQuery<UserNotification> query, IQueryContext context, IRequest request)
+        {
+            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var notifications = ModelHub.QueryUserNotifications((KleeneStarDbContext)context, ownerId, IsUnreadScope(request));
+
+            return query.Apply(notifications);
+        }
+
+        /// <summary>
         /// Retrieves the table rows matching the query.
         /// </summary>
         /// <param name="query">The query criteria carrying search, filters and paging.</param>
@@ -114,43 +141,60 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
             IRequest request
         )
         {
-            var notifications = CoreHub.NotificationCenterManager
-                .GetNotifications(request, unreadOnly: IsUnreadScope(request));
-
-            // the projection below translates keys, formats dates and builds routes, none of
-            // which an expression tree can carry — so the rows are materialized first and the
-            // shaping happens in memory
-            return query.Apply(notifications.AsQueryable())
-                .AsEnumerable()
+            return SelectNotifications(query, context, request)
+                .ToList()
                 .Select(x => new RestApiTableRow
                 {
                     Id = x.Id.ToString(),
-                    Cells =
-                    [
-                        EventCell(x, request),
-                        new() { Content = I18N.Translate(request, x.MessageKey) },
-                        new() { Content = x.Subject },
-                        new() { Content = DescribeActor(x, request) },
-                        new()
-                        {
-                            Content = I18N.Translate
-                            (
-                                request,
-                                x.Read
-                                    ? "kleenestar.core:notification.center.state.read"
-                                    : "kleenestar.core:notification.center.state.unread"
-                            )
-                        },
-                        new() { Content = x.Created.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) }
-                    ],
-                    // the icon of the record the notification is about, falling back to the
-                    // picture of the person who caused it — a row is recognized by the thing it
-                    // concerns, not by the fact that something happened
+                    Cells = BuildCells(x, columns, request),
                     Image = x.SubjectIcon ?? ResolveActorImage(x),
                     Icon = ResolveEventIcon(x),
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
                     PrimaryAction = NotificationDetailModalFragment.Open(x.Id, request).ToJson()
                 });
+        }
+
+        /// <summary>
+        /// Builds one cell for each column in the reader's saved order.
+        /// </summary>
+        /// <param name="notification">The notification displayed in the row.</param>
+        /// <param name="columns">The columns in the order sent to the table.</param>
+        /// <param name="request">The request that determines the language and date format.</param>
+        /// <returns>The cells in the same order as the supplied columns.</returns>
+        private static IEnumerable<RestApiTableCell> BuildCells
+        (
+            UserNotification notification,
+            IEnumerable<RestApiTableColumn> columns,
+            IRequest request
+        )
+        {
+            foreach (var column in columns)
+            {
+                if (column.Id == "event")
+                {
+                    yield return EventCell(notification, request);
+                    continue;
+                }
+
+                yield return new RestApiTableCell
+                {
+                    Content = column.Id switch
+                    {
+                        "message" => I18N.Translate(request, notification.MessageKey),
+                        "subject" => notification.Subject,
+                        "actor" => DescribeActor(notification, request),
+                        "state" => I18N.Translate
+                        (
+                            request,
+                            notification.Read
+                                ? "kleenestar.core:notification.center.state.read"
+                                : "kleenestar.core:notification.center.state.unread"
+                        ),
+                        "created" => notification.Created.ToLocalTime().ToString("g", request?.Culture ?? CultureInfo.CurrentCulture),
+                        _ => string.Empty
+                    }
+                };
+            }
         }
 
         /// <summary>

@@ -39,7 +39,7 @@ kleenestar.core.NotificationBadge = new class {
     }
 
     /**
-     * Subscribes to notification changes and catches up after a connection or page is restored.
+     * Synchronizes the bell and table when the queue connects or the browser restores the page.
      * @returns {void}
      */
     connect() {
@@ -60,16 +60,16 @@ kleenestar.core.NotificationBadge = new class {
         // shared catch-up for the dropdown and any open notification table
         const catchUp = () => queue.dispatchLocal({ type: DataChangeSubscription.CHANGED_TYPE, domain });
 
-        let interrupted = false;
+        // changes between server rendering and the first subscription
         document.addEventListener(webexpress.webapp.Event.CHANGE_STATUS_EVENT, (event) => {
-            const status = event.detail.status;
-            if (status === "offline" || status === "error") {
-                interrupted = true;
-            } else if (status === "online" && interrupted) {
-                interrupted = false;
+            if (event.detail?.status === "online") {
                 catchUp();
             }
         });
+
+        if (queue.status === "online") {
+            catchUp();
+        }
 
         window.addEventListener("pageshow", (event) => {
             if (event.persisted) {
@@ -79,7 +79,7 @@ kleenestar.core.NotificationBadge = new class {
     }
 
     /**
-     * Replaces the dropdown with the current entries and count while preserving an open menu.
+     * Replaces the dropdown while preserving its open state, scroll position and keyboard focus.
      * @returns {Promise<void>} Resolves after the dropdown has been refreshed.
      */
     async refresh() {
@@ -107,20 +107,32 @@ kleenestar.core.NotificationBadge = new class {
 
         const menu = bell.querySelector(".dropdown-menu:popover-open");
         const scrollTop = menu?.scrollTop;
-        const focused = bell.contains(document.activeElement) ? document.activeElement.id : null;
+        const hadFocus = bell.contains(document.activeElement);
+        const focusedId = hadFocus ? document.activeElement.id : null;
         const replacement = document.importNode(current, true);
         bell.replaceWith(replacement);
         this.update();
 
-        if (menu) {
+        if (menu || hadFocus) {
             // controller initialization after insertion
             window.setTimeout(() => {
+                if (!replacement.isConnected || document.activeElement !== document.body) {
+                    return;
+                }
+
+                // native focus restoration on Escape uses the element focused before opening
+                if (hadFocus) {
+                    replacement.querySelector("button")?.focus({ preventScroll: true });
+                }
+
                 const next = replacement.querySelector(".dropdown-menu");
-                if (next?.isConnected) {
+                if (menu && next) {
                     webexpress.webui.NativeMenu.show(next);
                     next.scrollTop = scrollTop;
-                    if (focused) {
-                        document.getElementById(focused)?.focus({ preventScroll: true });
+
+                    const item = focusedId ? document.getElementById(focusedId) : null;
+                    if (item && next.contains(item)) {
+                        item.focus({ preventScroll: true });
                     }
                 }
             }, 0);
