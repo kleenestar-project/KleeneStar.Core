@@ -26,12 +26,20 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The table cell containing the class badge.</returns>
         internal static RestApiTableCell CreateDefiningClassCell(string name)
         {
-            var badge = new HtmlElementTextSemanticsSpan(new HtmlText(name))
+            return new RestApiTableCell { Content = CreateSourceBadge(name).ToString(), Html = true };
+        }
+
+        /// <summary>
+        /// Identifies the source of a class definition or an inherited permission.
+        /// </summary>
+        /// <param name="source">The display text for the defining class or workspace.</param>
+        /// <returns>The source badge with its text encoded for HTML.</returns>
+        internal static IHtmlNode CreateSourceBadge(string source)
+        {
+            return new HtmlElementTextSemanticsSpan(new HtmlText(source))
             {
                 Class = "badge rounded-pill text-bg-info"
             };
-
-            return new RestApiTableCell { Content = badge.ToString(), Html = true };
         }
 
         /// <summary>

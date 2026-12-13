@@ -1,13 +1,11 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebPermissions;
 using KleeneStar.Model.Entities;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using WebExpress.WebCore;
-using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -32,9 +30,8 @@ namespace KleeneStar.Core.WebPermission
     /// exists for it, <c>ISecurityLevelManager.BeginUnrestricted</c>.
     /// </para>
     /// <para>
-    /// The refused sets are computed once per request and caller and dropped when a grant
-    /// changes, because a page asks for objects many times and the answer depends on nothing
-    /// else.
+    /// Each request reuses the refused sets while the grants, group memberships and resource
+    /// chains that determine visibility remain unchanged.
     /// </para>
     /// </remarks>
     public static class ContentVisibility
@@ -43,11 +40,6 @@ namespace KleeneStar.Core.WebPermission
         /// Bumped on every change of a grant, which invalidates what requests remembered.
         /// </summary>
         private static int _version;
-
-        /// <summary>
-        /// The refused sets remembered beside each request.
-        /// </summary>
-        private static readonly ConditionalWeakTable<IRequest, Memo> _memos = new();
 
         /// <summary>
         /// Narrows an object query to the objects the caller may read.
@@ -243,16 +235,19 @@ namespace KleeneStar.Core.WebPermission
                 return compute();
             }
 
-            var memo = _memos.GetValue(request, _ => new Memo());
-            var version = Volatile.Read(ref _version);
-
-            if (memo.Version != version)
-            {
-                memo.Sets.Clear();
-                memo.Version = version;
-            }
-
-            return memo.Sets.GetOrAdd((kind, identityId, permission), _ => compute());
+            // a new class inherits the workspace grants even when the grants themselves stay
+            // unchanged, and a new workspace joins the candidates of an administrative permission
+            return RequestReadCache.Get(
+                request,
+                nameof(ContentVisibility),
+                (kind, identityId, permission, Volatile.Read(ref _version)),
+                compute,
+                typeof(PermissionAssignment),
+                typeof(Identity),
+                typeof(IdentityGroupMembership),
+                typeof(Group),
+                typeof(Class),
+                typeof(Workspace));
         }
 
         /// <summary>
@@ -263,22 +258,6 @@ namespace KleeneStar.Core.WebPermission
             Class,
             Workspace,
             Insight
-        }
-
-        /// <summary>
-        /// The answers remembered for one request.
-        /// </summary>
-        private sealed class Memo
-        {
-            /// <summary>
-            /// The grant version the answers were computed at.
-            /// </summary>
-            public int Version { get; set; } = -1;
-
-            /// <summary>
-            /// The refused sets per (kind, caller, permission).
-            /// </summary>
-            public ConcurrentDictionary<(Kind, Guid, Type), IReadOnlySet<Guid>> Sets { get; } = new();
         }
     }
 }

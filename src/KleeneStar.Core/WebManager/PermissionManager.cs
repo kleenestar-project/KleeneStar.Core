@@ -56,7 +56,7 @@ namespace KleeneStar.Core.WebManager
             }
 
             var query = new Query<PermissionAssignment>()
-                .WhereEquals(x => x.Scope, scope);
+                .WhereEqualsIgnoreCase(x => x.Scope, scope);
 
             // the resource id is compared after materialization so the comparison is the same one
             // the route makes, rather than whatever collation the store happens to use
@@ -129,17 +129,52 @@ namespace KleeneStar.Core.WebManager
 
             foreach (var @class in CoreHub.ClassManager.GetClasses(new Query<Class>()))
             {
-                var chain = Lookup(grants, PermissionScope.Class, @class.Id.ToString())
-                    .Concat(Lookup(grants, PermissionScope.Workspace, @class.WorkspaceId.ToString()))
-                    .ToList();
-
-                if (!Evaluate(groups, permission, chain))
+                if (!Evaluate(groups, permission, ClassGrants(grants, @class)))
                 {
                     refused.Add(@class.Id);
                 }
             }
 
             return refused;
+        }
+
+        /// <summary>
+        /// Reads the grants once for the class actions rendered in a single response.
+        /// </summary>
+        /// <param name="identityId">The caller viewing the classes.</param>
+        /// <returns>A function that selects the granted permissions for each displayed class.</returns>
+        internal static Func<Class, IReadOnlySet<Type>> ClassActions(Guid identityId)
+        {
+            Type[] permissions =
+            [
+                typeof(WebPermissions.ClassUpdatePermission),
+                typeof(WebPermissions.ClassClonePermission),
+                typeof(WebPermissions.ClassManagePermissionsPermission),
+                typeof(WebPermissions.ClassDeletePermission)
+            ];
+            var grants = GetAllAssignments();
+            var groups = GroupsOf(identityId);
+
+            return item =>
+            {
+                var chain = ClassGrants(grants, item);
+
+                return permissions.Where(permission => Evaluate(groups, permission, chain)).ToHashSet();
+            };
+        }
+
+        /// <summary>
+        /// Combines the grants on a class with the grants inherited from its workspace.
+        /// </summary>
+        /// <param name="grants">The grants indexed by scope and identifier.</param>
+        /// <param name="item">The class being evaluated.</param>
+        /// <returns>The assignments on the class and its workspace.</returns>
+        private static List<PermissionAssignment> ClassGrants(
+            Dictionary<(string Scope, string ScopeId), List<PermissionAssignment>> grants, Class item)
+        {
+            return Lookup(grants, PermissionScope.Class, item.Id.ToString())
+                .Concat(Lookup(grants, PermissionScope.Workspace, item.WorkspaceId.ToString()))
+                .ToList();
         }
 
         /// <summary>
@@ -276,22 +311,20 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns the groups a caller is a member of, the implicit ones included.
+        /// Returns the effective groups used for resource permissions, security levels and shared paths.
         /// </summary>
         /// <remarks>
-        /// Every caller is in <see cref="Group.AnonymousId"/>; a caller that resolves to a stored
-        /// account is also in <see cref="Group.AuthenticatedId"/> and in every group its account
-        /// joined. The session manager already turns a locked account into
-        /// <see cref="Guid.Empty"/>, so an id that resolves here stands for somebody signed in.
+        /// Every caller belongs to the anonymous group. An active account also belongs to the
+        /// authenticated group and to each active group named by its stored memberships.
         /// </remarks>
-        /// <param name="identityId">The identity, <see cref="Guid.Empty"/> for nobody.</param>
-        /// <returns>The group ids.</returns>
-        private static HashSet<Guid> GroupsOf(Guid identityId)
+        /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
+        /// <returns>The effective group identifiers.</returns>
+        internal static IReadOnlySet<Guid> GroupsOf(Guid identityId)
         {
             var groups = new HashSet<Guid> { Group.AnonymousId };
             var identity = identityId == Guid.Empty ? null : CoreHub.IdentityManager?.GetIdentity(identityId);
 
-            if (identity is null)
+            if (identity?.State != IdentityState.Active)
             {
                 return groups;
             }
@@ -300,9 +333,9 @@ namespace KleeneStar.Core.WebManager
 
             foreach (var membership in identity.GroupMemberships ?? [])
             {
-                if (membership.Group?.Id is { } groupId)
+                if (membership.Group is { State: GroupState.Active } group)
                 {
-                    groups.Add(groupId);
+                    groups.Add(group.Id);
                 }
             }
 
@@ -331,6 +364,19 @@ namespace KleeneStar.Core.WebManager
         private static IEnumerable<PermissionAssignment> Lookup(Dictionary<(string Scope, string ScopeId), List<PermissionAssignment>> grants, string scope, string scopeId)
         {
             return grants.TryGetValue((scope.ToLowerInvariant(), scopeId.ToLowerInvariant()), out var found) ? found : [];
+        }
+
+        /// <summary>
+        /// Determines whether a workspace policy grants access to class structure or content.
+        /// </summary>
+        /// <param name="policy">The registered name of the workspace policy.</param>
+        /// <returns>True when the policy carries a permission that reaches the class.</returns>
+        internal static bool ReachesClass(string policy)
+        {
+            return !string.IsNullOrWhiteSpace(policy)
+                && (Carries(policy, typeof(WebPermissions.WorkspaceReadContentPermission))
+                    || Carries(policy, typeof(WebPermissions.WorkspaceWriteContentPermission))
+                    || Carries(policy, typeof(WebPermissions.WorkspaceUpdatePermission)));
         }
 
         /// <summary>
@@ -416,7 +462,7 @@ namespace KleeneStar.Core.WebManager
 
             var assignment = new PermissionAssignment(Guid.NewGuid())
             {
-                Scope = scope,
+                Scope = scope.ToLowerInvariant(),
                 ScopeId = scopeId,
                 GroupId = groupId,
                 Policy = policy,

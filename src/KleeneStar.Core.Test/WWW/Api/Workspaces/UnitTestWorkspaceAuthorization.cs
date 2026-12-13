@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -112,6 +113,82 @@ namespace KleeneStar.Core.Test.WWW.Api.Workspaces
             request.AddParameter(new Parameter(WorkspaceKeyParameter.Key, "ws-wa", ParameterScope.Url));
 
             return request;
+        }
+
+        /// <summary>
+        /// Verifies that a scoped administrator reaches request validation without a global role.
+        /// </summary>
+        [Fact]
+        public void ScopedAdministrationAppliesToAllPermissionMethods()
+        {
+            // arrange
+            Seed(nameof(ScopedAdministrationAppliesToAllPermissionMethods), administered: true);
+            var endpoint = new PermissionEndpoint();
+
+            // act
+            var read = endpoint.Retrieve(CreateRequest("GET"));
+            var create = endpoint.Create(CreateRequest("POST"));
+            var update = endpoint.Update(CreateRequest("PUT"));
+            var delete = endpoint.Delete(CreateRequest("DELETE"));
+
+            // validation
+            Assert.IsType<ResponseOK>(read);
+            Assert.IsNotType<ResponseForbidden>(create);
+            Assert.IsNotType<ResponseForbidden>(update);
+            Assert.IsNotType<ResponseForbidden>(delete);
+            Assert.Single(CoreHub.PermissionManager.GetAssignments(PermissionScope.Workspace, WorkspaceId.ToString()));
+        }
+
+        /// <summary>
+        /// Verifies that a permission request without a class cannot change assignments.
+        /// </summary>
+        [Fact]
+        public void MissingClassRefusesAssignmentWrites()
+        {
+            // arrange
+            Seed(nameof(MissingClassRefusesAssignmentWrites), administered: true);
+            var endpoint = new global::KleeneStar.Core.WWW.Api._1_.Class._classid_.Permission();
+
+            // act
+            var create = endpoint.Create(CreateRequest("POST"));
+            var update = endpoint.Update(CreateRequest("PUT"));
+            var delete = endpoint.Delete(CreateRequest("DELETE"));
+
+            // validation
+            Assert.IsType<ResponseForbidden>(create);
+            Assert.IsType<ResponseForbidden>(update);
+            Assert.IsType<ResponseForbidden>(delete);
+        }
+
+        /// <summary>
+        /// Supplies a positive resource decision without a framework policy registry.
+        /// </summary>
+        private sealed class PermissionEndpoint : RestApiPermissionScoped
+        {
+            /// <summary>
+            /// Gets the scope of the seeded workspace.
+            /// </summary>
+            protected override string Scope => PermissionScope.Workspace;
+
+            /// <summary>
+            /// Returns the identifier of the seeded workspace.
+            /// </summary>
+            /// <param name="request">The request for the workspace permission dialog.</param>
+            /// <returns>The workspace identifier.</returns>
+            protected override string ResolveScopeId(IRequest request)
+            {
+                return WorkspaceId.ToString();
+            }
+
+            /// <summary>
+            /// Models a caller who administers the selected workspace.
+            /// </summary>
+            /// <param name="request">The request for the workspace permission dialog.</param>
+            /// <returns>True for the scoped administrator.</returns>
+            protected override bool Authorized(IRequest request)
+            {
+                return true;
+            }
         }
 
         /// <summary>

@@ -93,10 +93,19 @@ namespace KleeneStar.Core.WebPermission
             if (AdministrationAreas.Contains(area))
             {
                 var @class = ResolveClass(request);
+                var permission = string.Equals(area, "class", StringComparison.OrdinalIgnoreCase)
+                    ? page.ToLowerInvariant() switch
+                    {
+                        "permission" => typeof(ClassManagePermissionsPermission),
+                        "clone" => typeof(ClassClonePermission),
+                        "delete" => typeof(ClassDeletePermission),
+                        _ => typeof(ClassUpdatePermission)
+                    }
+                    : typeof(ClassUpdatePermission);
 
                 return @class is not null
-                    ? (typeof(ClassUpdatePermission), PageAuthorization.ChainOf(@class))
-                    : (typeof(ClassUpdatePermission), PageAuthorization.ChainOf(ResolveWorkspace(request)));
+                    ? (permission, PageAuthorization.ChainOf(@class))
+                    : (permission, PageAuthorization.ChainOf(ResolveWorkspace(request)));
             }
 
             var @object = ResolveObject(request);
@@ -124,7 +133,11 @@ namespace KleeneStar.Core.WebPermission
                 && (string.Equals(area, "workspaces", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(area, "documents", StringComparison.OrdinalIgnoreCase)))
             {
-                return (typeof(WorkspaceUpdatePermission), PageAuthorization.ChainOf(workspace));
+                var permission = string.Equals(page, "permissions", StringComparison.OrdinalIgnoreCase)
+                    ? typeof(WorkspaceManageProfilesPermission)
+                    : typeof(WorkspaceUpdatePermission);
+
+                return (permission, PageAuthorization.ChainOf(workspace));
             }
 
             return string.Equals(page, "organize", StringComparison.OrdinalIgnoreCase)

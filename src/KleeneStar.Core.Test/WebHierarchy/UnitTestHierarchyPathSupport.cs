@@ -263,6 +263,31 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
+        /// Verifies that disabling a group ends its shares while a direct share still applies.
+        /// </summary>
+        [Fact]
+        public void DisabledGroupStopsSharingPaths()
+        {
+            // arrange
+            const string database = nameof(DisabledGroupStopsSharingPaths);
+            Seed(database);
+            var team = new HierarchyPath { OwnerId = OwnerId, SharedWith = [TeamId] };
+            var direct = new HierarchyPath { OwnerId = OwnerId, SharedWith = [OtherId] };
+            var before = HierarchyPathSupport.Principals(OtherId);
+
+            // act
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Groups.Single(x => x.Id == TeamId).State = GroupState.Disabled;
+            db.SaveChanges();
+            var after = HierarchyPathSupport.Principals(OtherId);
+
+            // validation
+            Assert.True(HierarchyPathSupport.IsVisibleTo(team, OtherId, before));
+            Assert.False(HierarchyPathSupport.IsVisibleTo(team, OtherId, after));
+            Assert.True(HierarchyPathSupport.IsVisibleTo(direct, OtherId, after));
+        }
+
+        /// <summary>
         /// The option id of a stored path parses back; the presets and malformed ids do not.
         /// </summary>
         [Theory]

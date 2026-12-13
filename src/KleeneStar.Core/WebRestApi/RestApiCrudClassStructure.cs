@@ -47,6 +47,16 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Returns the permission required to change an existing record of the class.
+        /// </summary>
+        /// <param name="mode">The operation requested for the record.</param>
+        /// <returns>The class administration permission required by this endpoint.</returns>
+        protected virtual Type PermissionFor(RestApiCrudMode mode)
+        {
+            return typeof(WebPermissions.ClassUpdatePermission);
+        }
+
+        /// <summary>
         /// Answers the dialog reads only to a caller who may administer the class.
         /// </summary>
         /// <param name="request">The request.</param>
@@ -59,10 +69,10 @@ namespace KleeneStar.Core.WebRestApi
 
             var authorized = mode switch
             {
-                "edit" or "delete" or "clone" => ContentAuthorization.MayAdminister(ClassOfId(id, request), request),
-                "new" => id is null
-                    ? MayCreate(request)
-                    : ContentAuthorization.MayAdminister(ClassOfId(id, request), request),
+                "edit" => MayChange(id, request, RestApiCrudMode.Update),
+                "delete" => MayChange(id, request, RestApiCrudMode.Delete),
+                "new" when id is null => MayCreate(request),
+                "clone" or "new" => MayChange(id, request, RestApiCrudMode.Clone),
                 _ => true
             };
 
@@ -80,7 +90,7 @@ namespace KleeneStar.Core.WebRestApi
             var id = ContentAuthorization.ReadId(request);
             var authorized = id is null
                 ? MayCreate(request)
-                : ContentAuthorization.MayAdminister(ClassOfId(id, request), request);
+                : MayChange(id, request, RestApiCrudMode.Clone);
 
             return authorized
                 ? base.Create(request)
@@ -98,7 +108,7 @@ namespace KleeneStar.Core.WebRestApi
         {
             var id = ContentAuthorization.ReadId(request);
 
-            if (!ContentAuthorization.MayAdminister(ClassOfId(id, request), request))
+            if (!MayChange(id, request, RestApiCrudMode.Update))
             {
                 return new ResponseForbidden();
             }
@@ -141,7 +151,7 @@ namespace KleeneStar.Core.WebRestApi
         {
             var id = ContentAuthorization.ReadId(request);
 
-            if (!ContentAuthorization.MayAdminister(ClassOfId(id, request), request))
+            if (!MayChange(id, request, RestApiCrudMode.Delete))
             {
                 return new ResponseForbidden();
             }
@@ -150,16 +160,17 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Resolves the class of the record an id addresses.
+        /// Checks the same class permission for a dialog and the operation it submits.
         /// </summary>
-        /// <param name="id">The record id, may be absent.</param>
-        /// <param name="request">The request.</param>
-        /// <returns>The class id, or <see langword="null"/> when nothing resolves.</returns>
-        private Guid? ClassOfId(Guid? id, IRequest request)
+        /// <param name="id">The identifier of the addressed record.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <param name="mode">The requested operation.</param>
+        /// <returns>True when permitted or when the endpoint must handle a missing record.</returns>
+        private bool MayChange(Guid? id, IRequest request, RestApiCrudMode mode)
         {
             var item = Resolve(id, request);
 
-            return item is null ? null : ClassOf(item);
+            return item is null || ContentAuthorization.MayAdminister(ClassOf(item), request, PermissionFor(mode));
         }
 
         /// <summary>

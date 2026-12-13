@@ -39,18 +39,25 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>
         /// Determines whether the caller may read and change the grants the request addresses.
         /// </summary>
-        /// <remarks>
-        /// Administering who may do what on a resource is itself something the resource grants,
-        /// and the dialog page that opens this surface demands that grant before it renders.
-        /// The endpoint is what the dialog and every other caller submit to, so a resource that
-        /// wants the gate to hold answers the same question here; the default refuses nobody,
-        /// which is what every scope did before a page demanded anything.
-        /// </remarks>
         /// <param name="request">The incoming request.</param>
-        /// <returns><see langword="true"/> when the request may proceed.</returns>
+        /// <returns>True when the caller can administer the addressed resource.</returns>
         protected virtual bool Authorized(IRequest request)
         {
-            return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Uses the resource administrator's permission for all WebExpress assignment writes.
+        /// </summary>
+        /// <remarks>
+        /// WebExpress calls this method before creating, replacing or revoking assignments.
+        /// Each resource defines the same authorization rule for its dialog and its writes.
+        /// </remarks>
+        /// <param name="request">The request identifying the resource and the caller.</param>
+        /// <returns>True when the resource exists and the caller may administer its grants.</returns>
+        protected sealed override bool CanManage(IRequest request)
+        {
+            return Authorized(request) && !string.IsNullOrWhiteSpace(ResolveScopeId(request));
         }
 
         /// <summary>
@@ -62,39 +69,6 @@ namespace KleeneStar.Core.WebRestApi
         public override IResponse Retrieve(IRequest request)
         {
             return Authorized(request) ? base.Retrieve(request) : new ResponseForbidden();
-        }
-
-        /// <summary>
-        /// Adds grants, once the caller may administer them.
-        /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.POST)]
-        public override IResponse Create(IRequest request)
-        {
-            return Authorized(request) ? base.Create(request) : new ResponseForbidden();
-        }
-
-        /// <summary>
-        /// Changes the grants of a group, once the caller may administer them.
-        /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.PUT)]
-        public override IResponse Update(IRequest request)
-        {
-            return Authorized(request) ? base.Update(request) : new ResponseForbidden();
-        }
-
-        /// <summary>
-        /// Withdraws a grant, once the caller may administer them.
-        /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.DELETE)]
-        public override IResponse Delete(IRequest request)
-        {
-            return Authorized(request) ? base.Delete(request) : new ResponseForbidden();
         }
 
         /// <summary>

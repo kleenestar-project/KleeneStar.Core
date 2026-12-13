@@ -51,6 +51,11 @@ objects that carried it (`ModelHub.Remove` clears them by name, and the foreign 
 `SetNull` as well), so the case only arises when a row was removed behind the manager's back.
 Reading a dangling classification as "cleared for nobody" is the safe direction.
 
+**Group membership follows the workspace rules.** A level that explicitly names *Signed-in users*
+clears active accounts. A level that names *Anonymous* clears every visitor, including signed-in
+accounts. Stored memberships count only while both the account and group are active. A caller
+still needs permission to read the object through its class and workspace.
+
 The rank of a level orders the display and nothing else. A higher rank does **not** imply the
 clearance of a lower one — a level clears exactly the groups it names.
 

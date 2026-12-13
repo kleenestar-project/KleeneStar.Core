@@ -130,10 +130,22 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns><see langword="true"/> when the change may proceed.</returns>
         public static bool MayAdminister(Guid? classId, IRequest request)
         {
+            return MayAdminister(classId, request, typeof(ClassUpdatePermission));
+        }
+
+        /// <summary>
+        /// Checks the permission required for an operation on a class or its structure.
+        /// </summary>
+        /// <param name="classId">The identifier of the class that owns the record.</param>
+        /// <param name="request">The request identifying the caller.</param>
+        /// <param name="permission">The permission required for the operation.</param>
+        /// <returns>True when the change may proceed or the endpoint must resolve a missing record.</returns>
+        internal static bool MayAdminister(Guid? classId, IRequest request, Type permission)
+        {
             var @class = classId is { } id && id != Guid.Empty ? CoreHub.ClassManager.GetClass(id) : null;
 
             return @class is null
-                || PageAuthorization.IsGranted(request, typeof(ClassUpdatePermission), PageAuthorization.ChainOf(@class));
+                || PageAuthorization.IsGranted(request, permission, PageAuthorization.ChainOf(@class));
         }
 
         /// <summary>

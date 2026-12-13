@@ -226,6 +226,34 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
+        /// Verifies that editing and cloning retain the workspace whose grants authorized the operation.
+        /// </summary>
+        /// <param name="method">The HTTP method used for editing or cloning.</param>
+        [Theory]
+        [InlineData("POST")]
+        [InlineData("PUT")]
+        [InlineData("PATCH")]
+        public void ExistingClassKeepsItsWorkspace(string method)
+        {
+            // arrange
+            var database = $"{nameof(ExistingClassKeepsItsWorkspace)}_{method}";
+            Seed(database);
+            var original = Load(database, InvoiceId);
+            var request = CreateRequest(method, InvoiceId);
+
+            // act
+            var changed = Validate(original, request, ("WorkspaceId", ProcurementId.ToString()), ("Name", "Credit note"));
+            var same = Validate(original, request, ("WorkspaceId", FinanceId.ToString()), ("Name", "Credit note"));
+            var omitted = Validate(original, request, ("Name", "Credit note"));
+
+            // validation
+            Assert.False(changed.IsValid);
+            Assert.Equal(nameof(Model.Entities.Class.WorkspaceId), Assert.Single(changed.Errors).Field);
+            Assert.True(same.IsValid);
+            Assert.True(omitted.IsValid);
+        }
+
+        /// <summary>
         /// A clone is a new class in the workspace of its original: it competes with every
         /// class there, its original included, and needs no workspace in its payload.
         /// </summary>

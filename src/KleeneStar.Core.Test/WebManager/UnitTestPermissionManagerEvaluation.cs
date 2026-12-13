@@ -71,6 +71,49 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that single checks, list filters and revocation agree on resource name casing.
+        /// </summary>
+        /// <param name="scope">The stored spelling of the workspace or class scope.</param>
+        [Theory]
+        [InlineData("Workspace")]
+        [InlineData("CLASS")]
+        public void ScopeCasingIsConsistentAcrossTheResourceChain(string scope)
+        {
+            // arrange
+            var database = $"{nameof(ScopeCasingIsConsistentAcrossTheResourceChain)}_{scope}";
+            Seed(database);
+            var item = new Class { Id = Guid.NewGuid(), WorkspaceId = WorkspaceId, Name = "Example" };
+            var canonical = scope.ToLowerInvariant();
+            var id = canonical == PermissionScope.Workspace ? WorkspaceId : item.Id;
+            var policy = canonical == PermissionScope.Workspace ? "workspace_view_policy" : "object_view_policy";
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Classes.Add(item);
+                db.PermissionAssignments.Add(new PermissionAssignment
+                {
+                    Scope = scope,
+                    ScopeId = id.ToString().ToUpperInvariant(),
+                    GroupId = GroupId,
+                    Policy = policy,
+                    Created = DateTime.UtcNow
+                });
+                db.SaveChanges();
+            }
+
+            // act
+            var manager = CoreHub.PermissionManager;
+            var allowed = manager.IsGranted(OutsiderId, typeof(ObjectReadPermission), PageAuthorization.ChainOf(item));
+            var refused = manager.GetRefusedClassIds(OutsiderId, typeof(ObjectReadPermission));
+            var revoked = manager.Revoke(canonical, id.ToString(), GroupId, policy);
+
+            // validation
+            Assert.Contains(item.Id, refused);
+            Assert.False(allowed);
+            Assert.True(revoked);
+            Assert.Empty(manager.GetAssignments(scope, id.ToString()));
+        }
+
+        /// <summary>
         /// Verifies that a resource nobody has administered is not a forbidden one. Reading
         /// "nobody said yes" as "everybody is refused" would make every record unreachable the
         /// moment a guard is put in front of it.

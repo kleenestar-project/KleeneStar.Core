@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
@@ -152,31 +153,17 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
-        /// Returns the ids a path shared with somebody may name to reach the identity: the
-        /// identity itself, its groups, and the built-in groups whose membership is implicit -
-        /// signed-in accounts for anybody signed in, anonymous visitors for everybody.
+        /// Returns the active account and effective groups that can receive a shared path.
         /// </summary>
-        /// <param name="identityId">The identity, <see cref="Guid.Empty"/> for nobody.</param>
-        /// <returns>The ids.</returns>
+        /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
+        /// <returns>The identifiers used to evaluate a path share.</returns>
         public static IReadOnlySet<Guid> Principals(Guid identityId)
         {
-            var principals = new HashSet<Guid> { Group.AnonymousId };
-            var identity = identityId == Guid.Empty ? null : CoreHub.IdentityManager?.GetIdentity(identityId);
+            var principals = PermissionManager.GroupsOf(identityId).ToHashSet();
 
-            if (identity is null)
+            if (principals.Contains(Group.AuthenticatedId))
             {
-                return principals;
-            }
-
-            principals.Add(identityId);
-            principals.Add(Group.AuthenticatedId);
-
-            foreach (var membership in identity.GroupMemberships ?? [])
-            {
-                if (membership.Group?.Id is { } groupId)
-                {
-                    principals.Add(groupId);
-                }
+                principals.Add(identityId);
             }
 
             return principals;

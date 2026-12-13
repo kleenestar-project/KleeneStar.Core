@@ -130,6 +130,70 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that implicit membership applies to clearance, assignment and object reads.
+        /// </summary>
+        [Fact]
+        public void SecurityLevelsRecognizeImplicitGroups()
+        {
+            // arrange
+            using var acting = Seed(nameof(SecurityLevelsRecognizeImplicitGroups));
+            var everyone = Sample("Everyone", Group.AnonymousId);
+            var members = Sample("Members", Group.AuthenticatedId);
+            var manager = CoreHub.SecurityLevelManager;
+            manager.Add(everyone);
+            manager.Add(members);
+            CoreHub.ObjectManager.Add(SampleObject("SEC-8", everyone.Id));
+            CoreHub.ObjectManager.Add(SampleObject("SEC-9", members.Id));
+
+            // act
+            var assignable = manager.GetAssignableSecurityLevels(ClassId, CurrentIdentityId);
+            var signedIn = CoreHub.ObjectManager.CountObjects(new Query<ObjectEntity>());
+            using var anonymous = CoreHub.SessionManager.BeginIdentity(Guid.Empty);
+            var visible = CoreHub.ObjectManager.GetObjects(new Query<ObjectEntity>()).Select(x => x.Key).ToList();
+
+            // validation
+            Assert.True(manager.IsCleared(CurrentIdentityId, everyone.Id));
+            Assert.True(manager.IsCleared(CurrentIdentityId, members.Id));
+            Assert.True(manager.IsCleared(Guid.Empty, everyone.Id));
+            Assert.False(manager.IsCleared(Guid.Empty, members.Id));
+            Assert.False(manager.IsCleared(Guid.NewGuid(), members.Id));
+            Assert.Equal(2, assignable.Count);
+            Assert.Equal(2, signedIn);
+            Assert.Equal(["SEC-8"], visible);
+        }
+
+        /// <summary>
+        /// Verifies that a disabled account or group cannot supply clearance through a stored membership.
+        /// </summary>
+        /// <param name="accountState">The state of the account holding the membership.</param>
+        /// <param name="groupState">The state of the group named by the level.</param>
+        [Theory]
+        [InlineData(IdentityState.Active, GroupState.Disabled)]
+        [InlineData(IdentityState.Disabled, GroupState.Active)]
+        [InlineData(IdentityState.Locked, GroupState.Active)]
+        public void InactiveMembershipDoesNotClearALevel(IdentityState accountState, GroupState groupState)
+        {
+            // arrange
+            var database = $"{nameof(InactiveMembershipDoesNotClearALevel)}_{accountState}_{groupState}";
+            using var acting = Seed(database);
+            var level = Sample("Restricted", ClearedGroupId);
+            var manager = CoreHub.SecurityLevelManager;
+            manager.Add(level);
+
+            // act
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Identities.Single(x => x.Id == CurrentIdentityId).State = accountState;
+            db.Groups.Single(x => x.Id == ClearedGroupId).State = groupState;
+            db.SaveChanges();
+            var cleared = manager.IsCleared(CurrentIdentityId, level.Id);
+            var assignable = manager.GetAssignableSecurityLevels(ClassId, CurrentIdentityId);
+
+            // validation
+            Assert.False(cleared);
+            Assert.Empty(assignable);
+        }
+
+        /// <summary>
         /// Verifies that a level naming no group at all is closed rather than unrestricted -
         /// the reading that separates a security level from a permission grant.
         /// </summary>

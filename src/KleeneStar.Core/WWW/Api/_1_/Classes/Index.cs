@@ -3,6 +3,7 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KleeneStar.Core.WebPermissions;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
@@ -35,6 +36,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         protected override Guid? ClassOf(Model.Entities.Class item)
         {
             return item?.Id;
+        }
+
+        /// <summary>
+        /// Returns the permission required on the original class for the requested operation.
+        /// </summary>
+        /// <param name="mode">The operation requested for the class.</param>
+        /// <returns>The permission for cloning, deleting or editing the class.</returns>
+        protected override Type PermissionFor(RestApiCrudMode mode)
+        {
+            return mode switch
+            {
+                RestApiCrudMode.Clone => typeof(ClassClonePermission),
+                RestApiCrudMode.Delete => typeof(ClassDeletePermission),
+                _ => base.PermissionFor(mode)
+            };
         }
 
         /// <summary>
@@ -246,13 +262,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             var (workspace, workspaceSent) = payload.TryRead(nameof(Model.Entities.Class.WorkspaceId));
             var (name, nameSent) = payload.TryRead(nameof(Model.Entities.Class.Name));
 
-            // a clone stays in the workspace of its original; a fresh class has to be told
-            // where it belongs
-            var workspaceId = ResolveWorkspace(workspace, workspaceSent, existingItem);
+            // the stored workspace defines the permission chain for edits and clones
+            Guid.TryParse(workspace, out var submittedId);
+            var workspaceId = existingItem?.WorkspaceId ?? submittedId;
 
             if (creating && workspaceId == Guid.Empty)
             {
                 result.Add(Translate(request, "kleenestar.core:class.workspace.validation.required"), nameof(Model.Entities.Class.WorkspaceId));
+            }
+            else if (!creating && workspaceSent && submittedId != workspaceId)
+            {
+                result.Add(Translate(request, "kleenestar.core:class.workspace.validation.fixed"), nameof(Model.Entities.Class.WorkspaceId));
             }
 
             if (creating || cloning || nameSent)
@@ -323,25 +343,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             {
                 result.Add(Translate(request, "kleenestar.core:class.blueprint.invalid"), nameof(Model.Entities.Class.BlueprintId));
             }
-        }
-
-        /// <summary>
-        /// Resolves the workspace a class will belong to once the request is applied: the one
-        /// the payload names, else the one the persisted class - or, for a clone, the original
-        /// - already belongs to.
-        /// </summary>
-        /// <param name="submitted">The workspace id the payload carries, if any.</param>
-        /// <param name="sent">Whether the payload carried the field at all.</param>
-        /// <param name="existingItem">The persisted class on an update or a clone, otherwise null.</param>
-        /// <returns>The workspace id, or <see cref="Guid.Empty"/> when none can be told.</returns>
-        private static Guid ResolveWorkspace(string submitted, bool sent, Model.Entities.Class existingItem)
-        {
-            if (sent && Guid.TryParse(submitted, out var id) && id != Guid.Empty)
-            {
-                return id;
-            }
-
-            return existingItem?.WorkspaceId ?? Guid.Empty;
         }
 
         /// <summary>
@@ -530,13 +531,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
 
             newItem.Renderer = global::KleeneStar.Core.WebManager.ObjectRendererManager.Unwrap(newItem.Renderer);
 
-            // a clone lives where its original lives; the clone form does not carry the
-            // workspace, and a class without one is refused by the foreign key
-            if (newItem.WorkspaceId == Guid.Empty)
-            {
-                newItem.WorkspaceId = existingItem.WorkspaceId;
-            }
-
+            newItem.WorkspaceId = existingItem.WorkspaceId;
             newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId, existingItem.AllowedChildren, cloning: true) ?? [];
             CoreHub.ClassManager.Add(newItem);
 
@@ -586,6 +581,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// </param>
         protected override IRestApiCrudResultUpdate Update(Model.Entities.Class existingItem, RestApiCrudFormData payload, IRequest request)
         {
+            payload.Detach(nameof(Model.Entities.Class.WorkspaceId), out _);
             var allowedChildren = ResolveAllowedChildren(payload, existingItem.WorkspaceId, existingItem.AllowedChildren);
             var res = base.Update(existingItem, payload, request);
             if (allowedChildren is not null)

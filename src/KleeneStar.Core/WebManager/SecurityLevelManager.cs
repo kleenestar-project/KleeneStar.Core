@@ -150,7 +150,7 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The assignable security levels, which may be empty.</returns>
         public IReadOnlyList<SecurityLevel> GetAssignableSecurityLevels(Guid classId, Guid identityId)
         {
-            var groups = GetGroupIds(identityId);
+            var groups = PermissionManager.GroupsOf(identityId);
 
             return [.. GetSecurityLevels(new ClassIdParameter(classId))
                 .Where(x => x.State == SecurityLevelState.Active && Clears(x, groups))];
@@ -176,7 +176,7 @@ namespace KleeneStar.Core.WebManager
             // a classification whose level is gone names a clearance nobody holds. It is the
             // safe reading, and removing a level clears the objects that carried it, so the
             // case only arises when a row was deleted behind the manager's back
-            return level is not null && Clears(level, GetGroupIds(identityId));
+            return level is not null && Clears(level, PermissionManager.GroupsOf(identityId));
         }
 
         /// <summary>
@@ -186,7 +186,7 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The cleared level ids, which may be empty.</returns>
         public IReadOnlyCollection<Guid> GetClearedSecurityLevelIds(Guid identityId)
         {
-            var groups = GetGroupIds(identityId);
+            var groups = PermissionManager.GroupsOf(identityId);
 
             return [.. ModelHub.GetSecurityLevels(new Query<SecurityLevel>())
                 .Where(x => Clears(x, groups))
@@ -312,27 +312,6 @@ namespace KleeneStar.Core.WebManager
             }
 
             return permitted.Any(groups.Contains);
-        }
-
-        /// <summary>
-        /// Returns the ids of the groups the supplied identity belongs to.
-        /// </summary>
-        /// <param name="identityId">The identity, or <see cref="Guid.Empty"/> for none.</param>
-        /// <returns>The group ids, which may be empty.</returns>
-        private static IReadOnlySet<Guid> GetGroupIds(Guid identityId)
-        {
-            if (identityId == Guid.Empty)
-            {
-                return new HashSet<Guid>();
-            }
-
-            var identity = CoreHub.IdentityManager?.GetIdentity(identityId);
-
-            return (identity?.GroupMemberships ?? [])
-                .Select(x => x.Group?.Id)
-                .Where(x => x.HasValue)
-                .Select(x => x.Value)
-                .ToHashSet();
         }
 
         /// <summary>

@@ -178,6 +178,50 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies the source badge, grouping and visibility of inherited class permissions.
+        /// </summary>
+        /// <param name="details">Whether the caller may view workspace profiles.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void InheritedPermissionsHaveReadOnlySourceBadges(bool details)
+        {
+            // arrange
+            CoreHubFixture.Initialize(nameof(InheritedPermissionsHaveReadOnlySourceBadges));
+            var request = CreateRequest(Guid.NewGuid().ToString());
+            var team = new Group { Id = Guid.NewGuid(), Name = "Design & <Review>" };
+            var grants = new[]
+            {
+                new PermissionAssignment { Group = team, GroupId = team.Id, Policy = "workspace_view_policy" },
+                new PermissionAssignment { Group = team, GroupId = team.Id, Policy = "workspace_edit_policy" }
+            };
+            var fragment = typeof(global::KleeneStar.Core.WebFragment.Class.ClassPermissionFragment);
+            var render = fragment.GetMethod("RenderInherited", BindingFlags.Static | BindingFlags.NonPublic)!;
+
+            // act
+            var html = render.Invoke(null, [request, "Inherited from A&B", grants, details])!.ToString()!;
+
+            // validation
+            const string badge = "<span class=\"badge rounded-pill text-bg-info\">Inherited from A&amp;B</span>";
+            Assert.Contains(badge, html);
+            Assert.Equal(html.IndexOf(badge, StringComparison.Ordinal), html.LastIndexOf(badge, StringComparison.Ordinal));
+            Assert.DoesNotContain("<button", html);
+            Assert.DoesNotContain("<input", html);
+            Assert.DoesNotContain("wx-webapp-permission", html);
+            if (details)
+            {
+                Assert.Contains("Design &amp; &lt;Review&gt;", html);
+                Assert.Contains("View, Edit", html);
+            }
+            else
+            {
+                Assert.DoesNotContain("Design", html);
+                Assert.DoesNotContain("View, Edit", html);
+                Assert.DoesNotContain("<table", html);
+            }
+        }
+
+        /// <summary>
         /// Verifies inherited field rows, edit buttons and combined filters through the table endpoint.
         /// </summary>
         [Fact]

@@ -584,6 +584,10 @@ A profile assigns a global group a specific policy that applies only within the 
 - **Granularity:** Policies can distinguish between viewing metadata, editing field definitions, managing permissions, or performing structural operations like cloning and importing.
 - **Delegation:** Class administrators (e.g., via `class_admin_policy`) can manage profiles and adjust group-policy mappings for class-related actions.
 
+The class overview, preview, dialogs and API use the permission specific to each operation. Editing requires `class_update`, cloning requires `class_clone` and deletion requires `class_delete`. An edit or clone keeps the original workspace. The API rejects a different workspace identifier so that the permission check and the write apply to the same workspace.
+
+The class permission dialog separates direct assignments from inherited workspace permissions. A source badge identifies the workspace that supplies each inherited profile. Only administrators with `workspace_manage_profiles` can see the group and policy details. Other class administrators see the source badge alone. Inherited profiles are read only in this dialog and can be changed in the workspace. Structural inheritance from a base class does not transfer its profiles.
+
 The following table lists the granular permissions relevant to class management:
 
 |Permission                 |Description
