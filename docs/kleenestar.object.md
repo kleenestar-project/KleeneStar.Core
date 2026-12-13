@@ -386,6 +386,12 @@ A central component of the detail view is the comment area. Users can add new co
 
 Handling attachments is also user-friendly: files can be dragged and dropped directly into the window, where they are automatically associated with the object and displayed in the "Attachments" section. This makes it easy to quickly add screenshots, documents, or other relevant files without needing separate upload steps.
 
+An attachment that is a **picture shows itself** in the list and on the tile instead of the file glyph. The lists read attachments without their payload, so a file is announced as a picture by its stored type or the extension of its name (`WebRestApi/AttachmentImage.IsAnnounced`; imported pictures are stored as `application/octet-stream`). The picture comes from `/attachments/preview?id={guid}` (`WWW/Attachments/Preview`), which reads the payload and serves it inline under the type its leading bytes declare (PNG, JPEG, GIF, WebP, BMP) - necessary because the server sends `nosniff`. Anything else, SVG included, is answered `404`, and the client falls back to the glyph. Visibility follows the object as for `/attachments/download`; the browser keeps a preview privately for an hour. The original is shown scaled down, there is no server-side thumbnail; the pictures load lazily.
+
+The **preview pane** (`WWW/Issue/{objectKey}/Preview`, the detail side of a list) carries its identity attributes itself (`ObjectPreviewPropertyFragment`). They are read-only except for the assignee: the pane shows the assignment row of the people card (`ObjectPropertyPeopleCardFragment.BuildAssignee`, `ControlDataAssignment`) with *assign to me*, *unassign* and the search for another assignee, written through `/api/1/assignee/{objectKey}` without reloading the pane.
+
+An **asset carries a QR code** of the absolute address of its full reading view (`WebControl/ObjectQrCode`, drawn by the framework's `ControlBarcode` as SVG): beside the overview of the preview pane and as the card *QR code* at the end of the property column of `/asset/{objectKey}` (`AssetPropertyQrCodeCardFragment`), with the address beneath it. The code carries no data of the record; whoever scans it still passes the page guard and the security level. The address is built by `WebUri/PublicAddress` - on `WebExpress:ExternalUri` when configured, otherwise on the origin the reader's browser used - which also anchors the password reset and recovery links. Other kinds carry no code.
+
 For the **document** and **blog** kinds the detail view is deliberately reduced to prose. The **reading view** presents the object's title (in the headline) and its rich-text body — a blog post additionally shows a date/author line — without the form-driven field structure, comment thread, or attachment area of the issue view. An **Edit** button in the headline opens the **editing view as a fullscreen modal** (hosted by the object's `/…/edit` route): a focused form for just the title and body that persists through the same object REST endpoint and, like the issue edit modal, closes automatically on a successful save, returning to the reading view. The document reading page keeps the workspace's document tree in the sidebar (blogs keep their timeline), so navigation within the kind is preserved while reading.
 
 ```
@@ -1075,6 +1081,9 @@ The sitemap supports both technical integration and conceptual design of the use
 |`/issue/{objectKey}/export`       |Issue export            |Export an issue in different formats.
 |`/issue/{objectKey}/permission`   |Permissions management  |Manage access rights for an issue.
 |`/issue/{objectKey}/print`        |Issue print             |Printable rendering of an issue.
+|`/issue/{objectKey}/preview`      |Preview pane            |Reduced reading view a list opens beside itself (identity, assignment, description, fields; QR code for assets).
+|`/attachments/download?id={guid}` |Attachment download     |The stored file under its stored type, as an attachment.
+|`/attachments/preview?id={guid}`  |Attachment preview      |A picture attachment inline under the type its bytes declare; `404` for anything else.
 |`/document/{objectKey}`           |Document reading view   |Prose reading view of a document (title + rich-text body).
 |`/document/{objectKey}/edit`      |Document editing view   |Fullscreen modal form (opened from the reading view) for a document's title and body.
 |`/blog/{objectKey}`               |Blog reading view       |Prose reading view of a blog post (date/author + body).

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebUri;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using KleeneStar.Model.Settings;
@@ -152,7 +153,7 @@ namespace KleeneStar.Core.WebIdentity
 
                 if (!string.IsNullOrWhiteSpace(page))
                 {
-                    return $"{Anchor(page)}?token={Uri.EscapeDataString(secret)}";
+                    return $"{PublicAddress.Anchor(page, null)}?token={Uri.EscapeDataString(secret)}";
                 }
 
                 if (watch.Elapsed >= wait)
@@ -162,26 +163,6 @@ namespace KleeneStar.Core.WebIdentity
 
                 Thread.Sleep(250);
             }
-        }
-
-        /// <summary>
-        /// Places a page address the sitemap answered on the configured public address when it
-        /// is relative.
-        /// </summary>
-        /// <param name="page">The page address.</param>
-        /// <returns>The address, absolute where the public address allows it.</returns>
-        private static string Anchor(string page)
-        {
-            if (Uri.TryCreate(page, UriKind.Absolute, out _))
-            {
-                return page;
-            }
-
-            var external = CoreHub.HttpServerContext?.ExternalUri;
-
-            return Uri.TryCreate(external, UriKind.Absolute, out var root)
-                ? root.GetLeftPart(UriPartial.Authority) + "/" + page.TrimStart('/')
-                : page;
         }
     }
 }

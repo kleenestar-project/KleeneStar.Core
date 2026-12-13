@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebUri;
 using KleeneStar.Model.Entities;
 using System;
 using WebExpress.WebCore.WebMessage;
@@ -72,7 +73,7 @@ namespace KleeneStar.Core.WebControl
         /// </summary>
         /// <param name="object">The object.</param>
         /// <param name="request">The request whose origin stands in for a missing public
-        /// address.</param>
+        /// address (<see cref="PublicAddress"/>).</param>
         /// <returns>The address, or <see langword="null"/>.</returns>
         public static string Address(Model.Entities.Object @object, IRequest request)
         {
@@ -83,49 +84,7 @@ namespace KleeneStar.Core.WebControl
                 return null;
             }
 
-            return Anchor(page, CoreHub.HttpServerContext?.ExternalUri, request?.Uri?.ToString(), request?.Header?.Host);
-        }
-
-        /// <summary>
-        /// Places a page address at the origin a scanner can reach.
-        /// </summary>
-        /// <remarks>
-        /// The sitemap builds page addresses on <c>WebExpress:ExternalUri</c> when one is
-        /// configured - the public address, which is what a printed code needs - and on the
-        /// listener binding otherwise, which is nobody's address from outside (<c>0.0.0.0</c>
-        /// in the container, <c>localhost</c> on a server). Without a public address the origin
-        /// the reader's browser used is the better guess: the scheme of the request and its
-        /// <c>Host</c> header, which keeps a mapped port the request's own address has already
-        /// replaced by the listener's.
-        /// </remarks>
-        /// <param name="page">The page address the sitemap answered.</param>
-        /// <param name="externalUri">The configured public address, or null.</param>
-        /// <param name="requestUri">The address of the request that renders the code.</param>
-        /// <param name="requestHost">The <c>Host</c> header of that request.</param>
-        /// <returns>The absolute address of the page.</returns>
-        public static string Anchor(string page, string externalUri, string requestUri, string requestHost)
-        {
-            var absolute = Uri.TryCreate(page, UriKind.Absolute, out var pageUri)
-                && (pageUri.Scheme == Uri.UriSchemeHttp || pageUri.Scheme == Uri.UriSchemeHttps);
-
-            if (absolute && !string.IsNullOrWhiteSpace(externalUri))
-            {
-                return page;
-            }
-
-            if (!Uri.TryCreate(requestUri, UriKind.Absolute, out var current))
-            {
-                return page;
-            }
-
-            // a header that is no bare authority is not put into a code people will print
-            var origin = Uri.TryCreate($"{current.Scheme}://{requestHost?.Trim()}", UriKind.Absolute, out var host)
-                && host.PathAndQuery == "/" && string.IsNullOrEmpty(host.UserInfo)
-                    ? host.GetLeftPart(UriPartial.Authority)
-                    : current.GetLeftPart(UriPartial.Authority);
-            var path = absolute ? pageUri.PathAndQuery : page.StartsWith('/') ? page : "/" + page;
-
-            return origin + path;
+            return PublicAddress.Anchor(page, request);
         }
     }
 }

@@ -1,17 +1,18 @@
-using System.Reflection;
-using PasswordResets = KleeneStar.Core.WWW.Api._1_.Identities.PasswordResets;
+using KleeneStar.Core.WebUri;
 
-namespace KleeneStar.Core.Test.WWW.Api.Identities
+namespace KleeneStar.Core.Test.WebUri
 {
     /// <summary>
-    /// Provides unit tests for the address the one-time password reset link is built on.
+    /// Provides unit tests for the public address links that leave the page are built on: the
+    /// one-time password reset link, the recovery link printed at start and the QR code of an
+    /// asset.
     /// </summary>
     /// <remarks>
-    /// The link is copied out of the dialog and opened elsewhere, so it has to name an address
-    /// that is reachable from outside. The sitemap builds on <c>WebExpress:ExternalUri</c> when
+    /// Such a link is copied, printed or scanned and opened elsewhere, so it has to name an
+    /// address that is reachable from outside. The sitemap builds on <c>WebExpress:ExternalUri</c> when
     /// it is set and on the listener binding otherwise - <c>0.0.0.0</c> in the container.
     /// </remarks>
-    public class UnitTestPasswordResetLink
+    public class UnitTestPublicAddress
     {
         private const string Page = "/kleenestar/setpassword";
 
@@ -78,14 +79,31 @@ namespace KleeneStar.Core.Test.WWW.Api.Identities
         }
 
         /// <summary>
-        /// Invokes the private anchoring rule of the endpoint.
+        /// Tests that without a request a relative page is placed on the configured public
+        /// address, as the recovery link printed at start is.
+        /// </summary>
+        [Fact]
+        public void NoRequestPlacesARelativePageOnThePublicAddress()
+        {
+            Assert.Equal("https://kleenestar.example.org" + Page, Anchor(Page, "https://kleenestar.example.org/base/", null, null));
+        }
+
+        /// <summary>
+        /// Tests that without a request and without a public address a relative page stays as
+        /// it is.
+        /// </summary>
+        [Fact]
+        public void NoRequestAndNoPublicAddressKeepsARelativePage()
+        {
+            Assert.Equal(Page, Anchor(Page, null, null, null));
+        }
+
+        /// <summary>
+        /// Invokes the shared anchoring rule.
         /// </summary>
         private static string Anchor(string page, string externalUri, string requestUri, string requestHost)
         {
-            var method = typeof(PasswordResets).GetMethod("Anchor", BindingFlags.NonPublic | BindingFlags.Static)
-                ?? throw new InvalidOperationException("PasswordResets.Anchor not found.");
-
-            return (string)method.Invoke(null, [page, externalUri, requestUri, requestHost]);
+            return PublicAddress.Anchor(page, externalUri, requestUri, requestHost);
         }
     }
 }

@@ -26,8 +26,10 @@ namespace KleeneStar.Core.WWW.Attachments
     /// <para>
     /// A file is as visible as the object it hangs on, exactly as for the download. The payload
     /// of an attachment is written once (a changed file is a new version with an id of its own),
-    /// so the browser may keep the picture for a day; the cache is private, because the answer
-    /// depends on who asks.
+    /// so the browser may keep the picture, privately, because the answer depends on who asks.
+    /// It keeps it for an hour only: a reader who loses access to the object should not go on
+    /// seeing its pictures much longer than its page, and a list of photographs scrolled through
+    /// again within the hour is still not loaded twice.
     /// </para>
     /// </remarks>
     [Scope<IScopeGeneral>]
@@ -78,7 +80,7 @@ namespace KleeneStar.Core.WWW.Attachments
             var disposition = new ContentDispositionHeaderValue("inline");
             disposition.SetHttpFileName(string.IsNullOrWhiteSpace(fileName) ? "preview" : fileName);
             response.Header.ContentDisposition = disposition.ToString();
-            response.Header.CacheControl = "private, max-age=86400";
+            response.Header.CacheControl = "private, max-age=3600";
 
             return response;
         }
