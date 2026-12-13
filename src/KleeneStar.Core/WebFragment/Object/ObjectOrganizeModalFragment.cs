@@ -4,6 +4,7 @@ using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Object
@@ -50,6 +51,7 @@ namespace KleeneStar.Core.WebFragment.Object
         {
             FragmentContext = fragmentContext;
 
+            Icon = _ => new IconSitemap();
             Header = _ => "kleenestar.core:workspace.organize.title";
             Selector = _ => "#kleenestar-organize-content";
         }

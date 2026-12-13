@@ -3,6 +3,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebFragment.HierarchyPath
 {
@@ -43,6 +44,7 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
             : base(ModalId)
         {
             FragmentContext = fragmentContext;
+            Icon = _ => new IconSitemap();
             Header = _ => "kleenestar.core:hierarchypath.manage.title";
             Selector = _ => $".{HierarchyPathManageFragment.ContentClass}";
             Size = _ => TypeModalSize.ExtraLarge;

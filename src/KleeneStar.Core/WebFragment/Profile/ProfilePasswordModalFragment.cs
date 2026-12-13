@@ -6,6 +6,7 @@ using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Profile
@@ -47,6 +48,7 @@ namespace KleeneStar.Core.WebFragment.Profile
             : base(ModalId)
         {
             FragmentContext = fragmentContext;
+            Icon = _ => new IconKey();
             Header = _ => "kleenestar.core:profile.security.password.change.label";
             MinimumLength = _ => ICredentialManager.MinimumLength;
             Size = _ => TypeModalSize.Small;

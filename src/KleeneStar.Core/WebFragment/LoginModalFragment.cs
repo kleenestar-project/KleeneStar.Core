@@ -6,6 +6,7 @@ using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebScope;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment
@@ -48,6 +49,7 @@ namespace KleeneStar.Core.WebFragment
             : base("modal-login")
         {
             FragmentContext = fragmentContext;
+            Icon = _ => new IconRightToBracket();
             Header = _ => "webexpress.webapp:login.label";
 
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Session>();

@@ -51,6 +51,7 @@ namespace KleeneStar.Core.WWW.Approvals
 
             var form = new ControlModalForm("approval-cancel-form")
             {
+                Icon = _ => new IconBan(),
                 Uri = _ => CoreHub.GetUri<Api._1_.Approvals.Cancel>(),
                 RedirectUri = _ => Decide.ObjectUri(@object)
             };

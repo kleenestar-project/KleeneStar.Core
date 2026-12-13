@@ -1291,6 +1291,26 @@ body:has(.ks-welcome) #wx-header-notifications {
     display: none !important;
 }
 
+/* a dialog built on the client carries no icon of its own; it is given the framework's dialog
+   glyph, so every title bar starts with an icon */
+dialog.modal > .modal-header:not(:has(> .wx-modal-icon))::before,
+dialog.modal > form > .modal-header:not(:has(> .wx-modal-icon))::before,
+.wx-graph-modal-header > span:first-child::before {
+    content: "";
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    vertical-align: middle;
+    background-color: currentColor;
+    -webkit-mask: url("../../webexpress.webui/assets/icons/control-modal.svg") center / contain no-repeat;
+    mask: url("../../webexpress.webui/assets/icons/control-modal.svg") center / contain no-repeat;
+}
+
+.wx-graph-modal-header > span:first-child::before {
+    margin-inline-end: 0.5rem;
+}
+
 .ks-welcome {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
