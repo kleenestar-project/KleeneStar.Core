@@ -588,6 +588,8 @@ The class overview, preview, dialogs and API use the permission specific to each
 
 The class permission dialog separates direct assignments from inherited workspace permissions. A source badge identifies the workspace that supplies each inherited profile. Only administrators with `workspace_manage_profiles` can see the group and policy details. Other class administrators see the source badge alone. Inherited profiles are read only in this dialog and can be changed in the workspace. Structural inheritance from a base class does not transfer its profiles.
 
+Personal workspaces also grant their active owner administrative access to the class. The inherited section identifies this role separately from group profiles. Its workspace badge remains visible when all group profiles have been removed. The class dialog cannot edit ownership.
+
 The following table lists the granular permissions relevant to class management:
 
 |Permission                 |Description

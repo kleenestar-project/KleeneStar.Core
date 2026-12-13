@@ -3,6 +3,7 @@ using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebPermissions;
 using KleeneStar.Core.WebRestApi;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -68,15 +69,12 @@ namespace KleeneStar.Core.WebFragment.Class
                 .Where(x => x.Group?.State == GroupState.Active && PermissionManager.ReachesClass(x.Policy))
                 .ToList();
 
-            if (grants.Count == 0)
-            {
-                return editor;
-            }
-
             var source = I18N.Translate(request, "kleenestar.core:class.permission.inherited", workspace.Key);
             var details = WorkspaceAuthorization.MayAdminister(workspace, request);
 
-            return new HtmlList(editor, RenderInherited(request, source, grants, details));
+            var inherited = RenderInherited(request, source, grants, details, workspace.OwnerId);
+
+            return inherited is null ? editor : new HtmlList(editor, inherited);
         }
 
         /// <summary>
@@ -86,9 +84,20 @@ namespace KleeneStar.Core.WebFragment.Class
         /// <param name="source">The translated badge text identifying the workspace.</param>
         /// <param name="grants">The workspace assignments that reach this class.</param>
         /// <param name="details">Whether the caller may see the workspace's group assignments.</param>
-        /// <returns>The inherited section without editing controls.</returns>
-        private static IHtmlNode RenderInherited(IRequest request, string source, IEnumerable<PermissionAssignment> grants, bool details)
+        /// <param name="ownerId">The owner of a personal workspace, if any.</param>
+        /// <returns>The inherited section without editing controls, or null when no rights descend.</returns>
+        private static IHtmlNode RenderInherited(IRequest request, string source,
+            IReadOnlyCollection<PermissionAssignment> grants, bool details, Guid? ownerId)
         {
+            // ownership supplies the administrator policy independently of the stored profiles
+            var hasOwner = ownerId is Guid id && id != Guid.Empty
+                && CoreHub.IdentityManager.GetIdentity(id)?.State == IdentityState.Active;
+
+            if (!hasOwner && grants.Count == 0)
+            {
+                return null;
+            }
+
             if (!details)
             {
                 return new HtmlElementTextContentDiv(
@@ -99,14 +108,25 @@ namespace KleeneStar.Core.WebFragment.Class
                 };
             }
 
+            var recipient = hasOwner
+                ? "kleenestar.core:class.permission.recipient"
+                : "kleenestar.core:workspace.permissions.table.group";
             var table = new HtmlElementTableTable
             {
                 Class = "table table-sm align-middle mb-0",
                 Columns = new HtmlElementTableTr(
-                    new HtmlElementTableTh(new HtmlText(I18N.Translate(request, "kleenestar.core:workspace.permissions.table.group"))),
+                    new HtmlElementTableTh(new HtmlText(I18N.Translate(request, recipient))),
                     new HtmlElementTableTh(new HtmlText(I18N.Translate(request, "kleenestar.core:workspace.permissions.table.policy"))),
                     new HtmlElementTableTh(new HtmlText(I18N.Translate(request, "kleenestar.core:class.permission.source"))))
             };
+
+            if (hasOwner)
+            {
+                table.Rows.Add(new HtmlElementTableTr(
+                    new HtmlElementTableTd(new HtmlText(I18N.Translate(request, "kleenestar.core:class.permission.owner"))),
+                    new HtmlElementTableTd(new HtmlText(PolicyCatalog.GetLabel(WorkspacePermissionDefaults.AdminPolicy, PermissionScope.Workspace))),
+                    new HtmlElementTableTd(ClassStructureScope.CreateSourceBadge(source))));
+            }
 
             foreach (var group in grants.GroupBy(x => x.GroupId))
             {

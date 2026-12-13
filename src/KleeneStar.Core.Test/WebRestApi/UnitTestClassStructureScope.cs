@@ -199,7 +199,7 @@ namespace KleeneStar.Core.Test.WebRestApi
             var render = fragment.GetMethod("RenderInherited", BindingFlags.Static | BindingFlags.NonPublic)!;
 
             // act
-            var html = render.Invoke(null, [request, "Inherited from A&B", grants, details])!.ToString()!;
+            var html = render.Invoke(null, [request, "Inherited from A&B", grants, details, null])!.ToString()!;
 
             // validation
             const string badge = "<span class=\"badge rounded-pill text-bg-info\">Inherited from A&amp;B</span>";
@@ -219,6 +219,49 @@ namespace KleeneStar.Core.Test.WebRestApi
                 Assert.DoesNotContain("View, Edit", html);
                 Assert.DoesNotContain("<table", html);
             }
+        }
+
+        /// <summary>
+        /// Verifies that an active owner retains the workspace badge after all group profiles are removed.
+        /// </summary>
+        /// <param name="details">Whether the caller may see the source of the administrator policy.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PersonalWorkspaceOwnershipHasAnIndependentBadge(bool details)
+        {
+            // arrange
+            var database = $"{nameof(PersonalWorkspaceOwnershipHasAnIndependentBadge)}_{details}";
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var owner = new Identity
+            {
+                Id = Guid.NewGuid(), Name = "Owner", UserName = "owner", Email = "owner@example.test",
+                PasswordHash = "test", State = IdentityState.Active
+            };
+            db.Identities.Add(owner);
+            db.SaveChanges();
+            var fragment = typeof(global::KleeneStar.Core.WebFragment.Class.ClassPermissionFragment);
+            var render = fragment.GetMethod("RenderInherited", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var request = CreateRequest(Guid.NewGuid().ToString());
+            object[] arguments = [request, "Inherited from HOME", Array.Empty<PermissionAssignment>(), details, owner.Id];
+
+            // act
+            var html = render.Invoke(null, arguments)!.ToString()!;
+            owner.State = IdentityState.Locked;
+            db.SaveChanges();
+            var inactive = render.Invoke(null, arguments);
+            arguments[4] = null!;
+            var ordinary = render.Invoke(null, arguments);
+
+            // validation
+            Assert.Contains("badge rounded-pill text-bg-info", html);
+            Assert.Contains("Inherited from HOME", html);
+            Assert.Equal(details, html.Contains("<td>Admin</td>", StringComparison.Ordinal));
+            Assert.DoesNotContain("owner@example.test", html);
+            Assert.DoesNotContain("<button", html);
+            Assert.Null(inactive);
+            Assert.Null(ordinary);
         }
 
         /// <summary>
