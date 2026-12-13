@@ -885,6 +885,7 @@ object.preview.open.label=Open full view
 object.preview.unknown.title=Unknown object
 object.preview.unknown.message=No object exists for the requested key.
 object.preview.unknown.id.message=No object exists for the requested id.
+object.qrcode.header=QR code
 
 # objects index view tabs (ControlDataTab)
 object.attachment.card.header=Attachments

@@ -599,7 +599,7 @@
    already framed by the list beside it - its key/value rows take the same layout as the ones
    in the reference zone rather than inventing a third. The field values are no such rows any
    more: they are the field sheet (ObjectFieldSheet), which lays itself out */
-#object-preview-property-section .wx-section-body > div {
+.ks-object-preview-attributes > div:not(.wx-webapp-assignment, .wx-assignment) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -607,9 +607,63 @@
     padding: 0.1rem 0;
 }
 
-#object-preview-property-section .wx-section-body > div > span[id$="_name"],
-#object-preview-property-section .wx-section-body > div > i {
+.ks-object-preview-attributes > div:not(.wx-webapp-assignment, .wx-assignment) > span[id$="_name"],
+.ks-object-preview-attributes > div:not(.wx-webapp-assignment, .wx-assignment) > i {
     color: var(--wx-secondary-color);
+}
+
+/* the assignee is the assignment row of the people card (ControlDataAssignment); it is aligned
+   with the attribute rows above it and kept short, so its actions stay next to the name instead
+   of drifting to the far edge of a wide pane */
+.ks-object-preview-attributes > :is(.wx-webapp-assignment, .wx-assignment) {
+    max-width: 30rem;
+    margin-top: 0.35rem;
+    padding-left: 0;
+    flex-wrap: wrap;
+    row-gap: 0.1rem;
+}
+
+/* an asset's QR code (ObjectQrCode) stands at the top right of the identity block and moves
+   below the attributes when the pane is too narrow for both */
+.ks-object-preview-identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+}
+
+.ks-object-preview-identity > .ks-object-preview-attributes {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.ks-object-qrcode {
+    flex: 0 0 auto;
+    line-height: 0;
+}
+
+.ks-object-qrcode svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+/* the card of the full view (AssetPropertyQrCodeCardFragment): the code centred, the address
+   below it in small letters, breakable so a long host does not widen the property column */
+.ks-object-qrcode-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.ks-object-qrcode-address {
+    max-width: 100%;
+    color: var(--wx-secondary-color);
+    font-size: 0.75rem;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 /* ================================================================ landing page */
