@@ -330,7 +330,11 @@ namespace KleeneStar.Core.WebFragment.Object
                     Header = _ => workspace.Name,
                     Icon = _ => workspace.Icon,
                     Badge = _ => category ?? workspace.Key,
-                    BadgeColor = _ => new PropertyColorTile(CoreHub.AccentColor(workspace.Id))
+                    BadgeColor = _ => new PropertyColorTile(CoreHub.AccentColor(workspace.Id)),
+
+                    // a personal workspace is named after its owner, which alone does not tell it
+                    // apart from a shared one
+                    Chip = _ => workspace.Personal ? "kleenestar.core:workspace.personal.badge" : null
                 };
 
                 if (!ProseText.IsEmpty(workspace.Description))

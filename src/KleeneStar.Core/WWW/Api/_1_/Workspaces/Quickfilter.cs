@@ -50,6 +50,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 Id = WorkspaceListFilter.AbstractFilterId,
                 Name = I18N.Translate(request, "kleenestar.core:workspace.quickfilter.abstract.label")
             };
+
+            // the personal workspaces of the accounts can crowd out the shared ones
+            yield return new RestApiQuickfilterItem()
+            {
+                Id = WorkspaceListFilter.HidePersonalFilterId,
+                Name = I18N.Translate(request, "kleenestar.core:workspace.quickfilter.hidepersonal.label")
+            };
         }
     }
 }

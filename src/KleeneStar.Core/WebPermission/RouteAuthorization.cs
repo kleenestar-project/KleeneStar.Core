@@ -160,6 +160,12 @@ namespace KleeneStar.Core.WebPermission
                 return IsSignedIn(request);
             }
 
+            // the personal workspace is created for the account asking for it
+            if (string.Equals(pageId, Prefix + "workspaces.personal", StringComparison.OrdinalIgnoreCase))
+            {
+                return IsSignedIn(request);
+            }
+
             // notifications belong to an account and insights to the signed-in callers of the
             // installation (they are on no workspace chain); an insight's own grants decide beyond
             var area = AreaOf(pageId);

@@ -132,6 +132,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             yield return new RestApiTableColumn()
             {
+                Id = "personal",
+                Label = "Personal",
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
+            };
+
+            yield return new RestApiTableColumn()
+            {
                 Id = "accessmodifier",
                 Label = "Access Modifier",
                 Visible = false
@@ -207,26 +215,40 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
-        /// Builds the key cell of a workspace: the key, and for an abstract workspace a badge
-        /// that says so, because in the inheritance tree an abstract base stands among the
-        /// workspaces as the context of those derived from it.
+        /// Builds the key cell of a workspace: the key, and a badge for an abstract workspace,
+        /// because in the inheritance tree an abstract base stands among the workspaces as the
+        /// context of those derived from it, and one for the personal workspace of an account,
+        /// which is named after its owner and does not otherwise stand out from a shared one.
         /// </summary>
         /// <param name="workspace">The workspace.</param>
-        /// <param name="request">The request, for the language of the badge.</param>
+        /// <param name="request">The request, for the language of the badges.</param>
         /// <returns>The cell.</returns>
         private static RestApiTableCell KeyCell(Workspace workspace, IRequest request)
         {
-            if (!workspace.Abstract)
+            var badges = new List<string>();
+
+            if (workspace.Abstract)
+            {
+                badges.Add("kleenestar.core:workspace.abstract.badge");
+            }
+
+            if (workspace.Personal)
+            {
+                badges.Add("kleenestar.core:workspace.personal.badge");
+            }
+
+            if (badges.Count == 0)
             {
                 return new RestApiTableCell { Content = workspace.Key };
             }
 
             var key = WebUtility.HtmlEncode(workspace.Key);
-            var badge = WebUtility.HtmlEncode(I18N.Translate(request, "kleenestar.core:workspace.abstract.badge"));
+            var markup = string.Concat(badges.Select(x =>
+                $"<span class=\"badge rounded-pill text-bg-secondary ms-2\">{WebUtility.HtmlEncode(I18N.Translate(request, x))}</span>"));
 
             return new RestApiTableCell
             {
-                Content = $"{key}<span class=\"badge rounded-pill text-bg-secondary ms-2\">{badge}</span>",
+                Content = key + markup,
                 Html = true
             };
         }
@@ -269,6 +291,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                     },
                     new() {
                         Content = x.Abstract.ToString()
+                    },
+                    new() {
+                        Content = x.Personal.ToString()
                     },
                     new() {
                         Content = x.AccessModifier.ToString()

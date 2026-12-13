@@ -25,8 +25,14 @@ namespace KleeneStar.Core.WebRestApi
         public const string AbstractFilterId = "qf_abstract";
 
         /// <summary>
+        /// The id of the quickfilter that hides the personal workspaces of the accounts.
+        /// </summary>
+        public const string HidePersonalFilterId = "qf_hidepersonal";
+
+        /// <summary>
         /// Narrows a workspace query to the concrete workspaces, or to the abstract ones when the
-        /// quickfilter <see cref="AbstractFilterId"/> is among the filters.
+        /// quickfilter <see cref="AbstractFilterId"/> is among the filters, and leaves out the
+        /// personal workspaces when <see cref="HidePersonalFilterId"/> is.
         /// </summary>
         /// <param name="query">The query to narrow.</param>
         /// <param name="filters">The quickfilter ids of the request.</param>
@@ -34,10 +40,15 @@ namespace KleeneStar.Core.WebRestApi
         public static IQuery<Workspace> Apply(IQuery<Workspace> query, IEnumerable<string> filters)
         {
             var showAbstract = filters?.Any(x => string.Equals(x, AbstractFilterId, StringComparison.OrdinalIgnoreCase)) == true;
+            var hidePersonal = filters?.Any(x => string.Equals(x, HidePersonalFilterId, StringComparison.OrdinalIgnoreCase)) == true;
 
-            return showAbstract
+            query = showAbstract
                 ? query.Where(x => x.Abstract)
                 : query.Where(x => !x.Abstract);
+
+            return hidePersonal
+                ? query.Where(x => x.OwnerId == null)
+                : query;
         }
     }
 }

@@ -641,6 +641,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             var tenants = DetachTenants(fieldMap);
 
+            // a personal workspace is created for its owner only (Personal), never by a payload
+            fieldMap.Detach(nameof(Workspace.OwnerId), out _);
+
             fieldMap.BindTo(newItem);
 
             newItem.Tenants = tenants ?? [];
@@ -800,6 +803,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             var tenants = DetachTenants(fieldMap);
 
+            // a personal workspace is created for its owner only (Personal), never by a payload
+            fieldMap.Detach(nameof(Workspace.OwnerId), out _);
+
             fieldMap.BindTo(newItem);
 
             // a payload without a tenant list keeps the assignments of the original
@@ -906,6 +912,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             // the home page is the workspace's dedicated document; it is not re-pointed through
             // the workspace's own form or a hand-written payload
             payload.Detach(nameof(Workspace.HomeId), out _);
+
+            // nobody claims a workspace or hands one to somebody else through the form
+            payload.Detach(nameof(Workspace.OwnerId), out _);
 
             var tenants = DetachTenants(payload);
 
