@@ -136,13 +136,13 @@ namespace KleeneStar.Core.WebManager
 
             // a placement of an overridden field stands for the field that overrides it, and a
             // field reference of a closer class supersedes the placements of its base classes
-            var overridden = ClassFields.Overridden(form.ClassId);
+            var placements = ClassFields.Placements(form.ClassId);
             var seen = new HashSet<Guid>();
             for (var index = contributions.Count - 1; index >= 0; index--)
             {
                 foreach (var tab in contributions[index].Tabs.OrderBy(x => x.Position).Reverse())
                 {
-                    tab.Elements = Narrow(tab.Elements, seen, overridden);
+                    tab.Elements = Narrow(tab.Elements, seen, placements);
                 }
             }
 
@@ -221,20 +221,25 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Removes base placements superseded by field references in a closer class.
+        /// Removes inaccessible fields and placements superseded by a closer class.
         /// </summary>
         /// <param name="elements">The detached nodes to filter.</param>
         /// <param name="seen">The field identifiers already supplied by closer definitions.</param>
-        /// <param name="overridden">The overriding field per overridden inherited field.</param>
+        /// <param name="placements">The effective field for each visible placement.</param>
         /// <returns>The remaining nodes in their original order.</returns>
-        private static List<FormElement> Narrow(IEnumerable<FormElement> elements, HashSet<Guid> seen, IReadOnlyDictionary<Guid, Guid> overridden)
+        private static List<FormElement> Narrow(IEnumerable<FormElement> elements, HashSet<Guid> seen, IReadOnlyDictionary<Guid, Guid> placements)
         {
             var result = new List<FormElement>();
             foreach (var element in elements.OrderBy(x => x.Position))
             {
                 if (element is FormFieldRefElement field)
                 {
-                    if (overridden.TryGetValue(field.FieldId, out var overriding))
+                    if (!placements.TryGetValue(field.FieldId, out var overriding))
+                    {
+                        continue;
+                    }
+
+                    if (overriding != field.FieldId)
                     {
                         // the presentation set for the inherited field does not carry over
                         field.FieldId = overriding;
@@ -252,7 +257,7 @@ namespace KleeneStar.Core.WebManager
                 else if (element is FormGroupElement group)
                 {
                     var wasEmpty = group.Children.Count == 0;
-                    group.Children = Narrow(group.Children, seen, overridden);
+                    group.Children = Narrow(group.Children, seen, placements);
                     if (wasEmpty || group.Children.Count > 0)
                     {
                         result.Add(group);

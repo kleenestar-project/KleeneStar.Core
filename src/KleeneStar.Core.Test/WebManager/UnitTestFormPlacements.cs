@@ -1,4 +1,5 @@
 using KleeneStar.Core.Test;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Model.Entities;
 
@@ -36,9 +37,9 @@ namespace KleeneStar.Core.Test.WebManager
             }
 
             db.Workspaces.Add(new Workspace { Id = WorkspaceId, Key = "ws-fp", Name = "workspace" });
-            db.Classes.Add(new Class { Id = BaseClassId, Name = "Base", WorkspaceId = WorkspaceId });
+            db.Classes.Add(new Class { Id = BaseClassId, Name = "Base", AccessModifier = AccessModifier.Public, WorkspaceId = WorkspaceId });
             db.Classes.Add(new Class { Id = ClassId, Name = "Ticket", WorkspaceId = WorkspaceId, InheritedId = BaseClassId });
-            db.Fields.Add(new Field { Id = BaseFieldId, Name = "Origin", FieldType = FieldType.Text, ClassId = BaseClassId, State = FieldState.Active });
+            db.Fields.Add(new Field { Id = BaseFieldId, Name = "Origin", AccessModifier = AccessModifier.Public, FieldType = FieldType.Text, ClassId = BaseClassId, State = FieldState.Active });
             db.Fields.Add(new Field { Id = PlacedFieldId, Name = "Title", FieldType = FieldType.Text, ClassId = ClassId, State = FieldState.Active });
             db.Fields.Add(new Field { Id = UnplacedFieldId, Name = "Notes", FieldType = FieldType.Text, ClassId = ClassId, State = FieldState.Active });
 
@@ -83,6 +84,35 @@ namespace KleeneStar.Core.Test.WebManager
             form.Tabs.Add(tab);
 
             return form;
+        }
+
+        /// <summary>
+        /// Verifies that a private base field has no placement or override in a derived form.
+        /// </summary>
+        [Fact]
+        public void PrivateFieldStaysInTheDefiningClass()
+        {
+            // arrange
+            const string database = nameof(PrivateFieldStaysInTheDefiningClass);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Fields.Single(x => x.Id == BaseFieldId).AccessModifier = AccessModifier.Private;
+            db.SaveChanges();
+            var inputs = new List<WebExpress.WebUI.WebControl.IControlFormItemInput>();
+
+            // act
+            var form = ObjectFormLayout.ResolveStandardForm(ClassId, FormType.Create);
+            _ = ObjectFormLayout.BuildItems(form, ClassId, inputs).ToList();
+            var counts = FormInheritance.CountPlacements(ClassId);
+
+            // validation
+            Assert.Single(inputs);
+            Assert.True(counts.ContainsKey(PlacedFieldId));
+            Assert.False(counts.ContainsKey(BaseFieldId));
+            Assert.Contains(ClassFields.All(BaseClassId), x => x.Id == BaseFieldId);
+            Assert.DoesNotContain(ClassFields.All(ClassId), x => x.Id == BaseFieldId);
+            Assert.Throws<InvalidOperationException>(() => CoreHub.FieldManager.SaveOverride(
+                new FieldOverride { ClassId = ClassId, FieldId = BaseFieldId, Required = true }));
         }
 
         /// <summary>

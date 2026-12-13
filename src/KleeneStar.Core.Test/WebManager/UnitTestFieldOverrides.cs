@@ -48,10 +48,10 @@ namespace KleeneStar.Core.Test.WebManager
             var database = nameof(ResetRemovesLocalValuesAndUnrelatedFieldsAreRefused);
             CoreHubFixture.Initialize(database);
             var workspace = new Workspace { Name = "Fields", Key = "FIELDS" };
-            var parent = new Class { Name = "Hardware", WorkspaceId = workspace.Id };
+            var parent = new Class { Name = "Hardware", AccessModifier = AccessModifier.Public, WorkspaceId = workspace.Id };
             var child = new Class { Name = "Laptop", WorkspaceId = workspace.Id, InheritedId = parent.Id };
             var other = new Class { Name = "Other", WorkspaceId = workspace.Id };
-            var field = new Field { Name = "Serial", ClassId = parent.Id, HelpText = "Inherited help" };
+            var field = new Field { Name = "Serial", ClassId = parent.Id, AccessModifier = AccessModifier.Public, HelpText = "Inherited help" };
             using (var db = CoreHubFixture.CreateDbContext(database))
             {
                 db.Workspaces.Add(workspace);

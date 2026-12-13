@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
@@ -179,22 +180,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The defining classes, indexed by identifier.</returns>
         public static IReadOnlyDictionary<Guid, Class> Resolve(Guid classId, Func<Guid, Class> resolve)
         {
-            var classes = new Dictionary<Guid, Class>();
-            var current = classId;
-
-            while (current != Guid.Empty && !classes.ContainsKey(current))
-            {
-                var item = resolve(current);
-                if (item is null)
-                {
-                    break;
-                }
-
-                classes.Add(current, item);
-                current = item.InheritedId ?? Guid.Empty;
-            }
-
-            return classes;
+            var target = classId == Guid.Empty ? null : resolve(classId);
+            return ClassInheritance.Resolve(target, resolve, out _);
         }
     }
 }

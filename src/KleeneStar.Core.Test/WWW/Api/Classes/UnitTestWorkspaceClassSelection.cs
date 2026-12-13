@@ -64,6 +64,128 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
+        /// Checks base class choices and effective fields across workspace boundaries.
+        /// </summary>
+        /// <param name="shared">Whether the workspaces share a tenant.</param>
+        /// <param name="expected">The visible modifiers in alphabetical order.</param>
+        [Theory]
+        [InlineData(true, "Internal,Protected,Public")]
+        [InlineData(false, "Public")]
+        public void InheritanceRespectsTenantScope(bool shared, string expected)
+        {
+            // arrange
+            var database = $"{nameof(InheritanceRespectsTenantScope)}_{shared}";
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var tenant = new Tenant { Name = "A" };
+            var source = new Workspace
+            {
+                Key = "BASE", Name = "Base", AccessModifier = WorkspaceAccessModifier.Public, Tenants = [tenant]
+            };
+            var target = new Workspace
+            {
+                Key = "DEV", Name = "Development", InheritedId = source.Id,
+                Tenants = [shared ? tenant : new Tenant { Name = "B" }]
+            };
+            var bases = Enum.GetValues<AccessModifier>().Select(modifier => new Class
+            {
+                WorkspaceId = source.Id, Name = modifier.ToString(), AccessModifier = modifier
+            }).ToList();
+            var parent = bases.Single(x => x.AccessModifier == AccessModifier.Public);
+            var child = new Class { Name = "Child", WorkspaceId = target.Id, InheritedId = parent.Id };
+            db.Workspaces.AddRange(source, target);
+            db.Classes.AddRange(bases);
+            db.Classes.Add(child);
+            db.Classes.Add(new Class { Name = "Closed", WorkspaceId = target.Id, AccessModifier = AccessModifier.Public, Sealed = true });
+            db.Fields.AddRange(bases.Select(x => new Field { ClassId = parent.Id, Name = x.Name, AccessModifier = x.AccessModifier }));
+            db.SaveChanges();
+            var endpoint = new global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Inherited();
+            var retrieve = endpoint.GetType().GetMethod("RetrieveItems", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            // act
+            var choices = (IEnumerable<RestApiSelectionItem>)retrieve.Invoke(endpoint, [new Query<Class>(), db, CreateRequest("DEV")]);
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(child.Id);
+
+            // validation
+            Assert.Equal(expected, string.Join(",", choices.Select(x => x.Text).Order()));
+            Assert.Equal(expected, string.Join(",", fields.Select(x => x.Name).Order()));
+        }
+
+        /// <summary>
+        /// Checks that a later tenant match does not restore a field lost at an intermediate class.
+        /// </summary>
+        [Fact]
+        public void TenantBoundaryAppliesAtEachInheritanceStep()
+        {
+            // arrange
+            const string database = nameof(TenantBoundaryAppliesAtEachInheritanceStep);
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var tenant = new Tenant { Name = "A" };
+            var root = new Workspace
+            {
+                Key = "ROOT", Name = "Root", AccessModifier = WorkspaceAccessModifier.Public, Tenants = [tenant]
+            };
+            var middle = new Workspace
+            {
+                Key = "MID", Name = "Middle", InheritedId = root.Id,
+                AccessModifier = WorkspaceAccessModifier.Public, Tenants = [new Tenant { Name = "B" }]
+            };
+            var leaf = new Workspace { Key = "LEAF", Name = "Leaf", InheritedId = middle.Id, Tenants = [tenant] };
+            var first = new Class { Name = "Base", WorkspaceId = root.Id, AccessModifier = AccessModifier.Public };
+            var second = new Class
+            {
+                Name = "Middle", WorkspaceId = middle.Id, InheritedId = first.Id, AccessModifier = AccessModifier.Public
+            };
+            var last = new Class { Name = "Leaf", WorkspaceId = leaf.Id, InheritedId = second.Id };
+            db.Workspaces.AddRange(root, middle, leaf);
+            db.Classes.AddRange(first, second, last);
+            db.Fields.AddRange(
+                new Field { Name = "Internal", ClassId = first.Id, AccessModifier = AccessModifier.Internal },
+                new Field { Name = "Public", ClassId = first.Id, AccessModifier = AccessModifier.Public });
+            db.SaveChanges();
+
+            // act
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(last.Id);
+
+            // validation
+            Assert.Equal("Public", Assert.Single(fields).Name);
+        }
+
+        /// <summary>
+        /// Verifies that the parent selection skips an ancestor workspace that does not reach the
+        /// workspace and goes on with the ancestors beyond it, while the base selection stops there.
+        /// </summary>
+        [Fact]
+        public void ParentSelectionSkipsAWorkspaceTheChainCannotPass()
+        {
+            // arrange
+            const string database = nameof(ParentSelectionSkipsAWorkspaceTheChainCannotPass);
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var root = new Workspace { Key = "ROOT", Name = "Root", AccessModifier = WorkspaceAccessModifier.Public };
+            var middle = new Workspace { Key = "MID", Name = "Middle", AccessModifier = WorkspaceAccessModifier.Private, InheritedId = root.Id };
+            var leaf = new Workspace { Key = "LEAF", Name = "Leaf", AccessModifier = WorkspaceAccessModifier.Private, InheritedId = middle.Id };
+            var request = new Class { Name = "Request", WorkspaceId = root.Id, AccessModifier = AccessModifier.Public };
+            db.Workspaces.AddRange(root, middle, leaf);
+            db.Classes.Add(request);
+            db.SaveChanges();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var parent = new global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Parent();
+            var inherited = new global::KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_.Inherited();
+
+            // act
+            var parents = (IEnumerable<RestApiSelectionItem>)parent.GetType().GetMethod("RetrieveItems", flags)
+                .Invoke(parent, [new Query<Class>(), db, CreateRequest("LEAF")]);
+            var bases = (IEnumerable<RestApiSelectionItem>)inherited.GetType().GetMethod("RetrieveItems", flags)
+                .Invoke(inherited, [new Query<Class>(), db, CreateRequest("LEAF")]);
+
+            // validation
+            Assert.Contains(parents, x => x.Id == request.Id);
+            Assert.DoesNotContain(bases, x => x.Id == request.Id);
+        }
+
+        /// <summary>
         /// Creates a mock request for the /api/1/classes/{workspacekey} endpoint.
         /// </summary>
         /// <param name="workspaceKey">

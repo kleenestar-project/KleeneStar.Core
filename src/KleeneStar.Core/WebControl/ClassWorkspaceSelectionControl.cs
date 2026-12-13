@@ -48,14 +48,9 @@ namespace KleeneStar.Core.WebControl
             }
 
             IQuery<Class> query = new Query<Class>();
-            if (_inheritance)
-            {
-                query = query.Where(x => !x.Sealed);
-            }
-
             using var context = ModelHub.CreateDbContext();
             var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(key);
-            foreach (var item in ClassWorkspaceSelection.Retrieve(query, context, workspace, _allowedChildren))
+            foreach (var item in ClassWorkspaceSelection.Retrieve(query, context, workspace, _allowedChildren, _inheritance))
             {
                 if (item.Id == Guid.Empty)
                 {

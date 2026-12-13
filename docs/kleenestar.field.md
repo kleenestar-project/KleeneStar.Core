@@ -848,6 +848,8 @@ The field table of a class shows in its Forms column how many forms of the class
 
 ## Inherited Field Settings
 
+Field visibility is evaluated before matching names and applying overrides. A private field stays in its defining class. Protected and internal fields require a shared tenant with the defining workspace at each step of the class chain. Only public fields pass through a class in another tenant. A later tenant match cannot restore an excluded field. The effective field list controls object inputs, form placements and the fields eligible for overrides. A form placement of a field that is not visible is left out of rendered forms and of the structure the form editor loads, but a publication of the form editor keeps it in its stored tab and group (`FormEditor.RestoreHidden`), so it returns once the field is visible again.
+
 Inherited field presentation is managed from the field table of the derived class. Its editing wizard offers independent switches for the display label, required flag and help text. Disabling a switch restores inheritance for that property. An explicit false required flag and an explicitly empty help text remain local values. The canonical field identifier and name remain unchanged.
 
 Effective values are resolved per property from the nearest derived class toward the defining class. The same projection is used by the form editor, object forms and field sheets. Projections do not modify cached field definitions. The settings endpoint requires administration of the target class and refuses fields outside its inheritance chain.

@@ -389,11 +389,11 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             var baseFieldId = Guid.NewGuid();
             using (var db = CoreHubFixture.CreateDbContext(database))
             {
-                db.Classes.Add(new Class { Id = hardwareId, WorkspaceId = WorkspaceId, Name = "Hardware", IsAbstract = true });
+                db.Classes.Add(new Class { Id = hardwareId, WorkspaceId = WorkspaceId, Name = "Hardware", IsAbstract = true, AccessModifier = AccessModifier.Public });
                 db.Classes.Single(x => x.Id == ClassId).InheritedId = hardwareId;
                 db.Forms.Add(new Form { Id = baseFormId, ClassId = hardwareId, Name = "Standard", State = FormState.Active });
                 db.Forms.Single(x => x.Id == FormId).State = FormState.Active;
-                db.Fields.Add(new Field { Id = baseFieldId, ClassId = hardwareId, Name = "Serial", FieldType = FieldType.Text, State = FieldState.Active });
+                db.Fields.Add(new Field { Id = baseFieldId, ClassId = hardwareId, AccessModifier = AccessModifier.Public, Name = "Serial", FieldType = FieldType.Text, State = FieldState.Active });
                 foreach (var type in new[] { FormType.Create, FormType.Edit, FormType.View })
                 {
                     db.Forms.Add(new Form { ClassId = hardwareId, Name = type.ToString(), FormType = type, State = FormState.Active });
@@ -416,6 +416,52 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
                 Tabs = [new Model.Forms.TabSnapshot { Name = localTab, Children = [new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId }] }]
             }, 0);
             return baseFormId;
+        }
+
+        /// <summary>
+        /// Verifies that a publication keeps the placement of an inherited field that is hidden
+        /// at the moment, so it returns once the field is visible again.
+        /// </summary>
+        [Fact]
+        public void PublishKeepsPlacementsOfHiddenFields()
+        {
+            // arrange
+            const string database = nameof(PublishKeepsPlacementsOfHiddenFields);
+            SeedInheritance(database);
+            Guid serialId;
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                serialId = db.Fields.Single(x => x.Name == "Serial").Id;
+            }
+            CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
+            {
+                FormName = "Standard",
+                Tabs = [new Model.Forms.TabSnapshot { Name = "PC", Children =
+                [
+                    new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId },
+                    new Model.Forms.FieldRefSnapshot { FieldId = serialId }
+                ] }]
+            }, 1);
+            void SetModifier(AccessModifier modifier)
+            {
+                using var db = CoreHubFixture.CreateDbContext(database);
+                db.Fields.Single(x => x.Id == serialId).AccessModifier = modifier;
+                db.SaveChanges();
+            }
+            SetModifier(AccessModifier.Private);
+
+            // act
+            var hidden = Retrieve();
+            Update(hidden);
+            var stored = CoreHub.FormManager.GetFormWithStructure(FormId);
+            SetModifier(AccessModifier.Public);
+            var visible = Retrieve();
+
+            // validation
+            Assert.DoesNotContain(hidden.Tabs.SelectMany(x => x.Children).OfType<RestApiFormEditorFieldItem>(), x => x.Label == "Serial");
+            Assert.Equal(new[] { TitleFieldId, serialId },
+                Assert.Single(stored.Tabs).Elements.OrderBy(x => x.Position).OfType<FormFieldRefElement>().Select(x => x.FieldId));
+            Assert.Contains(visible.Tabs.Single(x => x.Name == "PC").Children.OfType<RestApiFormEditorFieldItem>(), x => x.Label == "Serial");
         }
 
         /// <summary>

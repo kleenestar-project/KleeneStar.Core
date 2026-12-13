@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model;
+﻿using KleeneStar.Core.WebManager;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -299,9 +300,121 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 );
             }
 
+            ValidateInheritance(result, payload, existingItem, workspaceId, cloning, request);
             ValidateBlueprint(result, payload, existingItem, request);
 
             return result;
+        }
+
+        /// <summary>
+        /// Verifies the proposed base chain and preserves the inheritance of existing derived classes.
+        /// </summary>
+        /// <remarks>
+        /// A new class and a changed base must form a complete chain. An edit that keeps the base
+        /// may not shorten the chain the class resolves today, so a rename or archive of a class
+        /// with an incomplete stored chain is not refused over it. A change of the modifier or
+        /// the sealed flag is checked against every class that derives from the class, directly
+        /// or through other classes.
+        /// </remarks>
+        /// <param name="result">The validation result receiving any refusals.</param>
+        /// <param name="payload">The submitted class properties.</param>
+        /// <param name="existing">The stored class or clone source, if any.</param>
+        /// <param name="workspaceId">The workspace receiving the class.</param>
+        /// <param name="cloning">Whether the request creates a copy.</param>
+        /// <param name="request">The request providing the language of the refusal.</param>
+        private static void ValidateInheritance(IRestApiValidationResult result, RestApiCrudFormData payload,
+            Model.Entities.Class existing, Guid workspaceId, bool cloning, IRequest request)
+        {
+            var creating = existing is null || cloning;
+            var proposed = new Model.Entities.Class(creating ? Guid.NewGuid() : existing.Id)
+            {
+                Name = existing?.Name,
+                AccessModifier = existing?.AccessModifier ?? Model.Entities.AccessModifier.Private,
+                InheritedId = existing?.InheritedId,
+                Sealed = existing?.Sealed ?? false
+            };
+            payload.BindTo(proposed);
+            proposed.WorkspaceId = workspaceId;
+            AdoptBaseModifier(payload, proposed);
+
+            var baseId = proposed.InheritedId is Guid id && id != Guid.Empty ? id : (Guid?)null;
+            var baseChanged = creating || baseId != (existing.InheritedId is Guid stored && stored != Guid.Empty ? stored : null);
+            var modifierChanged = !creating && proposed.AccessModifier != existing.AccessModifier;
+            var sealedChanged = !creating && proposed.Sealed != existing.Sealed;
+
+            if (baseChanged || modifierChanged)
+            {
+                var chain = ClassInheritance.Resolve(proposed, CoreHub.ClassManager.GetClass, out var complete, out var refusal, out var refused);
+                var shortened = !baseChanged
+                    && chain.Count < ClassInheritance.Resolve(existing, CoreHub.ClassManager.GetClass, out _).Count;
+
+                if (baseChanged && baseId is Guid chosen && chain.TryGetValue(chosen, out var @base)
+                    && !WebPermission.ContentVisibility.MayRead(@base.WorkspaceId))
+                {
+                    // a base the caller cannot read is answered like one that does not exist
+                    result.Add(Translate(request, ClassInheritance.Missing), nameof(Model.Entities.Class.InheritedId));
+                    return;
+                }
+
+                if ((baseChanged && !complete) || shortened)
+                {
+                    var field = refusal == ClassInheritance.Broader
+                        ? nameof(Model.Entities.Class.AccessModifier)
+                        : nameof(Model.Entities.Class.InheritedId);
+                    var message = refusal == ClassInheritance.Missing || refused is null
+                        ? Translate(request, ClassInheritance.Missing)
+                        : Translate(request, refusal, refused.Name);
+                    result.Add(message, field);
+                    return;
+                }
+            }
+
+            if (!modifierChanged && !sealedChanged)
+            {
+                return;
+            }
+
+            // a grandchild in another workspace is judged against every class of its chain, so
+            // narrowing or sealing a class is checked for every descendant, not only the children
+            Model.Entities.Class resolve(Guid classId) => classId == proposed.Id ? proposed : CoreHub.ClassManager.GetClass(classId);
+            foreach (var descendant in ClassInheritance.Descendants(proposed.Id))
+            {
+                var before = ClassInheritance.Resolve(descendant, CoreHub.ClassManager.GetClass, out _).Count;
+                if (ClassInheritance.Resolve(descendant, resolve, out _).Count < before)
+                {
+                    result.Add(Translate(request, "kleenestar.core:class.derived.validation.conflict", descendant.Name),
+                        sealedChanged && !modifierChanged ? nameof(Model.Entities.Class.Sealed) : nameof(Model.Entities.Class.AccessModifier));
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gives a class whose access modifier was left empty the modifier of its base, so a
+        /// derived class is not made more visible than its base by default.
+        /// </summary>
+        /// <remarks>
+        /// The selection's empty entry binds as <see cref="Model.Entities.AccessModifier.Public"/>
+        /// (<c>AccessModifierConverter</c>). Below a less visible base that would be refused as
+        /// broader, so an empty choice takes the base's modifier instead. A modifier the payload
+        /// names, and one it does not send at all, are kept.
+        /// </remarks>
+        /// <param name="payload">The submitted class properties.</param>
+        /// <param name="item">The class the payload was bound to.</param>
+        private static void AdoptBaseModifier(RestApiCrudFormData payload, Model.Entities.Class item)
+        {
+            var (modifier, sent) = payload.TryRead(nameof(Model.Entities.Class.AccessModifier));
+            if (!sent || !string.IsNullOrWhiteSpace(modifier)
+                || item.InheritedId is not Guid baseId || baseId == Guid.Empty
+                || CoreHub.ClassManager.GetClass(baseId) is not { } @base)
+            {
+                return;
+            }
+
+            if (ClassInheritance.Breadth(item.AccessModifier) > ClassInheritance.Breadth(@base.AccessModifier))
+            {
+                item.AccessModifier = @base.AccessModifier;
+            }
         }
 
         /// <summary>
@@ -451,6 +564,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         }
 
         /// <summary>
+        /// Translates a message with arguments into the language of the request.
+        /// </summary>
+        /// <param name="request">The request, or null outside of one.</param>
+        /// <param name="key">The internationalization key.</param>
+        /// <param name="args">The values the message names.</param>
+        /// <returns>The translated message.</returns>
+        private static string Translate(IRequest request, string key, params object[] args)
+        {
+            return request is null ? I18N.Translate(key, args) : I18N.Translate(request, key, args);
+        }
+
+        /// <summary>
         /// Persists the newly created resource.
         /// Override this method in derived classes to implement the actual
         /// persistence logic and return a result describing the creation.
@@ -479,6 +604,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             };
 
             fieldMap.BindTo(newItem);
+            AdoptBaseModifier(fieldMap, newItem);
             newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId) ?? [];
 
             // an inline picture of the dialog is stored under the new id
@@ -521,10 +647,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             newItem = new Model.Entities.Class(id)
             {
                 Icon = CoreHub.GenerateIcon(id),
-                State = ClassState.Active
+                State = ClassState.Active,
+                AccessModifier = existingItem.AccessModifier,
+                InheritedId = existingItem.InheritedId,
+                Sealed = existingItem.Sealed
             };
 
             fieldMap.BindTo(newItem);
+            AdoptBaseModifier(fieldMap, newItem);
 
             // an inline picture of the dialog is stored under the new id
             newItem.Icon = AvatarStorage.Adopt(id, newItem.Icon, () => CoreHub.GenerateIcon(id));
@@ -584,6 +714,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             payload.Detach(nameof(Model.Entities.Class.WorkspaceId), out _);
             var allowedChildren = ResolveAllowedChildren(payload, existingItem.WorkspaceId, existingItem.AllowedChildren);
             var res = base.Update(existingItem, payload, request);
+            AdoptBaseModifier(payload, existingItem);
             if (allowedChildren is not null)
             {
                 existingItem.AllowedChildren = allowedChildren;

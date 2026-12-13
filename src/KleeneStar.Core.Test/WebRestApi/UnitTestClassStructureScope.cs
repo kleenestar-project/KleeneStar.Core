@@ -151,14 +151,33 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// Ensures a stored link to a private base stops the chain before any ancestor is exposed.
+        /// </summary>
+        [Fact]
+        public void PrivateBaseStopsStoredInheritance()
+        {
+            // arrange
+            var root = new Class { Name = "Root", AccessModifier = AccessModifier.Public };
+            var parent = new Class { Name = "Parent", InheritedId = root.Id, AccessModifier = AccessModifier.Private };
+            var child = new Class { Name = "Child", InheritedId = parent.Id };
+            var classes = new[] { root, parent, child }.ToDictionary(x => x.Id);
+
+            // act
+            var scope = ClassStructureScope.Resolve(child.Id, id => classes.GetValueOrDefault(id));
+
+            // validation
+            Assert.Equal(child.Id, Assert.Single(scope).Key);
+        }
+
+        /// <summary>
         /// Verifies that inheritance excludes composition parents and terminates on cycles and missing bases.
         /// </summary>
         [Fact]
         public void ResolveFollowsOnlyInheritanceAndStopsSafely()
         {
             // arrange
-            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
-            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, ParentId = Guid.NewGuid() };
+            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true, AccessModifier = AccessModifier.Public };
+            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, ParentId = Guid.NewGuid(), AccessModifier = AccessModifier.Public };
             var classes = new[] { hardware, pc }.ToDictionary(x => x.Id);
 
             // act
@@ -273,10 +292,10 @@ namespace KleeneStar.Core.Test.WebRestApi
             // arrange
             const string database = nameof(FieldTableShowsAncestorsAndCanHideThem);
             CoreHubFixture.Initialize(database);
-            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
-            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id };
+            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true, AccessModifier = AccessModifier.Public };
+            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, AccessModifier = AccessModifier.Public };
             var laptop = new Class { Id = Guid.NewGuid(), Name = "Laptop", InheritedId = pc.Id };
-            var serial = new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, Name = "Serial", State = FieldState.Active };
+            var serial = new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, AccessModifier = AccessModifier.Public, Name = "Serial", State = FieldState.Active };
             using (var db = CoreHubFixture.CreateDbContext(database))
             {
                 var workspace = new Workspace { Id = Guid.NewGuid(), Key = "INH", Name = "Inheritance" };
@@ -287,8 +306,8 @@ namespace KleeneStar.Core.Test.WebRestApi
                     db.Classes.Add(item);
                 }
                 db.Fields.Add(serial);
-                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory & DIMM", State = FieldState.Active });
-                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Old", State = FieldState.Archived });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory & DIMM", AccessModifier = AccessModifier.Public, State = FieldState.Active });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Old", AccessModifier = AccessModifier.Public, State = FieldState.Archived });
                 db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = laptop.Id, Name = "Battery", State = FieldState.Active });
                 db.SaveChanges();
             }

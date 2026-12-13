@@ -335,12 +335,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             // validate the complete submitted layout before the inherited parts are excluded
             _ = ToSnapshot(item, effective);
             var expectedTabs = Project(effective).Tabs.ToDictionary(tab => tab.Id);
+            var keptTabs = (item.Tabs ?? []).Where(tab => tab is not null)
+                .Select(tab => tab.Name?.Trim() ?? string.Empty)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             item.Tabs = (item.Tabs ?? [])
                 .Where(tab => tab is not null)
                 .Select(tab => LocalPart(tab, expectedTabs, inherited, effective))
                 .Where(tab => tab is not null)
                 .ToList();
             var snapshot = ToSnapshot(item, effective);
+            RestoreHidden(snapshot, form, keptTabs);
 
             // a save of the editor publishes: where the form was drafted, the draft ends in the
             // transaction that applies the structure (the editor itself never deletes it)
@@ -390,6 +394,143 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             var rest = children.Skip(count).ToList();
 
             return rest.Count == 0 ? null : new RestApiFormEditorTabItem { Id = tab.Id, Name = expected.Name, Children = rest };
+        }
+
+        /// <summary>
+        /// Puts the stored placements of fields the class cannot see at the moment back into a
+        /// structure about to be published.
+        /// </summary>
+        /// <remarks>
+        /// The effective structure the editor loads leaves out placements of fields that are not
+        /// visible to the class, for example an inherited field its defining class made private.
+        /// The editor cannot send them back, so without this a publication would delete them,
+        /// and making the field visible again would not restore them. A placement returns to its
+        /// tab (by name) and group (by label) at its stored position; its tab is created again only
+        /// when the editor still sent a tab of that name, so a deleted tab takes them along. A
+        /// placement of a field that no longer exists, or that the structure places already, is
+        /// not restored.
+        /// </remarks>
+        /// <param name="snapshot">The structure about to be stored.</param>
+        /// <param name="stored">The stored structure of the form.</param>
+        /// <param name="keptTabs">The names of the tabs the editor sent.</param>
+        internal static void RestoreHidden(FormStructureSnapshot snapshot, Model.Entities.Form stored, ISet<string> keptTabs)
+        {
+            var visible = global::KleeneStar.Core.WebManager.ClassFields.Placements(stored.ClassId);
+            var placed = Placed(snapshot.Tabs.SelectMany(tab => tab.Children)).ToHashSet();
+            bool hidden(FormFieldRefElement element) => !visible.ContainsKey(element.FieldId)
+                && !placed.Contains(element.FieldId)
+                && CoreHub.FieldManager.GetField(element.FieldId) is not null;
+            bool holds(IEnumerable<FormElement> elements) => elements.Any(element => element switch
+            {
+                FormFieldRefElement field => hidden(field),
+                FormGroupElement group => holds(group.Children ?? []),
+                _ => false
+            });
+
+            foreach (var tab in (stored.Tabs ?? []).OrderBy(tab => tab.Position))
+            {
+                var elements = tab.Elements ?? [];
+                if (!holds(elements))
+                {
+                    continue;
+                }
+
+                var name = tab.Name?.Trim() ?? string.Empty;
+                var target = snapshot.Tabs.FirstOrDefault(x => string.Equals(x.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+                if (target is null)
+                {
+                    if (!keptTabs.Contains(name))
+                    {
+                        continue;
+                    }
+
+                    target = new TabSnapshot { Name = name };
+                    snapshot.Tabs.Add(target);
+                }
+
+                Restore(target.Children, elements, hidden, placed);
+            }
+        }
+
+        /// <summary>
+        /// Inserts the hidden field placements of stored elements into snapshot nodes.
+        /// </summary>
+        /// <param name="target">The snapshot nodes receiving the placements.</param>
+        /// <param name="elements">The stored elements on the same level.</param>
+        /// <param name="hidden">Determines whether a stored placement is hidden and to be restored.</param>
+        /// <param name="placed">The fields the structure places, extended by every restored one.</param>
+        /// <returns>The number of nodes inserted into <paramref name="target"/>.</returns>
+        private static int Restore(List<NodeSnapshot> target, IEnumerable<FormElement> elements, Func<FormFieldRefElement, bool> hidden, HashSet<Guid> placed)
+        {
+            var index = 0;
+            var inserted = 0;
+            foreach (var element in elements.OrderBy(x => x.Position))
+            {
+                switch (element)
+                {
+                    case FormFieldRefElement field when hidden(field):
+                        target.Insert(Math.Min(index, target.Count), new FieldRefSnapshot
+                        {
+                            FieldId = field.FieldId,
+                            LabelOverride = field.LabelOverride,
+                            RequiredOverride = field.RequiredOverride,
+                            HelpOverride = field.HelpOverride
+                        });
+                        placed.Add(field.FieldId);
+                        inserted++;
+                        index++;
+                        break;
+
+                    case FormGroupElement group:
+                        var match = target.OfType<GroupSnapshot>().FirstOrDefault(x =>
+                            string.Equals(x.Label?.Trim() ?? string.Empty, group.Label?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+                        if (match is not null)
+                        {
+                            Restore(match.Children, group.Children ?? [], hidden, placed);
+                            index++;
+                        }
+                        else
+                        {
+                            // the group was removed: its hidden placements take its place
+                            var flat = new List<NodeSnapshot>();
+                            var count = Restore(flat, group.Children ?? [], hidden, placed);
+                            target.InsertRange(Math.Min(index, target.Count), flat);
+                            inserted += count;
+                            index += count;
+                        }
+
+                        break;
+
+                    default:
+                        index++;
+                        break;
+                }
+            }
+
+            return inserted;
+        }
+
+        /// <summary>
+        /// Enumerates the fields snapshot nodes place, groups included.
+        /// </summary>
+        /// <param name="nodes">The snapshot nodes.</param>
+        /// <returns>The placed field identifiers.</returns>
+        private static IEnumerable<Guid> Placed(IEnumerable<NodeSnapshot> nodes)
+        {
+            foreach (var node in nodes ?? [])
+            {
+                if (node is FieldRefSnapshot field)
+                {
+                    yield return field.FieldId;
+                }
+                else if (node is GroupSnapshot group)
+                {
+                    foreach (var id in Placed(group.Children))
+                    {
+                        yield return id;
+                    }
+                }
+            }
         }
 
         /// <summary>

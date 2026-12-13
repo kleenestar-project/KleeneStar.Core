@@ -4,8 +4,17 @@ using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Configuration;
+using System.Globalization;
+using System.Reflection;
+using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore;
+using WebExpress.WebCore.WebApplication;
+using WebExpress.WebCore.WebEndpoint;
+using WebExpress.WebCore.WebLog;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebParameter;
+using WebExpress.WebCore.WebRestApi;
 
 namespace KleeneStar.Core.Test.WWW.Api.Workspaces
 {
@@ -113,6 +122,107 @@ namespace KleeneStar.Core.Test.WWW.Api.Workspaces
             request.AddParameter(new Parameter(WorkspaceKeyParameter.Key, "ws-wa", ParameterScope.Url));
 
             return request;
+        }
+
+        /// <summary>
+        /// Verifies that removing the tenant a class chain crosses on is refused, and that a
+        /// tenant change no class depends on is not.
+        /// </summary>
+        [Fact]
+        public void TenantChangeKeepsClassInheritance()
+        {
+            // arrange
+            const string database = nameof(TenantChangeKeepsClassInheritance);
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var first = new Tenant { Name = "First" };
+            var second = new Tenant { Name = "Second" };
+            var third = new Tenant { Name = "Third" };
+            var root = new Workspace { Key = "ROOT", Name = "Root", AccessModifier = WorkspaceAccessModifier.Public, Tenants = [first] };
+            var derived = new Workspace
+            {
+                Key = "DEV", Name = "Derived", AccessModifier = WorkspaceAccessModifier.Public, InheritedId = root.Id, Tenants = [first, second]
+            };
+            var asset = new Class { Name = "Asset", WorkspaceId = root.Id, AccessModifier = AccessModifier.Protected };
+            var hardware = new Class { Name = "Hardware", WorkspaceId = derived.Id, InheritedId = asset.Id, AccessModifier = AccessModifier.Protected };
+            db.Tenants.Add(third);
+            db.Workspaces.AddRange(root, derived);
+            db.Classes.AddRange(asset, hardware);
+            db.SaveChanges();
+            var endpoint = new global::KleeneStar.Core.WWW.Api._1_.Workspaces.Index();
+            var validate = endpoint.GetType().GetMethod("Validate", BindingFlags.Instance | BindingFlags.NonPublic);
+            IRestApiValidationResult Run(params Guid[] tenants) => (IRestApiValidationResult)validate.Invoke(endpoint,
+                [derived, new RestApiCrudFormData { ["tenantids"] = string.Join(";", tenants) }, CreateRequest("PUT", derived.Id)]);
+
+            // act
+            var removed = Run(second.Id);
+            var added = Run(first.Id, second.Id, third.Id);
+
+            // validation
+            var error = Assert.Single(removed.Errors, x => x.Field == nameof(Workspace.TenantIds));
+            Assert.Contains("workspace.classes.validation.conflict", error.Message);
+            Assert.DoesNotContain(added.Errors, x => x.Field == nameof(Workspace.TenantIds));
+        }
+
+        /// <summary>
+        /// Verifies that omitted inheritance properties keep their validated values when cloning a workspace.
+        /// </summary>
+        /// <param name="sendBase">Whether the clone request explicitly names the original base.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ClonePreservesValidatedVisibility(bool sendBase)
+        {
+            // arrange
+            var database = $"{nameof(ClonePreservesValidatedVisibility)}_{sendBase}";
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var parent = new Workspace { Key = "BASE", Name = "Base", AccessModifier = WorkspaceAccessModifier.Internal };
+            var source = new Workspace
+            {
+                Key = "DEV", Name = "Source", AccessModifier = WorkspaceAccessModifier.Internal, InheritedId = parent.Id
+            };
+            db.Workspaces.AddRange(parent, source);
+            db.SaveChanges();
+            var endpoint = new global::KleeneStar.Core.WWW.Api._1_.Workspaces.Index();
+            var data = new RestApiCrudFormData { ["key"] = "COPY", ["name"] = "Copy" };
+            if (sendBase)
+            {
+                data["inheritedid"] = parent.Id.ToString();
+            }
+            var request = CreateRequest("POST", source.Id);
+            var route = new RouteEndpoint("server");
+            var directory = Directory.CreateTempSubdirectory("kleenestar-clone-");
+            var originalServer = CoreHub.HttpServerContext;
+            var originalApp = CoreHub.ApplicationContext;
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            try
+            {
+                var server = new HttpServerContext(route, [], directory.FullName, directory.FullName, directory.FullName,
+                    directory.FullName, new ConfigurationBuilder().Build(), CultureInfo.GetCultureInfo("en"),
+                    new Log { LogMode = LogMode.Off }, null);
+                var app = new ApplicationContext();
+                typeof(ApplicationContext).GetProperty(nameof(app.Route)).SetValue(app, route);
+                typeof(CoreHub).GetProperty(nameof(CoreHub.HttpServerContext)).SetValue(null, server);
+                typeof(CoreHub).GetProperty(nameof(CoreHub.ApplicationContext)).SetValue(null, app);
+
+                // act
+                var result = (IRestApiValidationResult)endpoint.GetType().GetMethod("Validate", flags)
+                    .Invoke(endpoint, [source, data, request]);
+                endpoint.GetType().GetMethod("Clone", flags).Invoke(endpoint, [source, data, request, null]);
+                var copy = db.Workspaces.Single(x => x.Key == "COPY");
+
+                // validation
+                Assert.True(result.IsValid);
+                Assert.Equal(parent.Id, copy.InheritedId);
+                Assert.Equal(WorkspaceAccessModifier.Internal, copy.AccessModifier);
+            }
+            finally
+            {
+                typeof(CoreHub).GetProperty(nameof(CoreHub.HttpServerContext)).SetValue(null, originalServer);
+                typeof(CoreHub).GetProperty(nameof(CoreHub.ApplicationContext)).SetValue(null, originalApp);
+                directory.Delete(true);
+            }
         }
 
         /// <summary>

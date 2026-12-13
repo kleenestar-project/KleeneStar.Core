@@ -436,6 +436,30 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
                 result.Add(request is null ? I18N.Translate(key, argument) : I18N.Translate(request, key, argument), field);
             }
+
+            if (cloning || existingItem is null)
+            {
+                return;
+            }
+
+            // class inheritance across workspaces follows the modifier, seal, base and tenants of
+            // every workspace on the way, so a change of them must not cut off a derived class
+            var tenantsChanged = !proposed.TenantIds.ToHashSet().SetEquals(existingItem.TenantIds);
+            if (!tenantsChanged && proposed.AccessModifier == existingItem.AccessModifier
+                && proposed.Sealed == existingItem.Sealed && proposed.InheritedId == existingItem.InheritedId)
+            {
+                return;
+            }
+
+            if (ClassInheritance.Broken(proposed).FirstOrDefault() is { } broken)
+            {
+                const string key = "kleenestar.core:workspace.classes.validation.conflict";
+                var field = tenantsChanged
+                    ? nameof(Workspace.TenantIds)
+                    : proposed.InheritedId != existingItem.InheritedId ? nameof(Workspace.InheritedId) : nameof(Workspace.AccessModifier);
+
+                result.Add(request is null ? I18N.Translate(key, broken.Name) : I18N.Translate(request, key, broken.Name), field);
+            }
         }
 
         /// <summary>
@@ -798,7 +822,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Icon = CoreHub.GenerateIcon(id),
                 State = WorkspaceState.Active,
-                AccessModifier = WorkspaceAccessModifier.Public
+                AccessModifier = existingItem.AccessModifier,
+                InheritedId = existingItem.InheritedId,
+                Abstract = existingItem.Abstract,
+                Sealed = existingItem.Sealed
             };
 
             var tenants = DetachTenants(fieldMap);
