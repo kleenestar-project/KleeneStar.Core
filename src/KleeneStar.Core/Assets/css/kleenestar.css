@@ -1233,6 +1233,25 @@ body:has(.ks-welcome) #wx-header-notifications {
     background: var(--wx-body-bg);
 }
 
+/* notification delivery settings */
+.ks-notification-preference {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 11rem 8rem;
+    align-items: center;
+    gap: .5rem;
+    max-width: 52rem;
+}
+
+@media (max-width: 768px) {
+    .ks-notification-preference {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ks-notification-preference > p {
+        grid-column: 1 / -1;
+    }
+}
+
 .ks-notification-detail {
     overflow-wrap: anywhere;
 }

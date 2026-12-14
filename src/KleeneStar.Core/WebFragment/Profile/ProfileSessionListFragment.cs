@@ -226,6 +226,16 @@ namespace KleeneStar.Core.WebFragment.Profile
                 return I18N.Translate(renderContext, "kleenestar.core:profile.sessions.lastactive.now");
             }
 
+            if (elapsed < TimeSpan.FromHours(1))
+            {
+                return I18N.Translate(renderContext, "kleenestar.core:profile.sessions.lastactive.minutes", (int)elapsed.TotalMinutes);
+            }
+
+            if (elapsed < TimeSpan.FromHours(2))
+            {
+                return I18N.Translate(renderContext, "kleenestar.core:profile.sessions.lastactive.hour");
+            }
+
             if (elapsed < TimeSpan.FromDays(1))
             {
                 return string.Format
@@ -234,6 +244,11 @@ namespace KleeneStar.Core.WebFragment.Profile
                     I18N.Translate(renderContext, "kleenestar.core:profile.sessions.lastactive.hours"),
                     Math.Max(1, (int)elapsed.TotalHours)
                 );
+            }
+
+            if (elapsed < TimeSpan.FromDays(2))
+            {
+                return I18N.Translate(renderContext, "kleenestar.core:profile.sessions.lastactive.day");
             }
 
             return string.Format

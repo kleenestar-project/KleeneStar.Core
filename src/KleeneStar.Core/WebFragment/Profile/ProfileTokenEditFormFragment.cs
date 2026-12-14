@@ -13,13 +13,8 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.Profile
 {
     /// <summary>
-    /// The form that renames a personal access token and changes the scopes it grants.
+    /// Edits the label and scopes of an existing token without changing its signed expiry.
     /// </summary>
-    /// <remarks>
-    /// The secret is never part of an edit. A token whose secret has to change is revoked and
-    /// created anew, so that whatever used the old one fails loudly instead of silently
-    /// continuing with different permissions.
-    /// </remarks>
     [Title("kleenestar.core:profile.tokens.edit.title")]
     [Section<SectionContentPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Tokens.Edit>]
@@ -57,7 +52,7 @@ namespace KleeneStar.Core.WebFragment.Profile
         {
             Name = _ => nameof(Model.Entities.AccessToken.Expires),
             Label = _ => "kleenestar.core:profile.tokens.expires.label",
-            Help = _ => "kleenestar.core:profile.tokens.expires.help",
+            Help = _ => "kleenestar.core:profile.tokens.expires.edit",
             // culture-neutral ISO pattern so value and format stay in sync across cultures
             Format = _ => "yyyy-MM-dd",
             Required = _ => false
@@ -73,6 +68,7 @@ namespace KleeneStar.Core.WebFragment.Profile
             Add(TokenName);
             Add(Scopes);
             Add(Expires);
+            SuccessAction = _ => TypeRestFormSuccess.Reload;
 
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Profile.Tokens.Index>();
 

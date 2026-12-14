@@ -95,7 +95,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
             }
 
             body.Add(summary);
-            var created = notification.Created.ToLocalTime().ToString("g", request.Culture ?? CultureInfo.CurrentCulture);
+            var created = WebFragment.Profile.ProfileRegionalFormats.Format(request, notification.Created);
             body.Add(new HtmlElementTextContentDl
             (
                 new HtmlElementTextContentDt(new HtmlText(I18N.Translate(request, "kleenestar.core:notification.center.column.event"))),

@@ -76,7 +76,7 @@ namespace KleeneStar.Core.WebFragment.Profile
                 (
                     renderContext.Request,
                     "kleenestar.core:profile.security.password.lastchanged",
-                    account.PasswordChanged.Value.ToLocalTime().ToString("g", renderContext.Request?.Culture ?? CultureInfo.CurrentCulture)
+                    ProfileRegionalFormats.Format(renderContext.Request, account.PasswordChanged.Value)
                 )
                 : I18N.Translate(renderContext, "kleenestar.core:profile.security.password.help");
 

@@ -657,11 +657,14 @@ namespace KleeneStar.Core
                 return null;
             }
 
-            // the toast below is transient. Recording the same event in the notification center
-            // is what lets the user find it afterwards, addressed to them and naming what it
-            // was about.
+            // shared delivery decision for the center, email and interactive feedback
             _notificationCenterManager ??= ComponentHub.GetComponentManager<NotificationCenterManager>();
-            _notificationCenterManager?.Record(header, message, subject, targetUri, subjectIcon);
+            var popup = false;
+            _notificationCenterManager?.Record(header, message, subject, targetUri, subjectIcon, out popup);
+            if (!popup)
+            {
+                return null;
+            }
 
             var application = WebEx.ComponentHub?.ApplicationManager?.GetApplication<KleeneStarApplication>();
             if (application is null)
@@ -675,6 +678,11 @@ namespace KleeneStar.Core
             // classified record somebody else had just changed. Work without a request (a
             // scheduled job, the start-up) raises no toast; the center above is the record.
             if (WebEx.CurrentRequest is not WebExpress.WebCore.WebMessage.Request request || request.Session is null)
+            {
+                return null;
+            }
+
+            if (SessionManager.GetCurrentIdentityId(request) != SessionManager.GetCurrentIdentityId(null))
             {
                 return null;
             }

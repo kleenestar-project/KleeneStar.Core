@@ -190,7 +190,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
                                 ? "kleenestar.core:notification.center.state.read"
                                 : "kleenestar.core:notification.center.state.unread"
                         ),
-                        "created" => notification.Created.ToLocalTime().ToString("g", request?.Culture ?? CultureInfo.CurrentCulture),
+                        "created" => WebFragment.Profile.ProfileRegionalFormats.Format(request, notification.Created),
                         _ => string.Empty
                     }
                 };

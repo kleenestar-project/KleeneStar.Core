@@ -1,23 +1,19 @@
+using System.Globalization;
+using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
+using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
-using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
-using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Profile
 {
     /// <summary>
-    /// The form on the profile page: the information other members of the tenant get to see —
-    /// picture, display name, self-description and contact channels.
+    /// Edits the caller's contact details and regional preferences in a single form.
     /// </summary>
-    /// <remarks>
-    /// The form addresses the calling identity rather than reading an id from the route, which
-    /// is what makes it a profile rather than an identity editor: <see cref="ItemId"/> is the
-    /// current identity, and the endpoint behind it refuses to serve anybody else's account.
-    /// </remarks>
     [Section<SectionContentPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Index>]
     [Cache]
@@ -58,23 +54,16 @@ namespace KleeneStar.Core.WebFragment.Profile
         };
 
         /// <summary>
-        /// Gets the selection control for the international dialling prefix.
+        /// Gets the combined country selector and national phone number input.
         /// </summary>
-        public ControlFormItemInputCombo PhoneCountry { get; } = new()
+        public ControlFormItemInputPhone Phone { get; } = new()
         {
-            Name = _ => nameof(Model.Entities.Identity.PhoneCountry),
-            Label = _ => "kleenestar.core:profile.field.phonecountry.label",
-            Help = _ => "kleenestar.core:profile.field.phonecountry.help"
-        };
-
-        /// <summary>
-        /// Gets the input control for the phone number.
-        /// </summary>
-        public ControlFormItemInputText Phone { get; } = new()
-        {
-            Name = _ => nameof(Model.Entities.Identity.Phone),
+            Name = _ => global::KleeneStar.Core.WWW.Api._1_.Profile.Index.PhoneNumberField,
             Label = _ => "kleenestar.core:profile.field.phone.label",
             Help = _ => "kleenestar.core:profile.field.phone.placeholder",
+            Country = context => context?.Request?.Culture is { IsNeutralCulture: true } culture
+                ? CultureInfo.CreateSpecificCulture(culture.Name).Name.Split('-')[^1]
+                : null,
             Placeholder = _ => "151 23456789",
             Required = _ => false
         };
@@ -114,52 +103,144 @@ namespace KleeneStar.Core.WebFragment.Profile
         };
 
         /// <summary>
+        /// Gets the read-only control showing the login e-mail address.
+        /// </summary>
+        public ControlFormItemInputText Email { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Identity.Email),
+            Label = _ => "kleenestar.core:profile.account.email.label",
+            Help = _ => "kleenestar.core:profile.account.email.help",
+            Disabled = _ => true
+        };
+
+        /// <summary>
+        /// Gets the read-only control showing the user name.
+        /// </summary>
+        public ControlFormItemInputText UserName { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Identity.UserName),
+            Label = _ => "kleenestar.core:profile.account.username.label",
+            Help = _ => "kleenestar.core:profile.account.username.help",
+            Disabled = _ => true
+        };
+
+        /// <summary>
+        /// Gets the interface languages with translations available in the application.
+        /// </summary>
+        public ControlFormItemInputCombo Language { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Identity.Language),
+            Label = _ => "kleenestar.core:profile.account.language.label",
+            Help = _ => "kleenestar.core:profile.account.language.help"
+        };
+
+        /// <summary>
+        /// Gets the selection control for the time zone.
+        /// </summary>
+        public ControlFormItemInputCombo TimeZone { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Identity.TimeZone),
+            Label = _ => "kleenestar.core:profile.account.timezone.label",
+            Help = _ => "kleenestar.core:profile.account.timezone.help"
+        };
+
+        /// <summary>
+        /// Gets the selection control for the date format.
+        /// </summary>
+        public ControlFormItemInputCombo DateFormat { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Identity.DateFormat),
+            Label = _ => "kleenestar.core:profile.account.dateformat.label",
+            Help = _ => "kleenestar.core:profile.account.dateformat.help"
+        };
+
+        /// <summary>
+        /// Gets the selection control for the first day of the week.
+        /// </summary>
+        public ControlDataFormItemInputSelection WeekStart { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Identity.WeekStart),
+            Label = _ => "kleenestar.core:profile.account.weekstart.label",
+            Help = _ => "kleenestar.core:profile.account.weekstart.help",
+            StickySelection = _ => true,
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Profile.Weekstart>().ToString())
+        };
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
         public ProfileEditFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            foreach (var (code, label) in ProfileDiallingCodes.All)
+            Language.Add(new ControlFormItemInputComboItem
             {
-                PhoneCountry.Add(new ControlFormItemInputComboItem()
+                Value = _ => ProfileRegionalFormats.Automatic,
+                Text = _ => "kleenestar.core:profile.account.language.automatic"
+            });
+            foreach (var language in ProfileRegionalFormats.Languages)
+            {
+                Language.Add(new ControlFormItemInputComboItem
                 {
-                    Value = _ => code,
+                    Value = _ => language.Country,
+                    Text = _ => language.Label
+                });
+            }
+
+            DateFormat.Add(new ControlFormItemInputComboItem
+            {
+                Value = _ => ProfileRegionalFormats.Automatic,
+                Text = _ => "kleenestar.core:profile.account.dateformat.automatic"
+            });
+
+            TimeZone.Add(new ControlFormItemInputComboItem()
+            {
+                Value = _ => ProfileRegionalFormats.Automatic,
+                Text = context => I18N.Translate(context.Request, "kleenestar.core:profile.account.timezone.automatic",
+                    ProfileRegionalFormats.DescribeAutomaticTimeZone())
+            });
+
+            foreach (var (id, label) in ProfileRegionalFormats.TimeZones)
+            {
+                TimeZone.Add(new ControlFormItemInputComboItem()
+                {
+                    Value = _ => id,
                     Text = _ => label
                 });
             }
 
-            Add(Avatar);
-            Add(DisplayName);
-            Add(Bio);
-            Add(PhoneCountry);
-            Add(Phone);
-            Add(Website);
-            Add(Location);
-            Add(Position);
+            foreach (var pattern in ProfileRegionalFormats.DatePatterns)
+            {
+                DateFormat.Add(new ControlFormItemInputComboItem()
+                {
+                    Value = _ => pattern,
+                    Text = context => ProfileRegionalFormats.DescribeDatePattern(pattern, context.Request.Culture)
+                });
+            }
 
+            Add(new ControlFormItemStaticText("profile-account")
+            {
+                Text = _ => "kleenestar.core:profile.account.header",
+                Role = _ => "heading",
+                Classes = ["h5", "mt-2"]
+            });
+            Add(UserName, Email);
+
+            Add(new ControlFormItemStaticText("profile-details")
+            {
+                Text = _ => "kleenestar.core:profile.header",
+                Role = _ => "heading",
+                Classes = ["h5", "mt-4"]
+            });
+            Add(Avatar, DisplayName, Bio, Phone, Website, Location, Position);
+            Add(Language, TimeZone, DateFormat, WeekStart);
+
+            SuccessAction = _ => TypeRestFormSuccess.Reload;
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Profile.Index>();
 
             ItemId = renderContext => CoreHub.SessionManager
                 .GetCurrentIdentityId(renderContext?.Request)
                 .ToString();
-        }
-
-        /// <summary>
-        /// Renders the control as an HTML node.
-        /// </summary>
-        /// <param name="renderContext">
-        /// The context in which the control is rendered.
-        /// </param>
-        /// <param name="visualTree">
-        /// The visual tree representing the control's structure.
-        /// </param>
-        /// <returns>
-        /// An HTML node representing the rendered control.
-        /// </returns>
-        public override IHtmlNode Render(IRenderControlFormContext renderContext, IVisualTreeControl visualTree)
-        {
-            return base.Render(renderContext, visualTree);
         }
     }
 }

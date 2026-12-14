@@ -1,13 +1,18 @@
-﻿using WebExpress.WebCore.WebRestApi;
+﻿using KleeneStar.Core.WebFragment.Profile;
+using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
+using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebIndex.Queries;
+using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.WWW.Api._1_.Profile
 {
@@ -26,6 +31,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
     public sealed class Index : RestApiCrud<Model.Entities.Identity>
     {
         /// <summary>
+        /// Names the international number exchanged with the profile phone control.
+        /// </summary>
+        internal const string PhoneNumberField = "PhoneNumber";
+
+        /// <summary>
         /// The identity fields the profile forms own, keyed the way the payload names them
         /// (lower case). Anything outside this set is ignored on update.
         /// </summary>
@@ -41,13 +51,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
             nameof(Model.Entities.Identity.Location),
             nameof(Model.Entities.Identity.Position),
 
-            // account page
+            // regional preferences
             nameof(Model.Entities.Identity.Language),
             nameof(Model.Entities.Identity.TimeZone),
             nameof(Model.Entities.Identity.DateFormat),
             nameof(Model.Entities.Identity.WeekStart),
 
-            // tenant & role page — the role itself is set by the workspace admins
+            // tenant information editable by the caller
             nameof(Model.Entities.Identity.Department),
             nameof(Model.Entities.Identity.CostCenter),
             nameof(Model.Entities.Identity.DeputyId)
@@ -61,6 +71,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         }
 
         /// <summary>
+        /// Refuses account creation through the profile endpoint.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>A forbidden response.</returns>
+        [Method(RequestMethod.POST)]
+        public override IResponse Create(IRequest request)
+        {
+            return new ResponseForbidden();
+        }
+
+        /// <summary>
         /// Validates the complete request before binding or storing an avatar.
         /// </summary>
         /// <param name="existingItem">The existing record, or null for creation.</param>
@@ -69,7 +90,156 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         /// <returns>The field validation result.</returns>
         protected override IRestApiValidationResult Validate(Model.Entities.Identity existingItem, RestApiCrudFormData payload, IRequest request)
         {
-            return AvatarStorage.Validate(payload, nameof(Model.Entities.Identity.Avatar), base.Validate(existingItem, payload, request), existingItem?.Avatar);
+            var result = base.Validate(existingItem, payload, request);
+            if (!payload.Keys.Any(EditableFields.Contains) && !payload.ContainsKey(PhoneNumberField)
+                && !HasNotificationSettings(payload))
+            {
+                return result.Add(I18N.Translate(request, "kleenestar.core:profile.fields.missing"), null);
+            }
+
+            var phone = payload.TryRead<string>(PhoneNumberField);
+            if (phone.State == RestApiFormFieldState.Invalid
+                || (phone.State == RestApiFormFieldState.Valid && !PhoneCatalog.IsValid(phone.Value)))
+            {
+                result.Add(I18N.Translate(request, "webexpress.webui:form.inputphone.validation.invalid"), PhoneNumberField);
+            }
+
+            var name = payload.TryRead<string>(nameof(Model.Entities.Identity.Name));
+            if (name.State is RestApiFormFieldState.Empty or RestApiFormFieldState.Invalid)
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:profile.name.required"), nameof(Model.Entities.Identity.Name));
+            }
+
+            var deputy = payload.ReadOptionalGuid(nameof(Model.Entities.Identity.DeputyId));
+            if (deputy.State == RestApiFormFieldState.Invalid
+                || (deputy.Value is Guid id && !Deputy.IsEligible(existingItem, CoreHub.IdentityManager.GetIdentity(id))))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:profile.tenant.deputy.invalid"), nameof(Model.Entities.Identity.DeputyId));
+            }
+
+            CheckChoice(payload, nameof(Model.Entities.Identity.Language), ProfileRegionalFormats.Languages.Select(x => x.Country), result, request);
+            CheckChoice(payload, nameof(Model.Entities.Identity.TimeZone), ProfileRegionalFormats.TimeZones.Select(x => x.Id), result, request);
+            CheckChoice(payload, nameof(Model.Entities.Identity.DateFormat), ProfileRegionalFormats.DatePatterns, result, request);
+            CheckChoice(payload, nameof(Model.Entities.Identity.WeekStart), Enum.GetValues<WeekStart>().Select(x => x.Id().ToString()), result, request, false);
+            CheckChoice(payload, NotificationPreferences.Field, [NotificationPreferences.All, NotificationPreferences.Center], result, request, false);
+
+            foreach (var field in NotificationPreferences.Defaults.Keys)
+            {
+                if (payload.TryRead<bool>(field).State is RestApiFormFieldState.Invalid or RestApiFormFieldState.Empty)
+                {
+                    result.Add(I18N.Translate(request, "kleenestar.core:profile.appearance.unoffered"), field);
+                }
+            }
+
+            return AvatarStorage.Validate(payload, nameof(Model.Entities.Identity.Avatar), result, existingItem?.Avatar);
+        }
+
+        /// <summary>
+        /// Checks whether the request contains at least one notification preference.
+        /// </summary>
+        /// <param name="payload">The submitted profile fields.</param>
+        /// <returns>True when the delivery mode or a channel is present.</returns>
+        private static bool HasNotificationSettings(RestApiCrudFormData payload)
+        {
+            return payload.ContainsKey(NotificationPreferences.Field) || NotificationPreferences.Defaults.Keys.Any(payload.ContainsKey);
+        }
+
+        /// <summary>
+        /// Checks a submitted selection against the values offered by the form.
+        /// </summary>
+        /// <param name="payload">The submitted fields.</param>
+        /// <param name="field">The selection name.</param>
+        /// <param name="choices">The available values.</param>
+        /// <param name="result">The validation result receiving any error.</param>
+        /// <param name="request">The request used for translation.</param>
+        /// <param name="automatic">
+        /// Whether the selection allows a default value. Such a selection is reset by
+        /// <see cref="ProfileRegionalFormats.Automatic"/>; an empty value leaves the stored one unchanged.
+        /// </param>
+        private static void CheckChoice(RestApiCrudFormData payload, string field, IEnumerable<string> choices,
+            IRestApiValidationResult result, IRequest request, bool automatic = true)
+        {
+            var choice = payload.TryRead<string>(field);
+            if (choice.State == RestApiFormFieldState.Missing)
+            {
+                return;
+            }
+
+            if (automatic && choice.State == RestApiFormFieldState.Empty)
+            {
+                // every offered entry carries a value, so an empty one is a stored setting the
+                // form does not list (an interface language without translations, a time zone
+                // set elsewhere): keep it instead of erasing it
+                payload.Remove(field);
+                return;
+            }
+
+            if (automatic && choice.Value == ProfileRegionalFormats.Automatic)
+            {
+                payload[field] = null;
+                return;
+            }
+
+            var comparer = field == nameof(Model.Entities.Identity.WeekStart) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            if (choice.State != RestApiFormFieldState.Valid || !choices.Contains(choice.Value, comparer))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:profile.appearance.unoffered"), field);
+            }
+        }
+
+        /// <summary>
+        /// Supplies the phone control with a single number while preserving the stored fields.
+        /// </summary>
+        /// <param name="request">The request for the profile form.</param>
+        /// <param name="data">The sanitized identity of the caller.</param>
+        /// <returns>The profile fields including the international phone number.</returns>
+        protected override IRestApiCrudResultRetrieve RetrieveForUpdate(IRequest request, Model.Entities.Identity data)
+        {
+            var result = base.RetrieveForUpdate(request, data);
+            if (result.Data is IDictionary<string, object> fields)
+            {
+                fields[PhoneNumberField] = InternationalPhone(data);
+                var preferences = NotificationPreferences.Get(data.Id);
+                fields[NotificationPreferences.Field] = preferences.Popups ? NotificationPreferences.All : NotificationPreferences.Center;
+                foreach (var field in NotificationPreferences.Defaults.Keys)
+                {
+                    fields[field] = preferences[field];
+                }
+
+                foreach (var field in new[] { nameof(Model.Entities.Identity.Language), nameof(Model.Entities.Identity.TimeZone), nameof(Model.Entities.Identity.DateFormat) })
+                {
+                    if (string.IsNullOrWhiteSpace(fields[field]?.ToString()))
+                    {
+                        fields[field] = ProfileRegionalFormats.Automatic;
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Combines the stored calling code and national number unless the number already includes a calling code.
+        /// </summary>
+        /// <param name="identity">The identity whose number is displayed.</param>
+        /// <returns>The international number or an empty string when the number is absent.</returns>
+        private static string InternationalPhone(Model.Entities.Identity identity)
+        {
+            var number = identity.Phone?.Trim();
+            if (string.IsNullOrEmpty(number))
+            {
+                return string.Empty;
+            }
+
+            if (number.StartsWith('+') || number.StartsWith("00", StringComparison.Ordinal))
+            {
+                return PhoneCatalog.Normalize(number) ?? number;
+            }
+
+            var prefix = identity.PhoneCountry?.Trim();
+            var country = PhoneCatalog.Countries.FirstOrDefault(x => "+" + PhoneCatalog.GetCallingCode(x) == prefix);
+
+            return PhoneCatalog.Normalize(number, country) ?? prefix + number;
         }
 
         /// <summary>
@@ -195,22 +365,50 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
                 editable[entry.Key] = entry.Value;
             }
 
-            // the item handed in came through Sanitize, which blanked the password hash on its
-            // way to the client. Saving that copy would write the blank back, so the edits are
-            // applied to a freshly read record instead.
-            var persisted = CoreHub.IdentityManager.GetIdentity(existingItem.Id) ?? existingItem;
+            if (payload.Detach(PhoneNumberField, out var phone))
+            {
+                var number = PhoneCatalog.Normalize(phone);
+                var prefix = number is null ? null : "+" + PhoneCatalog.GetCallingCode(PhoneCatalog.GetCountry(number));
+                editable[nameof(Model.Entities.Identity.PhoneCountry)] = prefix;
+                editable[nameof(Model.Entities.Identity.Phone)] = number?[prefix.Length..];
+            }
+
+            if (payload.TryGetGuidReference(nameof(Model.Entities.Identity.DeputyId), out var deputy))
+            {
+                editable[nameof(Model.Entities.Identity.DeputyId)] = deputy;
+            }
+
+            if (HasNotificationSettings(payload))
+            {
+                var preferences = NotificationPreferences.Get(existingItem.Id);
+                if (payload.Detach(NotificationPreferences.Field, out var mode))
+                {
+                    preferences.Popups = mode == NotificationPreferences.All;
+                }
+
+                foreach (var field in NotificationPreferences.Defaults.Keys)
+                {
+                    var choice = payload.TryRead<bool>(field);
+                    if (choice.State == RestApiFormFieldState.Valid)
+                    {
+                        preferences[field] = choice.Value;
+                    }
+                }
+
+                preferences.Save(existingItem.Id);
+                if (editable.Count == 0)
+                {
+                    return new RestApiCrudResultUpdate();
+                }
+            }
+
+            // fresh record including the credential omitted from the form
+            var persisted = CoreHub.IdentityManager.GetIdentity(existingItem.Id) ?? throw new InvalidOperationException();
 
             var res = base.Update(persisted, editable, request);
 
             // an emptied picture binds null; the record then carries its generated icon
             persisted.Avatar ??= CoreHub.GenerateIcon(persisted.Id);
-
-            // an identity must not stand in for itself — the deputy would be the very account
-            // that is absent
-            if (persisted.DeputyId == persisted.Id)
-            {
-                persisted.DeputyId = null;
-            }
 
             CoreHub.IdentityManager.Update(persisted);
 
@@ -218,15 +416,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         }
 
         /// <summary>
-        /// Deletes nothing. An account is removed through the identity administration, not
-        /// through its own profile settings.
+        /// Refuses account removal through the profile endpoint.
         /// </summary>
-        /// <param name="existingItem">The identity the request addressed.</param>
-        /// <param name="request">The HTTP request providing additional context.</param>
-        /// <returns>A result object reporting that nothing was deleted.</returns>
-        protected override IRestApiCrudResultDelete Delete(Model.Entities.Identity existingItem, IRequest request)
+        /// <param name="request">The incoming request.</param>
+        /// <returns>A forbidden response.</returns>
+        [Method(RequestMethod.DELETE)]
+        public override IResponse Delete(IRequest request)
         {
-            return new RestApiCrudResultDelete();
+            return new ResponseForbidden();
         }
     }
 }

@@ -9,14 +9,8 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.Profile
 {
     /// <summary>
-    /// Profile landing page — publicly visible information that other members of the
-    /// active tenant can see (display name, avatar, contact channels).
+    /// Displays the caller's profile and account settings.
     /// </summary>
-    /// <remarks>
-    /// The page carries the explanation; the form that edits the settings is contributed by
-    /// <see cref="WebFragment.Profile.ProfileEditFormFragment"/>, the way the other settings
-    /// pages are composed.
-    /// </remarks>
     [Title("kleenestar.core:profile.title")]
     [WebIcon<IconCircleUser>]
     [Scope<IScopeGeneral>]

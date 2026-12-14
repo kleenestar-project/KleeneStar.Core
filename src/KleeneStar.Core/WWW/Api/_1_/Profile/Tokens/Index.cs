@@ -4,7 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 
@@ -27,6 +29,41 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
         /// </summary>
         public Index()
         {
+        }
+
+        /// <summary>
+        /// Checks the token name and expiry before a token is issued or updated.
+        /// </summary>
+        /// <param name="existingItem">The stored token or null for a new token.</param>
+        /// <param name="fieldMap">The submitted token fields.</param>
+        /// <param name="request">The current request.</param>
+        /// <returns>The validation errors for the token form.</returns>
+        protected override IRestApiValidationResult Validate(AccessToken existingItem, RestApiCrudFormData fieldMap, IRequest request)
+        {
+            var result = base.Validate(existingItem, fieldMap, request);
+            var name = fieldMap.TryRead<string>(nameof(AccessToken.Name));
+            if ((existingItem is null || name.State != RestApiFormFieldState.Missing)
+                && name.State != RestApiFormFieldState.Valid)
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:profile.tokens.name.required"), nameof(AccessToken.Name));
+            }
+
+            var expires = fieldMap.TryRead<DateTime>(nameof(AccessToken.Expires));
+            if (existingItem?.Expires is DateTime limit && expires.State == RestApiFormFieldState.Valid
+                && expires.Value.Date == limit.Date)
+            {
+                // preserve the full timestamp when the date picker posts the unchanged day
+                fieldMap.Remove(nameof(AccessToken.Expires));
+            }
+            else if (expires.State == RestApiFormFieldState.Invalid
+                || (existingItem?.Expires is DateTime end && (expires.State == RestApiFormFieldState.Empty
+                    || (expires.State == RestApiFormFieldState.Valid && expires.Value > end)))
+                || (expires.State == RestApiFormFieldState.Valid && expires.Value <= DateTime.UtcNow.AddMinutes(1)))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:profile.tokens.expires.invalid"), nameof(AccessToken.Expires));
+            }
+
+            return result;
         }
 
         /// <summary>

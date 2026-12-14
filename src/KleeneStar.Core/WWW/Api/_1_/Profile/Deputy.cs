@@ -60,13 +60,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         {
             var caller = CoreHub.IdentityManager.GetCurrentIdentity(request);
 
+            if (caller is null)
+            {
+                return Enumerable.Empty<RestApiSelectionItem>().AsQueryable();
+            }
+
             return CoreHub.IdentityManager
                 .GetIdentities(query, context)
-                .Where(x => x.State == IdentityState.Active)
-                .Where(x => caller is null || x.Id != caller.Id)
-                // an account without a tenant belongs to the operator side and is offered to
-                // everyone; a tenant member only sees the colleagues of their own tenant
-                .Where(x => caller?.TenantId is null || x.TenantId == caller.TenantId)
+                .AsEnumerable()
+                .Where(x => IsEligible(caller, x))
                 .Select(x => new RestApiSelectionItem
                 {
                     Id = x.Id,
@@ -75,6 +77,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
                         : $"{x.Name} · {x.Position}"
                 })
                 .AsQueryable();
+        }
+
+        /// <summary>
+        /// Determines whether the caller can select the given colleague.
+        /// </summary>
+        /// <param name="caller">The account being edited.</param>
+        /// <param name="candidate">The proposed deputy.</param>
+        /// <returns>True for an active colleague within the caller's tenant scope.</returns>
+        internal static bool IsEligible(Model.Entities.Identity caller, Model.Entities.Identity candidate)
+        {
+            return caller is not null && candidate?.State == IdentityState.Active
+                && candidate.Id != caller.Id && (caller.TenantId is null || caller.TenantId == candidate.TenantId);
         }
 
         /// <summary>
