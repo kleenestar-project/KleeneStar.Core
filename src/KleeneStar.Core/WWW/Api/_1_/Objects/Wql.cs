@@ -7,7 +7,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// Provides functionality to retrieve WQL data.
     /// </summary>
     [Cache]
-    public sealed class Wql : KleeneStarRestApiWqlPrompt<Model.Entities.Object>
+    public sealed class Wql : KleeneStarRestApiObjectWqlPrompt
     {
         /// <summary>
         /// Initializes a new instance of the class.
