@@ -94,7 +94,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
                         }
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
+                    Uri = GetUri(x, request)?.ToString(),
+                    // a group stores no picture: every row shows its initials
+                    Image = InitialsAvatar.Of(x.Id, x.Name)
                 });
         }
 

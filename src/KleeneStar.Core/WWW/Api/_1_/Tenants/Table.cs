@@ -145,7 +145,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
                         })
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
+                    Uri = GetUri(x, request)?.ToString(),
+                    // a tenant without a picture of its own shows its initials
+                    Image = InitialsAvatar.Resolve(x.Icon, x.Id, x.Name)
                 });
         }
 

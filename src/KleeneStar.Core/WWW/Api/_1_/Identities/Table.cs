@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebIdentity;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
@@ -107,7 +108,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
                         }
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
+                    Uri = GetUri(x, request)?.ToString(),
+                    // an account without a picture of its own shows its initials
+                    Image = InitialsAvatar.Resolve(x.Avatar, x.Id, x.Name)
                 });
         }
 
