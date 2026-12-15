@@ -75,6 +75,9 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
 
             Board.Resource<AssetKanbanResource>();
 
+            // the board and swimlane filters are checked against the endpoint of the search bar
+            global::KleeneStar.Core.WebControl.BoardFilterService.Add<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Wql>(viewState);
+
             var detailRoute = CoreHub.GetUri<global::KleeneStar.Core.WWW.Objects.Preview>();
             var detailUri = $"{detailRoute}?id={{id}}";
 

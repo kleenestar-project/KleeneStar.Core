@@ -73,7 +73,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         {
             var id = fragmentContext?.FragmentId?.ToString()?.Replace(".", "-");
 
-            Add(new global::KleeneStar.Core.WebControl.TabBoardViewState(id + "-viewstate")
+            var viewState = new global::KleeneStar.Core.WebControl.TabBoardViewState(id + "-viewstate")
                 .State(_ => { })
                 .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBoard>(service => service.Method(HttpMethod.Get))
                 .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBacklog>(service => service.Method(HttpMethod.Get))
@@ -85,7 +85,12 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
                 .Resource<InsightScrumBacklogResource>(resource => resource
                     .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBacklog>()
                     .Param("f", "filter")
-                    .Param("q", "search")));
+                    .Param("q", "search"));
+
+            // the board and swimlane filters of the sprint board run over objects across workspaces
+            global::KleeneStar.Core.WebControl.BoardFilterService.Add<global::KleeneStar.Core.WWW.Api._1_.Objects.Wql>(viewState);
+
+            Add(viewState);
         }
     }
 

@@ -97,6 +97,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
                     .Param("f", "filter")
                     .Param("q", "search"));
 
+            // the board and swimlane filters of an insight run over objects across workspaces
+            global::KleeneStar.Core.WebControl.BoardFilterService.Add<global::KleeneStar.Core.WWW.Api._1_.Objects.Wql>(viewState);
+
             var board = InsightBoard.Build(id);
             board.Resource<InsightKanbanResource>();
 
