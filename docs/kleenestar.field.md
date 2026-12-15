@@ -842,6 +842,10 @@ Cascading adds a hierarchy to the options table. Dropping an option in the middl
 
 Cascading Reference manages an ordered list of object selection levels in the field editor. Every level has a name and an optional WQL filter. Each level after the first chooses a source. The child object source follows the parent relationship of the preceding selection by one level. The derived class source offers objects whose class directly inherits from the class of the preceding selection. The reference field source reads the ordinary reference fields of the preceding object and offers the targets already stored in the field selected in the object editor. A sole eligible field is selected automatically. Candidate queries respect object visibility across workspaces. The object editor saves the complete path as ordered object IDs and clears downstream choices whenever an earlier selection changes.
 
+## Fields in WQL
+
+Every active field whose values compare is an attribute of the object in WQL, named by its name without blanks and punctuation: `Priority = "High"`, `EstimatedHours > 8`, `DueDate is null`. Attachments, passwords, avatars and cascading references are not. The rules (types, values of objects without a value, the fields the prompts offer) are in *Fields in WQL* of `kleenestar.search.md`. Renaming a field renames its attribute: stored queries (saved searches, insights, board filters, reference filters) that name the old one no longer parse until they are changed, since they name an unknown attribute.
+
 ## Form Placement
 
 The field table of a class shows in its Forms column how many forms of the class place the field. It counts the forms listed in the class's Forms tab, each by its effective structure: the contributions of the base classes' matching standard forms are included, and a field placed twice in one form counts once. The In use quick filter limits the table to fields with at least one placement; it combines with the other quick filters. Both read `FormInheritance.CountPlacements` and judge the published forms, not editor drafts.
