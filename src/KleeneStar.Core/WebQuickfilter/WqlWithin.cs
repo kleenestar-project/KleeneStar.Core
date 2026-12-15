@@ -75,7 +75,8 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <summary>
         /// Creates the parser KleeneStar reads stored and submitted WQL with: the parser of the
         /// index manager (registered functions and predicates), else a plain parser; a parser
-        /// over objects knows <c>within</c> in either case.
+        /// over objects knows <c>within</c> in either case, and the fields of the classes
+        /// (<see cref="ObjectFieldAttributes"/>) where the index manager hands them.
         /// </summary>
         /// <typeparam name="TIndexItem">The type the expression is written against.</typeparam>
         /// <returns>The parser.</returns>

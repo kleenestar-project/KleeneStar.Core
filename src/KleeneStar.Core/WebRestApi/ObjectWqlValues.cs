@@ -1,5 +1,7 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -13,7 +15,7 @@ namespace KleeneStar.Core.WebRestApi
     /// <summary>
     /// Suggests the values an attribute of an object query is compared with, read from the
     /// database: keys and summaries of objects, names of classes, workspaces, security levels
-    /// and accounts.
+    /// and accounts, and the values of the fields the view forms of the classes show.
     /// </summary>
     /// <remarks>
     /// Only the attribute paths listed here answer, so no other column of a record (an
@@ -54,7 +56,7 @@ namespace KleeneStar.Core.WebRestApi
                 "workspace.name" => Workspaces(request).Select(x => x.Name),
                 "securitylevel.name" => SecurityLevels(request, kind),
                 "creator.name" or "assignee.name" or "updater.name" => Accounts(),
-                _ => []
+                _ => Fields(request, kind, typed, path)
             };
 
             return values
@@ -99,7 +101,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="request">The request of the prompt, or null.</param>
         /// <param name="kind">The object kind, or null for every kind.</param>
         /// <returns>The classes.</returns>
-        private static IReadOnlyList<Class> Classes(IRequest request, string kind)
+        internal static IReadOnlyList<Class> Classes(IRequest request, string kind)
         {
             var workspaceIds = Workspaces(request).Select(x => x.Id).ToHashSet();
 
@@ -109,6 +111,133 @@ namespace KleeneStar.Core.WebRestApi
                 .Where(x => kind is null || string.Equals(x.Kind, kind, StringComparison.OrdinalIgnoreCase))
                 .Where(x => ContentVisibility.MayReadObjectsOf(x.Id))
                 .ToList();
+        }
+
+        /// <summary>
+        /// Returns the fields the view forms of the prompt's classes show, which the prompt
+        /// offers as attributes.
+        /// </summary>
+        /// <param name="request">The request of the prompt, or null.</param>
+        /// <param name="kind">The object kind, or null for every kind.</param>
+        /// <returns>The fields, each once.</returns>
+        public static IReadOnlyList<Field> ViewFields(IRequest request, string kind)
+        {
+            var fields = new Dictionary<Guid, Field>();
+
+            foreach (var @class in Classes(request, kind))
+            {
+                var form = ObjectFormLayout.ResolveStandardForm(@class.Id, FormType.View);
+
+                if (form?.Tabs is null)
+                {
+                    continue;
+                }
+
+                var defined = global::KleeneStar.Core.WebManager.ClassFields.All(@class.Id).ToDictionary(x => x.Id);
+
+                foreach (var placed in form.Tabs.SelectMany(x => ObjectFieldSheet.Flatten(x.Elements)))
+                {
+                    if (defined.TryGetValue(placed.FieldId, out var field) && ObjectFieldAttributes.IsQueryable(field))
+                    {
+                        fields.TryAdd(field.Id, field);
+                    }
+                }
+            }
+
+            return [.. fields.Values];
+        }
+
+        /// <summary>
+        /// Returns the values of the view fields an attribute names: the options of a
+        /// selection, the statuses of a workflow, the priorities, the accounts of a user field,
+        /// else the values the readable objects of the scope hold. Long texts are not offered.
+        /// </summary>
+        /// <param name="request">The request of the prompt, or null.</param>
+        /// <param name="kind">The object kind, or null for every kind.</param>
+        /// <param name="typed">What has been typed of the value so far.</param>
+        /// <param name="attribute">The attribute, in lower case.</param>
+        /// <returns>The values.</returns>
+        private static IEnumerable<string> Fields(IRequest request, string kind, string typed, string attribute)
+        {
+            if (attribute.Contains('.'))
+            {
+                return [];
+            }
+
+            var fields = ViewFields(request, kind)
+                .Where(x => string.Equals(ObjectFieldAttributes.NameOf(x.Name), attribute, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var values = new List<string>();
+            var stored = new List<Guid>();
+
+            foreach (var field in fields)
+            {
+                switch (field.FieldType)
+                {
+                    case FieldType.Number or FieldType.Rating or FieldType.Slider or FieldType.Estimate
+                        or FieldType.Date or FieldType.Boolean or FieldType.Multiline or FieldType.RichText:
+                        break;
+                    case FieldType.Workflow:
+                        values.AddRange(CoreHub.StatusManager.GetStatuses(new ClassIdParameter(field.ClassId)).Select(x => x.Name));
+                        break;
+                    case FieldType.Priority:
+                        values.AddRange(CoreHub.PriorityManager.GetPriorities(new ClassIdParameter(field.ClassId)).Select(x => x.Name));
+                        break;
+                    case FieldType.User:
+                        values.AddRange(Accounts());
+                        break;
+                    default:
+                        if (field.Options is { Count: > 0 })
+                        {
+                            values.AddRange(field.Options);
+                        }
+                        else
+                        {
+                            stored.Add(field.Id);
+                        }
+
+                        break;
+                }
+            }
+
+            return stored.Count == 0 ? values : values.Concat(Stored(request, kind, typed, stored));
+        }
+
+        /// <summary>
+        /// Returns the values the readable objects of the prompt's scope hold for fields,
+        /// a tag list as its tags.
+        /// </summary>
+        /// <param name="request">The request of the prompt, or null.</param>
+        /// <param name="kind">The object kind, or null for every kind.</param>
+        /// <param name="typed">What has been typed of the value so far.</param>
+        /// <param name="fieldIds">The fields.</param>
+        /// <returns>The values.</returns>
+        private static IEnumerable<string> Stored(IRequest request, string kind, string typed, List<Guid> fieldIds)
+        {
+            var lower = typed.ToLowerInvariant();
+            var query = new Query<Value>().Where(x => fieldIds.Contains(x.FieldId) && x.Data != null && x.Data != "");
+
+            if (lower.Length > 0)
+            {
+                query = query.Where(x => x.Data.ToLower().Contains(lower));
+            }
+
+            var candidates = CoreHub.ValueManager
+                .GetValues(query.WithTake(Limit * 10))
+                .ToList();
+            var objectIds = candidates.Select(x => x.ObjectId).Distinct().ToList();
+            var workspaceIds = Workspaces(request).Select(x => x.Id).ToList();
+            var readable = CoreHub.ObjectManager
+                .GetObjects(new Query<ObjectEntity>().Where(x => objectIds.Contains(x.Id) && workspaceIds.Contains(x.WorkspaceId)))
+                .Where(x => kind is null || x.Kind == kind)
+                .Select(x => x.Id)
+                .ToHashSet();
+
+            return candidates
+                .Where(x => readable.Contains(x.ObjectId))
+                .SelectMany(x => x.Data.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Select(ObjectFieldAttributes.ToText)
+                .Where(x => x is not null && x.Length <= 80);
         }
 
         /// <summary>

@@ -372,9 +372,10 @@ namespace KleeneStar.Core
         }
 
         /// <summary>
-        /// Registers the WQL predicates of KleeneStar with the index manager
-        /// (<see cref="WebQuickfilter.WqlWithin.Register"/>), so the REST endpoints and the WQL
-        /// prompt over objects know <c>within("KEY")</c>. A failure is logged and the start
+        /// Registers the WQL predicates and attributes of KleeneStar with the index manager
+        /// (<see cref="WebQuickfilter.WqlWithin.Register"/>, <see cref="WebQuickfilter.ObjectFieldAttributes.Register"/>),
+        /// so the REST endpoints and the WQL prompt over objects know <c>within("KEY")</c> and
+        /// the fields of the classes. A failure is logged and the start
         /// continues; the KleeneStar surfaces parse through
         /// <see cref="WebQuickfilter.WqlWithin.CreateParser{TIndexItem}"/>, which knows the
         /// predicate in any case.
@@ -384,6 +385,7 @@ namespace KleeneStar.Core
             try
             {
                 WebQuickfilter.WqlWithin.Register();
+                WebQuickfilter.ObjectFieldAttributes.Register();
             }
             catch (Exception ex)
             {
