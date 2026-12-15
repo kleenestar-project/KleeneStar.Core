@@ -1,4 +1,7 @@
 using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebPermissions;
+using KleeneStar.Core.WebRestApi;
+using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,6 +10,7 @@ using WebExpress.WebCore.WebIcon;
 using WebExpress.WebCore.WebPage;
 using WebExpress.WebCore.WebParameter;
 using WebExpress.WebCore.WebUri;
+using WebExpress.WebIndex.Queries;
 
 namespace KleeneStar.Core.WebUri
 {
@@ -88,10 +92,7 @@ namespace KleeneStar.Core.WebUri
         /// </returns>
         public override string GetDisplayText(IRenderContext renderContext)
         {
-            var guid = Guid.TryParse(Value, out var id) ? id : Guid.Empty;
-            var insight = CoreHub.InsightManager.GetInsight(guid);
-
-            return insight?.Name;
+            return Resolve(renderContext)?.Name;
         }
 
         /// <summary>
@@ -106,10 +107,25 @@ namespace KleeneStar.Core.WebUri
         /// </returns>
         public override IIcon GetIcon(IRenderContext renderContext)
         {
-            var guid = Guid.TryParse(Value, out var id) ? id : Guid.Empty;
-            var insight = CoreHub.InsightManager.GetInsight(guid);
+            return Resolve(renderContext)?.Icon;
+        }
 
-            return insight?.Icon;
+        /// <summary>
+        /// Resolves the breadcrumb metadata only for readers of the insight.
+        /// </summary>
+        /// <param name="renderContext">The context of the page displaying the breadcrumb.</param>
+        /// <returns>The readable insight, or null for an unavailable or restricted record.</returns>
+        private Insight Resolve(IRenderContext renderContext)
+        {
+            if (!Guid.TryParse(Value, out var id) || id == Guid.Empty
+                || !ContentAuthorization.MayUseInsight(id, renderContext?.Request, typeof(InsightReadPermission)))
+            {
+                return null;
+            }
+
+            return RequestReadCache.Get("insight.breadcrumb", id,
+                () => CoreHub.InsightManager.GetInsightSummaries(new Query<Insight>().Where(x => x.Id == id))
+                    .FirstOrDefault(), typeof(Insight));
         }
     }
 }

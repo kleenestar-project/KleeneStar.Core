@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 
@@ -38,7 +39,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             yield return new RestApiQuickfilterItem()
             {
                 Id = "qf_active",
-                Name = "Active"
+                Name = I18N.Translate(request, "kleenestar.core:state.active.label")
             };
         }
     }

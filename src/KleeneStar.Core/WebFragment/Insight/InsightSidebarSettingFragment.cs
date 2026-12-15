@@ -43,6 +43,7 @@ namespace KleeneStar.Core.WebFragment.Insight
         {
             Alignment = _ => TypeToolbarItemAlignment.Right;
             Icon = _ => new IconCog();
+            Tooltip = _ => "webexpress.webapp:header.setting.label";
         }
 
         /// <summary>
@@ -68,8 +69,13 @@ namespace KleeneStar.Core.WebFragment.Insight
 
             Add<global::KleeneStar.Core.WWW.Insight._insightid_.Edit, WebPermissions.InsightUpdatePermission>(
                 primary, request, insightId, "webexpress.webapp:edit.label", new IconPen(), TypeModalSize.ExtraLarge);
-            Add<global::KleeneStar.Core.WWW.Insight._insightid_.Clone, WebPermissions.InsightClonePermission>(
-                primary, request, insightId, "webexpress.webapp:clone.label", new IconClone(), TypeModalSize.ExtraLarge);
+
+            if (ContentAuthorization.MayCreateInsight(request))
+            {
+                Add<global::KleeneStar.Core.WWW.Insight._insightid_.Clone, WebPermissions.InsightClonePermission>(
+                    primary, request, insightId, "webexpress.webapp:clone.label", new IconClone(), TypeModalSize.ExtraLarge);
+            }
+
             Add<global::KleeneStar.Core.WWW.Insight._insightid_.Permission, WebPermissions.InsightManageProfilesPermission>(
                 primary, request, insightId, "kleenestar.core:insight.permission.label", new IconUserShield(), TypeModalSize.ExtraLarge);
             Add<global::KleeneStar.Core.WWW.Insight._insightid_.Delete, WebPermissions.InsightDeletePermission>(

@@ -665,10 +665,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             var tenants = DetachTenants(fieldMap);
 
-            // a personal workspace is created for its owner only (Personal), never by a payload
+            // a personal workspace is created for its owner only (Personal), never by a payload;
+            // the creator is whoever sends the request, never what the payload claims
             fieldMap.Detach(nameof(Workspace.OwnerId), out _);
+            fieldMap.Detach(nameof(Workspace.CreatorId), out _);
 
             fieldMap.BindTo(newItem);
+
+            newItem.CreatorId = GetCreatorId(request);
 
             newItem.Tenants = tenants ?? [];
 
@@ -830,10 +834,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             var tenants = DetachTenants(fieldMap);
 
-            // a personal workspace is created for its owner only (Personal), never by a payload
+            // a personal workspace is created for its owner only (Personal), never by a payload;
+            // the creator is whoever sends the request, never what the payload claims
             fieldMap.Detach(nameof(Workspace.OwnerId), out _);
+            fieldMap.Detach(nameof(Workspace.CreatorId), out _);
 
             fieldMap.BindTo(newItem);
+
+            newItem.CreatorId = GetCreatorId(request);
 
             // a payload without a tenant list keeps the assignments of the original
             newItem.Tenants = tenants ?? [.. existingItem?.Tenants ?? []];
@@ -849,6 +857,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             EnsureHome(newItem, request);
 
             return new RestApiCrudResultCreate();
+        }
+
+        /// <summary>
+        /// Returns the account that sends the request, the creator of a new workspace.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The account id, or null for nobody (never <see cref="Guid.Empty"/>).</returns>
+        private static Guid? GetCreatorId(IRequest request)
+        {
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+
+            return identityId == Guid.Empty ? null : identityId;
         }
 
         /// <summary>
@@ -942,6 +962,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             // nobody claims a workspace or hands one to somebody else through the form
             payload.Detach(nameof(Workspace.OwnerId), out _);
+            payload.Detach(nameof(Workspace.CreatorId), out _);
 
             var tenants = DetachTenants(payload);
 

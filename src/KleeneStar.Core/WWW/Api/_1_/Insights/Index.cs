@@ -12,6 +12,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebIndex.Queries;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WWW.Api._1_.Insights
 {
@@ -171,7 +172,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             var newItem = new Model.Entities.Insight()
             {
                 Name = data.Name + " (Copy)",
-                Description = data.Description,
+                Description = data.Description ?? string.Empty,
+                Categories = data.Categories,
                 Icon = data.Icon,
                 Query = data.Query ?? string.Empty,
                 State = InsightState.Active
@@ -204,6 +206,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             if (data is not null)
             {
                 data.Query ??= string.Empty;
+                data.Description ??= string.Empty;
             }
 
             return RetrieveForUpdate(request, data);
@@ -253,7 +256,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// </returns>
         protected override IRestApiValidationResult Validate(Model.Entities.Insight existingItem, RestApiCrudFormData payload, IRequest request)
         {
-            var result = base.Validate(existingItem, payload, request);
+            var result = AvatarStorage.Validate(payload, nameof(Model.Entities.Insight.Icon),
+                base.Validate(existingItem, payload, request), existingItem?.Icon);
             var (query, sent) = payload.TryRead(nameof(Model.Entities.Insight.Query));
             var (state, stateSent) = payload.TryRead(nameof(Model.Entities.Insight.State));
 
@@ -363,12 +367,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             var id = Guid.NewGuid();
             newItem = new Model.Entities.Insight(id)
             {
-                Icon = CoreHub.GenerateIcon(id),
                 State = InsightState.Active
             };
 
+            // the creator is the caller, never a payload's claim
+            fieldMap.Detach(nameof(Model.Entities.Insight.CreatorId), out _);
             fieldMap.BindTo(newItem);
 
+            newItem.CreatorId = GetCreatorId(request);
+            newItem.Icon = AvatarStorage.Adopt(id, newItem.Icon, () => CoreHub.GenerateIcon(id));
             newItem.Query = NormalizeQuery(newItem.Query);
 
             CoreHub.InsightManager.Add(newItem);
@@ -407,12 +414,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             var id = Guid.NewGuid();
             newItem = new Model.Entities.Insight(id)
             {
-                Icon = CoreHub.GenerateIcon(id),
                 State = InsightState.Active
             };
 
+            // the clone belongs to the caller who made it, not to the original's creator
+            fieldMap.Detach(nameof(Model.Entities.Insight.CreatorId), out _);
             fieldMap.BindTo(newItem);
 
+            newItem.CreatorId = GetCreatorId(request);
+
+            // a clone must not depend on a picture of its source - an uploaded one the source can
+            // replace or remove, or the one generated from its id; a shared catalog icon stays
+            if (IsOwnIcon(newItem.Icon, existingItem.Id))
+            {
+                newItem.Icon = null;
+            }
+
+            newItem.Icon = AvatarStorage.Adopt(id, newItem.Icon, () => CoreHub.GenerateIcon(id));
             newItem.Query = NormalizeQuery(newItem.Query);
 
             CoreHub.InsightManager.Add(newItem);
@@ -422,6 +440,35 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             CoreHub.InsightManager.AddDefaultViews(newItem.Id, key => Translate(request, key));
 
             return new RestApiCrudResultCreate();
+        }
+
+        /// <summary>
+        /// Gets the supported formats and size limits of an insight picture.
+        /// </summary>
+        protected override RestApiAvatarUploadOptions ImageOptions => AvatarStorage.Options;
+
+        /// <summary>
+        /// Stores the picture submitted by the avatar dialog.
+        /// </summary>
+        /// <param name="item">The current insight, the source of a clone or null during creation.</param>
+        /// <param name="field">The name of the picture field.</param>
+        /// <param name="image">The validated picture.</param>
+        /// <param name="request">The request that submitted the picture.</param>
+        /// <returns>The stored picture address, or null when no picture was stored.</returns>
+        protected override string StoreImage(Model.Entities.Insight item, string field, RestApiAvatarUpload image, IRequest request)
+        {
+            return AvatarStorage.Store(item?.Id, image, request);
+        }
+
+        /// <summary>
+        /// Removes a custom picture when the avatar dialog clears it.
+        /// </summary>
+        /// <param name="item">The current insight, the source of a clone or null during creation.</param>
+        /// <param name="field">The name of the picture field.</param>
+        /// <param name="request">The request that cleared the picture.</param>
+        protected override void RemoveImage(Model.Entities.Insight item, string field, IRequest request)
+        {
+            AvatarStorage.Remove(item?.Id, request);
         }
 
         /// <summary>
@@ -441,9 +488,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             // the type is a record of what the insight was created as; no payload changes it
             var type = existingItem.Type;
 
+            // nor does it change who created the insight
+            payload.Detach(nameof(Model.Entities.Insight.CreatorId), out _);
+
             var res = base.Update(existingItem, payload, request);
 
             existingItem.Type = type;
+            existingItem.Icon ??= CoreHub.GenerateIcon(existingItem.Id);
             existingItem.Query = NormalizeQuery(existingItem.Query);
 
             CoreHub.InsightManager.Update(existingItem);
@@ -466,8 +517,37 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         protected override IRestApiCrudResultDelete Delete(Model.Entities.Insight existingItem, IRequest request)
         {
             CoreHub.InsightManager.Remove(existingItem.Id);
+            CoreHub.RemoveStoredIcons(existingItem.Id);
 
             return base.Delete(existingItem, request);
+        }
+
+        /// <summary>
+        /// Tells whether a picture belongs to one insight alone: the files the icons directory
+        /// keeps for it are named after its id (<c>{id}.svg</c> generated, <c>{id}-…</c> uploaded).
+        /// </summary>
+        /// <param name="icon">The picture to check.</param>
+        /// <param name="insightId">The identifier of the insight.</param>
+        /// <returns><see langword="true"/> for a picture of that insight.</returns>
+        internal static bool IsOwnIcon(ImageIcon icon, Guid insightId)
+        {
+            var address = icon?.Uri?.ToString();
+
+            return !string.IsNullOrWhiteSpace(address)
+                && address.Contains($"/{insightId}", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Returns the account that creates an insight in the request, or <see langword="null"/>
+        /// when nobody is signed in - <see cref="Guid.Empty"/> is never written as a creator.
+        /// </summary>
+        /// <param name="request">The request creating the insight.</param>
+        /// <returns>The identifier of the creating account, or <see langword="null"/>.</returns>
+        private static Guid? GetCreatorId(IRequest request)
+        {
+            var identityId = CoreHub.SessionManager?.GetCurrentIdentityId(request) ?? Guid.Empty;
+
+            return identityId == Guid.Empty ? null : identityId;
         }
     }
 }

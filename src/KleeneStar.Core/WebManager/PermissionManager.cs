@@ -97,8 +97,17 @@ namespace KleeneStar.Core.WebManager
                 string.Equals(x.Scope, PermissionScope.Workspace, StringComparison.OrdinalIgnoreCase)
                 && Guid.TryParse(x.ScopeId, out var workspaceId)
                 && owned.Contains(workspaceId));
+            var ownedInsights = resolved.Any(x => string.Equals(x.Scope, PermissionScope.Insight, StringComparison.OrdinalIgnoreCase))
+                ? OwnedInsightsOf(identityId)
+                : new HashSet<Guid>();
+            var insightOwner = ownedInsights.Count > 0 && resolved.Any(x =>
+                string.Equals(x.Scope, PermissionScope.Insight, StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(x.ScopeId, out var insightId)
+                && ownedInsights.Contains(insightId));
 
-            return Evaluate(GroupsOf(identityId), permission, grants, owner);
+            return Evaluate(GroupsOf(identityId), permission, grants, owner
+                ? WorkspacePermissionDefaults.AdminPolicy
+                : insightOwner ? InsightPermissionDefaults.AdminPolicy : null);
         }
 
         /// <summary>
@@ -137,7 +146,7 @@ namespace KleeneStar.Core.WebManager
 
             foreach (var @class in CoreHub.ClassManager.GetClasses(new Query<Class>()))
             {
-                if (!Evaluate(groups, permission, ClassGrants(grants, @class), owned.Contains(@class.WorkspaceId)))
+                if (!Evaluate(groups, permission, ClassGrants(grants, @class), WorkspaceOwnerPolicy(owned.Contains(@class.WorkspaceId))))
                 {
                     refused.Add(@class.Id);
                 }
@@ -167,7 +176,7 @@ namespace KleeneStar.Core.WebManager
             return item =>
             {
                 var chain = ClassGrants(grants, item);
-                var owner = owned.Contains(item.WorkspaceId);
+                var owner = WorkspaceOwnerPolicy(owned.Contains(item.WorkspaceId));
 
                 return permissions.Where(permission => Evaluate(groups, permission, chain, owner)).ToHashSet();
             };
@@ -217,7 +226,7 @@ namespace KleeneStar.Core.WebManager
 
             foreach (var workspaceId in candidates.Distinct())
             {
-                if (!Evaluate(groups, permission, [.. Lookup(grants, PermissionScope.Workspace, workspaceId.ToString())], owned.Contains(workspaceId)))
+                if (!Evaluate(groups, permission, [.. Lookup(grants, PermissionScope.Workspace, workspaceId.ToString())], WorkspaceOwnerPolicy(owned.Contains(workspaceId))))
                 {
                     refused.Add(workspaceId);
                 }
@@ -246,10 +255,11 @@ namespace KleeneStar.Core.WebManager
 
             var grants = GetAllAssignments();
             var groups = GroupsOf(identityId);
+            var owned = OwnedResourcesOf(scope, identityId);
 
             foreach (var (key, chain) in grants.Where(x => x.Key.Scope == scope.ToLowerInvariant()))
             {
-                if (Guid.TryParse(key.ScopeId, out var id) && !Evaluate(groups, permission, chain, false))
+                if (Guid.TryParse(key.ScopeId, out var id) && !Evaluate(groups, permission, chain, owned.Contains(id) ? InsightPermissionDefaults.AdminPolicy : null))
                 {
                     refused.Add(id);
                 }
@@ -277,12 +287,13 @@ namespace KleeneStar.Core.WebManager
 
             var grants = GetAllAssignments();
             var groups = GroupsOf(identityId);
+            var owned = OwnedResourcesOf(scope, identityId);
 
             // every chain read here carries a grant, so Evaluate never takes its reading of an
             // unadministered chain as "open"
             foreach (var (key, chain) in grants.Where(x => x.Key.Scope == scope.ToLowerInvariant()))
             {
-                if (Guid.TryParse(key.ScopeId, out var id) && Evaluate(groups, permission, chain, false))
+                if (Guid.TryParse(key.ScopeId, out var id) && Evaluate(groups, permission, chain, owned.Contains(id) ? InsightPermissionDefaults.AdminPolicy : null))
                 {
                     granted.Add(id);
                 }
@@ -297,13 +308,15 @@ namespace KleeneStar.Core.WebManager
         /// <param name="groups">The groups the caller is a member of, implicit ones included.</param>
         /// <param name="permission">The permission type required.</param>
         /// <param name="grants">The grants anywhere on the chain.</param>
-        /// <param name="owner">Whether the caller owns the workspace of the chain as their personal workspace.</param>
+        /// <param name="ownerPolicy">The administrator policy the caller holds as the owner of the
+        /// chain's resource - their personal workspace, or an insight they created - or null when
+        /// they own none of it.</param>
         /// <returns><see langword="true"/> when the action may proceed.</returns>
-        private static bool Evaluate(IReadOnlySet<Guid> groups, Type permission, IReadOnlyCollection<PermissionAssignment> grants, bool owner)
+        private static bool Evaluate(IReadOnlySet<Guid> groups, Type permission, IReadOnlyCollection<PermissionAssignment> grants, string ownerPolicy)
         {
-            // the owner of a personal workspace administers it as if granted the workspace's
-            // administrator policy, whatever the profiles say: a profile edit cannot lock them out
-            if (owner && PermissionImplication.Satisfying(permission).Any(x => Carries(WorkspacePermissionDefaults.AdminPolicy, x)))
+            // an owner administers what they own as if granted its administrator policy, whatever
+            // the grants say: a grant made or removed by anybody cannot lock them out
+            if (ownerPolicy is not null && PermissionImplication.Satisfying(permission).Any(x => Carries(ownerPolicy, x)))
             {
                 return true;
             }
@@ -362,7 +375,69 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns the personal workspaces an account owns (<see cref="Workspace.OwnerId"/>).
+        /// Returns the administrator policy an owner of a personal workspace holds on its chain.
+        /// </summary>
+        /// <param name="owner">Whether the caller owns the workspace.</param>
+        /// <returns>The workspace administrator policy, or null.</returns>
+        private static string WorkspaceOwnerPolicy(bool owner)
+        {
+            return owner ? WorkspacePermissionDefaults.AdminPolicy : null;
+        }
+
+        /// <summary>
+        /// Returns the resources of a scope that are each their own chain and that an account
+        /// owns: the insights it created. Other scopes have no owner.
+        /// </summary>
+        /// <param name="scope">The kind of resource.</param>
+        /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
+        /// <returns>The identifiers of the owned resources.</returns>
+        private static IReadOnlySet<Guid> OwnedResourcesOf(string scope, Guid identityId)
+        {
+            return string.Equals(scope, PermissionScope.Insight, StringComparison.OrdinalIgnoreCase)
+                ? OwnedInsightsOf(identityId)
+                : new HashSet<Guid>();
+        }
+
+        /// <summary>
+        /// Returns the insights an account owns, the ones it created (<see cref="Insight.CreatorId"/>).
+        /// </summary>
+        /// <remarks>
+        /// The creator holds every insight permission on them, whatever the grants say, as the
+        /// owner of a personal workspace does on it. Only an active account owns anything, as in
+        /// <see cref="OwnedWorkspacesOf"/>. Read from the model directly: the insight reads of
+        /// the manager are narrowed by these very permissions.
+        /// </remarks>
+        /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
+        /// <returns>The identifiers of the owned insights, empty for a visitor.</returns>
+        internal static IReadOnlySet<Guid> OwnedInsightsOf(Guid identityId)
+        {
+            if (identityId == Guid.Empty)
+            {
+                return new HashSet<Guid>();
+            }
+
+            return RequestReadCache.Get(
+                nameof(OwnedInsightsOf),
+                identityId,
+                () =>
+                {
+                    if (CoreHub.IdentityManager?.GetIdentity(identityId)?.State != IdentityState.Active)
+                    {
+                        return (IReadOnlySet<Guid>)new HashSet<Guid>();
+                    }
+
+                    return (IReadOnlySet<Guid>)ModelHub
+                        .GetInsightSummaries(new Query<Insight>().Where(x => x.CreatorId == identityId))
+                        .Select(x => x.Id)
+                        .ToHashSet();
+                },
+                typeof(Insight),
+                typeof(Identity));
+        }
+
+        /// <summary>
+        /// Returns the workspaces an account owns: its personal workspace (<see cref="Workspace.OwnerId"/>)
+        /// and the workspaces it created (<see cref="Workspace.CreatorId"/>).
         /// </summary>
         /// <remarks>
         /// Only an active account owns anything here, matching <see cref="GroupsOf"/>: a
@@ -389,7 +464,7 @@ namespace KleeneStar.Core.WebManager
                     }
 
                     var owned = new HashSet<Guid>();
-                    var query = new Query<Workspace>().Where(x => x.OwnerId == identityId);
+                    var query = new Query<Workspace>().Where(x => x.OwnerId == identityId || x.CreatorId == identityId);
 
                     foreach (var workspace in CoreHub.WorkspaceManager.GetWorkspaces(query))
                     {

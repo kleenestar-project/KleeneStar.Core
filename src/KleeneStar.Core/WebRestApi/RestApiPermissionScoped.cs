@@ -1,8 +1,10 @@
 using KleeneStar.Core.WebPermission;
+using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 
@@ -35,6 +37,23 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="request">The request whose route names the resource.</param>
         /// <returns>The identifier, or null when the route addresses none.</returns>
         protected abstract string ResolveScopeId(IRequest request);
+
+        /// <summary>
+        /// Gets the policy the owner of a resource holds on it whatever its grants say - its
+        /// administrator policy - or null for a kind of resource that has no owner.
+        /// </summary>
+        protected virtual string OwnerPolicy => null;
+
+        /// <summary>
+        /// Returns the account that owns the resource the request addresses: the one that holds
+        /// <see cref="OwnerPolicy"/> on it without a grant.
+        /// </summary>
+        /// <param name="request">The request whose route names the resource.</param>
+        /// <returns>The owner's account id, or null when the resource has no owner.</returns>
+        protected virtual Guid? ResolveOwner(IRequest request)
+        {
+            return null;
+        }
 
         /// <summary>
         /// Determines whether the caller may read and change the grants the request addresses.
@@ -81,6 +100,14 @@ namespace KleeneStar.Core.WebRestApi
         protected override IEnumerable<RestApiPermissionItem> RetrieveAssignments(IRequest request)
         {
             var scopeId = ResolveScopeId(request);
+            var owner = OwnerPolicy is null ? null : OwnerItem(request);
+
+            // the owner's rights are the resource's own, not a grant: the dialog shows them as
+            // its first row, locked - neither changed nor revoked
+            if (owner is not null)
+            {
+                yield return owner;
+            }
 
             foreach (var assignment in CoreHub.PermissionManager.GetAssignments(Scope, scopeId))
             {
@@ -92,6 +119,43 @@ namespace KleeneStar.Core.WebRestApi
                     PolicyName = PolicyCatalog.GetLabel(assignment.Policy, Scope)
                 };
             }
+        }
+
+        /// <summary>
+        /// Builds the locked row of the owner of the resource the request addresses.
+        /// </summary>
+        /// <remarks>
+        /// The row is keyed by the owner's account id, which no group carries, so it never
+        /// merges with a grant. An inactive owner holds nothing (<c>PermissionManager</c>) and
+        /// gets no row.
+        /// </remarks>
+        /// <param name="request">The request whose route names the resource.</param>
+        /// <returns>The owner's row, or null when the resource has no active owner.</returns>
+        private RestApiPermissionItem OwnerItem(IRequest request)
+        {
+            if (ResolveOwner(request) is not { } ownerId || ownerId == Guid.Empty)
+            {
+                return null;
+            }
+
+            var identity = CoreHub.IdentityManager.GetIdentity(ownerId);
+
+            if (identity is null || identity.State != IdentityState.Active)
+            {
+                return null;
+            }
+
+            var name = string.IsNullOrWhiteSpace(identity.Name) ? identity.UserName : identity.Name;
+
+            return new RestApiPermissionItem()
+            {
+                GroupId = ownerId.ToString(),
+                GroupName = name,
+                Badge = I18N.Translate(request, "kleenestar.core:permission.owner"),
+                PolicyId = OwnerPolicy,
+                PolicyName = PolicyCatalog.GetLabel(OwnerPolicy, Scope),
+                Locked = true
+            };
         }
 
         /// <summary>

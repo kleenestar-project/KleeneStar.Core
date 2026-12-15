@@ -217,7 +217,8 @@ namespace KleeneStar.Core.WebManager
                     Icon = CoreHub.HttpServerContext is null ? null : CoreHub.GenerateIcon(id),
                     State = WorkspaceState.Active,
                     AccessModifier = WorkspaceAccessModifier.Public,
-                    OwnerId = identityId
+                    OwnerId = identityId,
+                    CreatorId = identityId
                 };
 
                 try

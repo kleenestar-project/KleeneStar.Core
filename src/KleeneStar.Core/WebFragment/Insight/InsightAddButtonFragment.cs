@@ -29,7 +29,10 @@ namespace KleeneStar.Core.WebFragment.Insight
             : base(fragmentContext)
         {
             Text = _ => "kleenestar.core:insight.add.label";
-            PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Add>(), TypeModalSize.ExtraLarge);
+            PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Add>(), TypeModalSize.ExtraLarge)
+            {
+                SuccessAction = TypeModalSuccessAction.Reload
+            };
             Icon = _ => new IconPlus();
             Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two);
             BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Primary);

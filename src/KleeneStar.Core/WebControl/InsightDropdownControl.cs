@@ -1,4 +1,5 @@
-﻿using WebExpress.WebApp.WebApiControl;
+﻿using System.Linq;
+using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
@@ -26,7 +27,12 @@ namespace KleeneStar.Core.WebControl
             Visible = ctx => WebRestApi.ContentAuthorization.MayCreateInsight(ctx?.Request),
             Text = _ => "kleenestar.core:insight.add.label",
             Icon = _ => new IconPlus(),
-            PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Add>(), TypeModalSize.ExtraLarge),
+            PrimaryAction = context => new ActionModal("modal-form", CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Add>(), TypeModalSize.ExtraLarge)
+            {
+                SuccessAction = context?.PageContext?.Domains?.Contains(typeof(Model.Entities.Insight)) == true
+                    ? TypeModalSuccessAction.Reload
+                    : null
+            },
         };
 
         /// <summary>

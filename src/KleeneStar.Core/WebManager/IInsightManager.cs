@@ -60,6 +60,13 @@ namespace KleeneStar.Core.WebManager
         IEnumerable<Insight> GetInsights(IQuery<Insight> query);
 
         /// <summary>
+        /// Reads the metadata and categories of the matching insights without loading dashboard columns or widgets.
+        /// </summary>
+        /// <param name="query">The query that restricts the insights to display.</param>
+        /// <returns>The matching insights for display in navigation.</returns>
+        IReadOnlyList<Insight> GetInsightSummaries(IQuery<Insight> query);
+
+        /// <summary>
         /// Retrieves a collection of insights that satisfy the specified filter criteria.
         /// </summary>
         /// <param name="query">
