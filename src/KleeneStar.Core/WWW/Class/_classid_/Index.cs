@@ -122,13 +122,13 @@ namespace KleeneStar.Core.WWW.Class._classid_
                 });
             }
 
-            if (actions.Contains(typeof(ClassClonePermission)))
+            if (actions.Contains(typeof(ClassCopyPermission)))
             {
-                headline.More.AddPrimary(new ControlDropdownItemLink("class-preview-clone")
+                headline.More.AddPrimary(new ControlDropdownItemLink("class-preview-copy")
                 {
-                    Text = _ => "kleenestar.core:class.clone.title",
-                    Icon = _ => new IconClone(),
-                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Clone>().BindParameters(parameter), TypeModalSize.ExtraLarge)
+                    Text = _ => "kleenestar.core:class.copy.title",
+                    Icon = _ => new IconCopy(),
+                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Copy>().BindParameters(parameter), TypeModalSize.ExtraLarge)
                 });
             }
 

@@ -165,7 +165,7 @@ namespace KleeneStar.Core.WebManager
             Type[] permissions =
             [
                 typeof(WebPermissions.ClassUpdatePermission),
-                typeof(WebPermissions.ClassClonePermission),
+                typeof(WebPermissions.ClassCopyPermission),
                 typeof(WebPermissions.ClassManagePermissionsPermission),
                 typeof(WebPermissions.ClassDeletePermission)
             ];

@@ -29,7 +29,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Insight>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _permissionFormUri;
 
@@ -39,7 +39,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Delete>();
             _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Permission>();
         }
@@ -131,8 +131,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             var caller = CoreHub.SessionManager.GetCurrentIdentityId(request);
             var permissions = CoreHub.PermissionManager;
             var noEdit = permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightUpdatePermission));
-            var noClone = ContentAuthorization.MayCreateInsight(request)
-                ? permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightClonePermission))
+            var noCopy = ContentAuthorization.MayCreateInsight(request)
+                ? permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightCopyPermission))
                 : null;
             var noManage = permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightManageProfilesPermission));
             var noDelete = permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightDeletePermission));
@@ -144,7 +144,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                     Cells = Cells(x, order, request),
                     Options = GetOptions(x, request,
                         !noEdit.Contains(x.Id),
-                        noClone is not null && !noClone.Contains(x.Id),
+                        noCopy is not null && !noCopy.Contains(x.Id),
                         !noManage.Contains(x.Id),
                         !noDelete.Contains(x.Id)).Select(o => o.ToJson()),
                     Uri = GetUri(x, request)?.ToString(),
@@ -249,13 +249,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// <param name="row">The insight displayed in the row.</param>
         /// <param name="request">The request that supplies the reader's language.</param>
         /// <param name="edit">Whether the reader may edit the insight.</param>
-        /// <param name="clone">Whether the reader may clone the insight and create the copy.</param>
+        /// <param name="copy">Whether the reader may copy the insight and create the copy.</param>
         /// <param name="manage">Whether the reader may administer the insight's permissions.</param>
         /// <param name="delete">Whether the reader may delete the insight.</param>
         /// <returns>The permitted menu items, or an empty sequence for a reader without actions.</returns>
-        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Insight row, IRequest request, bool edit, bool clone, bool manage, bool delete)
+        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Insight row, IRequest request, bool edit, bool copy, bool manage, bool delete)
         {
-            if (!edit && !clone && !manage && !delete)
+            if (!edit && !copy && !manage && !delete)
             {
                 yield break;
             }
@@ -274,11 +274,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 };
             }
 
-            if (clone)
+            if (copy)
             {
-                yield return new RestApiOptionClone(request)
+                yield return new RestApiOptionCopy(request)
                 {
-                    PrimaryAction = Dialog(_cloneFormUri, row.Id)
+                    PrimaryAction = Dialog(_copyFormUri, row.Id)
                 };
             }
 
@@ -294,7 +294,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
 
             if (delete)
             {
-                if (edit || clone || manage)
+                if (edit || copy || manage)
                 {
                     yield return new RestApiOptionSeparator(request);
                 }

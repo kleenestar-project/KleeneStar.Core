@@ -45,7 +45,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// Retrieves the response for the specified request using the configured retrieval logic.
         /// </summary>
         /// <remarks>
-        /// The dialog modes - the data the edit, clone and delete forms are filled from - are
+        /// The dialog modes - the data the edit, copy and delete forms are filled from - are
         /// gated the way the dialog pages are, so the form data of a refused dialog is not
         /// answered to a caller who asks the endpoint directly. Reading a workspace as such is
         /// not guarded: the list narrows by nothing yet, and a read gate here would only make
@@ -67,7 +67,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 "edit" => WorkspaceAuthorization.MayUpdate(workspace, request),
                 "delete" => WorkspaceAuthorization.MayDelete(workspace, request),
-                "clone" or "new" => WorkspaceAuthorization.MayClone(workspace, request),
+                "clone" or "new" => WorkspaceAuthorization.MayCopy(workspace, request),
                 _ => true
             };
 
@@ -75,10 +75,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
-        /// Creates a workspace, or clones one when the request names an original.
+        /// Creates a workspace, or copies one when the request names an original.
         /// </summary>
         /// <remarks>
-        /// The clone is guarded on the original: the copy does not exist yet and is on no chain.
+        /// The copy is guarded on the original: the copy does not exist yet and is on no chain.
         /// Neither is a workspace created from nothing, so no grant can say who may create one -
         /// but a caller who is not signed in may not (the add page refuses them too), because the
         /// workspace a template sets up is set up for whoever creates it.
@@ -95,7 +95,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 return new ResponseForbidden();
             }
 
-            return WorkspaceAuthorization.MayClone(original, request)
+            return WorkspaceAuthorization.MayCopy(original, request)
                 ? base.Create(request)
                 : new ResponseForbidden();
         }
@@ -187,7 +187,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -332,14 +332,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// waits until they are moved or deleted.
         /// </summary>
         /// <remarks>
-        /// Only the switch from concrete to abstract is checked: a new workspace and a clone
+        /// Only the switch from concrete to abstract is checked: a new workspace and a copy
         /// (a POST, which hands in the original as <paramref name="existingItem"/>) start
         /// without objects, and a workspace that already is abstract stays as it is. The home
         /// page is the one object every workspace has and is exempt; the opening post of the
         /// template is an ordinary blog post and counts.
         /// </remarks>
         /// <param name="result">The result the errors are collected in.</param>
-        /// <param name="existingItem">The persisted workspace (the original on a clone), otherwise null.</param>
+        /// <param name="existingItem">The persisted workspace (the original on a copy), otherwise null.</param>
         /// <param name="payload">The submitted form data.</param>
         /// <param name="request">The request, for the method and the culture of the message.</param>
         private static void ValidateAbstract(IRestApiValidationResult result, Workspace existingItem, RestApiCrudFormData payload, IRequest request)
@@ -384,24 +384,24 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// derived from an edited one can still inherit from it.
         /// </summary>
         /// <remarks>
-        /// A field the payload leaves out keeps its stored value. On a clone the framework hands
+        /// A field the payload leaves out keeps its stored value. On a copy the framework hands
         /// in the original as <paramref name="existingItem"/>: the copy starts from its values but
         /// is a new workspace, so nothing derives from it yet.
         /// </remarks>
         /// <param name="result">The result the errors are collected in.</param>
-        /// <param name="existingItem">The persisted workspace (the original on a clone), otherwise null.</param>
+        /// <param name="existingItem">The persisted workspace (the original on a copy), otherwise null.</param>
         /// <param name="payload">The submitted form data.</param>
         /// <param name="request">The request, for the culture the messages are written in.</param>
         private static void ValidateInheritance(IRestApiValidationResult result, Workspace existingItem, RestApiCrudFormData payload, IRequest request)
         {
-            var cloning = existingItem is not null && request?.Method == RequestMethod.POST;
+            var copying = existingItem is not null && request?.Method == RequestMethod.POST;
             var (abstractRaw, abstractSent) = ReadRaw(payload, nameof(Workspace.Abstract));
             var (sealedRaw, sealedSent) = ReadRaw(payload, nameof(Workspace.Sealed));
             var (modifierRaw, modifierSent) = ReadRaw(payload, nameof(Workspace.AccessModifier));
             var (inheritedRaw, inheritedSent) = ReadRaw(payload, nameof(Workspace.InheritedId));
             var (tenantsRaw, tenantsSent) = ReadRaw(payload, nameof(Workspace.TenantIds));
 
-            var proposed = new Workspace(cloning || existingItem is null ? Guid.NewGuid() : existingItem.Id)
+            var proposed = new Workspace(copying || existingItem is null ? Guid.NewGuid() : existingItem.Id)
             {
                 Name = existingItem?.Name,
                 Abstract = abstractSent ? ReadBool(abstractRaw) : existingItem?.Abstract ?? false,
@@ -422,7 +422,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             // caller cannot see is refused by the selection, not let through here
             using var context = ModelHub.CreateDbContext();
             var existingId = existingItem?.Id;
-            var derived = cloning || existingItem is null
+            var derived = copying || existingItem is null
                 ? []
                 : CoreHub.WorkspaceManager.GetWorkspaces(new Query<Workspace>().Where(x => x.InheritedId == existingId), context).ToList();
 
@@ -437,7 +437,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 result.Add(request is null ? I18N.Translate(key, argument) : I18N.Translate(request, key, argument), field);
             }
 
-            if (cloning || existingItem is null)
+            if (copying || existingItem is null)
             {
                 return;
             }
@@ -798,11 +798,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
-        /// Creates a new workspace instance by cloning data from the specified form fields and 
+        /// Creates a new workspace instance by copying data from the specified form fields and 
         /// adds it to the workspace manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing workspace item to use as a reference for the clone operation. This parameter 
+        /// The existing workspace item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -810,7 +810,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created workspace instance populated 
@@ -921,7 +921,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// <summary>
         /// Stores the picture an update sends in the icons directory (<see cref="AvatarStorage.Store"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property the picture belongs to.</param>
         /// <param name="image">The decoded and checked picture.</param>
         /// <param name="request">The HTTP request.</param>
@@ -934,7 +934,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// <summary>
         /// Removes the stored pictures when an update empties the picture (<see cref="AvatarStorage.Remove"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property whose picture is removed.</param>
         /// <param name="request">The HTTP request.</param>
         protected override void RemoveImage(Workspace item, string field, IRequest request)

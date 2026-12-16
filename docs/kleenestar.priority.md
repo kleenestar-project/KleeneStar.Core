@@ -107,7 +107,7 @@ The audit system records every relevant action in the lifecycle of a priority. T
 ║   ¦                  │   IPriorityManager                │        │                  ║
 ║   ¦                  │ GetPriorities(IClass,predicate):  │        │                  ║
 ║   ¦                  │   IEnumerable<IPriority>          │        │                  ║
-║   ¦                  │ ClonePriority(IClass,IPriority):  │        │                  ║
+║   ¦                  │ CopyPriority(IClass,IPriority):   │        │                  ║
 ║   ¦                  │   IPriorityManager                │        │                  ║
 ║   ¦                  │ UpdatePriority(IPriority):        │        │                  ║
 ║   ¦                  │   IPriorityManager                │        │                  ║
@@ -155,7 +155,7 @@ The audit system records every relevant action in the lifecycle of a priority. T
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-The model shown represents the core functions of priority management in **KleeneStar**. The starting point is the generic `IComponentManager` interface, which serves as a base for manager components. Building on this, `IPriorityManager` specifies the administration of priorities and provides methods for their lifecycle. These include adding, updating, cloning, and deleting priorities, as well as the ability to query priorities of a class in a targeted manner. This is complemented by events such as `PriorityAdded`, `PriorityUpdated`, or `PriorityRemoved`, which enable reactive coupling with other system parts and can, for example, trigger SLA recalculations or escalation logic.
+The model shown represents the core functions of priority management in **KleeneStar**. The starting point is the generic `IComponentManager` interface, which serves as a base for manager components. Building on this, `IPriorityManager` specifies the administration of priorities and provides methods for their lifecycle. These include adding, updating, copying, and deleting priorities, as well as the ability to query priorities of a class in a targeted manner. This is complemented by events such as `PriorityAdded`, `PriorityUpdated`, or `PriorityRemoved`, which enable reactive coupling with other system parts and can, for example, trigger SLA recalculations or escalation logic.
 
 The actual priority is described via the `IPriority` interface, which contains central attributes such as Id, name, and description. The state is formalized by the `PriorityState` enumeration and distinguishes between active and archived priorities. Other properties such as the reference to the associated class and timestamps for creation and update ensure context binding and traceability. The concrete implementation is carried out by the priority class, which adopts all defined properties and is used in the system as a persistent entity.
 
@@ -195,7 +195,7 @@ The Manage Priorities function thus complements the existing management options 
 ║│                      │░│ Problem          | Analysis of recurring errors| ...   ¦  │║
 ║│                      │░│ ChangeRequest    | Request for chang┌──────────────────┴┐ │║
 ║│                      │░│ ServiceRequest   | Standard service │ Edit              │ │║
-║│                      │░│ KnowledgeArticle | Documented knowle│ Clone             │ │║
+║│                      │░│ KnowledgeArticle | Documented knowle│ Copy              │ │║
 ║│                      │<│ Approval         | Approval step    │ Manage Fields     │ │║
 ║│                      │<│ Request          | Inquiry or sub-pr│ Manage Statuses   │ │║
 ║│                      │<│ Task             | Executable activi│ Manage Workflows  │ │║
@@ -218,7 +218,7 @@ The Manage Priorities function thus complements the existing management options 
 
 The priority management page is the central administration view for all priority definitions of a selected class. It provides a comprehensive overview of existing priorities and offers functions for creating, editing, organizing, and controlling at the priority level.
 
-The main area contains a tabular list of all priorities assigned to a class. Each row displays key properties such as name and description. Search and filter functions are integrated for extensive priority inventories. The page supports actions such as edit, clone, archive, and delete. New priorities can be created via the "Add Priority" button.
+The main area contains a tabular list of all priorities assigned to a class. Each row displays key properties such as name and description. Search and filter functions are integrated for extensive priority inventories. The page supports actions such as edit, copy, archive, and delete. New priorities can be created via the "Add Priority" button.
 
 Access to the priority management page is via Manage Priorities in class administration or directly from a class’s detail view. Changes to priorities have an immediate impact on the processing, evaluation, and control of objects, particularly in the context of workflows, escalation logic, and SLA rules.
 
@@ -240,7 +240,7 @@ Access to the priority management page is via Manage Priorities in class adminis
 ║│                      │░│ ⠿ High        | Impact        | 80    | Active         ¦  │║
 ║│                      │░│ ⠿ Medium      | Impact        | 50    | Acti┌──────────┴┐ │║
 ║│                      │░│ ⠿ Low         | Impact        | 20    | Arch│ Edit      │ │║
-║│                      │░│ ⠿ Info        | Informational | 5     | Acti│ Clone     │ │║
+║│                      │░│ ⠿ Info        | Informational | 5     | Acti│ Copy      │ │║
 ║│                      │<│                                             │ <section> │ │║
 ║│                      │<│                                   ‹ Prev  1 ├───────────┤ │║
 ║│                      │<│                                             │ Delete    │ │║
@@ -308,21 +308,21 @@ The modals for creating and editing priorities are directly accessible from the 
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Priority Management - Clone (Modal)
+### Priority Management - Copy (Modal)
 
-Cloning priorities enables the quick reuse of proven priority definitions within the same class. This function is available as a dedicated modal and can be invoked directly from a class’s priorities overview.
+Copying priorities enables the quick reuse of proven priority definitions within the same class. This function is available as a dedicated modal and can be invoked directly from a class’s priorities overview.
 
-When cloning, a new priority is created that adopts central properties of the original priority, including name and description, score, and category. System-critical features such as the unique ID or internal references are regenerated. In the modal, the primary adjustment is the name of the new priority. All other properties are adopted and can be subsequently edited via priority management if required.
+When copying, a new priority is created that adopts central properties of the original priority, including name and description, score, and category. System-critical features such as the unique ID or internal references are regenerated. In the modal, the primary adjustment is the name of the new priority. All other properties are adopted and can be subsequently edited via priority management if required.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔PriorityCloneModal══════════════════════════════════════════════════════╗─────┘║
+║└─────╔PriorityCopyModal═══════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Priority                                                       │║     │║
+║│ / Se║│ Copy Priority                                                        │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
-║┌Prior║│ The priority 'Critical' from class 'Incident' will be cloned.        │║─────┐║
+║┌Prior║│ The priority 'Critical' from class 'Incident' will be copied.        │║─────┐║
 ║│     ║│ Please adjust the details for the new priority.                      │║     │║
 ║│  - A║│                                                                      │║ity] │║
 ║│  - A║│        New Name*: [ Critical (Copy)                                ] │║     │║
@@ -344,7 +344,7 @@ When cloning, a new priority is created that adopts central properties of the or
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║     │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                      [Clone] [Cancel]  ║     │║
+║│     ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -402,7 +402,7 @@ The process can be canceled at any time via the "Cancel" button without applying
 
 ## Sitemap Priority Management
 
-This sitemap provides the technical and functional foundation for managing priorities within a class in the context of a workspace. It defines clearly structured routes that map the entire lifecycle of a priority—from creation and editing to cloning and archiving through to permanent deletion.
+This sitemap provides the technical and functional foundation for managing priorities within a class in the context of a workspace. It defines clearly structured routes that map the entire lifecycle of a priority—from creation and editing to copying and archiving through to permanent deletion.
 
 Each route is designed to specifically support a given phase in a priority’s lifecycle. The separation of paths ensures clear responsibilities, a consistent user experience, and a traceable technical implementation. The result is a robust, modular system for controlling classification logic in the class context.
 
@@ -412,7 +412,7 @@ Each route is designed to specifically support a given phase in a priority’s l
 |`/workspaces/{workspaceKey}/classes/{classKey}/priorities/add`           |Create priority   |Creates a new active priority.
 |`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}`         |Priority detail   |Metadata, state, rules, references.
 |`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/edit`    |Edit priority     |Change metadata / score / category.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/clone`   |Clone priority    |Copies an existing priority.
+|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/copy`    |Copy priority     |Copies an existing priority.
 |`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/archive` |Archive priority  |Archives the active version.
 |`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/restore` |Restore priority  |Restores an archived version.
 |`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/delete`  |Delete priority   |Final removal.
@@ -432,9 +432,9 @@ Priority management is performed via the following endpoints:
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}`         |DELETE      |Permanently deletes (archived only).
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/archive` |POST        |Archives the active version.
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/restore` |POST        |Sets archived version active.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/clone`   |POST        |Clones a priority.
+|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/copy`    |POST        |Copies a priority.
 
-In the context of form management in **KleeneStar**, different HTTP status codes clearly indicate the outcome of operations. Successful interactions are confirmed as follows: creating or cloning a form returns `201 Created`, signaling a new resource was created successfully. General read and write operations—such as retrieving form information, editing metadata, or running preview and validation—return `200 OK`, indicating successful processing without resource creation. Deleting a form returns `204 No Content`, indicating the deletion succeeded and no further data is returned.
+In the context of form management in **KleeneStar**, different HTTP status codes clearly indicate the outcome of operations. Successful interactions are confirmed as follows: creating or copying a form returns `201 Created`, signaling a new resource was created successfully. General read and write operations—such as retrieving form information, editing metadata, or running preview and validation—return `200 OK`, indicating successful processing without resource creation. Deleting a form returns `204 No Content`, indicating the deletion succeeded and no further data is returned.
 
 ## Priority Events
 
@@ -451,7 +451,7 @@ The following events are published by the `PriorityManager` via the **WebExpress
 |`PriorityArchived`    |Priority archived (read-only).
 |`PriorityRestored`    |Archived version active again.
 |`PriorityDeleted`     |Priority removed.
-|`PriorityCloned`      |Priority cloned (active).
+|`PriorityCopied`      |Priority copied (active).
 |`PriorityRuleChanged` |Rules modified.
 
 Each event triggered within priority management includes a structured payload that delivers all relevant context for downstream processing. This payload contains the unique identifier of the priority and its related class, a timestamp marking the moment of the event, details about the initiating user or system module, and metadata describing the nature and origin of the action. This structure ensures that priority events are clearly traceable, context-aware, and seamlessly usable across reactive components, audit trails, and external integrations.
@@ -474,7 +474,7 @@ The following individual permissions form the basis for comprehensive and contro
 |`priority_delete`  |Permanent deletion (archived only).
 |`priority_archive` |Archive active priorities.
 |`priority_restore` |Restore archived versions.
-|`priority_clone`   |Clone existing priorities.
+|`priority_copy`    |Copy existing priorities.
 |`priority_import`  |Import external priority definitions.
 |`priority_export`  |Export (incl. rules).
 
@@ -484,7 +484,7 @@ These permissions are grouped into policies that reflect typical roles and respo
 |----------------------------|-----------------------------------|------------------------------------------------------------
 |`priority_admin_policy`     |Full access                        |all `priority_*`
 |`priority_publisher_policy` |Lifecycle control without deletion |`priority_read`, `priority_archive`, `priority_restore`, `priority_export`
-|`priority_edit_policy`      |Model/rule maintenance             |`priority_read`, `priority_update`, `priority_clone`
+|`priority_edit_policy`      |Model/rule maintenance             |`priority_read`, `priority_update`, `priority_copy`
 |`priority_view_policy`      |View only                          |`priority_read`
 |`priority_importer_policy`  |Import                             |`priority_import`
 |`priority_exporter_policy`  |Export                             |`priority_export`

@@ -69,12 +69,12 @@ The document kind deliberately does *not* do this, which is what makes the blog'
 
 Resolution is one method, `ResolveKey`, and it has four answers in order:
 
-| The class…                                   | resolves to
-|----------------------------------------------|-----------------------------------------
-| names a renderer its kind offers             | that renderer
-| names none                                   | `IObjectKind.DefaultRenderer` of its kind
-| names one whose plugin is gone               | `IObjectKind.DefaultRenderer` of its kind
-| names one its kind does not offer            | `IObjectKind.DefaultRenderer` of its kind
+|The class…                                   |resolves to
+|---------------------------------------------|----------------------------------------
+|names a renderer its kind offers             |that renderer
+|names none                                   |`IObjectKind.DefaultRenderer` of its kind
+|names one whose plugin is gone               |`IObjectKind.DefaultRenderer` of its kind
+|names one its kind does not offer            |`IObjectKind.DefaultRenderer` of its kind
 
 The third row is why the catalog does not gate persistence. A class whose renderer was contributed by an uninstalled plugin keeps the key in the database and reads as its kind meanwhile; reinstalling the plugin restores it without anybody having reconfigured anything.
 
@@ -84,11 +84,11 @@ The fourth row is the same forbearance applied to a pairing the endpoint refuses
 
 No page knows about renderers. `WWW/Document/{objectkey}/Index` sets a title and a breadcrumb, and did so before renderers existed; the same is true of the edit route beside it. What changed is that **two** fragments are now scoped to each of those routes, and a condition decides between them:
 
-| Route                        | prose renderer                     | form renderer
-|------------------------------|------------------------------------|-------------------------------
-| `/document/{key}`            | `ObjectProseReadFragment`          | `ObjectFormReadFragment`
-| `/document/{key}` (headline) | `ObjectProseEditButtonFragment`    | `ObjectFormEditButtonFragment`
-| `/document/{key}/edit`       | `ObjectProseEditorPageFragment`    | `ObjectFormEditFragment`
+|Route                        |prose renderer                     |form renderer
+|-----------------------------|-----------------------------------|------------------------------
+|`/document/{key}`            |`ObjectProseReadFragment`          |`ObjectFormReadFragment`
+|`/document/{key}` (headline) |`ObjectProseEditButtonFragment`    |`ObjectFormEditButtonFragment`
+|`/document/{key}/edit`       |`ObjectProseEditorPageFragment`    |`ObjectFormEditFragment`
 
 The three form fragments are scoped to the matching `/blog/{key}` routes as well, where they never draw as the core ships — the blog kind accepts no mask, so the prose fragment beside them always wins. The scope is kept rather than dropped because a `[Scope]` says where a fragment *could* stand and the kind says whether it does: a plugin that re-registers the blog kind with the mask among its renderers gets the sheet without editing a fragment.
 
@@ -117,7 +117,7 @@ Three details of the sheet are decisions rather than defaults.
 
 **An empty field is kept and drawn as an empty (hatched) box**, which is the opposite of what the reduced pane view does. The reason is what the two are for: a pane summarizes an object, while this *is* the object — an unanswered line is information, and dropping it would silently shorten the record.
 
-**A class with no view form still shows its record.** `FormType.View` forms are seeded per class, but `FormManager.CreateStandardForm` — what `/api/1/classes` calls on create and on clone — files a single form and leaves its type at `FormType.Default`, so a class an *administrator* makes has no view form to resolve. That is the common case, not the edge one, and a page reporting only "not configured" would hide the summary and the text its author had just typed. `BuildSystemSheet` therefore draws the two attributes every object carries whatever its class models, which is the same fallback the writing side already makes (`ObjectStructuredEditFormFragmentBase` titles the mask with the summary whatever the class models, and emits the description when it declares no structure). The two lines are described by unsaved `Field` instances named after the properties they stand for, so the aliasing below picks them up unchanged.
+**A class with no view form still shows its record.** `FormType.View` forms are seeded per class, but `FormManager.CreateStandardForm` — what `/api/1/classes` calls on create and on copy — files a single form and leaves its type at `FormType.Default`, so a class an *administrator* makes has no view form to resolve. That is the common case, not the edge one, and a page reporting only "not configured" would hide the summary and the text its author had just typed. `BuildSystemSheet` therefore draws the two attributes every object carries whatever its class models, which is the same fallback the writing side already makes (`ObjectStructuredEditFormFragmentBase` titles the mask with the summary whatever the class models, and emits the description when it declares no structure). The two lines are described by unsaved `Field` instances named after the properties they stand for, so the aliasing below picks them up unchanged.
 
 One trap the sheet has to know about: a field whose name aliases a system attribute of the object — `Description`, `Summary` — has **no value row at all**. The mask names its inputs after the fields, and `/api/1/objects` binds a payload key matching a property of `Object` to the object itself (`UpsertFieldValues` skips it deliberately). Reading such a line from the value rows would show an empty box beside an edit form that has the text in it, so `ResolveAnswer` takes it from the object — and treats the description as rich text whatever type the field aliasing it declares.
 
@@ -138,7 +138,7 @@ There is no draft on the form side, and that is deliberate rather than missing. 
 
 The renderer is picked on the class dialogs, beside the object type, from the catalog — so a plugin that ships a renderer becomes selectable without those dialogs knowing it exists.
 
-That promise needs the picker to be a **projection** rather than a snapshot, which is what `ObjectRendererSelectionControl` is. The dialogs are cached fragments constructed while the core's own components register — *before* the other plugins arrive, the same two-pass problem `WorkspaceTemplateManager` exists to solve — so a list filled in a constructor would be the list as it stood before any add-on had a chance to register, and the extensibility would be silently unreachable. The control refills its options from the catalog when `CoreHub.ObjectRendererManager.Version` has moved, so an unchanged catalog costs one read per render. It is also the one copy of the picker: the add, clone and edit dialogs name it instead of carrying the same twenty lines three times, which is how the six avatar dialogs came to disagree with one another.
+That promise needs the picker to be a **projection** rather than a snapshot, which is what `ObjectRendererSelectionControl` is. The dialogs are cached fragments constructed while the core's own components register — *before* the other plugins arrive, the same two-pass problem `WorkspaceTemplateManager` exists to solve — so a list filled in a constructor would be the list as it stood before any add-on had a chance to register, and the extensibility would be silently unreachable. The control refills its options from the catalog when `CoreHub.ObjectRendererManager.Version` has moved, so an unchanged catalog costs one read per render. It is also the one copy of the picker: the add, copy and edit dialogs name it instead of carrying the same twenty lines three times, which is how the six avatar dialogs came to disagree with one another.
 
 The list leads with **Follow the object type**, the entry that clears the field. It exists because the way back to the default has to be *offered*, not merely reachable by never having chosen: a single-select has no deselect, so without it a class could be given a renderer and never given one back. Its honest value would be the empty string, but an option carries its value in its element id and the selection control drops an empty id on the client — so the entry travels as the reserved token `ObjectRendererManager.Automatic` (`auto`) and `Unwrap` turns it back into the unset state at the endpoint, on all three write paths, before anything persists it. `Register` refuses `auto` as a renderer key, so no plugin can shadow the entry that clears the field.
 

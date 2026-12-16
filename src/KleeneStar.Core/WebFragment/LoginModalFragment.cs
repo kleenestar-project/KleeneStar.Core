@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WebFragment
         /// Initializes a new instance of the class with the well-known
         /// <c>modal-login</c> id, so the avatar Login link can target it.
         /// The id <c>modal-form</c> is reserved for <see cref="ModalFormFragment"/>
-        /// (REST add/edit/clone/delete forms); sharing it would race with the
+        /// (REST add/edit/copy/delete forms); sharing it would race with the
         /// form modal when the user is logged out and hide the form modal body.
         /// </summary>
         /// <param name="fragmentContext">The context in which the fragment is used.</param>

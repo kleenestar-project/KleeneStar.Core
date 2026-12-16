@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Identity>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _passwordFormUri;
 
@@ -36,7 +36,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Delete>();
             _passwordFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Password>();
         }
@@ -160,7 +160,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new IdentityIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new IdentityIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -177,9 +177,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             // a reset link is offered only where it can set something: an internal account

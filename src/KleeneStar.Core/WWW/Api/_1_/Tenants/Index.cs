@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         }
 
         /// <summary>
-        /// Answers a read; the reads that prepare a change (the new, edit, clone and delete
+        /// Answers a read; the reads that prepare a change (the new, edit, copy and delete
         /// dialogs) only for an administrator.
         /// </summary>
         /// <remarks>
@@ -46,7 +46,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         }
 
         /// <summary>
-        /// Creates or clones an entry of the tenants, once the caller is an administrator.
+        /// Creates or copies an entry of the tenants, once the caller is an administrator.
         /// </summary>
         /// <param name="request">The incoming request.</param>
         /// <returns>The HTTP response.</returns>
@@ -135,7 +135,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -271,11 +271,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         }
 
         /// <summary>
-        /// Creates a new instance by cloning data from the specified form tenants and 
+        /// Creates a new instance by copying data from the specified form tenants and 
         /// adds it to the class manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing item to use as a reference for the clone operation. This parameter 
+        /// The existing item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -283,7 +283,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created instance populated 
@@ -319,7 +319,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         /// <summary>
         /// Stores the picture an update sends in the icons directory (<see cref="AvatarStorage.Store"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property the picture belongs to.</param>
         /// <param name="image">The decoded and checked picture.</param>
         /// <param name="request">The HTTP request.</param>
@@ -332,7 +332,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         /// <summary>
         /// Removes the stored pictures when an update empties the picture (<see cref="AvatarStorage.Remove"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property whose picture is removed.</param>
         /// <param name="request">The HTTP request.</param>
         protected override void RemoveImage(Model.Entities.Tenant item, string field, IRequest request)

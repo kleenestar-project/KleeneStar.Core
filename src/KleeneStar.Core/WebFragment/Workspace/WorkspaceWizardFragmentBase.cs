@@ -15,9 +15,9 @@ namespace KleeneStar.Core.WebFragment.Workspace
     /// belongs to.
     /// </summary>
     /// <remarks>
-    /// <see cref="WorkspaceEditFormFragment"/> and <see cref="WorkspaceCloneFormFragment"/> derive
+    /// <see cref="WorkspaceEditFormFragment"/> and <see cref="WorkspaceCopyFormFragment"/> derive
     /// from it and set mode, finish label and icon. Both load the workspace of the route from
-    /// <c>/api/1/workspaces</c> (the clone mode answers the copy's starting values) and submit the
+    /// <c>/api/1/workspaces</c> (the copy mode answers the copy's starting values) and submit the
     /// answers of both steps together on the last step. The creation wizard
     /// (<see cref="WorkspaceAddFormFragment"/>) starts with a template step and stands apart.
     /// </remarks>

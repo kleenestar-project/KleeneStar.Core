@@ -19,7 +19,7 @@ namespace KleeneStar.Core.WebFragment.Insight
 {
     /// <summary>
     /// The cog at the foot of the insight page's sidebar: the settings of the open insight
-    /// (edit, clone, permissions, delete), the entries the row menu of the insight overview
+    /// (edit, copy, permissions, delete), the entries the row menu of the insight overview
     /// offers, so the insight is administered where it is read.
     /// </summary>
     /// <remarks>
@@ -72,8 +72,8 @@ namespace KleeneStar.Core.WebFragment.Insight
 
             if (ContentAuthorization.MayCreateInsight(request))
             {
-                Add<global::KleeneStar.Core.WWW.Insight._insightid_.Clone, WebPermissions.InsightClonePermission>(
-                    primary, request, insightId, "webexpress.webapp:clone.label", new IconClone(), TypeModalSize.ExtraLarge);
+                Add<global::KleeneStar.Core.WWW.Insight._insightid_.Copy, WebPermissions.InsightCopyPermission>(
+                    primary, request, insightId, "kleenestar.core:copy.label", new IconCopy(), TypeModalSize.ExtraLarge);
             }
 
             Add<global::KleeneStar.Core.WWW.Insight._insightid_.Permission, WebPermissions.InsightManageProfilesPermission>(

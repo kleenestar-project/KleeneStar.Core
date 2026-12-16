@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
         }
 
         /// <summary>
-        /// Answers a read; the reads that prepare a change (the new, edit, clone and delete
+        /// Answers a read; the reads that prepare a change (the new, edit, copy and delete
         /// dialogs) only for an administrator.
         /// </summary>
         /// <remarks>
@@ -46,7 +46,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
         }
 
         /// <summary>
-        /// Creates or clones an entry of the groups, once the caller is an administrator.
+        /// Creates or copies an entry of the groups, once the caller is an administrator.
         /// </summary>
         /// <param name="request">The incoming request.</param>
         /// <returns>The HTTP response.</returns>
@@ -110,7 +110,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
         }
 
         /// <summary>
-        /// Retrieves data for cloning a group.
+        /// Retrieves data for copying a group.
         /// </summary>
         protected override IRestApiCrudResultRetrieve RetrieveForClone(IQuery<Model.Entities.Group> query, IRequest request)
         {
@@ -179,7 +179,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
         }
 
         /// <summary>
-        /// Clones an existing group.
+        /// Copies an existing group.
         /// </summary>
         protected override IRestApiCrudResultCreate Clone(Model.Entities.Group existingItem, RestApiCrudFormData fieldMap, IRequest request, out Model.Entities.Group newItem)
         {

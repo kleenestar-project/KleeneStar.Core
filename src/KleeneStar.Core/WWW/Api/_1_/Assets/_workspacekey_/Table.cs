@@ -13,7 +13,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
     /// same column catalog the issue table does — every field of every asset class of the
     /// workspace, with the visible set, order and widths stored per identity and per view.
     ///
-    /// It contributes no row menu: the routes such a menu addresses (edit, clone, delete,
+    /// It contributes no row menu: the routes such a menu addresses (edit, copy, delete,
     /// favorite) exist for issues but not for assets, whose only per-object route is the
     /// reading view the row already links to. Adding those pages for assets is what would
     /// bring the menu, not a change here.

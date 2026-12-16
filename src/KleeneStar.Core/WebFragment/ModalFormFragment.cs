@@ -13,7 +13,7 @@ namespace KleeneStar.Core.WebFragment
     /// does not render the epilogue sections, so a fragment in
     /// <c>SectionEpiloguePrimary</c> would never reach the DOM there and the
     /// modal target id <c>modal-form</c> would be missing for the Add/Edit/
-    /// Clone/Delete buttons on those pages.
+    /// Copy/Delete buttons on those pages.
     /// </summary>
     [Section<SectionBodySecondary>]
     [Scope<IScopeGeneral>]

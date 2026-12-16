@@ -406,7 +406,7 @@ namespace KleeneStar.Core
 
         /// <summary>
         /// Gets the manager of the recursive operations on subtrees (archive, restore, delete,
-        /// dissolve, clone).
+        /// dissolve, copy).
         /// </summary>
         public static IObjectOperationManager ObjectOperationManager => _objectOperationManager ??= ComponentHub.GetComponentManager<ObjectOperationManager>();
 

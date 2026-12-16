@@ -317,7 +317,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         /// <summary>
         /// Stores the picture an update sends in the icons directory (<see cref="AvatarStorage.Store"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property the picture belongs to.</param>
         /// <param name="image">The decoded and checked picture.</param>
         /// <param name="request">The HTTP request.</param>
@@ -330,7 +330,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         /// <summary>
         /// Removes the stored pictures when an update empties the picture (<see cref="AvatarStorage.Remove"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property whose picture is removed.</param>
         /// <param name="request">The HTTP request.</param>
         protected override void RemoveImage(Model.Entities.Identity item, string field, IRequest request)

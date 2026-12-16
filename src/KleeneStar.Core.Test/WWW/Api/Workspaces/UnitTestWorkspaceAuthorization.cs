@@ -165,16 +165,16 @@ namespace KleeneStar.Core.Test.WWW.Api.Workspaces
         }
 
         /// <summary>
-        /// Verifies that omitted inheritance properties keep their validated values when cloning a workspace.
+        /// Verifies that omitted inheritance properties keep their validated values when copying a workspace.
         /// </summary>
-        /// <param name="sendBase">Whether the clone request explicitly names the original base.</param>
+        /// <param name="sendBase">Whether the copy request explicitly names the original base.</param>
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void ClonePreservesValidatedVisibility(bool sendBase)
+        public void CopyPreservesValidatedVisibility(bool sendBase)
         {
             // arrange
-            var database = $"{nameof(ClonePreservesValidatedVisibility)}_{sendBase}";
+            var database = $"{nameof(CopyPreservesValidatedVisibility)}_{sendBase}";
             CoreHubFixture.Initialize(database);
             using var db = CoreHubFixture.CreateDbContext(database);
             var parent = new Workspace { Key = "BASE", Name = "Base", AccessModifier = WorkspaceAccessModifier.Internal };
@@ -192,7 +192,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Workspaces
             }
             var request = CreateRequest("POST", source.Id);
             var route = new RouteEndpoint("server");
-            var directory = Directory.CreateTempSubdirectory("kleenestar-clone-");
+            var directory = Directory.CreateTempSubdirectory("kleenestar-copy-");
             var originalServer = CoreHub.HttpServerContext;
             var originalApp = CoreHub.ApplicationContext;
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

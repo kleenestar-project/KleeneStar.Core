@@ -48,7 +48,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
-        /// Runs the endpoint's validation the way the CRUD base does before a create, a clone
+        /// Runs the endpoint's validation the way the CRUD base does before a create, a copy
         /// or an update: with the persisted class where there is one and the payload as the
         /// form parser hands it over, keys lower-cased.
         /// </summary>
@@ -88,7 +88,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
 
         /// <summary>
         /// Builds a request of the given method, optionally addressing a class through the id
-        /// query parameter - which is how a clone differs from a create on the wire.
+        /// query parameter - which is how a copy differs from a create on the wire.
         /// </summary>
         /// <param name="method">The http method.</param>
         /// <param name="id">The addressed class, or null.</param>
@@ -226,9 +226,9 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
-        /// Verifies that editing and cloning retain the workspace whose grants authorized the operation.
+        /// Verifies that editing and copying retain the workspace whose grants authorized the operation.
         /// </summary>
-        /// <param name="method">The HTTP method used for editing or cloning.</param>
+        /// <param name="method">The HTTP method used for editing or copying.</param>
         [Theory]
         [InlineData("POST")]
         [InlineData("PUT")]
@@ -254,13 +254,13 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
-        /// A clone is a new class in the workspace of its original: it competes with every
+        /// A copy is a new class in the workspace of its original: it competes with every
         /// class there, its original included, and needs no workspace in its payload.
         /// </summary>
         [Fact]
-        public void Clone_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt()
+        public void Copy_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt()
         {
-            const string database = nameof(Clone_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt);
+            const string database = nameof(Copy_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt);
             Seed(database);
 
             var original = Load(database, InvoiceId);
@@ -305,7 +305,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
-        /// Verifies partial edits, cycles and clone validation against the stored class chain.
+        /// Verifies partial edits, cycles and copy validation against the stored class chain.
         /// </summary>
         [Fact]
         public void ChangesPreserveExistingInheritance()
@@ -326,7 +326,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
             var seal = Validate(parent, CreateRequest("PUT"), ("Sealed", "true"));
             var cycle = Validate(parent, CreateRequest("PUT"), ("InheritedId", child.Id.ToString()));
             var broaden = Validate(child, CreateRequest("PUT"), ("AccessModifier", "Public"));
-            var clone = Validate(child, CreateRequest("POST", child.Id), ("Name", "Copy"), ("AccessModifier", "Public"));
+            var copy = Validate(child, CreateRequest("POST", child.Id), ("Name", "Copy"), ("AccessModifier", "Public"));
             var detach = Validate(child, CreateRequest("PUT"), ("InheritedId", ""), ("AccessModifier", "Public"));
 
             // validation
@@ -334,7 +334,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
             Assert.False(seal.IsValid);
             Assert.False(cycle.IsValid);
             Assert.False(broaden.IsValid);
-            Assert.False(clone.IsValid);
+            Assert.False(copy.IsValid);
             Assert.True(detach.IsValid);
         }
 

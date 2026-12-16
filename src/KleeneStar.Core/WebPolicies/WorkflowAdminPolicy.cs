@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<WorkflowPublishPermission>()]
     [Permission<WorkflowArchivePermission>()]
     [Permission<WorkflowRestorePermission>()]
-    [Permission<WorkflowClonePermission>()]
+    [Permission<WorkflowCopyPermission>()]
     [Permission<WorkflowDeletePermission>()]
     [Permission<WorkflowVersionsReadPermission>()]
     [Permission<WorkflowImportPermission>()]

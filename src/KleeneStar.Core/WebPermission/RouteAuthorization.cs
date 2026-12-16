@@ -25,7 +25,7 @@ namespace KleeneStar.Core.WebPermission
     /// <c>WWW</c>): the class administration areas and the workspace's own dialogs
     /// <em>administer</em> (<see cref="ClassUpdatePermission"/> /
     /// <see cref="WorkspaceUpdatePermission"/> - only the workspace administrators, and a grant
-    /// on that very class); an object's page reads it, and its edit, delete, clone, draft and
+    /// on that very class); an object's page reads it, and its edit, delete, copy, draft and
     /// classification dialogs change it; any other page naming a workspace reads its content.</item>
     /// </list>
     /// A page naming no resource - the settings, the profile, the search, the start page - is on
@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebPermission
         /// </summary>
         private static readonly HashSet<string> ObjectWritePages = new(StringComparer.OrdinalIgnoreCase)
         {
-            "edit", "delete", "clone", "draft", "securitylevel", "transfer"
+            "edit", "delete", "copy", "draft", "securitylevel", "transfer"
         };
 
         /// <summary>
@@ -62,7 +62,7 @@ namespace KleeneStar.Core.WebPermission
         /// </summary>
         private static readonly HashSet<string> WorkspaceAdministrationPages = new(StringComparer.OrdinalIgnoreCase)
         {
-            "edit", "delete", "clone", "avatar", "permissions"
+            "edit", "delete", "copy", "avatar", "permissions"
         };
 
         /// <summary>
@@ -97,7 +97,7 @@ namespace KleeneStar.Core.WebPermission
                     ? page.ToLowerInvariant() switch
                     {
                         "permission" => typeof(ClassManagePermissionsPermission),
-                        "clone" => typeof(ClassClonePermission),
+                        "copy" => typeof(ClassCopyPermission),
                         "delete" => typeof(ClassDeletePermission),
                         _ => typeof(ClassUpdatePermission)
                     }
@@ -233,12 +233,12 @@ namespace KleeneStar.Core.WebPermission
             {
                 "edit" or "avatar" => typeof(InsightUpdatePermission),
                 "delete" => typeof(InsightDeletePermission),
-                "clone" => typeof(InsightClonePermission),
+                "copy" => typeof(InsightCopyPermission),
                 "permission" => typeof(InsightManageProfilesPermission),
                 _ => typeof(InsightReadPermission)
             };
 
-            return (permission != typeof(InsightClonePermission) || WebRestApi.ContentAuthorization.MayCreateInsight(request))
+            return (permission != typeof(InsightCopyPermission) || WebRestApi.ContentAuthorization.MayCreateInsight(request))
                 && WebRestApi.ContentAuthorization.MayUseInsight(id, request, permission);
         }
 

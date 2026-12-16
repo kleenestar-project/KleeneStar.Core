@@ -11,7 +11,7 @@ namespace KleeneStar.Core.WWW.Template._templateid_
 {
     /// <summary>
     /// Represents the main page for a template. Declaring the template-id segment here is what
-    /// turns the folder into a route variable, so the sibling pages (edit, clone, delete) are
+    /// turns the folder into a route variable, so the sibling pages (edit, copy, delete) are
     /// addressable per template instead of behind a literal path segment.
     /// </summary>
     [WebIcon<IconTemplate>]

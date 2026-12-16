@@ -473,11 +473,11 @@ namespace KleeneStar.Core.Test.WebPermission
         }
 
         /// <summary>
-        /// A clone drops only the pictures that belong to its source - the uploaded and the
+        /// A copy drops only the pictures that belong to its source - the uploaded and the
         /// generated one, named after the source's id - and keeps a shared catalog icon.
         /// </summary>
         [Fact]
-        public void ACloneDropsOnlyThePicturesOfItsSource()
+        public void ACopyDropsOnlyThePicturesOfItsSource()
         {
             var id = Guid.NewGuid();
             var method = typeof(global::KleeneStar.Core.WWW.Api._1_.Insights.Index)

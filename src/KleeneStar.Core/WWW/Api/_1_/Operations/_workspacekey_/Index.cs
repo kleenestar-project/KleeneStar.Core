@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item><c>GET ?kind=archive|restore|delete|dissolve|clone&amp;object=&lt;key&gt;[&amp;mode=]</c> -
+    /// <item><c>GET ?kind=archive|restore|delete|dissolve|copy&amp;object=&lt;key&gt;[&amp;mode=]</c> -
     /// the plan: <c>{ kind, total, subtree, hidden, unwritable, refused }</c> (<c>refused</c> is the
     /// translated reason, or absent).</item>
     /// <item><c>GET ?kind=transfer&amp;object=&lt;key&gt;[&amp;targetWorkspace=&amp;map=&amp;declassify=]</c> -
@@ -36,7 +36,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
     /// <c>404</c> no such object.</item>
     /// <item><c>GET ?operation=&lt;id|key&gt;</c> - the progress
     /// <c>{ id, key, kind, state, done, total, error, result }</c>; <c>result</c> names where the
-    /// reader goes next (the copy of a clone, the moved object). Only the identity that started a
+    /// reader goes next (the copy of a copy, the moved object). Only the identity that started a
     /// run reads it.</item>
     /// </list>
     /// The object is resolved by key, narrowed: what the caller cannot see, they cannot operate on.
@@ -249,9 +249,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
 
             if (operation.State == ObjectOperationState.Completed)
             {
-                if (operation.Kind == ObjectOperationKinds.Clone && operation.ReferenceId is Guid copy && CoreHub.ObjectManager.GetObject(copy) is { } clone)
+                if (ObjectOperationKinds.Normalize(operation.Kind) == ObjectOperationKinds.Copy && operation.ReferenceId is Guid copyId && CoreHub.ObjectManager.GetObject(copyId) is { } copy)
                 {
-                    result = CoreHub.ObjectKindManager.ResolveDetailUri(clone)?.ToString();
+                    result = CoreHub.ObjectKindManager.ResolveDetailUri(copy)?.ToString();
                 }
                 else if (operation.Kind is not (ObjectOperationKinds.Delete or ObjectOperationKinds.Dissolve)
                     && CoreHub.ObjectManager.GetObject(operation.RootId) is { } root)

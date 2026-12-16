@@ -60,10 +60,10 @@ namespace KleeneStar.Core.Test.WebRestApi
         /// Verifies that a dashboard update and deletion preserve the other insight tabs.
         /// </summary>
         [Fact]
-        public void InsightBoardsCloneAndDeleteIndependently()
+        public void InsightBoardsCopyAndDeleteIndependently()
         {
             // arrange
-            CoreHubFixture.Initialize(nameof(InsightBoardsCloneAndDeleteIndependently));
+            CoreHubFixture.Initialize(nameof(InsightBoardsCopyAndDeleteIndependently));
             var source = new Insight { Name = "Source" };
             var target = new Insight { Name = "Copy" };
             CoreHub.InsightManager.Add(source);

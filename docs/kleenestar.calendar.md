@@ -149,7 +149,7 @@ A reactive event surface is provided through the `CalendarAdded`, `CalendarUpdat
 
 ## UI Concepts and Pages
 
-The calendar management UI integrates into the class detail pages. From the class sidebar, the "Calendar" item opens the calendar overview for the active class. The page lists every calendar of the class along with its time zone, region, holiday count, and "Default" marker. Per-row actions open the edit/clone/delete forms in a modal.
+The calendar management UI integrates into the class detail pages. From the class sidebar, the "Calendar" item opens the calendar overview for the active class. The page lists every calendar of the class along with its time zone, region, holiday count, and "Default" marker. Per-row actions open the edit/copy/delete forms in a modal.
 
 ### Calendar Management in Class Editing
 
@@ -223,9 +223,9 @@ The "Add calendar" and "Edit calendar" modals share a form layout. The basic-pro
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Calendar Management - Clone (Modal)
+### Calendar Management - Copy (Modal)
 
-Cloning a calendar reuses the weekly schedule and holiday list of an existing entry. The new calendar starts in `Active` state with the suggested name `"<original> (Copy)"`. The "Default" flag is intentionally NOT cloned: only one default calendar per class is supported.
+Copying a calendar reuses the weekly schedule and holiday list of an existing entry. The new calendar starts in `Active` state with the suggested name `"<original> (Copy)"`. The "Default" flag is intentionally NOT copied: only one default calendar per class is supported.
 
 ### Calendar Management - Delete (Modal)
 
@@ -239,7 +239,7 @@ Deleting a calendar is irreversible. The modal warns that every `SlaPolicy` refe
 |`/workspaces/{workspaceKey}/classes/{classKey}/calendars/add`                       |Calendar creation |Modal for creating a new calendar within the class.
 |`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}`             |Calendar detail   |Detail view of a single calendar with schedule and holidays.
 |`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/edit`        |Calendar edit     |Modal for changing scalar properties, schedule, and holidays.
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/clone`       |Calendar clone    |Modal for duplicating an existing calendar.
+|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/copy`       |Calendar copy    |Modal for duplicating an existing calendar.
 |`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/delete`      |Calendar delete   |Modal for confirming permanent removal.
 
 ## API Interfaces (REST Endpoints) - Calendar Management

@@ -947,7 +947,7 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Draws the filter of a folder: the framework's WQL prompt cloned from the prototype the
+     * Draws the filter of a folder: the framework's WQL prompt copied from the prototype the
      * server rendered, else a plain text input.
      * @param {object} folder - The folder.
      * @returns {HTMLElement} The filter input.

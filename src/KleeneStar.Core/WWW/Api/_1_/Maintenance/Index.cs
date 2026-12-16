@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Maintenance
         }
 
         /// <summary>
-        /// Answers a read; the reads that prepare a change (the new, edit, clone and delete
+        /// Answers a read; the reads that prepare a change (the new, edit, copy and delete
         /// dialogs) only for an administrator.
         /// </summary>
         /// <remarks>
@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Maintenance
         }
 
         /// <summary>
-        /// Creates or clones an entry of the maintenance notice, once the caller is an administrator.
+        /// Creates or copies an entry of the maintenance notice, once the caller is an administrator.
         /// </summary>
         /// <param name="request">The incoming request.</param>
         /// <returns>The HTTP response.</returns>

@@ -19,14 +19,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
 {
     /// <summary>
     /// Backs the SLA-policy table view: emits the columns, rows and per-row options
-    /// (edit/clone/delete) used by the SLA overview page.
+    /// (edit/copy/delete) used by the SLA overview page.
     /// </summary>
     [Title("kleenestar.core:sla.table.header")]
     [Cache]
     public sealed class Table : KleeneStarRestApiTable<SlaPolicy>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
 
         /// <summary>
@@ -35,7 +35,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Sla._slaid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Sla._slaid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Sla._slaid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Sla._slaid_.Delete>();
         }
 
@@ -234,7 +234,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new SlaIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new SlaIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -253,10 +253,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

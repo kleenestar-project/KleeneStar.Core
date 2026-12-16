@@ -257,7 +257,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Clones an existing saved search into a new one owned by the calling identity. The
+        /// Copies an existing saved search into a new one owned by the calling identity. The
         /// grants of the original are not copied: the copy is private until its owner shares it.
         /// </summary>
         /// <param name="existingItem">The source saved search.</param>

@@ -91,7 +91,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot
@@ -192,7 +192,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
             var errors = new List<RestApiError>();
 
             // a template is bound to at least one class, so a create without a resolvable class
-            // would otherwise reach the database and fail there on the foreign key. Clone and
+            // would otherwise reach the database and fail there on the foreign key. Copy and
             // update take the classes from the existing record unless the payload names them.
             errors.Add(ValidateClasses(existingItem, payload, request));
             errors.Add(ValidateCategories(payload, request));
@@ -266,11 +266,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
         }
 
         /// <summary>
-        /// Creates a new instance by cloning data from the specified form fields and
+        /// Creates a new instance by copying data from the specified form fields and
         /// adds it to the template manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing item to use as a reference for the clone operation. This parameter
+        /// The existing item to use as a reference for the copy operation. This parameter
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -278,7 +278,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created instance populated
@@ -303,7 +303,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
             // an inline picture of the dialog is stored under the new id
             newItem.Icon = AvatarStorage.Adopt(id, newItem.Icon, () => CoreHub.GenerateIcon(id));
 
-            // the classes are not part of the clone form; carrying them over from the source
+            // the classes are not part of the copy form; carrying them over from the source
             // keeps the copy serving the same classes and its presets meaningful
             var classIds = existingItem is not null
                 ? CoreHub.TemplateManager.GetClassIds(existingItem.Id)
@@ -324,7 +324,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
         /// <summary>
         /// Stores the picture an update sends in the icons directory (<see cref="AvatarStorage.Store"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property the picture belongs to.</param>
         /// <param name="image">The decoded and checked picture.</param>
         /// <param name="request">The HTTP request.</param>
@@ -337,7 +337,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
         /// <summary>
         /// Removes the stored pictures when an update empties the picture (<see cref="AvatarStorage.Remove"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property whose picture is removed.</param>
         /// <param name="request">The HTTP request.</param>
         protected override void RemoveImage(Model.Entities.Template item, string field, IRequest request)

@@ -35,7 +35,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
     [Scope<global::KleeneStar.Core.WWW.Document._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Blog._objectkey_.Index>]
     // the class administration pages carry the same sidebar and offer the workspace's menu too;
-    // the class's own actions are on its page (edit) and in the class list (clone, delete)
+    // the class's own actions are on its page (edit) and in the class list (copy, delete)
     [Scope<global::KleeneStar.Core.WWW.Class._classid_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Fields._classid_.Index>]
     [Scope<global::KleeneStar.Core.WWW.SecurityLevels._classid_.Index>]

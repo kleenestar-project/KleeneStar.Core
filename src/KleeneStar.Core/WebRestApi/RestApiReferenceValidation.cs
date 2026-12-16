@@ -22,7 +22,7 @@ namespace KleeneStar.Core.WebRestApi
         /// Ensures the payload names a class that exists.
         /// </summary>
         /// <remarks>
-        /// A record that already exists carries its class, so an update or a clone needs no
+        /// A record that already exists carries its class, so an update or a copy needs no
         /// class in the payload — only a create does.
         /// </remarks>
         /// <param name="result">The validation result to add to.</param>

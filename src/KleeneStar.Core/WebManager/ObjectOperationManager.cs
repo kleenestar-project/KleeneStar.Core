@@ -29,7 +29,7 @@ namespace KleeneStar.Core.WebManager
     /// <b>Hidden members block.</b> Archive, restore, delete and dissolve are refused - with the
     /// numbers, before anything changes - when the subtree holds an object the caller may not see
     /// or may not change: destroying what one cannot see is the one thing an anonymous count
-    /// already set the precedent against. A clone copies what the caller sees.
+    /// already set the precedent against. A copy copies what the caller sees.
     /// </para>
     /// <para>
     /// A run of up to <see cref="HierarchySettings.InlineLimit"/> objects is processed in the
@@ -67,14 +67,14 @@ namespace KleeneStar.Core.WebManager
         /// <inheritdoc/>
         public ObjectOperationPlan Plan(string kind, Guid rootId, string mode, Func<ObjectEntity, bool> mayWrite)
         {
-            kind = kind?.Trim().ToLowerInvariant();
+            kind = ObjectOperationKinds.Normalize(kind);
             mayWrite ??= _ => true;
 
             ObjectOperationPlan Refuse(string key, ObjectEntity root, params object[] args) =>
                 new(kind, root, [], 0, 0, 0, key, args);
 
             if (kind is not (ObjectOperationKinds.Archive or ObjectOperationKinds.Restore or ObjectOperationKinds.Delete
-                or ObjectOperationKinds.Dissolve or ObjectOperationKinds.Clone))
+                or ObjectOperationKinds.Dissolve or ObjectOperationKinds.Copy))
             {
                 return Refuse("kleenestar.core:operation.refused.kind", null);
             }
@@ -101,7 +101,7 @@ namespace KleeneStar.Core.WebManager
             var unwritable = all.Count(x => visible.Contains(x.Id) && !mayWrite(x));
             var depth = Depths(root, all);
 
-            if (kind != ObjectOperationKinds.Clone)
+            if (kind != ObjectOperationKinds.Copy)
             {
                 if (hidden > 0)
                 {
@@ -181,7 +181,7 @@ namespace KleeneStar.Core.WebManager
 
                 default:
                     {
-                        // clone: what the caller sees, parents before children; a visible object
+                        // copy: what the caller sees, parents before children; a visible object
                         // below a hidden one has no copy to hang under and is left out
                         mode = NormalizeMode(mode);
 
@@ -229,7 +229,7 @@ namespace KleeneStar.Core.WebManager
             {
                 Key = string.IsNullOrWhiteSpace(key) ? Guid.NewGuid().ToString("N") : key.Trim(),
                 Kind = plan.Kind,
-                Mode = plan.Kind == ObjectOperationKinds.Clone ? NormalizeMode(mode) : null,
+                Mode = plan.Kind == ObjectOperationKinds.Copy ? NormalizeMode(mode) : null,
                 RootId = rootId,
                 WorkspaceId = plan.Root.WorkspaceId,
                 ReferenceId = plan.ReferenceId,
@@ -314,6 +314,9 @@ namespace KleeneStar.Core.WebManager
             // read again under the lock: another worker may have finished it meanwhile
             operation = ModelHub.GetObjectOperation(operation.Id) ?? operation;
 
+            // a run stored before the rename of clone to copy goes on as a copy
+            operation.Kind = ObjectOperationKinds.Normalize(operation.Kind);
+
             if (operation.State is ObjectOperationState.Completed or ObjectOperationState.Failed)
             {
                 return 0;
@@ -324,7 +327,7 @@ namespace KleeneStar.Core.WebManager
             ModelHub.UpdateObjectOperation(operation);
 
             var items = ModelHub.GetObjectOperationItems(operation.Id);
-            var clones = items.Where(x => x.ResultId.HasValue).ToDictionary(x => x.ObjectId, x => x.ResultId.Value);
+            var copies = items.Where(x => x.ResultId.HasValue).ToDictionary(x => x.ObjectId, x => x.ResultId.Value);
             var root = ObjectHierarchy.Read(operation.RootId);
 
             foreach (var item in items.Where(x => !x.Done))
@@ -336,11 +339,11 @@ namespace KleeneStar.Core.WebManager
 
                 try
                 {
-                    var result = Execute(operation, item, root, clones);
+                    var result = Execute(operation, item, root, copies);
 
                     if (result is Guid copy)
                     {
-                        clones[item.ObjectId] = copy;
+                        copies[item.ObjectId] = copy;
 
                         if (item.ObjectId == operation.RootId)
                         {
@@ -403,10 +406,10 @@ namespace KleeneStar.Core.WebManager
                 var name = string.IsNullOrWhiteSpace(root?.Summary) ? root?.Key : root.Summary.Trim();
                 var subject = $"{name} · {operation.Done.ToString(CultureInfo.InvariantCulture)}/{operation.Total.ToString(CultureInfo.InvariantCulture)}";
 
-                // where to look: the copy of a clone, the parent of what is gone, else the root
+                // where to look: the copy of a copy, the parent of what is gone, else the root
                 var target = operation.Kind switch
                 {
-                    ObjectOperationKinds.Clone when operation.ReferenceId is Guid copy => ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == copy)).FirstOrDefault(),
+                    ObjectOperationKinds.Copy when operation.ReferenceId is Guid copy => ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == copy)).FirstOrDefault(),
                     ObjectOperationKinds.Delete or ObjectOperationKinds.Dissolve when operation.State == ObjectOperationState.Completed =>
                         root?.ParentId is Guid parentId ? ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == parentId)).FirstOrDefault() : null,
                     _ => ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == operation.RootId)).FirstOrDefault()
@@ -442,8 +445,8 @@ namespace KleeneStar.Core.WebManager
         /// <summary>
         /// Processes one object of a run.
         /// </summary>
-        /// <returns>The copy a clone produced, else <see langword="null"/>.</returns>
-        private static Guid? Execute(ObjectOperation operation, ObjectOperationItem item, ObjectEntity root, IDictionary<Guid, Guid> clones)
+        /// <returns>The copy a copy produced, else <see langword="null"/>.</returns>
+        private static Guid? Execute(ObjectOperation operation, ObjectOperationItem item, ObjectEntity root, IDictionary<Guid, Guid> copies)
         {
             var @object = CoreHub.ObjectManager.GetObject(item.ObjectId);
             var actor = operation.IdentityId;
@@ -503,7 +506,7 @@ namespace KleeneStar.Core.WebManager
                     return null;
 
                 default:
-                    return @object is null ? null : Clone(operation, @object, clones);
+                    return @object is null ? null : Copy(operation, @object, copies);
             }
         }
 
@@ -511,12 +514,12 @@ namespace KleeneStar.Core.WebManager
         /// Copies one object - its attributes and its field values - under the copy of its parent
         /// (the root under the original's parent).
         /// </summary>
-        private static Guid Clone(ObjectOperation operation, ObjectEntity source, IDictionary<Guid, Guid> clones)
+        private static Guid Copy(ObjectOperation operation, ObjectEntity source, IDictionary<Guid, Guid> copies)
         {
             var isRoot = source.Id == operation.RootId;
             Guid? parentId = isRoot
                 ? source.ParentId
-                : source.ParentId is Guid parent && clones.TryGetValue(parent, out var copiedParent) ? copiedParent : null;
+                : source.ParentId is Guid parent && copies.TryGetValue(parent, out var copiedParent) ? copiedParent : null;
 
             var id = Guid.NewGuid();
             var copy = new ObjectEntity(id)
@@ -612,7 +615,7 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Normalizes the clone mode (default: contents).
+        /// Normalizes the copy mode (default: contents).
         /// </summary>
         private static string NormalizeMode(string mode)
         {

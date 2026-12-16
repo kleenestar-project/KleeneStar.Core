@@ -6,7 +6,7 @@ namespace KleeneStar.Core.WebPolicies
 {
     /// <summary>
     /// Policy providing full administrative control over a field,
-    /// including creation, modification, deletion, cloning, archiving,
+    /// including creation, modification, deletion, copying, archiving,
     /// restoration, value management, and permission administration.
     /// </summary>
     [Name("field_admin_policy")]
@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<FieldDeletePermission>()]
     [Permission<FieldArchivePermission>()]
     [Permission<FieldRestorePermission>()]
-    [Permission<FieldClonePermission>()]
+    [Permission<FieldCopyPermission>()]
     [Permission<FieldManagePermissionsPermission>()]
     [Permission<FieldReadValuesPermission>()]
     [Permission<FieldWriteValuesPermission>()]

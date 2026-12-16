@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WebControl
 {
     /// <summary>
     /// The tile selection of the security level of an object (<see cref="ControlFormItemInputTile"/>
-    /// named <c>SecurityLevelId</c>), shared by the classification dialog and the clone wizard.
+    /// named <c>SecurityLevelId</c>), shared by the classification dialog and the copy wizard.
     /// </summary>
     /// <remarks>
     /// Tiles: <c>securitylevel.none.label</c> with the empty guid (the form binder clears the

@@ -31,7 +31,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
     public sealed class Tile : RestApiTile<Workspace>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _permissionsFormUri;
         private readonly IUri _deleteFormUri;
 
@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         public Tile()
         {
             _editFormUri = CoreHub.GetUri<Edit>();
-            _cloneFormUri = CoreHub.GetUri<Clone>();
+            _copyFormUri = CoreHub.GetUri<Copy>();
             _permissionsFormUri = CoreHub.GetUri<Permissions>();
             _deleteFormUri = CoreHub.GetUri<Delete>();
         }
@@ -189,7 +189,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         {
             var editUri = _editFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
             var permissionsUri = _permissionsFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
@@ -206,9 +206,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionCustom(request)

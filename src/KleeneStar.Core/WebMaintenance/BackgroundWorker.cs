@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebMaintenance
                     Guard(() => CoreHub.ApprovalManager.RaiseOverdue(now));
                 }
 
-                // the recursive operation runs too large for a request (archive, delete, clone of
+                // the recursive operation runs too large for a request (archive, delete, copy of
                 // a big subtree) advance a bounded slice per tick and report their progress
                 Guard(() => CoreHub.ObjectOperationManager.ProcessDue(500));
 

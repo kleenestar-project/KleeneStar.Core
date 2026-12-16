@@ -17,7 +17,7 @@ namespace KleeneStar.Core.WebRestApi
     /// <remarks>
     /// The administration pages are guarded by <c>RouteAuthorization</c>, but a dialog is only
     /// one caller of its endpoint. This base asks the same question at the endpoint, once for
-    /// every structure record: a create is judged on the class the payload names, a clone, an
+    /// every structure record: a create is judged on the class the payload names, a copy, an
     /// update and a delete on the class of the record addressed by <c>id</c>, and so are the
     /// dialog reads (<c>mode=new|clone|edit|delete</c>), so the form data of a refused dialog is
     /// not answered either. A plain read is left open - the object pages draw themselves from
@@ -80,7 +80,7 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Creates or clones a record, once the caller may administer its class.
+        /// Creates or copies a record, once the caller may administer its class.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns>The response.</returns>

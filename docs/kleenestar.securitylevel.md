@@ -114,9 +114,9 @@ template, an import — would silently come out unclassified. The default is onl
 caller is cleared for it; where they are not, the object stays unclassified rather than
 disappearing from the list of the person who just created it.
 
-A **clone starts with the classification of its original**. `RetrieveForClone` loads it, and
+A **copy starts with the classification of its original**. `RetrieveForClone` loads it, and
 `/api/1/objects` `Clone` keeps it when the payload carries no `SecurityLevelId`. The last step of
-the clone wizard (`ObjectCloneFormFragment`, step `securitylevel`) shows the tiles of
+the copy wizard (`ObjectCopyFormFragment`, step `securitylevel`) shows the tiles of
 `WebControl/SecurityLevelTiles` preset with that level; a payload with `SecurityLevelId` sets the
 level of the copy (`TryGetGuidReference`: the empty guid declassifies), validated like a create
 (only assignable levels, an unchanged level is accepted).
@@ -150,7 +150,7 @@ cleared for it; without anything to decide the step answers 204 and is skipped. 
 record unclassified; the explicit *unclassified* entry (the empty guid) still declassifies.
 
 **The classification is not a field on the edit form.** It writes what a record *says*; who may
-see it is changed in the classification dialog. The create wizard and the clone wizard choose it
+see it is changed in the classification dialog. The create wizard and the copy wizard choose it
 in a step of their own.
 
 **Every change of the classification is recorded** in the object's history: `securitylevel`
@@ -159,7 +159,7 @@ chain and the audit log say who changed who may see the record, and when. A rest
 write them back - a restore of the content must not widen the audience as a side effect, and
 the dialog is where the clearance to assign a level is checked.
 
-The two forms that *create* a record (the create wizard and the clone wizard) also *report* it:
+The two forms that *create* a record (the create wizard and the copy wizard) also *report* it:
 `ObjectFormLayout.CreateSecurityLevelNotice` puts a **warning** on them, and on the
 classification dialog itself, in exactly two situations — both ones the form would otherwise
 leave to be discovered by the record disappearing:
@@ -192,7 +192,7 @@ the object's own form where the hint about it can be shown, not by an inline edi
 
 The levels of a class are administered at `WWW/SecurityLevels/{classid}/`, reached from the
 class sidebar, and follow the field administration one-for-one: an overview with a table, an
-*add* modal, and *edit* / *clone* / *delete* modals per row under
+*add* modal, and *edit* / *copy* / *delete* modals per row under
 `WWW/SecurityLevel/{securitylevelid}/`. The endpoints sit under `/api/1/securitylevels`:
 
 |Route                                         |Purpose 
@@ -212,7 +212,7 @@ objects that is — the one consequence the list it was opened from cannot show.
 the objects already classified with it.
 
 The administration surface is gated by `securitylevel_read` / `_create` / `_update` / `_delete`
-/ `_clone`, which hang off the **class** policies (`class_view_policy`, `class_edit_policy`,
+/ `_copy`, which hang off the **class** policies (`class_view_policy`, `class_edit_policy`,
 `class_admin_policy`) rather than a scope of their own — a security level is part of a class's
 configuration and is administered on the class's pages.
 

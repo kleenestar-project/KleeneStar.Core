@@ -14,14 +14,14 @@ everything below it, and how an object moves into another workspace.
 
 ## The tree is kept sound
 
-| Rule | Where | Notes |
-|------|-------|-------|
-| **No cycles, bounded depth** | `ObjectManager.Move` (behind both `SetParent` overloads), `MeasureDepth`, `MeasureHeight`; `WebManager/HierarchySettings` (`Plugins:kleenestar.core:Hierarchy`, bound into `CoreHub.HierarchySettings`) | The ancestry of the target is walked unrestricted (≤ `MaxDepth`, default 32, root = level 1); a move that would put any object of the moved subtree past the limit is refused. Rule violations are plain `InvalidOperationException`s. |
-| **One move at a time** | `WebManager/HierarchyLock` | A process monitor per workspace, plus the cluster lock `kleenestar.core.hierarchy:{workspace}` only when clustered; re-entrant. `SetParent(objectId, parentId, expectedParentId)` refuses a stale move with `HierarchyConflictException`. |
-| **Rights on all three records** | `WebRestApi/ContentAuthorization.MayMove`, `WebRestApi/ObjectMove` (shared by `/api/1/objects/move` and `PUT /api/1/hierarchy/{objectkey}`) | Write on the object, the new parent and the old parent (read unrestricted). Answers `403` / `400 { error }` / `409 { error }` / `404`; optional `expectedParent` in the body. `/api/1/objects` carries a `ParentId` in an update out as such a move, never as a field binding. |
-| **No orphans** | `ObjectManager.Remove`, `/api/1/objects` `Delete` | An object with children is refused **before** the `Deleted` commit (`HierarchyConflictException`, `Count`; the endpoint answers a `RestApiRefusal` with `object.delete.refused.children`). |
-| **Moves are events** | `IObjectManager.ObjectMoved` | Raised after a real move; a move stamps the acting identity as `UpdaterId`. |
-| **Repair at start** | `WebMaintenance/HierarchyVerifier`, `ModelHub.GetObjectHierarchy` | Breaks persisted cycles at the member changed last; depth and cross-workspace violations are logged. |
+|Rule                            |Where                                                                                                                                                                                                   |Notes
+|--------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------
+|**No cycles, bounded depth**    |`ObjectManager.Move` (behind both `SetParent` overloads), `MeasureDepth`, `MeasureHeight`; `WebManager/HierarchySettings` (`Plugins:kleenestar.core:Hierarchy`, bound into `CoreHub.HierarchySettings`) |The ancestry of the target is walked unrestricted (≤ `MaxDepth`, default 32, root = level 1); a move that would put any object of the moved subtree past the limit is refused. Rule violations are plain `InvalidOperationException`s.
+|**One move at a time**          |`WebManager/HierarchyLock`                                                                                                                                                                              |A process monitor per workspace, plus the cluster lock `kleenestar.core.hierarchy:{workspace}` only when clustered; re-entrant. `SetParent(objectId, parentId, expectedParentId)` refuses a stale move with `HierarchyConflictException`.
+|**Rights on all three records** |`WebRestApi/ContentAuthorization.MayMove`, `WebRestApi/ObjectMove` (shared by `/api/1/objects/move` and `PUT /api/1/hierarchy/{objectkey}`)                                                             |Write on the object, the new parent and the old parent (read unrestricted). Answers `403` / `400 { error }` / `409 { error }` / `404`; optional `expectedParent` in the body. `/api/1/objects` carries a `ParentId` in an update out as such a move, never as a field binding.
+|**No orphans**                  |`ObjectManager.Remove`, `/api/1/objects` `Delete`                                                                                                                                                       |An object with children is refused **before** the `Deleted` commit (`HierarchyConflictException`, `Count`; the endpoint answers a `RestApiRefusal` with `object.delete.refused.children`).
+|**Moves are events**            |`IObjectManager.ObjectMoved`                                                                                                                                                                            |Raised after a real move; a move stamps the acting identity as `UpdaterId`.
+|**Repair at start**             |`WebMaintenance/HierarchyVerifier`, `ModelHub.GetObjectHierarchy`                                                                                                                                       |Breaks persisted cycles at the member changed last; depth and cross-workspace violations are logged.
 
 The grants of `MayMove` were verified on a scratch host (the fixtures have no policy registry).
 
@@ -47,7 +47,7 @@ resumable runs (`ObjectOperation` + `ObjectOperationItem`):
   (objects archived on their own stay archived; refused below an archived parent);
 - **delete** - the subtree deepest first through `Remove`;
 - **dissolve** - the direct children move to the parent, then the object is deleted;
-- **clone** - `root` (the object alone; `container` is accepted as its former name) or `contents`
+- **copy** - `root` (the object alone; `container` is accepted as its former name) or `contents`
   (everything the caller sees below it), parents first, attributes and field values copied, new keys,
   `ObjectOperationItem.ResultId` maps the copies so a resumed run continues;
 - **transfer** - see below.
@@ -117,16 +117,16 @@ Moving an object into another workspace is not a change of `ParentId`: the key, 
 fields, the workflow state and the permissions belong to the source workspace. It is a **transfer**,
 run as an operation (`ObjectOperationKinds.Transfer`), with the object's subtree along.
 
-| Aspect | Rule |
-|--------|------|
-| **Key** | A new key in the target workspace (`NextObjectKey`). The old key stays an **alias** (`ObjectKeyAlias`, `Key` unique, cascade with the object): `ObjectManager.GetObjectByKey` falls back to it, the issue, asset, document and blog pages redirect to the current key, and `NextObjectKey` never hands a former key out again. |
-| **Class** | A class mapping source → target: same name by default, else chosen in the dialog; an unmapped class refuses the plan. |
-| **Fields** | Values move by field name (case-insensitive) onto the target class; a field it lacks is listed as *dropped* (the commit records the removal). |
-| **Workflow state** | By status name, else the first active status of the same category, else the target workflow's entry state - no transition guards, it is not a transition. |
-| **Security level** | By name among the target class's levels, else refused unless the caller declassifies. |
-| **Hierarchy** | The object lands at the **root** of the target workspace, its subtree below it; the depth limit holds. |
-| **What ends** | Sprint membership and pending approvals are scoped to the source workspace. Relations, comments, attachments, watchers and the history hang off the id and move along. |
-| **Permissions** | Write on every object of the subtree and create permission (`ContentAuthorization.MayCreateIn`) for every mapped class; hidden members block. |
+|Aspect             |Rule
+|-------------------|----------------------------------------------------------------
+|**Key**            |A new key in the target workspace (`NextObjectKey`). The old key stays an **alias** (`ObjectKeyAlias`, `Key` unique, cascade with the object): `ObjectManager.GetObjectByKey` falls back to it, the issue, asset, document and blog pages redirect to the current key, and `NextObjectKey` never hands a former key out again.
+|**Class**          |A class mapping source → target: same name by default, else chosen in the dialog; an unmapped class refuses the plan.
+|**Fields**         |Values move by field name (case-insensitive) onto the target class; a field it lacks is listed as *dropped* (the commit records the removal).
+|**Workflow state** |By status name, else the first active status of the same category, else the target workflow's entry state - no transition guards, it is not a transition.
+|**Security level** |By name among the target class's levels, else refused unless the caller declassifies.
+|**Hierarchy**      |The object lands at the **root** of the target workspace, its subtree below it; the depth limit holds.
+|**What ends**      |Sprint membership and pending approvals are scoped to the source workspace. Relations, comments, attachments, watchers and the history hang off the id and move along.
+|**Permissions**    |Write on every object of the subtree and create permission (`ContentAuthorization.MayCreateIn`) for every mapped class; hidden members block.
 
 Per object (parents first) everything is **one commit** (`CommitType.Updated`) through
 `ObjectManager.Update`, which the audit log picks up through the commit bridge; then the alias and the
@@ -176,6 +176,6 @@ against the target's priorities; ending SLA clocks explicitly (they follow the c
 
 `UnitTestObjectManagerHierarchy`, `UnitTestHierarchyMaintenance` (the rules, the lock, the verifier),
 `UnitTestObjectOperations` (path index, random moves, archive/restore, blocking members, delete,
-dissolve, clone, `within`, change notices, background summary), `UnitTestObjectTransfer` (plan,
+dissolve, copy, `within`, change notices, background summary), `UnitTestObjectTransfer` (plan,
 run, aliases, key numbering), `Load/UnitTestHierarchyLoad` (opt-in `KLEENESTAR_LOAD=1`),
 `UnitTestProcessIntegrity` and `UnitTestRecovery` in the model.

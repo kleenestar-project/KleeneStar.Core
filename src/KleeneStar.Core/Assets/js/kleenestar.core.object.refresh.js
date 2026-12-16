@@ -197,7 +197,7 @@ kleenestar.core.ObjectRefresh = new class {
             return null;
         }
 
-        // a create or clone answers the new object's page, which its wizard follows (success
+        // a create or copy answers the new object's page, which its wizard follows (success
         // action follow-uri); a reload here would race that navigation
         if (event?.detail?.response?.data?.created === true) {
             return null;

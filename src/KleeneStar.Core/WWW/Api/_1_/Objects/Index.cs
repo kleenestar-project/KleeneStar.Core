@@ -57,7 +57,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
-        /// Creates an object in a class the caller may write in, or clones one they may change.
+        /// Creates an object in a class the caller may write in, or copies one they may change.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns>The response.</returns>
@@ -215,7 +215,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <remarks>
         /// In addition to the system properties of the source object, the response also
@@ -248,7 +248,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             {
                 Summary = data.Summary + " (Copy)",
 
-                // the prose editor of the clone wizard throws on null while the form fills its
+                // the prose editor of the copy wizard throws on null while the form fills its
                 // fields, and every field after it would stay empty
                 Description = data.Description ?? string.Empty,
                 Icon = data.Icon,
@@ -838,11 +838,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
-        /// Creates a new instance by cloning data from the specified form fields and
+        /// Creates a new instance by copying data from the specified form fields and
         /// adds it to the class manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing item to use as a reference for the clone operation. This parameter 
+        /// The existing item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -850,7 +850,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created instance populated 
@@ -880,7 +880,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             // a copy keeps the classification of its original when the payload names none; see
             // RetrieveForClone for why it is not allowed to come out more visible. The empty guid
-            // the clone wizard submits for its unclassified tile is a decision and declassifies
+            // the copy wizard submits for its unclassified tile is a decision and declassifies
             if (fieldMap.TryGetGuidReference(nameof(Model.Entities.Object.SecurityLevelId), out var securityLevelId))
             {
                 newItem.SecurityLevelId = securityLevelId;
@@ -1109,7 +1109,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// </summary>
         /// <remarks>
         /// The answer is a <see cref="RestApiCreatedResult"/>: <c>uri</c> is the detail page of
-        /// the new object, which the create and clone wizards follow
+        /// the new object, which the create and copy wizards follow
         /// (<see cref="WebExpress.WebApp.WebControl.TypeRestFormSuccess.FollowUri"/>); <c>data</c> is
         /// <c>{ created, id, key, uri }</c>, and <c>created</c> tells <c>kleenestar.core.object.refresh.js</c> not
         /// to reload the page the wizard leaves.
@@ -1606,7 +1606,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// <param name="payload">The payload carrying the values.</param>
         /// <param name="request">The request, for the culture of submitted dates; may be null.</param>
         /// <param name="baseline">The values a submitted date is compared with when the object
-        /// has none yet (the original of a clone), keyed by field id; may be null.</param>
+        /// has none yet (the original of a copy), keyed by field id; may be null.</param>
         internal static void UpsertFieldValues(Model.Entities.Object @object, RestApiCrudFormData payload, IRequest request = null, IReadOnlyDictionary<Guid, string> baseline = null)
         {
             if (@object is null || payload is null || payload.Count == 0)
@@ -1683,13 +1683,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
-        /// Copies the field values of the original a clone payload does not carry onto the copy,
+        /// Copies the field values of the original a copy payload does not carry onto the copy,
         /// except workflow fields (the copy starts in the entry state) and attachments (file
         /// references of the original).
         /// </summary>
         /// <param name="original">The original.</param>
         /// <param name="copy">The copy.</param>
-        /// <param name="payload">The clone payload; its keys arrive in lower case.</param>
+        /// <param name="payload">The copy payload; its keys arrive in lower case.</param>
         private static void CopyUnsentValues(Model.Entities.Object original, Model.Entities.Object copy, RestApiCrudFormData payload)
         {
             var sent = payload.Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);

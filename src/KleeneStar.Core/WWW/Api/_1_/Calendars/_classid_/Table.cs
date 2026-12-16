@@ -27,7 +27,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
     public sealed class Table : KleeneStarRestApiTable<Calendar>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _permissionFormUri;
 
@@ -37,7 +37,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Calendar._calendarid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Calendar._calendarid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Calendar._calendarid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Calendar._calendarid_.Delete>();
             _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Calendar._calendarid_.Permission>();
         }
@@ -236,7 +236,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new CalendarIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new CalendarIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -258,10 +258,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionCustom(request)

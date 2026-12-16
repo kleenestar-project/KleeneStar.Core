@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Priority>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _moveUri;
 
@@ -38,7 +38,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Delete>();
             _moveUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Priorities.Move>();
         }
@@ -293,7 +293,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new PriorityIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new PriorityIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -312,10 +312,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

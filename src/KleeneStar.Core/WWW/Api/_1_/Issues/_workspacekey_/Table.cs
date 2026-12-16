@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using System.Collections.Generic;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
@@ -33,7 +34,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         protected override string ViewKey => Quickfilter.ViewKey;
 
         /// <summary>
-        /// Builds the row overflow menu: edit and clone modals, the star toggle (whose label
+        /// Builds the row overflow menu: edit and copy modals, the star toggle (whose label
         /// reflects the current state and whose link flips it), and the delete modal.
         /// </summary>
         /// <param name="entity">The issue the options act on. Cannot be null.</param>
@@ -46,7 +47,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
             var editUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Edit>()?
                 .BindParameters(request)
                 .BindParameters(keyParameter);
-            var cloneUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Clone>()?
+            var copyUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Copy>()?
                 .BindParameters(request)
                 .BindParameters(keyParameter);
             var deleteUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Delete>()?
@@ -67,9 +68,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             // toggle the calling identity's star; the label reflects the current state

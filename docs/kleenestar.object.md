@@ -135,7 +135,7 @@ The standard attributes are part of every object regardless of the configuration
 
 ### Persistence
 
-The **class is the single source of the kind**: `Class.Kind` is chosen in the class add/edit/clone forms ("Object type"), and every object of the class carries that kind. The `ObjectManager` stamps the class kind onto `Object.Kind` on every add and update, and changing a class's kind re-stamps the existing objects of the class, so the kind overviews immediately reflect the change. The object-side copy exists purely for efficient querying (the kind overviews filter on the indexed `Object.Kind` column).
+The **class is the single source of the kind**: `Class.Kind` is chosen in the class add/edit/copy forms ("Object type"), and every object of the class carries that kind. The `ObjectManager` stamps the class kind onto `Object.Kind` on every add and update, and changing a class's kind re-stamps the existing objects of the class, so the kind overviews immediately reflect the change. The object-side copy exists purely for efficient querying (the kind overviews filter on the indexed `Object.Kind` column).
 
 Both kinds are persisted as plain, lower-case string keys (defaulting to `issue`) rather than enums. This keeps the set of kinds **open**: add-ons may introduce further keys without touching the data layer, without a schema change, and without the ordinal-shift hazards of persisted enums. Unknown keys survive in the database, so content of an add-on kind outlives the add-on itself. The `ObjectKind` class in the model defines the well-known keys and the normalization rule (trim, lower-case, empty → `issue`).
 
@@ -288,7 +288,7 @@ The global search feature, accessible via the main navigation, is a central tool
 
 The search page offers an interactive interface where queries can be formulated directly and results are displayed immediately. The search syntax is based on WQL (WebExpress Query Language) and can be saved and reused if needed. The result list shows a compact overview of matches, including status and relevance, and allows direct navigation to the respective object detail.
 
-The search supports both temporary filters (e.g., "Recently updated") and user-defined favorites, making frequently used queries quickly accessible. Actions such as "Edit", "Clone", or "Delete" are available directly from the result list, depending on the user’s permissions.
+The search supports both temporary filters (e.g., "Recently updated") and user-defined favorites, making frequently used queries quickly accessible. Actions such as "Edit", "Copy", or "Delete" are available directly from the result list, depending on the user’s permissions.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -308,7 +308,7 @@ The search supports both temporary filters (e.g., "Recently updated") and user-d
 ║│ - Created recently   │░│ ▼ VPN Access for new employee     | Done   | Medium    ¦  │║
 ║│ - Updated recently   │░│  - AD account created for new empl| Done  ┌────────────┴┐ │║
 ║│ - Viewed recently    │░│  - VPN credentials sent via email | Done  │ Edit        │ │║
-║│                      │░│                                           │ Clone       │ │║
+║│                      │░│                                           │ Copy        │ │║
 ║│ Favorites:           │<│                                   ‹ Prev  │ Permissions │ │║
 ║│ - My Tasks           │<│                                           │ <section>   │ │║
 ║│ - New                │<│                                           ├─────────────┤ │║
@@ -350,7 +350,7 @@ The object overview page is the central view for displaying objects of a specifi
 ║│ ├─ Problem           │░│ Outlook won't start              | Open    | Medium    ¦  │║
 ║│ └─ ServiceRequest    │░│ Printer on floor 3 offline       | Assigne┌────────────┴┐ │║
 ║│                      │░│ File upload fails                | In Prog│ Edit        │ │║
-║│                      │░│ Remote desktop not reachable     | Open   │ Clone       │ │║
+║│                      │░│ Remote desktop not reachable     | Open   │ Copy        │ │║
 ║│                      │<│ Password reset not possible      | Closed │ Permissions │ │║
 ║│                      │<│ Wi-Fi outage in conference room  | Open   │ <section>   │ │║
 ║│                      │<│ Teams notifications delayed      | Assigne├─────────────┤ │║
@@ -408,7 +408,7 @@ For the **document** and **blog** kinds the detail view is deliberately reduced 
 ║│      [Icon]          │░│                                       ¦  │ Priority: High │║
 ║│                      │░│ Description: Users cann┌──────────────┴┐.│ Assignee: Max  │║
 ║│           [ Search ] │░│ Affected CI: vpn-gatewa│ Edit          │ │           Power│║
-║│ Issue                │░│ ...                    │ Clone         │ │  Created: 2025 │║
+║│ Issue                │░│ ...                    │ Copy          │ │  Created: 2025 │║
 ║│ ├─ Incident          │░│                        │ Add Link      │ │           -01  │║
 ║│ ├─ Problem           │░│ ⠿ Attachments:         │ Add Subobject │ │           -16  │║
 ║│ └─ ServiceRequest    │░│   - Screenshot.png     │ Show as...    │ │                │║
@@ -1076,7 +1076,7 @@ The sitemap supports both technical integration and conceptual design of the use
 |`/objects/{workspaceKey}/add`     |Object creation         |Opens the modal for selecting an object template to create a new object.
 |`/issue/{objectKey}`              |Issue detail view       |Full, form-driven detail view of an issue (fields, workflow, comments, attachments).
 |`/issue/{objectKey}/edit`         |Issue editing           |Modal form for editing an issue's metadata.
-|`/issue/{objectKey}/clone`        |Issue clone             |Clone an issue.
+|`/issue/{objectKey}/copy`         |Issue copy              |Copy an issue.
 |`/issue/{objectKey}/delete`       |Issue deletion          |Confirmation and execution of the deletion process.
 |`/issue/{objectKey}/export`       |Issue export            |Export an issue in different formats.
 |`/issue/{objectKey}/permission`   |Permissions management  |Manage access rights for an issue.
@@ -1132,7 +1132,7 @@ The architecture enables loose coupling between components, making the system fl
 |`ObjectTransitioned`|Triggered when an object successfully undergoes a workflow transition.
 |`ObjectLinked`      |Signals that an object was linked to another object or an external resource.
 |`ObjectUnlinked`    |Signals that a link was removed from an object.
-|`ObjectCloned`      |Triggered when an object has been cloned, and includes references to source and target objects.
+|`ObjectCopied`      |Triggered when an object has been copied, and includes references to source and target objects.
 
 ## Permissions Model
 

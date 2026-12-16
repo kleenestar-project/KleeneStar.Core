@@ -31,7 +31,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
     public sealed class Table : KleeneStarRestApiTable<Workspace>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _permissionsFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _favoriteUri;
@@ -42,7 +42,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Copy>();
             _permissionsFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Permissions>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Delete>();
             _favoriteUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Favorite>();
@@ -400,7 +400,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         {
             var editUri = _editFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
             var permissionsUri = _permissionsFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
@@ -424,10 +424,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionCustom(request)

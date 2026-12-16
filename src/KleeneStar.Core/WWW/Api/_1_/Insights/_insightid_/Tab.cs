@@ -235,7 +235,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         /// when the client instantiates it for this tab.
         /// </summary>
         /// <remarks>
-        /// A template renders once and is cloned per tab, so a control inside it cannot know which
+        /// A template renders once and is copied per tab, so a control inside it cannot know which
         /// tab it serves. The objects table stores its column layout per tab and the reports tab
         /// remembers its chart per tab, so both read the tab id from here.
         /// </remarks>

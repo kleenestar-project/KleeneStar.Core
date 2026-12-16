@@ -180,7 +180,7 @@ Flags enum that combines the dispatch channels for SLA breach notifications.
 
 ## UI Concepts and Pages
 
-The SLA management UI integrates into the class detail pages. From the class sidebar, the "SLA" item opens the policy overview for the active class. The page lists every policy of the class along with priority, calendar, state, target count, and last-updated timestamp. Per-row actions open the edit/clone/delete forms in a modal.
+The SLA management UI integrates into the class detail pages. From the class sidebar, the "SLA" item opens the policy overview for the active class. The page lists every policy of the class along with priority, calendar, state, target count, and last-updated timestamp. Per-row actions open the edit/copy/delete forms in a modal.
 
 ### SLA Management in Class Editing
 
@@ -264,9 +264,9 @@ The "Add SLA policy" and "Edit SLA policy" modals share a form layout. The basic
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### SLA Management - Clone (Modal)
+### SLA Management - Copy (Modal)
 
-Cloning a policy reuses targets, scope rules, and escalations of an existing entry. The new policy starts in `Draft` state with the suggested name `"<original> (Copy)"`. The owner reference and calendar reference are copied as-is so the clone can be activated without further edits if the source policy is already complete.
+Copying a policy reuses targets, scope rules, and escalations of an existing entry. The new policy starts in `Draft` state with the suggested name `"<original> (Copy)"`. The owner reference and calendar reference are copied as-is so the copy can be activated without further edits if the source policy is already complete.
 
 ### SLA Management - Delete (Modal)
 
@@ -312,7 +312,7 @@ For the same reason the tiles carry no pause / resume / settle actions: a manual
 |`/workspaces/{workspaceKey}/classes/{classKey}/slas/add`                   |SLA creation      |Modal for creating a new SLA policy.
 |`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}`              |SLA detail        |Detail view of a single policy with targets, scope, escalations.
 |`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/edit`         |SLA edit          |Modal for changing scalar properties, targets, scope, escalations.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/clone`        |SLA clone         |Modal for duplicating an existing policy.
+|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/copy`         |SLA copy          |Modal for duplicating an existing policy.
 |`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/delete`       |SLA delete        |Modal for confirming permanent removal.
 
 ## API Interfaces (REST Endpoints) - SLA Management
@@ -330,7 +330,7 @@ For programmatic interaction, automation, and form rendering, SLA policies are e
 |`/api/1/slas/priority`                                |GET         |REST selection of `SlaPriority` values.
 |`/api/1/slas/uniquename`                              |GET         |Validates that a candidate name is available within the class.
 |`/api/1/slas/wql`                                     |GET         |WQL prompt suggestions for the SLA advanced search.
-|`/api/1/slas/{classKey}/calendar`                     |GET         |Class-scoped REST selection of the active `Calendar` entries belonging to the class. Used by the SLA Add/Edit/Clone calendar dropdown.
+|`/api/1/slas/{classKey}/calendar`                     |GET         |Class-scoped REST selection of the active `Calendar` entries belonging to the class. Used by the SLA Add/Edit/Copy calendar dropdown.
 |`/api/1/slas/{classKey}/table`                        |GET         |Table-row backing for the SLA view (class-scoped).
 |`/api/1/slas/{classKey}/quickfilter`                  |GET         |Quick-filter chips ("Active", "Draft", "Inactive", "Critical").
 |`/api/1/slaclocks/{objectKey}?slatargetid={targetId}` |GET         |Returns the running clock of one target on one ticket — `status`, `target`, `elapsed`, `remaining`, `period`, `cycle`, `cycles`, `paused`, `settled` — in the shape the `ControlDataSla` tile adopts. The target must belong to an active policy of the ticket's class.

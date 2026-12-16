@@ -21,7 +21,7 @@ Several departments often work on the same kind of record: every service desk fi
 |---------------------------------------------------|---------------------------------------------------------
 |fields and their definition (type, options, cardinality, validation, required, workflow and priority references) |views, tabs, boards, dashboards, quick filters, saved searches
 |statuses and their categories                      |create / edit / view forms and their layout
-|priorities and their order                          |templates, SLAs, calendars, security levels, permissions
+|priorities and their order                         |templates, SLAs, calendars, security levels, permissions
 |workflows, their states, transitions, guards, validators, post functions |additional local fields, statuses and transitions
 |                                                   |a transition's screen form
 
@@ -41,7 +41,7 @@ Several departments often work on the same kind of record: every service desk fi
 - **A managed copy is changed in the blueprint.** The class-structure endpoints (`RestApiCrudClassStructure`: fields, statuses, priorities, workflows) and the workflow editor refuse to update or delete it locally with a readable refusal (`blueprint.managed`) - a local change would be overwritten by the next synchronization and, until then, make the workspaces disagree about a structure they are meant to share.
 - **A follower follows a blueprint of a workspace the caller may read** - the structure is copied into the follower, so following would otherwise disclose a structure the caller cannot see.
 - **A blueprint follows nothing, and nothing follows itself** - chains would carry a change through classes whose administrators never agreed to pass it on.
-- **A clone follows the blueprint its original follows**, but is not a blueprint itself.
+- **A copy follows the blueprint its original follows**, but is not a blueprint itself.
 
 ## Surfaces
 

@@ -156,7 +156,7 @@ namespace KleeneStar.Core.Test.WebPermission
         /// <param name="expected">The permission required on the class and workspace chain.</param>
         [Theory]
         [InlineData("edit", RestApiCrudMode.Update, typeof(ClassUpdatePermission))]
-        [InlineData("clone", RestApiCrudMode.Clone, typeof(ClassClonePermission))]
+        [InlineData("copy", RestApiCrudMode.Clone, typeof(ClassCopyPermission))]
         [InlineData("delete", RestApiCrudMode.Delete, typeof(ClassDeletePermission))]
         public void ClassOperationsDemandTheirOwnPermissions(string page, RestApiCrudMode mode, Type expected)
         {

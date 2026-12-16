@@ -43,12 +43,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// Returns the permission required on the original class for the requested operation.
         /// </summary>
         /// <param name="mode">The operation requested for the class.</param>
-        /// <returns>The permission for cloning, deleting or editing the class.</returns>
+        /// <returns>The permission for copying, deleting or editing the class.</returns>
         protected override Type PermissionFor(RestApiCrudMode mode)
         {
             return mode switch
             {
-                RestApiCrudMode.Clone => typeof(ClassClonePermission),
+                RestApiCrudMode.Clone => typeof(ClassCopyPermission),
                 RestApiCrudMode.Delete => typeof(ClassDeletePermission),
                 _ => base.PermissionFor(mode)
             };
@@ -117,7 +117,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -239,7 +239,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// A create also needs the workspace the class is filed in. The add form carries it in
         /// a hidden input; a caller that leaves it out is told so here rather than by the
         /// foreign key, which used to answer with a bare <em>error creating resource</em>. A
-        /// clone takes the workspace of its original, so it need not say.
+        /// copy takes the workspace of its original, so it need not say.
         /// </para>
         /// </remarks>
         /// <param name="existingItem">
@@ -258,12 +258,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         {
             var result = AvatarStorage.Validate(payload, nameof(Model.Entities.Class.Icon), base.Validate(existingItem, payload, request), existingItem?.Icon);
             var creating = existingItem is null;
-            var cloning = IsClone(request);
+            var copying = IsCopy(request);
 
             var (workspace, workspaceSent) = payload.TryRead(nameof(Model.Entities.Class.WorkspaceId));
             var (name, nameSent) = payload.TryRead(nameof(Model.Entities.Class.Name));
 
-            // the stored workspace defines the permission chain for edits and clones
+            // the stored workspace defines the permission chain for edits and copies
             Guid.TryParse(workspace, out var submittedId);
             var workspaceId = existingItem?.WorkspaceId ?? submittedId;
 
@@ -276,9 +276,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 result.Add(Translate(request, "kleenestar.core:class.workspace.validation.fixed"), nameof(Model.Entities.Class.WorkspaceId));
             }
 
-            if (creating || cloning || nameSent)
+            if (creating || copying || nameSent)
             {
-                ValidateName(result, name, nameSent, existingItem, workspaceId, cloning, request);
+                ValidateName(result, name, nameSent, existingItem, workspaceId, copying, request);
             }
 
             var (submitted, rendererSent) = payload.TryRead(nameof(Model.Entities.Class.Renderer));
@@ -300,7 +300,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 );
             }
 
-            ValidateInheritance(result, payload, existingItem, workspaceId, cloning, request);
+            ValidateInheritance(result, payload, existingItem, workspaceId, copying, request);
             ValidateBlueprint(result, payload, existingItem, request);
 
             return result;
@@ -318,14 +318,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// </remarks>
         /// <param name="result">The validation result receiving any refusals.</param>
         /// <param name="payload">The submitted class properties.</param>
-        /// <param name="existing">The stored class or clone source, if any.</param>
+        /// <param name="existing">The stored class or copy source, if any.</param>
         /// <param name="workspaceId">The workspace receiving the class.</param>
-        /// <param name="cloning">Whether the request creates a copy.</param>
+        /// <param name="copying">Whether the request creates a copy.</param>
         /// <param name="request">The request providing the language of the refusal.</param>
         private static void ValidateInheritance(IRestApiValidationResult result, RestApiCrudFormData payload,
-            Model.Entities.Class existing, Guid workspaceId, bool cloning, IRequest request)
+            Model.Entities.Class existing, Guid workspaceId, bool copying, IRequest request)
         {
-            var creating = existing is null || cloning;
+            var creating = existing is null || copying;
             var proposed = new Model.Entities.Class(creating ? Guid.NewGuid() : existing.Id)
             {
                 Name = existing?.Name,
@@ -465,11 +465,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// <param name="result">The result the errors are collected in.</param>
         /// <param name="name">The submitted name.</param>
         /// <param name="sent">Whether the payload carried the field at all.</param>
-        /// <param name="existingItem">The persisted class on an update or a clone, otherwise null.</param>
+        /// <param name="existingItem">The persisted class on an update or a copy, otherwise null.</param>
         /// <param name="workspaceId">The workspace the class will belong to.</param>
-        /// <param name="cloning">Whether the request clones <paramref name="existingItem"/>.</param>
+        /// <param name="copying">Whether the request copies <paramref name="existingItem"/>.</param>
         /// <param name="request">The request, for the culture the messages are written in.</param>
-        private static void ValidateName(IRestApiValidationResult result, string name, bool sent, Model.Entities.Class existingItem, Guid workspaceId, bool cloning, IRequest request)
+        private static void ValidateName(IRestApiValidationResult result, string name, bool sent, Model.Entities.Class existingItem, Guid workspaceId, bool copying, IRequest request)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -490,9 +490,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 return;
             }
 
-            // the class being edited never counts against itself; a clone is a new class and
+            // the class being edited never counts against itself; a copy is a new class and
             // competes with every one there is, its original included
-            var self = existingItem is not null && !cloning
+            var self = existingItem is not null && !copying
                 ? existingItem.Id
                 : Guid.Empty;
 
@@ -503,12 +503,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         }
 
         /// <summary>
-        /// Tells a clone request from an update: both carry an existing item, but only the
-        /// clone addresses it through the id query parameter of a POST.
+        /// Tells a copy request from an update: both carry an existing item, but only the
+        /// copy addresses it through the id query parameter of a POST.
         /// </summary>
         /// <param name="request">The request.</param>
-        /// <returns><see langword="true"/> for a clone.</returns>
-        private static bool IsClone(IRequest request)
+        /// <returns><see langword="true"/> for a copy.</returns>
+        private static bool IsCopy(IRequest request)
         {
             return request?.Method == RequestMethod.POST
                 && !string.IsNullOrWhiteSpace(request.GetParameter<ParameterId>()?.Value);
@@ -620,11 +620,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         }
 
         /// <summary>
-        /// Creates a new instance by cloning data from the specified form fields and 
+        /// Creates a new instance by copying data from the specified form fields and 
         /// adds it to the class manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing item to use as a reference for the clone operation. This parameter 
+        /// The existing item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -632,7 +632,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created instance populated 
@@ -662,7 +662,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             newItem.Renderer = global::KleeneStar.Core.WebManager.ObjectRendererManager.Unwrap(newItem.Renderer);
 
             newItem.WorkspaceId = existingItem.WorkspaceId;
-            newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId, existingItem.AllowedChildren, cloning: true) ?? [];
+            newItem.AllowedChildren = ResolveAllowedChildren(fieldMap, newItem.WorkspaceId, existingItem.AllowedChildren, copying: true) ?? [];
             CoreHub.ClassManager.Add(newItem);
 
             return new RestApiCrudResultCreate();
@@ -676,7 +676,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// <summary>
         /// Stores the picture an update sends in the icons directory (<see cref="AvatarStorage.Store"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property the picture belongs to.</param>
         /// <param name="image">The decoded and checked picture.</param>
         /// <param name="request">The HTTP request.</param>
@@ -689,7 +689,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// <summary>
         /// Removes the stored pictures when an update empties the picture (<see cref="AvatarStorage.Remove"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property whose picture is removed.</param>
         /// <param name="request">The HTTP request.</param>
         protected override void RemoveImage(Model.Entities.Class item, string field, IRequest request)
@@ -736,15 +736,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
         /// <param name="payload">The submitted form fields.</param>
         /// <param name="workspaceId">The workspace of the class being written.</param>
         /// <param name="existing">The stored child relationships, if available.</param>
-        /// <param name="cloning">Whether the stored relationships come from a different class.</param>
+        /// <param name="copying">Whether the stored relationships come from a different class.</param>
         /// <returns>The relationships to store, or null when an update omits the field.</returns>
         private static List<Model.Entities.Class> ResolveAllowedChildren(RestApiCrudFormData payload, Guid workspaceId,
-            List<Model.Entities.Class> existing = null, bool cloning = false)
+            List<Model.Entities.Class> existing = null, bool copying = false)
         {
             // the previous tag field cannot bind entity navigations
             payload.Detach(nameof(Model.Entities.Class.AllowedChildren), out _);
             var submitted = payload.Detach(nameof(Model.Entities.Class.AllowedChildIds), out var raw);
-            if (!submitted && !cloning)
+            if (!submitted && !copying)
             {
                 return null;
             }
@@ -759,7 +759,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
                 .ToDictionary(x => x.Id);
             var children = ids.Where(eligible.ContainsKey).Select(id => eligible[id]).ToList();
 
-            if (!cloning && existing is not null)
+            if (!copying && existing is not null)
             {
                 // retain stored links that the current selection cannot display or remove
                 children.AddRange(existing.Where(x => !eligible.ContainsKey(x.Id)));

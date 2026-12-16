@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             {
                 "edit" => ContentAuthorization.MayUseInsight(id, request, typeof(WebPermissions.InsightUpdatePermission)),
                 "delete" => ContentAuthorization.MayUseInsight(id, request, typeof(WebPermissions.InsightDeletePermission)),
-                "clone" => ContentAuthorization.MayUseInsight(id, request, typeof(WebPermissions.InsightClonePermission))
+                "clone" => ContentAuthorization.MayUseInsight(id, request, typeof(WebPermissions.InsightCopyPermission))
                     && ContentAuthorization.MayCreateInsight(request),
                 "new" => ContentAuthorization.MayCreateInsight(request),
                 _ => true
@@ -59,8 +59,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         }
 
         /// <summary>
-        /// Creates an insight for a caller who may create one, or clones one they may clone -
-        /// a clone is a new insight too, so it needs both.
+        /// Creates an insight for a caller who may create one, or copies one they may copy -
+        /// a copy is a new insight too, so it needs both.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns>The response.</returns>
@@ -68,7 +68,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         public override IResponse Create(IRequest request)
         {
             return ContentAuthorization.MayCreateInsight(request)
-                && ContentAuthorization.MayUseInsight(ContentAuthorization.ReadId(request), request, typeof(WebPermissions.InsightClonePermission))
+                && ContentAuthorization.MayUseInsight(ContentAuthorization.ReadId(request), request, typeof(WebPermissions.InsightCopyPermission))
                 ? base.Create(request)
                 : new ResponseForbidden();
         }
@@ -152,7 +152,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning an insight.
+        /// copying an insight.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -388,11 +388,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         }
 
         /// <summary>
-        /// Creates a new insight instance by cloning data from the specified form fields and 
+        /// Creates a new insight instance by copying data from the specified form fields and 
         /// adds it to the insight manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing insight item to use as a reference for the clone operation. This parameter 
+        /// The existing insight item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -400,7 +400,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created insight instance populated 
@@ -417,13 +417,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 State = InsightState.Active
             };
 
-            // the clone belongs to the caller who made it, not to the original's creator
+            // the copy belongs to the caller who made it, not to the original's creator
             fieldMap.Detach(nameof(Model.Entities.Insight.CreatorId), out _);
             fieldMap.BindTo(newItem);
 
             newItem.CreatorId = GetCreatorId(request);
 
-            // a clone must not depend on a picture of its source - an uploaded one the source can
+            // a copy must not depend on a picture of its source - an uploaded one the source can
             // replace or remove, or the one generated from its id; a shared catalog icon stays
             if (IsOwnIcon(newItem.Icon, existingItem.Id))
             {
@@ -435,7 +435,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
 
             CoreHub.InsightManager.Add(newItem);
 
-            // a clone shows what its original shows: the same tabs and a copy of its dashboard
+            // a copy shows what its original shows: the same tabs and a copy of its dashboard
             CoreHub.InsightManager.CopyViews(existingItem.Id, newItem.Id);
             CoreHub.InsightManager.AddDefaultViews(newItem.Id, key => Translate(request, key));
 
@@ -450,7 +450,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// <summary>
         /// Stores the picture submitted by the avatar dialog.
         /// </summary>
-        /// <param name="item">The current insight, the source of a clone or null during creation.</param>
+        /// <param name="item">The current insight, the source of a copy or null during creation.</param>
         /// <param name="field">The name of the picture field.</param>
         /// <param name="image">The validated picture.</param>
         /// <param name="request">The request that submitted the picture.</param>
@@ -463,7 +463,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// <summary>
         /// Removes a custom picture when the avatar dialog clears it.
         /// </summary>
-        /// <param name="item">The current insight, the source of a clone or null during creation.</param>
+        /// <param name="item">The current insight, the source of a copy or null during creation.</param>
         /// <param name="field">The name of the picture field.</param>
         /// <param name="request">The request that cleared the picture.</param>
         protected override void RemoveImage(Model.Entities.Insight item, string field, IRequest request)

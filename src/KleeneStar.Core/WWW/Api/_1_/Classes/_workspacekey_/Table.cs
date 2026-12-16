@@ -32,7 +32,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
     {
         private readonly ConditionalWeakTable<IQueryContext, List<ClassNode>> _forests = new();
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _permissionFormUri;
 
@@ -42,7 +42,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Delete>();
             _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Permission>();
         }
@@ -353,16 +353,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
                 };
             }
 
-            if (permissions.Contains(typeof(ClassClonePermission)))
+            if (permissions.Contains(typeof(ClassCopyPermission)))
             {
-                var cloneUri = _cloneFormUri?
+                var copyUri = _copyFormUri?
                     .BindParameters(request)
                     .BindParameters(new ClassIdParameter(row.Id));
 
-                yield return new RestApiOptionClone(request)
+                yield return new RestApiOptionCopy(request)
                 {
-                    Icon = new IconClone(),
-                    PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                    Icon = new IconCopy(),
+                    PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
                 };
             }
 

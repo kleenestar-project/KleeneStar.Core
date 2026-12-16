@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WebManager
     /// <summary>
     /// Runs recursive operations on a subtree - archive (always with the contents), restore
     /// (exactly what an archive run archived), delete (children before parents), dissolve (the
-    /// children to the parent, then the emptied object) and clone (the object alone or with
+    /// children to the parent, then the emptied object) and copy (the object alone or with
     /// its contents) - object by object through the object manager, as resumable operation runs
     /// (<c>kleenestar.hierarchy.md</c>, recursive operations).
     /// </summary>
@@ -21,7 +21,7 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="kind">The kind (<see cref="ObjectOperationKinds"/>).</param>
         /// <param name="rootId">The object the operation starts from.</param>
-        /// <param name="mode">The option of the kind (clone: root, contents).</param>
+        /// <param name="mode">The option of the kind (copy: root, contents).</param>
         /// <param name="mayWrite">Whether the caller may change an object.</param>
         /// same-named counterpart of the root); ignored by the other kinds.</param>
         /// <returns>The plan.</returns>

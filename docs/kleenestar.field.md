@@ -124,7 +124,7 @@ An integrated audit system documents all relevant actions around fields: accesse
 ║    ¦          │     │   IFieldManager                       │       │                ║
 ║    ¦          │     │ GetFields(IClass,predicate):          │       │                ║
 ║    ¦          │     │   IEnumerable<IField>                 │       │                ║
-║    ¦          │     │ CloneField(IClass,IField):            │       │                ║
+║    ¦          │     │ CopyField(IClass,IField):             │       │                ║
 ║    ¦          │     │   IFieldManager                       │       │                ║
 ║    ¦          │     │ RemoveField(IClass,IField):           │       │                ║
 ║    ¦          │     │   IFieldManager                       │       │                ║
@@ -253,7 +253,7 @@ Entry into field management occurs directly from the class overview. On the `Cla
 ║│                      │░│ Problem          | Analysis of recurring errors| ...   ¦  │║
 ║│                      │░│ ChangeRequest    | Request for change   ┌──────────────┴┐ │║
 ║│                      │░│ ServiceRequest   | Standard service requ│ Edit          │ │║
-║│                      │░│ KnowledgeArticle | Documented knowledge │ Clone         │ │║
+║│                      │░│ KnowledgeArticle | Documented knowledge │ Copy          │ │║
 ║│                      │<│ Approval         | Approval step        │ Manage Fields │ │║
 ║│                      │<│ Request          | Inquiry or sub-proces│ Permissions   │ │║
 ║│                      │<│ Task             | Executable activity  │ <section>     │ │║
@@ -276,7 +276,7 @@ Entry into field management occurs directly from the class overview. On the `Cla
 
 This page serves as the central administrative view for all fields of a selected class. It provides a complete overview of existing field definitions and offers functions for creation, editing, organization, and governance at the field level.
 
-The main area contains a tabular list of all fields in the class. Each row shows key attributes such as name, type, status, and state (including deprecation). For better orientation in large schemas, search and filter functions are integrated directly into the interface. The page supports actions such as editing, cloning, reordering, deprecating, archiving, and deleting fields as well as managing field permissions. New field definitions can be created via the "Add Field" button.
+The main area contains a tabular list of all fields in the class. Each row shows key attributes such as name, type, status, and state (including deprecation). For better orientation in large schemas, search and filter functions are integrated directly into the interface. The page supports actions such as editing, copying, reordering, deprecating, archiving, and deleting fields as well as managing field permissions. New field definitions can be created via the "Add Field" button.
 
 The page can be accessed via the "Manage Fields" option in class administration or from the class detail view. Changes to fields take immediate effect on the objects of the respective class, including validation and visibility rules, and are enforced according to the stored policies and audit guidelines.
 
@@ -299,7 +299,7 @@ The page can be accessed via the "Manage Fields" option in class administration 
 ║│                      │░│ Priority     | Enum      |      | Active  ┌────────────┴┐ │║
 ║│                      │░│ Assignee     | Link      |      | Active  │ Edit        │ │║
 ║│                      │░│ Tags         | Tags      |      | Active  │ Configure   │ │║
-║│                      │<│ Description  | Text      |      | Active  │ Clone       │ │║
+║│                      │<│ Description  | Text      |      | Active  │ Copy        │ │║
 ║│                      │<│ ReportedAt   | DateTime  | ✓    | Active  │ Permissions │ │║
 ║│                      │<│ Affected CI  | Link      |      | Active  │ <section>   │ │║
 ║│                      │░│                                           ├─────────────┤ │║
@@ -608,9 +608,9 @@ Automatic migration of existing values does not take place. Fields retain their 
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Field Management - Clone (Modal)
+### Field Management - Copy (Modal)
 
-Cloning a field enables the quick reuse of proven field definitions within the same class. The function is provided in a separate modal dialog, which can be opened from the class detail view (actions dropdown "Manage Fields") as well as from the class’s field overview. When cloning, a new field is created whose central properties can be adopted from the original. System-critical characteristics such as the unique field key and, if applicable, permission-related assignments are newly generated or explicitly requested.
+Copying a field enables the quick reuse of proven field definitions within the same class. The function is provided in a separate modal dialog, which can be opened from the class detail view (actions dropdown "Manage Fields") as well as from the class’s field overview. When copying, a new field is created whose central properties can be adopted from the original. System-critical characteristics such as the unique field key and, if applicable, permission-related assignments are newly generated or explicitly requested.
 
 In the modal, only the new name of the field can be adjusted. All other properties, such as validation rules, indexing options, default values, UI hints, and permissions, are fully inherited from the original field and must be modified manually afterward if needed.
 
@@ -618,11 +618,11 @@ In the modal, only the new name of the field can be adjusted. All other properti
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔FieldCloneModal═════════════════════════════════════════════════════════╗─────┘║
+║└─────╔FieldCopyModal══════════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Field                                                          │║     │║
+║│ / Se║│ Copy Field                                                           │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
-║┌Field║│ The field 'Priority' from class 'Incident' will be cloned.           │║─────┐║
+║┌Field║│ The field 'Priority' from class 'Incident' will be copied.           │║─────┐║
 ║│     ║│ Please adjust the details for the new field.                         │║     │║
 ║│  - A║│                                                                      │║ild] │║
 ║│  - R║│       New Name*: [ Priority (Copy)                                 ] │║     │║
@@ -640,7 +640,7 @@ In the modal, only the new name of the field can be adjusted. All other properti
 ║│     ║│                                                                      │║xt › │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║     │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                      [Clone] [Cancel]  ║     │║
+║│     ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -737,7 +737,7 @@ The sitemap for field management describes the hierarchical structure and naviga
 |`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}`             |Field detail view   |Detail view of a single field with attributes and status.
 |`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/edit`        |Field editing       |Form for changing the field definition and properties.
 |`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/configure`   |Field configuration |Modal for context-sensitive adjustment of cardinality, validation, options, and filter objects.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/clone`       |Field cloning       |Dialog for reusing an existing field definition.
+|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/copy`        |Field copying       |Dialog for reusing an existing field definition.
 |`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/delete`      |Field deletion      |Modal for confirming and performing the final removal of a field.
 |`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/permissions` |Field permissions   |Modal for managing group and policy assignments for a field.
 
@@ -756,7 +756,7 @@ Field administration is performed via the following endpoints:
 |`/api/1/classes/{classKey}/fields/{fieldKey}`                         |DELETE      |Permanently deletes a field. Values and indexes are removed. Confirmation is required.
 |`/api/1/classes/{classKey}/fields/{fieldKey}/archive`                 |POST        |Archives a field, setting it to a read-only state.
 |`/api/1/classes/{classKey}/fields/{fieldKey}/restore`                 |POST        |Restores an archived or deleted field, setting the status to `active`.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/clone`                   |POST        |Creates a new field by cloning an existing field definition. The request body can contain optional settings for validation, indexing, permissions, etc.
+|`/api/1/classes/{classKey}/fields/{fieldKey}/copy`                    |POST        |Creates a new field by copying an existing field definition. The request body can contain optional settings for validation, indexing, permissions, etc.
 |`/api/1/classes/{classKey}/fields/{fieldKey}/configure`               |PUT         |Configures field-specific settings such as cardinality, validation rules, options, and filter objects.
 |`/api/1/classes/{classKey}/fields/{fieldKey}/permissions`             |GET         |Lists all permission assignments (group-policy) for a field. Requires the permission field_manage_permissions.
 |`/api/1/classes/{classKey}/fields/{fieldKey}/permissions`             |POST        |Creates a new permission assignment by assigning a policy to a group for the field. The request body requires groupId and policyId.
@@ -779,7 +779,7 @@ The following events are published by the `FieldManager` via the **WebExpress** 
 |`FieldRemoved`            |Indicates the permanent deletion of a field from a class.
 |`FieldArchived`           |Marks a field as archived and sets it to a read-only state.
 |`FieldRestored`           |Reports the restoration of a previously archived or deleted field.
-|`FieldCloned`             |Triggered when a field is successfully duplicated and inserted into the class.
+|`FieldCopied`             |Triggered when a field is successfully duplicated and inserted into the class.
 |`FieldConfigured`         |Indicates that a field’s configuration (e.g., validations, cardinality, options) has changed.
 |`FieldPermissionsUpdated` |Reports changes to the permission assignments of a field.
 |`FieldMigrated`           |Signals the execution of a field migration, e.g., for schema changes or backfill.
@@ -808,7 +808,7 @@ The following table lists the granular permissions for comprehensive control of 
 |`field_delete`             |Allows the permanent removal of a field.
 |`field_archive`            |Enables archiving an active field.
 |`field_restore`            |Permits restoring an archived field.
-|`field_clone`              |Authorizes cloning an existing field.
+|`field_copy`               |Authorizes copying an existing field.
 |`field_manage_permissions` |Allows managing field profiles (assigning policies to groups) for a field.
 |`field_read_values`        |Permits reading the actual values of a field for the associated objects.
 |`field_write_values`       |Allows capturing, editing, and deleting field values within objects.
