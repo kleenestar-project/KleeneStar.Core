@@ -35,7 +35,9 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
     /// disabled empty entry — so the section communicates where new posts will
     /// appear. The fragment renders header and year entries as siblings via
     /// <see cref="HtmlList"/>, so the sidebar parser picks each of them up as a
-    /// regular sidebar item.
+    /// regular sidebar item. The ids of the year and month entries carry the
+    /// workspace id: the sidebar remembers the groups the reader opened or closed by
+    /// these ids, and the timelines of two workspaces must not share that memory.
     /// </remarks>
     [Section<SectionSidebarPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Blogs._workspacekey_.Index>]
@@ -91,7 +93,9 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
                 return null;
             }
 
-            var posts = GetPosts(renderContext);
+            var workspace = GetWorkspace(renderContext);
+            var posts = GetPosts(workspace);
+            var prefix = GroupIdPrefix(workspace);
             var culture = renderContext?.Request?.Culture ?? CultureInfo.CurrentCulture;
             var currentKey = renderContext?.Request?.GetParameter<ObjectKeyParameter>()?.Value;
 
@@ -104,12 +108,12 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
 
             if (posts.Count == 0)
             {
-                nodes.Add(BuildSkeleton(culture).Render(renderContext, visualTree));
+                nodes.Add(BuildSkeleton(prefix, culture).Render(renderContext, visualTree));
 
                 return nodes;
             }
 
-            foreach (var entry in BuildEntries(posts, culture, currentKey))
+            foreach (var entry in BuildEntries(posts, prefix, culture, currentKey))
             {
                 nodes.Add(entry.Render(renderContext, visualTree));
             }
@@ -121,9 +125,10 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
         /// Builds the skeleton timeline shown when the workspace holds no posts: the
         /// current year carrying the current month carrying a disabled empty entry.
         /// </summary>
+        /// <param name="prefix">The workspace-specific prefix of the year and month entry ids.</param>
         /// <param name="culture">The culture used to format the year and month labels.</param>
         /// <returns>The skeleton year entry.</returns>
-        private static IControlSidebarItem BuildSkeleton(CultureInfo culture)
+        private static IControlSidebarItem BuildSkeleton(string prefix, CultureInfo culture)
         {
             var now = DateTime.Now;
 
@@ -133,7 +138,7 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
                 Active = _ => TypeActive.Disabled
             };
 
-            var month = new ControlSidebarItemLink($"blog-{now.Year}-{now.Month:D2}")
+            var month = new ControlSidebarItemLink($"{prefix}-{now.Year}-{now.Month:D2}")
             {
                 Text = _ => culture.DateTimeFormat.GetMonthName(now.Month),
                 Icon = _ => new IconCalendar(),
@@ -141,7 +146,7 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
             };
             month.Add(empty);
 
-            var year = new ControlSidebarItemLink($"blog-{now.Year}")
+            var year = new ControlSidebarItemLink($"{prefix}-{now.Year}")
             {
                 Text = _ => now.Year.ToString(culture),
                 Icon = _ => new IconCalendarDays(),
@@ -158,10 +163,11 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
         /// posts are reachable without a click.
         /// </summary>
         /// <param name="posts">The fetched posts, newest first.</param>
+        /// <param name="prefix">The workspace-specific prefix of the year and month entry ids.</param>
         /// <param name="culture">The culture used to format the month labels.</param>
         /// <param name="currentKey">The key of the currently displayed post, or <c>null</c>.</param>
         /// <returns>The year entries carrying their month and post subtrees.</returns>
-        private static IEnumerable<IControlSidebarItem> BuildEntries(IReadOnlyList<Model.Entities.Object> posts, CultureInfo culture, string currentKey)
+        private static IEnumerable<IControlSidebarItem> BuildEntries(IReadOnlyList<Model.Entities.Object> posts, string prefix, CultureInfo culture, string currentKey)
         {
             var newestYear = posts.Count > 0 ? posts[0].Created.Year : 0;
 
@@ -175,7 +181,7 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
 
             foreach (var yearGroup in posts.GroupBy(x => x.Created.Year).OrderByDescending(g => g.Key))
             {
-                var year = new ControlSidebarItemLink($"blog-{yearGroup.Key}")
+                var year = new ControlSidebarItemLink($"{prefix}-{yearGroup.Key}")
                 {
                     Text = _ => yearGroup.Key.ToString(culture),
                     Icon = _ => new IconCalendarDays(),
@@ -184,7 +190,7 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
 
                 foreach (var monthGroup in yearGroup.GroupBy(x => x.Created.Month).OrderByDescending(g => g.Key))
                 {
-                    var month = new ControlSidebarItemLink($"blog-{yearGroup.Key}-{monthGroup.Key:D2}")
+                    var month = new ControlSidebarItemLink($"{prefix}-{yearGroup.Key}-{monthGroup.Key:D2}")
                     {
                         Text = _ => culture.DateTimeFormat.GetMonthName(monthGroup.Key),
                         Icon = _ => new IconCalendar(),
@@ -205,13 +211,27 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
         }
 
         /// <summary>
-        /// Fetches the workspace's blog-kind objects, newest first and capped at
-        /// <see cref="MaxItems"/>. Returns an empty list when no workspace can be
-        /// resolved from the request.
+        /// Builds the prefix of the year and month entry ids. It carries the workspace
+        /// id, so the open and closed groups the sidebar remembers by these ids belong to
+        /// one workspace's timeline only.
         /// </summary>
-        /// <param name="renderContext">The render context carrying the workspace key parameter.</param>
-        /// <returns>The capped, newest-first set of posts. The list may be empty.</returns>
-        private IReadOnlyList<Model.Entities.Object> GetPosts(IRenderControlContext renderContext)
+        /// <param name="workspace">The workspace of the timeline, or <c>null</c>.</param>
+        /// <returns>The prefix, for example <c>blog-3f2a…</c>.</returns>
+        private static string GroupIdPrefix(Model.Entities.Workspace workspace)
+        {
+            return workspace is null
+                ? "blog"
+                : "blog-" + workspace.Id.ToString("N");
+        }
+
+        /// <summary>
+        /// Resolves the workspace of the timeline from the request: the workspace key of
+        /// the overview, or on the blog detail and edit pages the workspace of the
+        /// addressed post.
+        /// </summary>
+        /// <param name="renderContext">The render context carrying the route parameters.</param>
+        /// <returns>The workspace, or <c>null</c> when none can be resolved.</returns>
+        private Model.Entities.Workspace GetWorkspace(IRenderControlContext renderContext)
         {
             var keyParameter = renderContext?.Request?.GetParameter<WorkspaceKeyParameter>();
             var workspace = _workspaceManager.GetWorkspaceByKey(keyParameter?.Value);
@@ -224,6 +244,17 @@ namespace KleeneStar.Core.WebFragment.Object.Blogs
                 workspace = _objectManager.GetObjectByKey(objectParameter?.Value)?.Workspace;
             }
 
+            return workspace;
+        }
+
+        /// <summary>
+        /// Fetches the workspace's blog-kind objects, newest first and capped at
+        /// <see cref="MaxItems"/>. Returns an empty list without a workspace.
+        /// </summary>
+        /// <param name="workspace">The workspace of the timeline, or <c>null</c>.</param>
+        /// <returns>The capped, newest-first set of posts. The list may be empty.</returns>
+        private IReadOnlyList<Model.Entities.Object> GetPosts(Model.Entities.Workspace workspace)
+        {
             if (workspace is null)
             {
                 return [];
