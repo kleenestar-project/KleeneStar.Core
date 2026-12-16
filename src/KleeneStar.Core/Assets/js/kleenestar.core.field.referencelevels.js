@@ -11,6 +11,8 @@ kleenestar.core.ReferenceLevelsCtrl = class extends webexpress.webui.Ctrl {
      */
     constructor(element) {
         super(element);
+        // a structure editor, not a value: its inputs are not tinted as changed fields
+        element.setAttribute("data-wx-changed", "off");
         this.host = element;
         this.input = element.querySelector("input[type=hidden]");
         this.table = document.createElement("table");

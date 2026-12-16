@@ -11,6 +11,8 @@ kleenestar.core.FieldOptionsCtrl = class extends webexpress.webui.InputTagCtrl {
      */
     constructor(element) {
         super(element);
+        // a structure editor, not a value: its inputs are not tinted as changed fields
+        element.setAttribute("data-wx-changed", "off");
 
         const table = document.createElement("table");
         table.className = "table table-sm align-middle mb-2 ks-field-options-table";

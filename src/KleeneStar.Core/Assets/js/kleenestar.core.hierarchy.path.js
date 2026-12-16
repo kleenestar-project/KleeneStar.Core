@@ -52,6 +52,8 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
      */
     constructor(element) {
         super(element);
+        // a structure editor, not a value: its inputs are not tinted as changed fields
+        element.setAttribute("data-wx-changed", "off");
 
         const id = element.getAttribute("id");
         const name = element.getAttribute("name") || "levels";
