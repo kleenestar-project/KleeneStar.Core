@@ -1,9 +1,12 @@
 ﻿using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
@@ -34,6 +37,12 @@ namespace KleeneStar.Core.WebFragment.Object
     ///   (the copy starts in the entry state); fields named <c>Summary</c> or <c>Description</c>
     ///   alias the attributes of the first step and attachment fields belong to the original,
     ///   both are left out. Without inputs there is no such step.</item>
+    ///   <item><c>children</c>: present when the object has sub-objects the caller sees
+    ///   (<see cref="ObjectCopyChildren.Detect"/>, as the copy run plans them): how many were
+    ///   found, a switch that copies them along (off by default), the rename applied to their
+    ///   copies in one action - a text replaced, a common prefix, a common suffix - and a preview
+    ///   of the resulting names (<see cref="ObjectCopyChildrenPreview"/>). The endpoint copies them
+    ///   below the new copy as a copy run (<c>kleenestar.hierarchy.md</c>).</item>
     ///   <item><c>securitylevel</c>: <see cref="ObjectFormLayout.CreateSecurityLevelNotice"/> and the
     ///   tiles of <see cref="SecurityLevelTiles"/>, preset with the classification of the original;
     ///   present when the class has a level the caller may assign or the notice applies.</item>
@@ -166,6 +175,15 @@ namespace KleeneStar.Core.WebFragment.Object
                 yield return page;
             }
 
+            // the sub-objects the copy would take along, as the copy run plans them; without any
+            // there is no such step
+            var children = ObjectCopyChildren.Detect(@object, x => ContentAuthorization.MayWrite(x, renderContext.Request));
+
+            if (children.Count > 0)
+            {
+                yield return BuildChildrenPage(renderContext, children);
+            }
+
             var notice = ObjectFormLayout.CreateSecurityLevelNotice(@object.ClassId, identityId, @object.SecurityLevelId);
             var tiles = SecurityLevelTiles.Create(renderContext, @object, identityId);
 
@@ -191,6 +209,78 @@ namespace KleeneStar.Core.WebFragment.Object
             }
 
             yield return security;
+        }
+
+        /// <summary>
+        /// Builds the step that offers to copy the sub-objects along and to rename them in one
+        /// action.
+        /// </summary>
+        /// <param name="renderContext">The context in which the control is rendered.</param>
+        /// <param name="children">The sub-objects in tree order with their depth.</param>
+        /// <returns>The step.</returns>
+        private static ControlDataWizardPage BuildChildrenPage(IRenderControlContext renderContext, IReadOnlyList<(Model.Entities.Object Object, int Depth)> children)
+        {
+            var detected = string.Format
+            (
+                renderContext.Request?.Culture ?? CultureInfo.InvariantCulture,
+                I18N.Translate(renderContext.Request?.Culture, "kleenestar.core:object.copy.children.detected"),
+                children.Count
+            );
+
+            var page = new ControlDataWizardPage("children")
+            {
+                Title = _ => "kleenestar.core:object.copy.step.children.title",
+                Subtitle = _ => "kleenestar.core:object.copy.step.children.subtitle"
+            };
+
+            // the inputs on the left, the preview of the names on the right
+            var inputs = new ControlFormItemGroupVertical
+            (
+                null,
+                new ControlFormItemInputCheck()
+                {
+                    Name = _ => ObjectCopyChildren.CopyField,
+                    Label = _ => "kleenestar.core:object.copy.children.label",
+                    Description = _ => detected,
+                    Layout = _ => TypeLayoutCheck.Switch
+                },
+                new ControlFormItemInputText()
+                {
+                    Name = _ => ObjectCopyChildren.FindField,
+                    Label = _ => "kleenestar.core:object.copy.children.find.label",
+                    Placeholder = _ => "kleenestar.core:object.copy.children.find.placeholder",
+                    Help = _ => "kleenestar.core:object.copy.children.find.help"
+                },
+                new ControlFormItemInputText()
+                {
+                    Name = _ => ObjectCopyChildren.ReplaceField,
+                    Label = _ => "kleenestar.core:object.copy.children.replace.label",
+                    Placeholder = _ => "kleenestar.core:object.copy.children.replace.placeholder"
+                },
+                new ControlFormItemInputText()
+                {
+                    Name = _ => ObjectCopyChildren.PrefixField,
+                    Label = _ => "kleenestar.core:object.copy.children.prefix.label",
+                    Placeholder = _ => "kleenestar.core:object.copy.children.prefix.placeholder"
+                },
+                new ControlFormItemInputText()
+                {
+                    Name = _ => ObjectCopyChildren.SuffixField,
+                    Label = _ => "kleenestar.core:object.copy.children.suffix.label",
+                    Placeholder = _ => "kleenestar.core:object.copy.children.suffix.placeholder"
+                }
+            );
+
+            var preview = new ObjectCopyChildrenPreview()
+            {
+                Label = _ => "kleenestar.core:object.copy.children.preview.label",
+                Children = children
+            };
+
+            // side by side, stacked on narrow screens (kleenestar.css, .ks-copy-children-columns)
+            page.Add(new ControlFormItemGroupColumnVertical(null, inputs, preview) { Classes = ["ks-copy-children-columns"] });
+
+            return page;
         }
     }
 }

@@ -873,10 +873,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 UpdaterId = author
             };
 
+            // the sub-objects step of the wizard: whether the contents come along and how they
+            // are renamed; neither the binding nor the field values may see its inputs. A copy
+            // with contents that would be refused (too large) is refused before anything is
+            // created, so the wizard shows why and nothing half-made stays behind
+            var withChildren = ObjectCopyChildren.Detach(fieldMap, out var rename) && existingItem is not null;
+            var mayWrite = (Func<Model.Entities.Object, bool>)(x => ContentAuthorization.MayWrite(x, request));
+
+            if (withChildren && CoreHub.ObjectOperationManager.Plan(ObjectOperationKinds.Copy, existingItem.Id, "contents", mayWrite) is { Refused: true } refused)
+            {
+                throw new RestApiRefusal(global::KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_.Index.Explain(refused, request));
+            }
+
+            var parentSent = fieldMap.TryRead(nameof(Model.Entities.Object.ParentId)).Sent;
+
             fieldMap.BindTo(newItem);
 
             newItem.ClassId = existingItem?.ClassId ?? newItem.ClassId;
             newItem.WorkspaceId = existingItem?.WorkspaceId ?? newItem.WorkspaceId;
+
+            // the copy sits beside its original unless the payload places it: the wizard has no
+            // input for the parent, and a copy taking its contents along belongs where they did
+            if (!parentSent && existingItem is not null)
+            {
+                newItem.ParentId = existingItem.ParentId;
+            }
 
             // a copy keeps the classification of its original when the payload names none; see
             // RetrieveForClone for why it is not allowed to come out more visible. The empty guid
@@ -918,7 +939,41 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 StartWorkflows(newItem);
             }
 
+            if (withChildren)
+            {
+                CopyChildren(existingItem, newItem, rename, currentUser, mayWrite);
+            }
+
             return Created(newItem);
+        }
+
+        /// <summary>
+        /// Copies the sub-objects of an original below its new copy, renamed in one action, as a
+        /// copy run (<see cref="IObjectOperationManager.StartCopy"/>): small subtrees within the
+        /// request, larger ones by the worker, which records a summary in the notification center.
+        /// </summary>
+        /// <remarks>
+        /// The copy itself already exists when the run starts; a run that stops at an object or
+        /// is left to the worker tells the caller so, since the wizard follows the copy at once.
+        /// </remarks>
+        /// <param name="original">The original.</param>
+        /// <param name="copy">The copy the wizard made.</param>
+        /// <param name="rename">The rename of the sub-objects, or <see langword="null"/>.</param>
+        /// <param name="identityId">The identity acting.</param>
+        /// <param name="mayWrite">Whether that identity may change an object.</param>
+        private static void CopyChildren(Model.Entities.Object original, Model.Entities.Object copy, ObjectRename rename, Guid identityId, Func<Model.Entities.Object, bool> mayWrite)
+        {
+            var started = CoreHub.ObjectOperationManager.StartCopy(original.Id, new CopyOptions("contents", rename, copy.Id), null, identityId, mayWrite);
+            var operation = started.Operation;
+
+            if (operation is null || operation.State == ObjectOperationState.Failed)
+            {
+                CoreHub.AddNotification("kleenestar.core:operation.notification.failed", "kleenestar.core:object.copy.children.failed", subject: copy.Summary);
+            }
+            else if (operation.State != ObjectOperationState.Completed)
+            {
+                CoreHub.AddNotification("kleenestar.core:object.copy.children.title", "kleenestar.core:object.copy.children.background", subject: copy.Summary);
+            }
         }
 
         /// <summary>

@@ -29,7 +29,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
     /// translated reason, or absent).</item>
     /// <item><c>GET ?kind=transfer&amp;object=&lt;key&gt;[&amp;targetWorkspace=&amp;map=&amp;declassify=]</c> -
     /// without a target the workspaces the caller may move into, with one the mapping.</item>
-    /// <item><c>POST { kind, object, mode?, key? }</c> or, for a transfer,
+    /// <item><c>POST { kind, object, mode?, key?, rename? }</c> (<c>rename</c>, a copy only:
+    /// <c>{ find, replace, prefix, suffix }</c> applied to every copied object) or, for a transfer,
     /// <c>{ kind: "transfer", object, targetWorkspace, classMap, declassify, key? }</c> - starts the
     /// run: <c>200 { operation }</c> when it finished within the request, <c>202 { operation }</c>
     /// while the worker runs it, <c>400 { message }</c> refused, <c>403</c> nobody signed in,
@@ -155,7 +156,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
                     x => ContentAuthorization.MayWrite(x, request), classId => ContentAuthorization.MayCreateIn(classId, request)), request);
             }
 
-            var started = CoreHub.ObjectOperationManager.Start(payload.Kind, root.Id, payload.Mode, payload.Key, identityId, x => ContentAuthorization.MayWrite(x, request));
+            var started = ObjectOperationKinds.Normalize(payload.Kind) == ObjectOperationKinds.Copy
+                ? CoreHub.ObjectOperationManager.StartCopy(root.Id, new CopyOptions(payload.Mode, ObjectRename.Of(payload.Rename?.Find, payload.Rename?.Replace, payload.Rename?.Prefix, payload.Rename?.Suffix)),
+                    payload.Key, identityId, x => ContentAuthorization.MayWrite(x, request))
+                : CoreHub.ObjectOperationManager.Start(payload.Kind, root.Id, payload.Mode, payload.Key, identityId, x => ContentAuthorization.MayWrite(x, request));
 
             return Answer(started, request);
         }
@@ -315,6 +319,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
             public Dictionary<string, string> ClassMap { get; set; }
 
             public bool Declassify { get; set; }
+
+            public RenamePayload Rename { get; set; }
+        }
+
+        /// <summary>
+        /// The rename of a copy: <c>{ find, replace, prefix, suffix }</c>, each optional
+        /// (<see cref="ObjectRename"/>).
+        /// </summary>
+        private sealed class RenamePayload
+        {
+            public string Find { get; set; }
+
+            public string Replace { get; set; }
+
+            public string Prefix { get; set; }
+
+            public string Suffix { get; set; }
         }
 
         /// <summary>

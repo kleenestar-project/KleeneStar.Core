@@ -48,8 +48,14 @@ resumable runs (`ObjectOperation` + `ObjectOperationItem`):
 - **delete** - the subtree deepest first through `Remove`;
 - **dissolve** - the direct children move to the parent, then the object is deleted;
 - **copy** - `root` (the object alone; `container` is accepted as its former name) or `contents`
-  (everything the caller sees below it), parents first, attributes and field values copied, new keys,
-  `ObjectOperationItem.ResultId` maps the copies so a resumed run continues;
+  (everything active the caller sees below it: an archived object is left out with everything
+  below it; the root itself is copied whatever its state, and every copy starts active), parents first, attributes and field values copied, new keys,
+  `ObjectOperationItem.ResultId` maps the copies so a resumed run continues. `StartCopy` takes
+  `CopyOptions`: a rename of every copied object (`WebManager/ObjectRename`: a text replaced,
+  case-sensitive and everywhere, then a common prefix and suffix; a blank result keeps the name)
+  and a copy of the root made already (`RootCopyId`, same workspace, not the root), below which
+  the contents are copied instead of copying the root again. Both are stored in
+  `ObjectOperation.Options`, so the worker resumes with them;
 - **transfer** - see below.
 
 Hidden or unchangeable members block archive, restore, delete, dissolve and transfer with their
@@ -61,8 +67,20 @@ workspace's hierarchy lock, acts as the starting identity, reads unrestricted an
 notifications; a failing object stops the run as `Failed`, what is done stays done.
 
 **REST** `/api/1/operations/{workspacekey}`: `GET ?kind=&object=&mode=` answers the plan,
-`POST { kind, object, mode?, key? }` starts a run (`200`/`202 { operation }`, `400 { message }`,
+`POST { kind, object, mode?, key?, rename? }` starts a run (`rename`, a copy only:
+`{ find, replace, prefix, suffix }`; `200`/`202 { operation }`, `400 { message }`,
 `403`, `404`), `GET ?operation=` the progress for the identity that started it.
+
+**Copy wizard.** The copy dialog of an object (`ObjectCopyFormFragment`) detects the sub-objects
+the caller sees (`WebControl/ObjectCopyChildren.Detect`, the plan of a `contents` copy) and, when
+there are any, adds the step `children`: their number, a switch copying them along (off by
+default), the rename inputs and a live preview of the new names (`ObjectCopyChildrenPreview`,
+`Assets/js/kleenestar.core.object.copy.js`). `/api/1/objects` detaches these inputs before binding,
+refuses a copy with contents whose plan is refused before creating anything, places the copy beside
+its original (unless the payload names a parent), creates it from the dialog's values and then
+starts `StartCopy` with the copy as `RootCopyId`: the copy keeps the summary of the first step,
+only the sub-objects are renamed. A run left to the worker or stopped tells the caller by a
+notification, since the wizard follows the copy at once.
 `DELETE /api/1/objects?id=…&mode=recursive|dissolve` starts a delete or dissolve run and answers the
 same way; without a mode an object with children is refused as before.
 

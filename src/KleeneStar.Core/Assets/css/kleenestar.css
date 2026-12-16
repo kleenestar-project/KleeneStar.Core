@@ -4019,3 +4019,50 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-dw-pager-step:disabled { opacity: 0.35; }
 
 .ks-dw-turning { opacity: 0.6; transition: opacity 0.15s; }
+
+/* ============================================================ copy wizard: sub-objects */
+
+/* the sub-objects step of the copy wizard puts the rename inputs and the preview side by side
+   (ControlFormItemGroupColumnVertical, which writes its widths inline). The row is as high as the
+   inputs; the preview fills its column, and its list takes the rest below the label without
+   adding height of its own (contain: size) - a long list scrolls instead of stretching the row */
+.ks-copy-children-columns > div:last-child {
+    display: flex;
+    flex-direction: column;
+}
+
+.ks-copy-children-columns .ks-copy-preview {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.ks-copy-preview-box {
+    flex: 1 1 0;
+    min-height: 6rem;
+    overflow-y: auto;
+    contain: size;
+}
+
+/* below the lg breakpoint the extra large dialog is too narrow for two columns, so the preview
+   moves below the inputs; there is no height beside it to take, so the list keeps its own */
+@media (max-width: 991.98px) {
+    .ks-copy-preview-box {
+        flex: none;
+        max-height: 24rem;
+        contain: none;
+    }
+
+    .ks-copy-children-columns {
+        flex-direction: column;
+    }
+
+    .ks-copy-children-columns > div {
+        width: 100% !important;
+        margin-right: 0;
+    }
+
+    .ks-copy-children-columns > div + div {
+        margin-top: 1rem;
+    }
+}
