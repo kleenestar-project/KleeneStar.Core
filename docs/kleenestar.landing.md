@@ -118,13 +118,13 @@ Four paths lead into the work - as **sidebar links** of the start page (`Landing
 | Path | Route | Slice |
 |------|-------|-------|
 | My issues | `/mine` | Issues assigned to the caller plus the ones they raised |
-| Organization issues | `/workspaces` | Every workspace and the issues within |
-| Shared issues | `/shared` | Everything shared with the caller |
+| Organization issues | `/organization` | Every issue the caller may read, across workspaces |
+| Shared with me | `/shared` | Everything shared with the caller |
 | Watched issues | `/watched` | Everything the caller is watching |
 
 The shared and watched slices are not restricted to issues: a share or a watch can be placed on any object, and a page that silently dropped a shared document would be the only place hiding it.
 
-The target pages list through one definition (`LandingScope`). A page caps what it renders and says so when the cap bites.
+The four target pages share one shape and one definition per slice (`LandingSlice`: scope, the note that says why a row is listed, the badge rule and the summary). A page shows a summary of the whole slice (count plus the badge counts: *recently changed by others* for mine and watched, *new in the last 7 days* for the organization, *newly shared* / *changed since shared* for shared), the framework's search box, a WebExpress `ControlDataList` (layout simple, drawn without its frame) and the framework's pager, bound through `BindSearch` and `BindPaging`. The list reads `/api/1/landing/{mine|organization|shared|watched}` (`RestApiLandingScope : RestApiList`, 25 rows a page, newest change first, search over summary, key and description), whose items name the client template `kleenestar-landing-row` (`kleenestar.core.landing.row.js`) through `RestApiListItem.Type` and carry its values in `RendererOptions` (`LandingScopeItems`): title as link, a one-line teaser, a meta line with key, workspace, the slice's note and the last change with its author, the badge right behind the title and the state chip at the end; captions (`kleenestar-landing-caption`) divide the kinds when a page mixes them, a finished object is drawn quieter. The page address never carries a query.
 
 ## Seeded content
 

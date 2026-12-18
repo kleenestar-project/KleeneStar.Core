@@ -14,6 +14,7 @@ namespace KleeneStar.Core.WebFragment.Landing
     [Condition<global::WebExpress.WebApp.WebCondition.ConditionLogin>]
     [Scope<global::KleeneStar.Core.WWW.Index>]
     [Scope<global::KleeneStar.Core.WWW.Mine.Index>]
+    [Scope<global::KleeneStar.Core.WWW.Organization.Index>]
     [Scope<global::KleeneStar.Core.WWW.Shared.Index>]
     [Scope<global::KleeneStar.Core.WWW.Watched.Index>]
     [Order(30)]
@@ -35,7 +36,7 @@ namespace KleeneStar.Core.WebFragment.Landing
         /// <summary>
         /// Gets the route the link points at.
         /// </summary>
-        protected override IUri Target => CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces.Index>();
+        protected override IUri Target => CoreHub.GetUri<global::KleeneStar.Core.WWW.Organization.Index>();
 
         /// <summary>
         /// Gets the resource key of the link label.

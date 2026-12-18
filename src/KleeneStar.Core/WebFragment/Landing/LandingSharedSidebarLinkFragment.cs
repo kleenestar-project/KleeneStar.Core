@@ -14,6 +14,7 @@ namespace KleeneStar.Core.WebFragment.Landing
     [Condition<global::WebExpress.WebApp.WebCondition.ConditionLogin>]
     [Scope<global::KleeneStar.Core.WWW.Index>]
     [Scope<global::KleeneStar.Core.WWW.Mine.Index>]
+    [Scope<global::KleeneStar.Core.WWW.Organization.Index>]
     [Scope<global::KleeneStar.Core.WWW.Shared.Index>]
     [Scope<global::KleeneStar.Core.WWW.Watched.Index>]
     [Order(40)]

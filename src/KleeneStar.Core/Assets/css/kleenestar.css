@@ -866,6 +866,120 @@
     font-size: 0.875rem;
 }
 
+/* ------------------------------------------------- entry-path pages */
+
+/* The pages behind the entry paths (mine, organization, shared, watched;
+   LandingScopeListFragment) are one list on a page of its own: a quiet summary of the whole
+   slice beside the search box, the list, the pager. The summary gives way to the search on a narrow screen. */
+.ks-scope-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.ks-scope-summary {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--wx-secondary-color);
+}
+
+.ks-scope-head > .ks-scope-search {
+    flex: 0 1 22rem;
+    min-width: 14rem;
+}
+
+/* The rows are the items of a WebExpress data list (layout "simple"), each drawn by the template
+   of kleenestar.core.landing.row.js inside the list's own item wrapper. The list replaces the
+   classes of its host with its own (wx-list), so the rules hang on the page container. The list
+   is drawn without its frame; the items are divided by a hairline instead, and the wrappers take
+   the whole width, so the state stands at the end of the row. */
+.ks-scope .wx-list {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    height: auto;
+}
+
+.ks-scope .wx-list .wx-list-body,
+.ks-scope .wx-list .wx-list-content {
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+}
+
+.ks-scope .wx-list li > .wx-list-body .ks-landing-row {
+    border-bottom: 0;
+    padding: 0.65rem 0.4rem;
+    border-radius: 0.25rem;
+}
+
+.ks-scope .wx-list li:has(.ks-landing-row) + li:has(.ks-landing-row) {
+    border-top: 1px solid var(--wx-border-color, rgba(0, 0, 0, 0.12));
+}
+
+.ks-scope .wx-list li:has(.ks-landing-row):hover {
+    background: color-mix(in srgb, var(--wx-primary) 6%, transparent);
+}
+
+.ks-scope .wx-list li .ks-landing-caption {
+    margin-top: 0.9rem;
+}
+
+.ks-scope .wx-list li:first-child .ks-landing-caption {
+    margin-top: 0;
+}
+
+/* the paging line the list writes beneath its items */
+.ks-scope .wx-list > .text-muted.small {
+    margin-top: 0.5rem;
+    padding: 0 0.4rem;
+}
+
+/* the title line of an entry-path row: the title, clipped when it is long, and right behind
+   its text the badge (New, Updated) */
+.ks-landing-row-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.ks-landing-row-head > .ks-landing-row-title {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.ks-landing-row-head > .ks-co-chip {
+    flex: 0 0 auto;
+}
+
+/* the state chip, last in the row's trail, closes the row at its right edge */
+.ks-scope .ks-landing-row > .ks-landing-row-trail {
+    margin-left: auto;
+}
+
+.ks-scope-pager {
+    margin-top: 0.75rem;
+}
+
+/* the badges and the state chip at the end of a row stand side by side, level with the title */
+.ks-landing-row > .ks-landing-row-trail {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+}
+
+/* a finished object keeps its place in the list but steps back */
+.ks-landing-row-done {
+    opacity: 0.65;
+}
+
 /* -------------------------------------------------- comment composer frame */
 
 /* The comment dock's composer (ObjectCommentDockFragment) starts expanded and stands inside a
