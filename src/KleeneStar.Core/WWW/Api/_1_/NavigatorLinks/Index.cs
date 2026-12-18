@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
         }
 
         /// <summary>
-        /// Answers a read; the reads that prepare a change (the new, edit, clone and delete
+        /// Answers a read; the reads that prepare a change (the new, edit, copy and delete
         /// dialogs) only for an administrator.
         /// </summary>
         /// <remarks>
@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
         }
 
         /// <summary>
-        /// Creates or clones an entry of the navigator links, once the caller is an administrator.
+        /// Creates or copies an entry of the navigator links, once the caller is an administrator.
         /// </summary>
         /// <param name="request">The incoming request.</param>
         /// <returns>The HTTP response.</returns>
@@ -159,7 +159,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot
@@ -271,11 +271,11 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
         }
 
         /// <summary>
-        /// Creates a new instance by cloning data from the specified form data and
+        /// Creates a new instance by copying data from the specified form data and
         /// adds it to the navigator link manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing item to use as a reference for the clone operation. This parameter
+        /// The existing item to use as a reference for the copy operation. This parameter
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">

@@ -12,7 +12,7 @@ namespace KleeneStar.Core.WebRestApi
     /// </summary>
     /// <remarks>
     /// The workspace dialogs (<c>WWW/Workspaces/{workspacekey}/Edit</c>, <c>Delete</c>,
-    /// <c>Clone</c>, <c>Permissions</c>) demand these grants before they render their form, but
+    /// <c>Copy</c>, <c>Permissions</c>) demand these grants before they render their form, but
     /// a dialog is only one caller of <c>/api/1/workspaces</c>: a form submitted from a page
     /// that was refused, a hand-written client, a script. The endpoint therefore asks the same
     /// question itself, with the same chain and the same semantics as
@@ -52,15 +52,15 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Determines whether the caller may clone a workspace. The grant is read off the
+        /// Determines whether the caller may copy a workspace. The grant is read off the
         /// original: the copy does not exist yet and is on no chain.
         /// </summary>
         /// <param name="workspace">The workspace being copied, may be absent.</param>
         /// <param name="request">The incoming request.</param>
         /// <returns><see langword="true"/> when the copy may be made.</returns>
-        public static bool MayClone(Workspace workspace, IRequest request)
+        public static bool MayCopy(Workspace workspace, IRequest request)
         {
-            return Check(workspace, request, typeof(WorkspaceClonePermission));
+            return Check(workspace, request, typeof(WorkspaceCopyPermission));
         }
 
         /// <summary>

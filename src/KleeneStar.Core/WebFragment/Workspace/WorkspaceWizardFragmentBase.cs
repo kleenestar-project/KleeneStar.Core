@@ -15,9 +15,9 @@ namespace KleeneStar.Core.WebFragment.Workspace
     /// belongs to.
     /// </summary>
     /// <remarks>
-    /// <see cref="WorkspaceEditFormFragment"/> and <see cref="WorkspaceCloneFormFragment"/> derive
+    /// <see cref="WorkspaceEditFormFragment"/> and <see cref="WorkspaceCopyFormFragment"/> derive
     /// from it and set mode, finish label and icon. Both load the workspace of the route from
-    /// <c>/api/1/workspaces</c> (the clone mode answers the copy's starting values) and submit the
+    /// <c>/api/1/workspaces</c> (the copy mode answers the copy's starting values) and submit the
     /// answers of both steps together on the last step. The creation wizard
     /// (<see cref="WorkspaceAddFormFragment"/>) starts with a template step and stands apart.
     /// </remarks>
@@ -127,6 +127,18 @@ namespace KleeneStar.Core.WebFragment.Workspace
         };
 
         /// <summary>
+        /// Gets the checkbox control for the abstract flag: the workspace is a base for workspaces
+        /// of the same kind and holds no objects of its own.
+        /// </summary>
+        public ControlFormItemInputCheck WorkspaceAbstract { get; } = new()
+        {
+            Name = _ => nameof(Model.Entities.Workspace.Abstract),
+            Label = _ => "kleenestar.core:workspace.abstract.label",
+            Help = _ => "kleenestar.core:workspace.abstract.help",
+            Layout = _ => TypeLayoutCheck.Switch
+        };
+
+        /// <summary>
         /// Gets the multi-select naming the tenants the workspace is assigned to.
         /// </summary>
         public ControlDataFormItemInputSelection Tenant { get; } = new()
@@ -163,6 +175,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
             };
             settings.Add(InheritedSelection);
             settings.Add(AccessModifierSelection);
+            settings.Add(WorkspaceAbstract);
             settings.Add(WorkspaceSealed);
             settings.Add(Tenant);
             settings.Add(WorkspaceState);

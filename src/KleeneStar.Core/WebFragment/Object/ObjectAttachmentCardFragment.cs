@@ -173,7 +173,8 @@ namespace KleeneStar.Core.WebFragment.Object
 
             fileView.Add(files.SelectMany(file => file).Select(a => new ControlFileListItem(a.Id.ToString())
             {
-                Icon = _ => AttachmentProjection.ResolveIcon(a.ContentType, a.FileName),
+                Icon = _ => AttachmentProjection.ResolveIcon(a),
+                Image = _ => AttachmentProjection.ResolvePreviewUri(a),
                 Name = _ => a.FileName,
                 Size = _ => a.Size,
                 Date = _ => a.Created,

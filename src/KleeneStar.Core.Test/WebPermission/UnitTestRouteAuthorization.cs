@@ -4,6 +4,9 @@ using KleeneStar.Core.WebPermissions;
 using KleeneStar.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using System.Reflection;
+using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebParameter;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
@@ -82,6 +85,98 @@ namespace KleeneStar.Core.Test.WebPermission
         }
 
         /// <summary>
+        /// Verifies that a new class inherits its workspace restrictions even after the request
+        /// has already evaluated the visible classes.
+        /// </summary>
+        [Fact]
+        public void NewClassInheritsWorkspaceRestrictionsDuringTheRequest()
+        {
+            // arrange
+            const string database = nameof(NewClassInheritsWorkspaceRestrictionsDuringTheRequest);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var group = new Group { Id = Guid.NewGuid(), Name = "Editors" };
+            db.Groups.Add(group);
+            db.PermissionAssignments.Add(new PermissionAssignment
+            {
+                Scope = PermissionScope.Workspace,
+                ScopeId = WorkspaceId.ToString(),
+                GroupId = group.Id,
+                Policy = "workspace_view_policy",
+                Created = DateTime.UtcNow
+            });
+            db.SaveChanges();
+
+            var request = CreateRequest((WorkspaceKeyParameter.Key, "ws-ra"));
+            var begin = typeof(WebEx).GetMethod("BeginRequest", BindingFlags.Static | BindingFlags.NonPublic);
+            using var scope = Assert.IsAssignableFrom<IDisposable>(begin!.Invoke(null, [request]));
+            using var caller = CoreHub.SessionManager.BeginIdentity(Guid.Empty);
+            var existingVisible = ContentVisibility.MayReadObjectsOf(ClassId);
+            var derived = new Class { Id = Guid.NewGuid(), Name = "Derived", WorkspaceId = WorkspaceId, InheritedId = ClassId };
+
+            // act
+            db.Classes.Add(derived);
+            db.SaveChanges();
+            var allowed = PageAuthorization.IsGranted(null, typeof(ObjectReadPermission), PageAuthorization.ChainOf(derived));
+            var visible = ContentVisibility.MayReadObjectsOf(derived.Id);
+
+            // validation
+            Assert.False(existingVisible);
+            Assert.False(allowed);
+            Assert.False(visible);
+        }
+
+        /// <summary>
+        /// Verifies that each permission dialog demands the grant used by its assignment endpoint.
+        /// </summary>
+        [Fact]
+        public void PermissionDialogsDemandProfileAdministration()
+        {
+            // arrange
+            Seed(nameof(PermissionDialogsDemandProfileAdministration));
+            var classRequest = CreateRequest((ClassIdParameter.Key, ClassId.ToString()));
+            var workspaceRequest = CreateRequest((WorkspaceKeyParameter.Key, "ws-ra"));
+
+            // act
+            var @class = RouteAuthorization.Resolve("kleenestar.core.www.class._classid_.permission", classRequest);
+            var workspace = RouteAuthorization.Resolve("kleenestar.core.www.workspaces._workspacekey_.permissions", workspaceRequest);
+
+            // validation
+            Assert.Equal(typeof(ClassManagePermissionsPermission), @class?.Permission);
+            Assert.Equal(PageAuthorization.ChainOf(new Class { Id = ClassId, WorkspaceId = WorkspaceId }), @class?.Chain);
+            Assert.Equal(typeof(WorkspaceManageProfilesPermission), workspace?.Permission);
+            Assert.Equal(PageAuthorization.ChainOf(new Workspace { Id = WorkspaceId }), workspace?.Chain);
+        }
+
+        /// <summary>
+        /// Verifies that each class dialog and its REST operation demand the corresponding permission.
+        /// </summary>
+        /// <param name="page">The dialog name.</param>
+        /// <param name="mode">The operation performed by the class endpoint.</param>
+        /// <param name="expected">The permission required on the class and workspace chain.</param>
+        [Theory]
+        [InlineData("edit", RestApiCrudMode.Update, typeof(ClassUpdatePermission))]
+        [InlineData("copy", RestApiCrudMode.Clone, typeof(ClassCopyPermission))]
+        [InlineData("delete", RestApiCrudMode.Delete, typeof(ClassDeletePermission))]
+        public void ClassOperationsDemandTheirOwnPermissions(string page, RestApiCrudMode mode, Type expected)
+        {
+            // arrange
+            Seed($"{nameof(ClassOperationsDemandTheirOwnPermissions)}_{page}");
+            var request = CreateRequest((ClassIdParameter.Key, ClassId.ToString()));
+            var endpoint = new global::KleeneStar.Core.WWW.Api._1_.Classes.Index();
+            var permissionFor = endpoint.GetType().GetMethod("PermissionFor", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            // act
+            var demand = RouteAuthorization.Resolve($"kleenestar.core.www.class._classid_.{page}", request);
+            var permission = permissionFor?.Invoke(endpoint, [mode]);
+
+            // validation
+            Assert.Equal(expected, demand?.Permission);
+            Assert.Equal(expected, permission);
+            Assert.Equal(PageAuthorization.ChainOf(new Class { Id = ClassId, WorkspaceId = WorkspaceId }), demand?.Chain);
+        }
+
+        /// <summary>
         /// The class page and every page of a class's structure administer the class - the
         /// class is read off the route directly or through the record it names.
         /// </summary>
@@ -138,7 +233,6 @@ namespace KleeneStar.Core.Test.WebPermission
             Assert.Equal(typeof(WorkspaceReadContentPermission), RouteAuthorization.Resolve("kleenestar.core.www.issues._workspacekey_.index", route)?.Permission);
             Assert.Equal(typeof(WorkspaceWriteContentPermission), RouteAuthorization.Resolve("kleenestar.core.www.issues._workspacekey_.organize", route)?.Permission);
             Assert.Equal(typeof(WorkspaceUpdatePermission), RouteAuthorization.Resolve("kleenestar.core.www.workspaces._workspacekey_.edit", route)?.Permission);
-            Assert.Equal(typeof(WorkspaceUpdatePermission), RouteAuthorization.Resolve("kleenestar.core.www.workspaces._workspacekey_.permissions", route)?.Permission);
         }
 
         /// <summary>

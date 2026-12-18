@@ -27,7 +27,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
     {
         private readonly ConditionalWeakTable<IQueryContext, IReadOnlyList<ClassNode>> _forests = new();
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
 
         /// <summary>
@@ -36,7 +36,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         public List()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Delete>();
         }
 
@@ -233,7 +233,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         {
             //var editUri = _editFormUri?
             //    .SetParameters(new KeyParameter(row.Key));
-            //var cloneUri = _cloneFormUri?
+            //var copyUri = _copyFormUri?
             //    .SetParameters(new KeyParameter(row.Key));
             //var deleteUri = _deleteFormUri?
             //    .SetParameters(new KeyParameter(row.Key));
@@ -248,9 +248,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
             //    PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             //};
 
-            //yield return new RestApiOptionClone(request)
+            //yield return new RestApiOptionCopy(request)
             //{
-            //    PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+            //    PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             //};
 
             //yield return new RestApiOptionCustom(request)
@@ -268,7 +268,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
             yield return new RestApiOptionSeparator(request);
             //yield return new RestApiOptionDelete(request)
             //{
-            //    PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.Small)
+            //    PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.Small)
             //};
         }
 

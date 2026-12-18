@@ -91,6 +91,18 @@ namespace KleeneStar.Core.WebManager
         IReadOnlyList<Model.Entities.Object> GetSprintObjects(Guid workspaceId, Guid? sprintId);
 
         /// <summary>
+        /// Returns the planning of an object: the sprint it is committed to and its rank.
+        /// </summary>
+        /// <remarks>
+        /// The rows of a workspace are read once per reading request. The answer is shared:
+        /// a caller must not change it.
+        /// </remarks>
+        /// <param name="objectEntity">The object.</param>
+        /// <returns>The planning; for an object never planned a row of the defaults (backlog,
+        /// unranked) that is not stored.</returns>
+        ObjectPlanning GetPlanning(Model.Entities.Object objectEntity);
+
+        /// <summary>
         /// Moves the object into the given sprint (or back to the backlog when
         /// <paramref name="sprintId"/> is <c>null</c>) and re-ranks the source and
         /// target groups so the ranks stay dense and 1-based.
@@ -100,12 +112,5 @@ namespace KleeneStar.Core.WebManager
         /// <param name="rank">The requested 1-based rank in the target group, or
         /// <c>null</c> to append at the end.</param>
         ISprintManager MoveObjectToSprint(Guid objectId, Guid? sprintId, int? rank = null);
-
-        /// <summary>
-        /// Sets the story-point estimate of the object.
-        /// </summary>
-        /// <param name="objectId">The object to update.</param>
-        /// <param name="points">The estimate, or <c>null</c> to clear it.</param>
-        ISprintManager SetStoryPoints(Guid objectId, int? points);
     }
 }

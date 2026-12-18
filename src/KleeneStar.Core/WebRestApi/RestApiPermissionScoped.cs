@@ -1,8 +1,10 @@
 using KleeneStar.Core.WebPermission;
+using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 
@@ -37,20 +39,44 @@ namespace KleeneStar.Core.WebRestApi
         protected abstract string ResolveScopeId(IRequest request);
 
         /// <summary>
+        /// Gets the policy the owner of a resource holds on it whatever its grants say - its
+        /// administrator policy - or null for a kind of resource that has no owner.
+        /// </summary>
+        protected virtual string OwnerPolicy => null;
+
+        /// <summary>
+        /// Returns the account that owns the resource the request addresses: the one that holds
+        /// <see cref="OwnerPolicy"/> on it without a grant.
+        /// </summary>
+        /// <param name="request">The request whose route names the resource.</param>
+        /// <returns>The owner's account id, or null when the resource has no owner.</returns>
+        protected virtual Guid? ResolveOwner(IRequest request)
+        {
+            return null;
+        }
+
+        /// <summary>
         /// Determines whether the caller may read and change the grants the request addresses.
         /// </summary>
-        /// <remarks>
-        /// Administering who may do what on a resource is itself something the resource grants,
-        /// and the dialog page that opens this surface demands that grant before it renders.
-        /// The endpoint is what the dialog and every other caller submit to, so a resource that
-        /// wants the gate to hold answers the same question here; the default refuses nobody,
-        /// which is what every scope did before a page demanded anything.
-        /// </remarks>
         /// <param name="request">The incoming request.</param>
-        /// <returns><see langword="true"/> when the request may proceed.</returns>
+        /// <returns>True when the caller can administer the addressed resource.</returns>
         protected virtual bool Authorized(IRequest request)
         {
-            return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Uses the resource administrator's permission for all WebExpress assignment writes.
+        /// </summary>
+        /// <remarks>
+        /// WebExpress calls this method before creating, replacing or revoking assignments.
+        /// Each resource defines the same authorization rule for its dialog and its writes.
+        /// </remarks>
+        /// <param name="request">The request identifying the resource and the caller.</param>
+        /// <returns>True when the resource exists and the caller may administer its grants.</returns>
+        protected sealed override bool CanManage(IRequest request)
+        {
+            return Authorized(request) && !string.IsNullOrWhiteSpace(ResolveScopeId(request));
         }
 
         /// <summary>
@@ -65,39 +91,6 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Adds grants, once the caller may administer them.
-        /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.POST)]
-        public override IResponse Create(IRequest request)
-        {
-            return Authorized(request) ? base.Create(request) : new ResponseForbidden();
-        }
-
-        /// <summary>
-        /// Changes the grants of a group, once the caller may administer them.
-        /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.PUT)]
-        public override IResponse Update(IRequest request)
-        {
-            return Authorized(request) ? base.Update(request) : new ResponseForbidden();
-        }
-
-        /// <summary>
-        /// Withdraws a grant, once the caller may administer them.
-        /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.DELETE)]
-        public override IResponse Delete(IRequest request)
-        {
-            return Authorized(request) ? base.Delete(request) : new ResponseForbidden();
-        }
-
-        /// <summary>
         /// Returns the grants on the addressed resource.
         /// </summary>
         /// <param name="request">The request that provides the operational context.</param>
@@ -107,6 +100,14 @@ namespace KleeneStar.Core.WebRestApi
         protected override IEnumerable<RestApiPermissionItem> RetrieveAssignments(IRequest request)
         {
             var scopeId = ResolveScopeId(request);
+            var owner = OwnerPolicy is null ? null : OwnerItem(request);
+
+            // the owner's rights are the resource's own, not a grant: the dialog shows them as
+            // its first row, locked - neither changed nor revoked
+            if (owner is not null)
+            {
+                yield return owner;
+            }
 
             foreach (var assignment in CoreHub.PermissionManager.GetAssignments(Scope, scopeId))
             {
@@ -118,6 +119,43 @@ namespace KleeneStar.Core.WebRestApi
                     PolicyName = PolicyCatalog.GetLabel(assignment.Policy, Scope)
                 };
             }
+        }
+
+        /// <summary>
+        /// Builds the locked row of the owner of the resource the request addresses.
+        /// </summary>
+        /// <remarks>
+        /// The row is keyed by the owner's account id, which no group carries, so it never
+        /// merges with a grant. An inactive owner holds nothing (<c>PermissionManager</c>) and
+        /// gets no row.
+        /// </remarks>
+        /// <param name="request">The request whose route names the resource.</param>
+        /// <returns>The owner's row, or null when the resource has no active owner.</returns>
+        private RestApiPermissionItem OwnerItem(IRequest request)
+        {
+            if (ResolveOwner(request) is not { } ownerId || ownerId == Guid.Empty)
+            {
+                return null;
+            }
+
+            var identity = CoreHub.IdentityManager.GetIdentity(ownerId);
+
+            if (identity is null || identity.State != IdentityState.Active)
+            {
+                return null;
+            }
+
+            var name = string.IsNullOrWhiteSpace(identity.Name) ? identity.UserName : identity.Name;
+
+            return new RestApiPermissionItem()
+            {
+                GroupId = ownerId.ToString(),
+                GroupName = name,
+                Badge = I18N.Translate(request, "kleenestar.core:permission.owner"),
+                PolicyId = OwnerPolicy,
+                PolicyName = PolicyCatalog.GetLabel(OwnerPolicy, Scope),
+                Locked = true
+            };
         }
 
         /// <summary>

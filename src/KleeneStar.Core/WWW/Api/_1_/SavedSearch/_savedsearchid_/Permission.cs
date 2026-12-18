@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebRestApi;
+using System;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 
@@ -42,6 +43,21 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearch._savedsearchid_
         protected override string ResolveScopeId(IRequest request)
         {
             return CoreHub.SavedSearchManager.GetSavedSearch(request?.GetParameter<SavedSearchIdParameter>())?.Id.ToString();
+        }
+
+        /// <summary>
+        /// Gets the policy the owner holds on the saved search whatever its grants say.
+        /// </summary>
+        protected override string OwnerPolicy => "savedsearch_admin_policy";
+
+        /// <summary>
+        /// Returns the owner of the saved search: the account that saved it.
+        /// </summary>
+        /// <param name="request">The request whose route names the saved search.</param>
+        /// <returns>The owner's account id, or null when the route names no saved search.</returns>
+        protected override Guid? ResolveOwner(IRequest request)
+        {
+            return CoreHub.SavedSearchManager.GetSavedSearch(request?.GetParameter<SavedSearchIdParameter>())?.OwnerId;
         }
     }
 }

@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using System;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
@@ -36,6 +37,20 @@ namespace KleeneStar.Core.WebFragment.Workflow
 
             // the editor loads the workflow definition with GET and persists it with PUT
             ServiceFactory = renderContext => DataServiceDescriptor.Data(GetUri(renderContext)?.ToString());
+
+            // the administrators of the class draft: every change goes to the draft, which the
+            // objects moving through the workflow never see, and the workflow is replaced only by
+            // Publish. The id rides along as a query parameter, as for the workflow endpoint. A
+            // workflow managed by its blueprint is not drafted - it is changed in the blueprint
+            DraftServiceFactory = renderContext => DataServiceDescriptor.DraftData
+            (
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workflows.WorkflowEditorDraft>()?
+                    .BindParameters(renderContext?.Request)?
+                    .ToString()
+            );
+            Draft = renderContext => renderContext?.Request?.GetParameter<WorkflowIdParameter>() is { } workflowId
+                && Guid.TryParse(workflowId.Value, out var guid)
+                && global::KleeneStar.Core.WWW.Api._1_.Workflows.WorkflowEditor.MayDraft(guid, renderContext.Request);
 
             // the canvas positions are persisted per workflow, so a grid pays off: what the user
             // aligns stays aligned across reloads. The cell matches the seeded layout spacing.

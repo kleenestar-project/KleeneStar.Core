@@ -118,7 +118,7 @@ An integrated audit system documents all relevant actions around classes: access
 ║         ¦           │   IClassManager                       │       │                ║
 ║         ¦           │ GetClasses(IWorkspace,predicate):     │       │                ║
 ║         ¦           │   IEnumerable<IClass>                 │       │                ║
-║         ¦           │ CloneClass(IWorkspace,IClass):        │       │                ║
+║         ¦           │ CopyClass(IWorkspace,IClass):         │       │                ║
 ║         ¦           │   IClassManager                       │       │                ║
 ║         ¦           │ RemoveClass(IWorkspace,IClass):       │       │                ║
 ║         ¦           │   IClassManager                       │       │                ║
@@ -178,7 +178,9 @@ The class model in **KleeneStar** enables the definition and maintenance of a wi
 
 Each class can inherit exactly one other class. Inheritance is referential, meaning that fields and behaviors from the parent class become visible in the child without being copied. Resolution follows a clear precedence: overrides in the child take priority over definitions in the parent. If no override is present, the parent’s values apply. Child-specific overloads can selectively hide inherited elements without modifying the parent. In case of naming conflicts, the system deterministically favors the child. The operational state remains isolated per class. Archiving a parent class does not automatically affect its children but is displayed as a source status.
 
-Class visibility is controlled via the Access Modifier, which follows a monotonic rule across the inheritance hierarchy. A child class may only adopt the same or a more restrictive visibility than its parent and never a broader one. The available levels include Private, which ensures complete encapsulation and disallows visibility outside the class itself. Protected allows visibility for derived classes. Internal, also referred to as Tenant, enables visibility within the same tenant. Public allows cross-tenant visibility and is required for cross-tenant inheritance. Sealed marks a class as inheritable but prevents further extension beyond its immediate children. A sealed class can be inherited but cannot itself be extended further.
+Class visibility follows the order Private, Protected, Internal and Public. A derived class may have the same or a more restrictive modifier than its base. Private and sealed classes cannot serve as bases. Protected and Internal classes can supply definitions to derived classes within a shared tenant. Inheritance across tenants requires both a public base workspace and a public base class.
+
+The class editor offers bases from the current workspace and eligible ancestor workspaces; the parent and allowed-children selections skip an ancestor workspace that does not reach the workspace and go on beyond it. The class endpoint validates the proposed chain on creation, copying and every change of the base, and names the rule a refused base breaks (missing, cycle, sealed, private, workspace, tenant, broader). An edit that keeps the base is only refused when it shortens the chain the class resolves today, so a rename never fails over a stored chain. A change of the modifier or the sealed flag is refused when any class deriving from the class, directly or through other classes, would lose part of its chain. An empty modifier below a less visible base takes the base's modifier. Saving a workspace is refused when its tenants, modifier, seal or base would cut a class off from a base class or from inherited fields in another workspace (`ClassInheritance.Broken`). When reading stored structures, `ClassInheritance.Resolve` stops at the first missing or ineligible base. Object read permissions and security levels are evaluated separately.
 
 **KleeneStar** also supports composition through the `AllowedChildren` field. This allows embedding other class types to model sub-issues, comments, approvals, or tasks. Classes can be marked as abstract, meaning they cannot be instantiated directly but serve as reusable base types. Through the Parent field, a class can be assigned to a higher-level category such as Issue or Request, enabling hierarchical classification.
 
@@ -194,7 +196,7 @@ The mockups serve as a visual template for the final UI design. They show how na
 
 ### Class Management in Workspace Editing (Sidebar)
 
-In the workspace editing view, the "Manage Classes" function is accessible via the settings dropdown in the sidebar. It points to a separate management page where all classes assigned to the workspace can be centrally maintained. The page provides a tabular overview with information such as name, description, and status. New classes can be created there, and existing ones can be edited, cloned, or deleted. In addition, composition rules and permission profiles can be adjusted.
+In the workspace editing view, the "Manage Classes" function is accessible via the settings dropdown in the sidebar. It points to a separate management page where all classes assigned to the workspace can be centrally maintained. The page provides a tabular overview with information such as name, description, and status. New classes can be created there, and existing ones can be edited, copied, or deleted. In addition, composition rules and permission profiles can be adjusted.
 
 Additionally, the sidebar contains an "Add Class" feature that allows new classes to be created directly in the current workspace context. This integration enables structured maintenance of class definitions without leaving the editing view.
 
@@ -219,7 +221,7 @@ Additionally, the sidebar contains an "Add Class" feature that allows new classe
 ║│                      │░│ Remote desktop not reachable     | Open    | High     […] │║
 ║│    ┌Workspace───────┐│<│ Password reset not possible      | Closed  | Low      […] │║
 ║│    │ Edit           ││<│ Wi-Fi outage in conference room  | Open    | High     […] │║
-║│    │ Clone          ││<│ Teams notifications delayed      | Assigned| Medium   […] │║
+║│    │ Copy           ││<│ Teams notifications delayed      | Assigned| Medium   […] │║
 ║│    │ Manage Classes ││░│ Scanner not sending PDFs         | Assigned| Low      […] │║
 ║│    │ Permissions    ││░│ SharePoint access denied         | Open    | High     […] │║
 ║│    │ <section>      ││░│ Software update blocks startup   | In Prog.| High     […] │║
@@ -239,7 +241,7 @@ Additionally, the sidebar contains an "Add Class" feature that allows new classe
 
 This page serves as the central management hub for all classes defined in the system. It provides a comprehensive overview of the available class types and offers functions for creation, editing, and organization.
 
-The main area contains a tabular list of all classes. Each row shows key attributes such as name, description, object type, and status. The object type is drawn as a chip (the framework's tag column) rather than as a word among the prose, because it is the one fact a reader scans the list for: it says in which overview — page tree, timeline, work-item views — the objects of the class appear. For better orientation with large inventories, search and filter functions are integrated directly into the interface. The page supports functions such as editing, cloning, deleting, and archiving classes, as well as managing permissions. New class definitions can be created via the "Add Class" button.
+The main area contains a tabular list of all classes. Each row shows key attributes such as name, description, object type, and status. The object type is drawn as a chip (the framework's tag column) rather than as a word among the prose, because it is the one fact a reader scans the list for: it says in which overview — page tree, timeline, work-item views — the objects of the class appear. For better orientation with large inventories, search and filter functions are integrated directly into the interface. The page supports functions such as editing, copying, deleting, and archiving classes, as well as managing permissions. New class definitions can be created via the "Add Class" button.
 
 The page is accessible via the "Manage Classes" option in the workspace editing settings dropdown. It forms the basis for the structured maintenance of class types within a workspace context. Changes to classes have an immediate impact on the available object types and their behavior in the respective workspace.
 
@@ -261,7 +263,7 @@ The page is accessible via the "Manage Classes" option in the workspace editing 
 ║│                      │░│ Problem          | Analysis of recurring errors| ...   ¦  │║
 ║│                      │░│ ChangeRequest    | Request for chang┌──────────────────┴┐ │║
 ║│                      │░│ ServiceRequest   | Standard service │ Edit              │ │║
-║│                      │░│ KnowledgeArticle | Documented knowle│ Clone             │ │║
+║│                      │░│ KnowledgeArticle | Documented knowle│ Copy              │ │║
 ║│                      │<│ Approval         | Approval step    │ Manage Fields     │ │║
 ║│                      │<│ Request          | Inquiry or sub-pr│ Manage Workflows  │ │║
 ║│                      │<│ Task             | Executable activi│ Manage Priorities │ │║
@@ -306,7 +308,7 @@ The page is accessed via the "Manage Classes" entry.
 ║│                      │░│ │ Field B                         │ │ Updated: 2025-01-12 │║
 ║│┌───────────────────┐ │░│ │ Field C                         │ │                     │║
 ║││ Edit              │ │<│ ├Forms────────────────────────────┤ │                     │║
-║││ Clone             │ │<│ │ Form A                   [Edit] │ │                     │║
+║││ Copy              │ │<│ │ Form A                   [Edit] │ │                     │║
 ║││ Manage Fields     │ │<│ │ Form B                          │ │                     │║
 ║││ Manage Workflows  │ │░│ │ Form C                          │ │                     │║
 ║││ Manage Priorities │ │░│ ├States───────────────────────────┤ │                     │║
@@ -333,7 +335,7 @@ When adding a class ("Add Class"), users start by entering basic information suc
 
 When editing a class ("Edit Class"), all existing information is pre-populated. Users can adjust name, description, type, and fields. Changes are saved via the "Save" button, while "Cancel" aborts the process.
 
-**The name of a class is unique within its workspace**, and only there: two workspaces may both have an `Invoice` — the seeded finance and procurement workspaces do — but within one workspace the name has to be unambiguous, because the class list, the relation types (which hold their accepted classes by name) and every object of the class address it by that name. The comparison ignores case. The rule is enforced twice, for two different readers: the name inputs of the add, edit and clone dialogs are availability-checking inputs (`ControlDataFormItemInputUnique` over `/api/1/classes/{workspacekey}/uniquename`) that report *taken* while the name is being typed — the edit dialog names the class being edited, which never counts against itself — and `/api/1/classes` refuses a duplicate, a nameless create and a create without a workspace in its validation, which every caller passes whether or not it opened a dialog. The add dialog carries the workspace of the page it is opened from in a hidden input; a clone stays in the workspace of its original.
+**The name of a class is unique within its workspace**, and only there: two workspaces may both have an `Invoice` — the seeded finance and procurement workspaces do — but within one workspace the name has to be unambiguous, because the class list, the relation types (which hold their accepted classes by name) and every object of the class address it by that name. The comparison ignores case. The rule is enforced twice, for two different readers: the name inputs of the add, edit and copy dialogs are availability-checking inputs (`ControlDataFormItemInputUnique` over `/api/1/classes/{workspacekey}/uniquename`) that report *taken* while the name is being typed — the edit dialog names the class being edited, which never counts against itself — and `/api/1/classes` refuses a duplicate, a nameless create and a create without a workspace in its validation, which every caller passes whether or not it opened a dialog. The add dialog carries the workspace of the page it is opened from in a hidden input; a copy stays in the workspace of its original.
 
 The creation and editing dialogs use the framework data wizard with three steps. Details contains the name, description, object kind and renderer. Structure contains inheritance, the parent class and allowed children; editing also exposes the blueprint controls. Settings contains the abstract flag, access modifier, sealed flag and state. The name is an editable field in the Details step, with the availability check beside it.
 
@@ -375,11 +377,11 @@ The wizard submits the values of all steps together when the final action is sel
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Class Management - Clone (Modal)
+### Class Management - Copy (Modal)
 
-Cloning a class enables fast reuse of existing structures and is particularly suitable for leveraging proven class definitions. The function is provided via a separate modal dialog that can be opened from both the detail view and the class overview. 
+Copying a class enables fast reuse of existing structures and is particularly suitable for leveraging proven class definitions. The function is provided via a separate modal dialog that can be opened from both the detail view and the class overview. 
 
-When cloning, a new class is created whose properties (such as name, description, fields, and metadata) are copied from the original. System-critical characteristics such as the creation timestamp, and permissions are regenerated or specifically requested. The modal allows for adjusting the new class’s name and description.
+When copying, a new class is created whose properties (such as name, description, fields, and metadata) are copied from the original. System-critical characteristics such as the creation timestamp, and permissions are regenerated or specifically requested. The modal allows for adjusting the new class’s name and description.
 
 After confirmation, the new class is created and automatically integrated into the workspace’s existing class list.
 
@@ -387,12 +389,12 @@ After confirmation, the new class is created and automatically integrated into t
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔ClassCloneModal═════════════════════════════════════════════════════════╗─────┘║
+║└─────╔ClassCopyModal══════════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Class                                                          │║     │║
+║│ / Se║│ Copy Class                                                           │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Class║│                                                                      │║─────┐║
-║│     ║│ You are about to clone the class 'Sales Operations'.                 │║     │║
+║│     ║│ You are about to copy the class 'Sales Operations'.                  │║     │║
 ║│  - A║│ Please adjust the details for the new class below.                   │║ass] │║
 ║│  - I║│                                                                      │║     │║
 ║│  - S║│     Class Name*: [ xxxxxx (Copy)                                   ] │║     │║
@@ -408,7 +410,7 @@ After confirmation, the new class is created and automatically integrated into t
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║xt › │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                      [Clone] [Cancel]  ║     │║
+║│     ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -498,25 +500,25 @@ Assignments are displayed in a tabular overview and can be adjusted or removed a
 
 The sitemap defines navigation paths and visibility logic within the application. It forms the basis for routing and ensures a consistent structure relative to workspace routes. Clear path definitions enable deep-linkable addressing of individual class states, for example for detail views, editing dialogs, or permission management.
 
-|Path                                                      |Page              |Description
-|----------------------------------------------------------|------------------|------------------------------------------------------------
-|`/classes/{workspaceKey}`                                 |Class Management  |Overview of all classes defined in the workspace.
-|`/classes/{workspaceKey}/add`                             |Class Creation    |Form for creating a new local class.
-|`/class/{classId}`                                        |Class Detail View |Detailed view and actions for a single class.
-|`/class/{classId}/edit`                                   |Class Editing     |Form for editing the metadata of an existing class.
-|`/class/{classId}/clone`                                  |Class Cloning     |Dialog for replicating an existing class.
-|`/class/{classId}/delete`                                 |Class Deletion    |Modal for confirming and executing the irreversible deletion of a class.
-|`/class/{classId}/avatar`                                 |Class Avatar      |Form for managing the class icon/avatar.
-|`/fields/{classId}`                                       |Field Management  |Manage fields for a specific class.
-|`/forms/{classId}`                                        |Form Management   |Manage forms for a specific class.
-|`/workflows/{classId}`                                    |Workflow Management|Manage workflows for a specific class.
-|`/priorities/{classId}`                                   |Priority Management|Manage priorities for a specific class.
-|`/statuses/{classId}`                                     |Status Management  |Manage statuses for a specific class.
-|`/field/{fieldId}`                                        |Field Detail View |Detailed view and actions for a single field.
-|`/field/{fieldId}/edit`                                   |Field Editing     |Form for editing a field.
-|`/field/{fieldId}/clone`                                  |Field Cloning     |Dialog for replicating a field.
-|`/field/{fieldId}/delete`                                 |Field Deletion    |Modal for confirming field deletion.
-|`/field/{fieldId}/configure`                               |Field Configuration|Advanced configuration for a field.
+|Path                                                      |Page                |Description
+|----------------------------------------------------------|--------------------|------------------------------------------------------------
+|`/classes/{workspaceKey}`                                 |Class Management    |Overview of all classes defined in the workspace.
+|`/classes/{workspaceKey}/add`                             |Class Creation      |Form for creating a new local class.
+|`/class/{classId}`                                        |Class Detail View   |Detailed view and actions for a single class.
+|`/class/{classId}/edit`                                   |Class Editing       |Form for editing the metadata of an existing class.
+|`/class/{classId}/copy`                                   |Class Copying       |Dialog for replicating an existing class.
+|`/class/{classId}/delete`                                 |Class Deletion      |Modal for confirming and executing the irreversible deletion of a class.
+|`/class/{classId}/avatar`                                 |Class Avatar        |Form for managing the class icon/avatar.
+|`/fields/{classId}`                                       |Field Management    |Manage fields for a specific class.
+|`/forms/{classId}`                                        |Form Management     |Manage forms for a specific class.
+|`/workflows/{classId}`                                    |Workflow Management |Manage workflows for a specific class.
+|`/priorities/{classId}`                                   |Priority Management |Manage priorities for a specific class.
+|`/statuses/{classId}`                                     |Status Management   |Manage statuses for a specific class.
+|`/field/{fieldId}`                                        |Field Detail View   |Detailed view and actions for a single field.
+|`/field/{fieldId}/edit`                                   |Field Editing       |Form for editing a field.
+|`/field/{fieldId}/copy`                                   |Field Copying       |Dialog for replicating a field.
+|`/field/{fieldId}/delete`                                 |Field Deletion      |Modal for confirming field deletion.
+|`/field/{fieldId}/configure`                              |Field Configuration |Advanced configuration for a field.
 
 ## API Interfaces (REST Endpoints)
 
@@ -561,7 +563,7 @@ The following events are emitted by the `ClassManager`:
 |`ClassAdded`             |Emitted when a new class is created within a workspace.
 |`ClassUpdated`           |Indicates changes to metadata or field definitions of an existing class.
 |`ClassRemoved`           |Signals the permanent deletion of a class.
-|`ClassCloned`            |Fired when a class is successfully duplicated.
+|`ClassCopied`            |Fired when a class is successfully duplicated.
 |`ClassImported`          |Triggered upon importing external class definitions.
 |`ClassExported`          |Triggered when a class schema is exported.
 |`ClassPermissionChanged` |Indicates that access profiles for a class have been modified.
@@ -581,8 +583,14 @@ In **KleeneStar**, class-level permissions are governed by context-specific prof
 A profile assigns a global group a specific policy that applies only within the scope of a workspace. This allows the same group to hold different roles across multiple classes (for example, read-only access in one and full editing rights in another).
 
 - **Assignment Logic:** A user inherits the permissions defined by a policy if they belong to a group that has an active profile (Group → Policy) in the workspace.
-- **Granularity:** Policies can distinguish between viewing metadata, editing field definitions, managing permissions, or performing structural operations like cloning and importing.
+- **Granularity:** Policies can distinguish between viewing metadata, editing field definitions, managing permissions, or performing structural operations like copying and importing.
 - **Delegation:** Class administrators (e.g., via `class_admin_policy`) can manage profiles and adjust group-policy mappings for class-related actions.
+
+The class overview, preview, dialogs and API use the permission specific to each operation. Editing requires `class_update`, copying requires `class_copy` and deletion requires `class_delete`. An edit or copy keeps the original workspace. The API rejects a different workspace identifier so that the permission check and the write apply to the same workspace.
+
+The class permission dialog separates direct assignments from inherited workspace permissions. A source badge identifies the workspace that supplies each inherited profile. Only administrators with `workspace_manage_profiles` can see the group and policy details. Other class administrators see the source badge alone. Inherited profiles are read only in this dialog and can be changed in the workspace. Structural inheritance from a base class does not transfer its profiles.
+
+Personal workspaces also grant their active owner administrative access to the class. The inherited section identifies this role separately from group profiles. Its workspace badge remains visible when all group profiles have been removed. The class dialog cannot edit ownership.
 
 The following table lists the granular permissions relevant to class management:
 
@@ -592,7 +600,7 @@ The following table lists the granular permissions relevant to class management:
 |`class_read`               |Grants read access to class metadata and field definitions.
 |`class_update`             |Authorizes the modification of an existing class, including fields and settings.
 |`class_delete`             |Allows the permanent deletion of a class.
-|`class_clone`              |Permits duplication of an existing class, including its structure and metadata.
+|`class_copy`               |Permits duplication of an existing class, including its structure and metadata.
 |`class_import`             |Enables importing class schemas from external sources.
 |`class_export`             |Allows exporting class definitions for reuse or backup.
 |`class_manage_permissions` |Grants access to manage profiles and permission assignments for individual classes.
@@ -602,7 +610,7 @@ These permissions are bundled into logical policies to reflect typical roles and
 |Policy                  |Description                                           |Included Permissions
 |------------------------|------------------------------------------------------|-------------------------------------------------------------------------------------------------------
 |`class_admin_policy`    |Full administrative control over class definitions.   |all `class_*`
-|`class_edit_policy`     |Allows creation and modification of classes.          |`class_create`, `class_read`, `class_update`, `class_clone`
+|`class_edit_policy`     |Allows creation and modification of classes.          |`class_create`, `class_read`, `class_update`, `class_copy`
 |`class_view_policy`     |Grants read-only access to class metadata and fields. |`class_read`
 |`class_importer_policy` |Enables importing external class schemas.             |`class_import`
 |`class_exporter_policy` |Enables exporting class definitions.                  |`class_export`
@@ -619,4 +627,4 @@ The workspace class list and table show the same expandable hierarchy based on e
 
 The class structure tables display entries defined by the selected class and every class in its inheritance chain. This applies to fields, forms, priorities, statuses, workflows, security levels, calendars and service level agreements. The defining class column identifies the owner of each entry. The Hide inherited entries quick filter limits the table to definitions owned by the selected class and combines with the existing search and lifecycle filters.
 
-The inherited rows expose no local edit, clone or delete actions in the derived class table. Priority reordering updates only locally owned definitions. Inheritance traversal follows InheritedId, stops at missing classes and terminates safely for cyclic legacy data. Composition parents are not part of this scope.
+The inherited rows expose no local edit, copy or delete actions in the derived class table. Priority reordering updates only locally owned definitions. Inheritance traversal follows InheritedId, stops at missing classes and terminates safely for cyclic legacy data. Composition parents are not part of this scope.

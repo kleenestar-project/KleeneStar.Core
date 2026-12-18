@@ -24,7 +24,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
     /// not been visited recently are appended so they are never hidden. As soon as a search term is
     /// supplied the dropdown switches to a full-text search across every workspace. When the
     /// identity has no bookmarks yet it falls back to the full list so the dropdown is never empty
-    /// on first use. Every entry of a signed-in caller says whether it is a favorite
+    /// on first use. Abstract workspaces are never offered: they are bases for other workspaces
+    /// and hold no objects of their own. Every entry of a signed-in caller says whether it is a favorite
     /// (<c>starred</c>): the menu lists the favorites first and toggles the star through
     /// <see cref="Star"/>.
     /// </remarks>
@@ -89,6 +90,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             // nobody signed in has no favorites, so the entries carry no star
             bool? Starred(Workspace workspace) => ownerId == Guid.Empty ? null : favoriteIds.Contains(workspace.Id);
 
+            // an abstract workspace is a base for others and no place to work in: the dropdown
+            // never offers it, neither in a search nor among the visits and favorites
+            query = query.Where(x => !x.Abstract);
+
             // when the user is searching, keep the full searchable list across all workspaces
             if (!string.IsNullOrWhiteSpace(filter) && filter != "null")
             {
@@ -104,7 +109,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             foreach (var recent in CoreHub.WorkspaceManager.GetRecentWorkspaces(ownerId, MaxRecent))
             {
-                if (recent is not null && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(recent.Id) && seen.Add(recent.Id))
+                if (recent is not null && !recent.Abstract && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(recent.Id) && seen.Add(recent.Id))
                 {
                     items.Add(ToItem(recent, request, Starred(recent)));
                 }
@@ -112,7 +117,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             foreach (var favorite in favorites)
             {
-                if (favorite is not null && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(favorite.Id) && seen.Add(favorite.Id))
+                if (favorite is not null && !favorite.Abstract && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(favorite.Id) && seen.Add(favorite.Id))
                 {
                     items.Add(ToItem(favorite, request, Starred(favorite)));
                 }

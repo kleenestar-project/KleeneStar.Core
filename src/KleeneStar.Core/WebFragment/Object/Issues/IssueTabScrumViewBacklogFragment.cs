@@ -37,7 +37,12 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         /// <summary>
         /// Gets the backlog control forming the master side of the view.
         /// </summary>
-        public ControlDataScrumBacklog Backlog { get; } = new ControlDataScrumBacklog();
+        public ControlDataScrumBacklog Backlog { get; } = new ControlDataScrumBacklog()
+        {
+            // the "…" menu (create, start, edit and complete a sprint) stands in the header
+            // of the tab, where the board beside it puts its own
+            MenuTarget = _ => SlotTarget.TabToolbar
+        };
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -55,6 +60,10 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             // the control renders that slice instead of loading itself; selection and drag
             // state stay local to it
             Backlog.Resource<IssueScrumBacklogResource>();
+
+            // the assign dialog offers the accounts the view's ViewState answers through its
+            // users service
+            Backlog.UsersService<WWW.Api._1_.AssigneeUsers.Index>();
 
             // the pane shows the reduced reading view, the same one the list view shows; the
             // bridge page resolves the object id the backlog reports in its selection event

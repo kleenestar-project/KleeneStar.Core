@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WebFragment.Class
     /// the workspace route parameter while the dialog itself is keyed by the class.
     /// </summary>
     /// <remarks>
-    /// The edit and clone dialogs use a class route, while the name check uses a workspace
+    /// The edit and copy dialogs use a class route, while the name check uses a workspace
     /// route. The binding resolves the workspace key from the class addressed by the dialog.
     /// </remarks>
     internal static class ClassFormBindings

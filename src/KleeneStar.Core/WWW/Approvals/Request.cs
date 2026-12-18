@@ -64,6 +64,7 @@ namespace KleeneStar.Core.WWW.Approvals
             };
             var form = new ControlModalForm("approval-request-form")
             {
+                Icon = _ => new IconPaperPlane(),
                 Uri = _ => CoreHub.GetUri<Api._1_.Approvals.Index>(),
                 RedirectUri = _ => Decide.ObjectUri(@object)
             };

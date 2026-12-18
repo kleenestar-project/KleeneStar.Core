@@ -88,6 +88,13 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Gets a value indicating whether the reads of the current request are cached: a
+        /// reader that would read more than it needs to fill the cache (a whole set rather
+        /// than one row) reads the row alone when they are not.
+        /// </summary>
+        public static bool IsCaching => WebEx.CurrentRequest is { } request && IsReading(request);
+
+        /// <summary>
         /// Determines whether a request only reads.
         /// </summary>
         /// <param name="request">The request.</param>

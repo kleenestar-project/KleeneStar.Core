@@ -99,7 +99,7 @@ namespace KleeneStar.Core.WebRestApi
 
         /// <summary>
         /// Builds the row overflow menu. The default is empty, because the routes such a
-        /// menu addresses (edit, clone, delete, favorite) exist per kind and a kind without
+        /// menu addresses (edit, copy, delete, favorite) exist per kind and a kind without
         /// them must not offer entries that lead nowhere.
         /// </summary>
         /// <param name="entity">The object the options act on.</param>

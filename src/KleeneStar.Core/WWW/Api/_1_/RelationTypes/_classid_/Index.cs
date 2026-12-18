@@ -4,6 +4,8 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
 using WebExpress.WebApp.WebRelation;
 using WebExpress.WebApp.WebRestApi;
 using KleeneStar.Core.WebRestApi;
@@ -38,6 +40,11 @@ namespace KleeneStar.Core.WWW.Api._1_.RelationTypes._classid_
     /// <c>/api/1/relationtypes/{classid}/order</c>, and without it those sub-paths 404 and the
     /// editor silently loses all three.
     /// </para>
+    /// <para>
+    /// Besides the framework's search (<c>q</c>) the read takes the quickfilters of
+    /// <see cref="RelationTypes.Quickfilter"/> as <c>f</c> (comma separated); they narrow the
+    /// rows only, the counts stay those of the whole catalog.
+    /// </para>
     /// </remarks>
     [Title("kleenestar.core:relation.type.api.title")]
     [ClassIdSegment]
@@ -61,8 +68,45 @@ namespace KleeneStar.Core.WWW.Api._1_.RelationTypes._classid_
         public override IResponse Retrieve(IRequest request)
         {
             return ObjectRelationAuthorization.MayReadCatalog(ObjectRelationAuthorization.ResolveClassId(request), request)
-                ? base.Retrieve(request)
+                ? Narrow(base.Retrieve(request), request)
                 : new ResponseForbidden();
+        }
+
+        /// <summary>
+        /// Applies the quickfilters of the request to the rows of a successful read. The
+        /// framework's read offers no hook between selecting and answering, so the answer is
+        /// read back and written again; the counts of the catalog are left as they are.
+        /// </summary>
+        /// <param name="response">The answer of the framework's read.</param>
+        /// <param name="request">The request carrying the quickfilters in <c>f</c>.</param>
+        /// <returns>The answer, its rows narrowed when a known quickfilter was asked for.</returns>
+        private static IResponse Narrow(IResponse response, IRequest request)
+        {
+            var filters = (request.GetParameter("f")?.Value ?? string.Empty)
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.ToLowerInvariant())
+                .ToHashSet();
+            var active = filters.Contains(Quickfilter.ActiveId);
+            var used = filters.Contains(Quickfilter.UsedId);
+
+            if ((!active && !used) || response is not ResponseOK { Content: byte[] content })
+            {
+                return response;
+            }
+
+            var result = JsonSerializer.Deserialize<RestApiRelationTypeResult>(content);
+            if (result?.Items is null)
+            {
+                return response;
+            }
+
+            result.Items = result.Items
+                .Where(x => !active || x.Active)
+                .Where(x => !used || x.Usage > 0)
+                .ToList();
+            response.Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(result));
+
+            return response;
         }
 
         /// <summary>

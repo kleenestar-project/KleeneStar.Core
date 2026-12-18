@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
         /// when the client instantiates it for this tab.
         /// </summary>
         /// <remarks>
-        /// A template renders once and is cloned per tab, so a control inside it cannot know which
+        /// A template renders once and is copied per tab, so a control inside it cannot know which
         /// tab it serves: the board reads its address from here, the chip of the hierarchy paths
         /// the addresses of the tab's own paths (<see cref="WebHierarchy.HierarchyPathContext"/>).
         /// </remarks>

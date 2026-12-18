@@ -17,7 +17,7 @@ The functional scope of workspace management covers the entire lifecycle of a wo
 - **Create**: Creating new, isolated workspaces.
 - **View and Navigate**: Clear presentation and quick switching between available workspaces.
 - **Edit**: Adjusting the metadata and configurations of an existing workspace.
-- **Clone**: Creating a copy of a workspace as a template.
+- **Copy**: Creating a copy of a workspace as a template.
 - **Archive and Restore**: Temporarily decommissioning and reactivating workspaces to preserve data without cluttering the active work environment.
 - **Delete**: Secure and traceable removal of no-longer-needed workspaces, taking into account retention periods.
 
@@ -120,7 +120,7 @@ To ensure transparency and traceability, every relevant action related to worksp
 ║         ¦           │   IWorkspaceManager                   │       │                ║
 ║         ¦           │ GetWorkspaces(predicate):             │       │                ║
 ║         ¦           │   IEnumerable<IWorkspace>             │       │                ║
-║         ¦           │ CloneWorkspace(IWorkspace):           │       │                ║
+║         ¦           │ CopyWorkspace(IWorkspace):            │       │                ║
 ║         ¦           │   IWorkspaceManager                   │       │                ║
 ║         ¦           │ RemoveWorkspace(IWorkspace)           │       │                ║
 ║         ¦           │   IWorkspaceManager                   │       │                ║
@@ -148,6 +148,7 @@ To ensure transparency and traceability, every relevant action related to worksp
 ║         ¦       │ Updated:DateTime                   │  │ <<Enum>>                │  ║
 ║         ¦       │ Inherited:IWorkspace               │  │ WorkspaceAccessModifier │  ║
 ║         ¦       │ Sealed:Bool                        │  ├─────────────────────────┤  ║
+║         ¦       │ Abstract:Bool                      │  │                         │  ║
 ║         ¦       │ Tenant:IEnumerable<ITenant>        │  │ Private                 │  ║
 ║         ¦       │ Classes:                           │  │ Protected               │  ║
 ║         ¦       │   IEnumerable<IClass>              │  │ Public                  │  ║
@@ -173,6 +174,7 @@ To ensure transparency and traceability, every relevant action related to worksp
 ║                  │ Updated:DateTime                   │                              ║
 ║                  │ Inherited:IWorkspace               │                              ║
 ║                  │ Sealed:Bool                        │                              ║
+║                  │ Abstract:Bool                      │                              ║
 ║                  │ Tenant:IEnumerable<ITenant>        │                              ║
 ║                  │ Classes:                           │                              ║
 ║                  │   IEnumerable<IClass>              │                              ║
@@ -194,7 +196,38 @@ Access modifiers follow a monotonic visibility rule across the inheritance hiera
 
 A workspace can also be assigned to multiple tenants simultaneously. This allows shared visibility and reuse across organizational boundaries, provided that access modifiers and inheritance rules are respected.
 
-The modifier sealed introduces an inheritance boundary. A sealed workspace can be inherited, but it cannot itself be extended further. Once a workspace is marked as sealed, it becomes a terminal node in the inheritance chain. This is useful for stabilizing reference implementations, locking down shared templates, or preventing unintended specialization.
+The modifier sealed introduces an inheritance boundary. A sealed workspace cannot be inherited: it is a terminal node in the inheritance chain. This is useful for stabilizing reference implementations or preventing unintended specialization.
+
+### Abstract Workspaces
+
+A workspace can be marked as **abstract** (`Workspace.Abstract`, the *Abstract* switch in the settings step of the create, edit and copy wizards). An abstract workspace serves as the base of workspaces of the same kind: they inherit its classes, which are offered as bases of their own classes. Like an abstract class it is not instantiated: it holds no objects of its own. The object create wizard does not offer it, `/api/1/objects` refuses a create or copy in it with a translated message, a move into it is refused, the portal lists neither it nor its classes, and `ObjectManager.Add` refuses every other writer. The only exemption are the documents the workspace sets itself up with, its home page and the opening post of its template, which are written inside `WorkspaceSetup.Begin()`. A workspace that holds objects besides its home page cannot be marked abstract (`/api/1/workspaces` refuses the switch with the count, changed 2026-12-11; formerly the objects were kept and stranded): they have to be moved or deleted first. The opening post counts like any blog post. A workspace that already is abstract is left as it is, whatever it holds. An abstract workspace cannot be sealed. Its sidebar shows the workspace name with the badge *abstract* (`ControlSidebarItemHeader.Badge`) and leaves out the kind links (`ObjectKindConfiguredCondition` answers false) and the lists beneath them (page tree, timeline, recent objects, class tree and the lists of add-on kinds, gated by `WebFragment/Object/WorkspaceConcreteCondition`); the overview still shows the home page. The inheritance selections list abstract workspaces first and mark them. Being no place to work in, an abstract workspace is left out of the workspace dropdown (search, visits and favorites alike) and of the overview table and tiles (`WebRestApi/WorkspaceListFilter`). The quickfilter *Abstract* (`qf_abstract`) shows the abstract workspaces alone, and in the inheritance tree an abstract base appears as a context row above the workspaces derived from it. Wherever the table shows an abstract workspace, its key carries the badge *abstract*.
+
+### Personal Workspaces
+
+Every account can have one **personal workspace** (German *Benutzerbereich*), a workspace whose `Workspace.OwnerId` names the account (column `Owner`, unique, `SET NULL` when the account is removed, which leaves an ordinary workspace). The first entry of the avatar menu (`PersonalWorkspaceLinkFragment`, section `SectionAppAvatarPreferences`) links to it. An account without one is offered *Create personal workspace* instead. This opens the dialog `/workspaces/personal`, which only signed-in accounts may open (`RouteAuthorization`). The dialog loads the proposal from `GET /api/1/workspaces/personal`, creates the workspace with `POST` and follows its address.
+
+- **Key and name** (`WebManager/PersonalWorkspaces`). The key is the user name when it fits the pattern of a workspace key. Otherwise every other character becomes a hyphen, runs of hyphens are folded and the key is cut to 10 characters, so `alice.engineer` becomes `alice-engi`. A number is appended while the key is reserved or taken (`admin` becomes `admin2`). The name is the display name of the account, followed by the user name in parentheses when another workspace carries it already. Both can be changed later like those of any workspace.
+- **Content.** No template is applied: the workspace starts with a prose document class and its home page (`EnsureHome`), and the creation counts as the first visit.
+- **Access.** The workspace carries two profiles: *Administrators* → `workspace_admin_policy` and *Signed-in users* → `workspace_view_policy`, so everyone signed in can read it and nobody else changes it. The owner administers the workspace without a profile: `PermissionManager` judges every chain whose workspace the caller owns as granted for whatever `workspace_admin_policy` carries. A profile edit therefore cannot lock the owner out. Only an active account owns anything (`OwnedWorkspacesOf`).
+- **Protection.** The workspace endpoint detaches `OwnerId` from every create, copy and update payload, so nobody claims a workspace or hands one to another account. A copy of a personal workspace is an ordinary workspace. The creation is idempotent (a lock in the process, the unique index across replicas).
+- **Lists.** The quickfilter *Hide personal workspaces* (`qf_hidepersonal`, `WorkspaceListFilter`) leaves the personal workspaces out of the overview table and tiles. Its key carries the badge *Personal* in the overview table (beside *abstract*, `Table.KeyCell`), which also offers the hidden check column *Personal*, and in the workspace step of the object create wizard the card carries the chip *Personal* (`ControlTileCard.Chip`).
+
+**Owner of a workspace.** Every workspace records the account that created it (`Workspace.CreatorId`, column `Creator`, `SET NULL` when the account is removed), set by the workspace endpoint on create and copy from the caller, never from a payload; a personal workspace records its owner there as well, and the demo workspaces the administrator. The owner of a workspace - the account of a personal workspace (`OwnerId`), else its creator - administers it and everything in it (its classes) without a grant, whatever the grants say (`PermissionManager.OwnedWorkspacesOf`). The permission dialogs of the workspace and of its classes show the owner as their first row, the name with the badge *Owner*, locked: neither changed nor revoked (`409`). Unlike `OwnerId`, the creator does not make a workspace personal.
+
+### Inheritance Rules
+
+The rules are implemented once in `WebManager/WorkspaceInheritance` and applied by the inheritance selections (`/api/1/workspaces/inherited`, `/api/1/workspaces/{key}/inherited`), by the class selections across workspaces (`ClassWorkspaceSelection`) and by the validation of `/api/1/workspaces`:
+
+|Modifier of the base |Reaches
+|---------------------|--------------------------------------------------------------
+|Private              |nobody; a private workspace is no base
+|Protected            |the workspaces derived from it within a shared tenant
+|Internal             |every workspace of a shared tenant
+|Public               |every workspace, across tenants
+
+Two workspaces share a tenant when their tenant lists overlap, or when neither names a tenant (both then belong to the installation itself). Saving a workspace is refused when its base does not exist, closes a circle, is sealed, is private, does not reach it through modifier and tenants, or is less visible than the workspace (monotonic visibility: Private < Protected < Internal < Public). Saving a base is refused when a workspace derived from it could no longer inherit from it, for example because the base is sealed, narrowed below the derived workspace or moved to another tenant. While the create dialog is filled in the tenants of the new workspace are not known yet, so its selection offers every base that is neither sealed nor private and saving judges the tenant; the edit dialog offers only the bases that reach the stored tenants. Saving is also refused when a change of tenants, modifier, seal or base would cut a class in another workspace off from its base class or from inherited fields (`workspace.classes.validation.conflict`).
+
+Workspace copying preserves the source modifier, base workspace, tenant assignments, abstract flag and sealed flag when the request omits those properties. Explicit selections replace the corresponding values before validation and storage. An explicitly empty modifier selects Public.
 
 ## UI Concepts and Pages
 
@@ -274,7 +307,7 @@ The main component of this page is a tabular list of all workspaces. Each row re
 ║│                      │░│                                                        ¦  │║
 ║│                      │░│                                   ‹ Pre┌───────────────┴┐ │║
 ║│                      │<│                                        │ Edit           │ │║
-║│                      │<│                                        │ Clone          │ │║
+║│                      │<│                                        │ Copy           │ │║
 ║│                      │<│                                        │ Manage Classes │ │║
 ║│                      │░│                                        │ Permissions    │ │║
 ║│                      │░│                                        │ <section>      │ │║
@@ -295,7 +328,7 @@ The main component of this page is a tabular list of all workspaces. Each row re
 
 Complementing the global dropdown, the sidebar offers a detailed view and direct interaction options for the currently selected workspace. This context-sensitive component is prominently placed in the main navigation or a dedicated management view and serves as the central dashboard for the respective workspace.
 
-The sidebar visualizes essential metadata at a glance, such as the name, an icon, and the current status (e.g., active, archived, or whether it is a blueprint). Additionally, it provides direct access to central management functions. Actions like editing settings, cloning, archiving, or deleting the workspace are immediately accessible via clearly labeled buttons.
+The sidebar visualizes essential metadata at a glance, such as the name, an icon, and the current status (e.g., active, archived, or whether it is a blueprint). Additionally, it provides direct access to central management functions. Actions like editing settings, copying, archiving, or deleting the workspace are immediately accessible via clearly labeled buttons.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -318,7 +351,7 @@ The sidebar visualizes essential metadata at a glance, such as the name, an icon
 ║│                      │░│ Remote desktop not reachable     | Open    | High     […] │║
 ║│    ┌Workspace───────┐│<│ Password reset not possible      | Closed  | Low      […] │║
 ║│    │ Edit           ││<│ Wi-Fi outage in conference room  | Open    | High     […] │║
-║│    │ Clone          ││<│ Teams notifications delayed      | Assigned| Medium   […] │║
+║│    │ Copy           ││<│ Teams notifications delayed      | Assigned| Medium   […] │║
 ║│    │ Manage Classes ││░│ Scanner not sending PDFs         | Assigned| Low      […] │║
 ║│    │ Permissions    ││░│ SharePoint access denied         | Open    | High     […] │║
 ║│    │ <section>      ││░│ Software update blocks startup   | In Prog.| High     […] │║
@@ -356,9 +389,9 @@ The content of the modal dynamically adapts to the respective use case. In edit 
 ║│     ║│          Active: [✓]                                                 │║---- │║
 ║│ Issu║│Access Modifier*: [ Private                                        ▼] │║ […] │║
 ║│ ├─ I║│          Sealed: [✓]                                                 │║ […] │║
+║│     ║│        Abstract: [ ]                                                 │║ […] │║
 ║│ ├─ P║│       Inherited: [ None                                           ▼] │║ […] │║
 ║│ └─ S║│     Description: [                                                 ] │║ […] │║
-║│     ║│                                                                      │║ […] │║
 ║│     ║│       Blueprint: [ None                                           ▼] │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
@@ -419,11 +452,11 @@ In addition to editing textual and structural properties of a workspace, there i
 
 ```
 
-### Workspace Management - Clone (Modal)
+### Workspace Management - Copy (Modal)
 
-Cloning a workspace allows for the rapid replication of existing structures and is particularly useful for reusing proven configurations. The function is provided via a separate modal dialog window, which can be called from the detail view or the management page.
+Copying a workspace allows for the rapid replication of existing structures and is particularly useful for reusing proven configurations. The function is provided via a separate modal dialog window, which can be called from the detail view or the management page.
 
-When cloning, a new workspace is created whose attributes (such as name, description, tags, and metadata) are copied from the original. System-critical properties like the key, creation time, and permissions are newly generated or explicitly requested. The modal allows the user to customize the name and description of the new workspace. Optionally, tags and context-dependent settings can be adopted or modified.
+When copying, a new workspace is created whose attributes (such as name, description, tags, and metadata) are copied from the original. System-critical properties like the key, creation time, and permissions are newly generated or explicitly requested. The modal allows the user to customize the name and description of the new workspace. Optionally, tags and context-dependent settings can be adopted or modified.
 
 After confirmation, the new workspace is created and automatically integrated into the existing workspace list.
 
@@ -431,12 +464,12 @@ After confirmation, the new workspace is created and automatically integrated in
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔WorkspaceCloneModal═════════════════════════════════════════════════════╗─────┘║
+║└─────╔WorkspaceCopyModal══════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Workspace                                                      │║     │║
+║│ / Se║│ Copy Workspace                                                       │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Works║│                                                                      │║─────┐║
-║│[Name║│ You are about to clone the workspace 'Sales Operations'.             │║     │║
+║│[Name║│ You are about to copy the workspace 'Sales Operations'.              │║     │║
 ║│     ║│ Please adjust the details for the new workspace below.               │║ […] │║
 ║│     ║│                                                                      │║rch] │║
 ║│     ║│ Workspace Name*: [ Sales Operations (Copy)                         ] │║     │║
@@ -456,7 +489,7 @@ After confirmation, the new workspace is created and automatically integrated in
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║xt › │║
 ║├─────║                                                                        ║     │║
-║│ [+] ║                                                      [Clone] [Cancel]  ║     │║
+║│ [+] ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -561,9 +594,10 @@ The sitemap defines the hierarchical structure and navigation paths of the user 
 |`/`                                      |Dashboard             |Central entry point of the application.
 |`/workspaces`                            |Workspace Management  |Overview of all workspaces with search, filter, and management functions.
 |`/workspaces/add`                        |Workspace Creation    |Form for creating a new workspace.
+|`/workspaces/personal`                   |Personal Workspace    |Modal for creating the caller's personal workspace (signed-in accounts only).
 |`/workspaces/{workspaceKey}`             |Workspace Detail View |Detailed view and actions for a single workspace.
 |`/workspaces/{workspaceKey}/edit`        |Workspace Editing     |Form for editing the metadata of an existing workspace.
-|`/workspaces/{workspaceKey}/clone`       |Workspace Cloning     |Dialog for replicating an existing workspace with customizable fields.
+|`/workspaces/{workspaceKey}/copy`        |Workspace Copying     |Dialog for replicating an existing workspace with customizable fields.
 |`/workspaces/{workspaceKey}/delete`      |Workspace Deletion    |Modal for confirming and executing the irreversible deletion of a workspace.
 |`/workspaces/{workspaceKey}/permissions` |Workspace Permissions |Modal for managing profiles (group-policy assignments) for a specific workspace.
 |`/workspaces/{workspaceKey}/import`      |Workspace Import      |Import of external workspace schemas.
@@ -580,6 +614,8 @@ The management of workspaces is handled via the following endpoints:
 |--------------------------------------------------------|------------|------------------------------------------------------------
 |`/api/1/workspaces`                                     |GET         |Lists all available workspaces. The results are paginated and can be filtered by status and sorted.
 |`/api/1/workspaces`                                     |POST        |Creates a new workspace. Requires at least a `name` and a system-wide unique `key` in the request body.
+|`/api/1/workspaces/personal`                            |GET         |Answers the caller's personal workspace (`key`, `name`, `exists`, `uri`) or the key and name it would be created with; `403` for a visitor.
+|`/api/1/workspaces/personal`                            |POST        |Creates the caller's personal workspace, or finds the existing one, and answers `{ id, key, uri }`; `403` for a visitor.
 |`/api/1/workspaces/{workspaceKey}`                      |GET         |Retrieves the detailed information of a specific workspace by its key.
 |`/api/1/workspaces/{workspaceKey}`                      |PUT         |Updates the metadata (e.g., `name`, `description`) of an existing workspace. The key is immutable.
 |`/api/1/workspaces/{workspaceKey}`                      |DELETE      |Deletes a workspace.
@@ -606,7 +642,7 @@ The following events are published by the `WorkspaceManager` via the `WebExpress
 |`WorkspaceRemoved`  |Indicates the permanent deletion of a workspace.
 |`WorkspaceArchived` |Marks a workspace as archived, placing it in a passive state.
 |`WorkspaceRestored` |Reports the restoration of a previously archived or deleted workspace.
-|`WorkspaceCloned`   |Triggered when a workspace has been successfully duplicated.
+|`WorkspaceCopied`   |Triggered when a workspace has been successfully duplicated.
 
 The events contain a structured payload, including:
 - The unique workspace key
@@ -636,7 +672,7 @@ The following table lists the granular permissions required for comprehensive co
 |`workspace_delete`          |Allows the permanent deletion of a workspace.
 |`workspace_archive`         |Permits the archiving of an active workspace.
 |`workspace_restore`         |Enables the restoration of an archived workspace.
-|`workspace_clone`           |Authorizes the duplication of an existing workspace.
+|`workspace_copy`            |Authorizes the duplication of an existing workspace.
 |`workspace_manage_profiles` |Allows the management of profiles (assignment of policies to groups) for a workspace.
 |`workspace_read_content`    |Grants read access to the contents of a workspace (entities, attributes, etc.).
 |`workspace_write_content`   |Allows the creation, editing, and deletion of content within a workspace.
@@ -655,9 +691,11 @@ These permissions are bundled into logical policies to represent typical use cas
 - **Built-in groups.** Besides the groups an administrator creates, two exist in every installation and nobody is a stored member of them: *Signed-in users* (`Group.AuthenticatedId`), which every caller that resolves to an account belongs to, and *Anonymous* (`Group.AnonymousId`), which every caller belongs to, signed in or not. A profile naming *Anonymous* is how a workspace is made public; a profile naming *Signed-in users* is how it is opened to every account. Neither can be deleted.
 - **Default profiles.** A workspace created from a template - and every demo workspace of a fresh installation - starts with two profiles: *Admin* → `workspace_admin_policy`, *Signed-in users* → `workspace_edit_policy`. Nothing is granted to *Anonymous*, so an anonymous visitor is excluded.
 - **A workspace profile reaches its contents.** `workspace_read_content` reads the objects and the structure they are drawn with, `workspace_write_content` changes the objects (edit, comment, attach, relate, transition, restore), and `workspace_update` - held by `workspace_admin_policy` alone - administers the structure of the classes: the class pages, fields, forms, workflows, priorities, statuses, agreements, calendars, security levels and templates. A profile on the class itself (`class_…`, `object_…`) still counts.
+- **Effective access.** An active account receives the combined grants of its active groups. Revoking a workspace profile leaves independent class grants in effect. Structural inheritance through a base workspace or class does not copy its profiles to the derived resource.
+- **Profile administration.** The dialog and its API require `workspace_manage_profiles` for a workspace or `class_manage_permissions` for a class. A workspace administrator inherits permission to manage class profiles. These operations require no additional global role. Individual checks and list filters compare scope names and identifiers without regard to case.
 - **Unadministered is open for use, closed for administration.** A workspace without any profile refuses nobody its content, but its administration belongs to the members of the *Admin* group until a profile says otherwise.
 - **Enforced everywhere.** Every page guards the route it names (`RouteAuthorization`, applied by `PageGuardFragment`), every object read and every workspace list is narrowed to what the caller may read (`ContentVisibility`, in the object manager), and every endpoint that writes asks before it writes (`ContentAuthorization`, `RestApiCrudClassStructure`) and answers `403`. Creating a workspace needs a signed-in caller.
 
 ## Conclusion
 
-The document "KleeneStar Workspace Management" provides the conceptual foundation for a reference implementation. It outlines core functional requirements across data modeling, architecture, and user interfaces, and defines the lifecycle of a workspace including a flexible permissions model based on context-specific profiles. As a high-level blueprint, it intentionally omits technical detail in key areas. Concurrent access handling is left open and must be defined during implementation, and so are long-running operations like cloning or archiving large workspaces, asynchronous processing, and the retention logic from the state diagram. The focus lies on core functional flows. The other gaps have since been closed by the reference implementation and are no longer open: **persistent storage** is EF Core through `KleeneStarDbContext`; **validation** is the gate of `/api/1/workspaces`, which demands key and name on a create, refuses the reserved keys and refuses duplicates of either (see *The required fields are actually required* in [kleenestar.workspacetemplate.md](kleenestar.workspacetemplate.md)); **user notifications** are raised by the `WorkspaceManager` on every change through `CoreHub.AddNotification`; and the **audit system** is the installation-wide, hash-chained log of [kleenestar.audit.md](kleenestar.audit.md), which subscribes to the workspace manager's events centrally.
+The document "KleeneStar Workspace Management" provides the conceptual foundation for a reference implementation. It outlines core functional requirements across data modeling, architecture, and user interfaces, and defines the lifecycle of a workspace including a flexible permissions model based on context-specific profiles. As a high-level blueprint, it intentionally omits technical detail in key areas. Concurrent access handling is left open and must be defined during implementation, and so are long-running operations like copying or archiving large workspaces, asynchronous processing, and the retention logic from the state diagram. The focus lies on core functional flows. The other gaps have since been closed by the reference implementation and are no longer open: **persistent storage** is EF Core through `KleeneStarDbContext`; **validation** is the gate of `/api/1/workspaces`, which demands key and name on a create, refuses the reserved keys and refuses duplicates of either (see *The required fields are actually required* in [kleenestar.workspacetemplate.md](kleenestar.workspacetemplate.md)); **user notifications** are raised by the `WorkspaceManager` on every change through `CoreHub.AddNotification`; and the **audit system** is the installation-wide, hash-chained log of [kleenestar.audit.md](kleenestar.audit.md), which subscribes to the workspace manager's events centrally.

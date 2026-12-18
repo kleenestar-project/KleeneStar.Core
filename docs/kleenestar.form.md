@@ -109,7 +109,7 @@ An integrated audit system records all relevant actions related to forms, includ
 ║    ¦                │   IFormManager                        │       │                ║
 ║    ¦                │ GetForms(IClass,predicate):           │       │                ║
 ║    ¦                │   IEnumerable<IForm>                  │       │                ║
-║    ¦                │ CloneForm(IClass,IForm):              │       │                ║
+║    ¦                │ CopyForm(IClass,IForm):               │       │                ║
 ║    ¦                │   IFormManager                        │       │                ║
 ║    ¦                │ RemoveForm(IClass,IForm):             │       │                ║
 ║    ¦                │   IFormManager                        │       │                ║
@@ -189,7 +189,7 @@ The architecture model extends **KleeneStar** form management with a hierarchica
 
 The group elements themselves are polymorphic and realized through specialized `IFormGroup` implementations. These include `FormGroupVertical`, `FormGroupHorizontal`, `FormGroupMix`, `FormGroupColumnVertical`, `FormGroupColumnHorizontal`, and `FormGroupColumnMix`. Each variant defines a specific layout behavior: `FormGroupVertical` enables vertical stacking of fields with labels and help texts. `FormGroupHorizontal` provides a horizontal arrangement. The mix variants combine these approaches, for example via vertical fields with help text below or column-based layouts with flexible alignment. This variety allows precise control over the visual presentation and supports both simple and complex UIs.
 
-The `IFormManager` acts as the central control unit for form management. It provides methods for creating, cloning, querying, and removing forms and ensures that all changes are communicated system-wide via events such as `FormAdded`, `FormUpdated`, and `FormRemoved`. This enables other components to react to form changes without being directly coupled to the manager, supporting loose coupling and architectural extensibility.
+The `IFormManager` acts as the central control unit for form management. It provides methods for creating, copying, querying, and removing forms and ensures that all changes are communicated system-wide via events such as `FormAdded`, `FormUpdated`, and `FormRemoved`. This enables other components to react to form changes without being directly coupled to the manager, supporting loose coupling and architectural extensibility.
 
 All forms also have a lifecycle state (`FormState`) distinguishing between active, archived, and deleted.
 
@@ -225,7 +225,7 @@ The tabular overview shows key attributes per class such as name, description, a
 ║│                      │░│ Problem          | Analysis of recurring errors| ...   ¦  │║
 ║│                      │░│ ChangeRequest    | Request for chang┌──────────────────┴┐ │║
 ║│                      │░│ ServiceRequest   | Standard service │ Edit              │ │║
-║│                      │░│ KnowledgeArticle | Documented knowle│ Clone             │ │║
+║│                      │░│ KnowledgeArticle | Documented knowle│ Copy              │ │║
 ║│                      │<│ Approval         | Approval step    │ Manage Fields     │ │║
 ║│                      │<│ Request          | Inquiry or sub-pr│ Manage Statuses   │ │║
 ║│                      │<│ Task             | Executable activi│ Manage Workflows  │ │║
@@ -248,7 +248,7 @@ The tabular overview shows key attributes per class such as name, description, a
 
 The form management page is the central administration view for all forms of a selected class. It provides a comprehensive overview of existing form definitions and offers functions for creation, editing, organization, and control at the form level.
 
-The main area contains a tabular list of all forms assigned to a class. Each row shows key properties such as name, description, and lifecycle state (e.g., active, archived). Search and filtering are integrated for large form inventories. The page supports actions such as Edit, Clone, Restructure, Archive, and Delete. New forms can be created via the "Add Form" button.
+The main area contains a tabular list of all forms assigned to a class. Each row shows key properties such as name, description, and lifecycle state (e.g., active, archived). Search and filtering are integrated for large form inventories. The page supports actions such as Edit, Copy, Restructure, Archive, and Delete. New forms can be created via the "Add Form" button.
 
 Access to the form management page is via Manage Forms in class administration or directly from the class detail view. Changes to forms have an immediate impact on the UI and interaction logic of associated objects.
 
@@ -270,7 +270,7 @@ Access to the form management page is via Manage Forms in class administration o
 ║│                      │░│ ApprovalForm   | Approval workflow form | Active       ¦  │║
 ║│                      │░│ FeedbackForm   | User feedback form     | Ar┌──────────┴┐ │║
 ║│                      │░│ SLAForm        | SLA configuration form | Ac│ Edit      │ │║
-║│                      │░│ ChangeForm     | Change request form    | Ac│ Clone     │ │║
+║│                      │░│ ChangeForm     | Change request form    | Ac│ Copy      │ │║
 ║│                      │<│ TaskForm       | Task execution form    | Ac│ <section> │ │║
 ║│                      │<│ EscalationForm | Escalation input form  | Ac├───────────┤ │║
 ║│                      │<│ CommentForm    | Comment entry form     | Ac│ Delete    │ │║
@@ -332,6 +332,25 @@ The Form Designer is the central tool for designing and maintaining forms within
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
+#### Draft and publish
+
+The designer uses the draft mode WebExpress's form editor brings (`ControlDataFormEditor.DraftServiceFactory`,
+`RestApiFormEditorDraft`). For the administrators of the form's class every change goes to the form's
+draft (`FormDraft`, one per form, shared by everyone editing it), which the masks in use never see; the
+footer shows **Publish** and **Discard draft**. Anyone else is offered no draft (`Draft` resolves to
+false) and their saves are refused.
+
+- `/api/1/forms/formeditordraft?id={formId}` (`FormEditorDraft`): GET answers `{ draft, updated, revision }`,
+  PUT stores the structure, DELETE discards it. A save carries the `draftRevision` it was edited on top of;
+  a stale one is answered `409` (checked again inside the store through the row's concurrency token). A
+  draft is held to the rules of its publication: field labels are locked, every field node has to name a
+  field of the class once (refusals as `RestApiRefusal`).
+- `/api/1/forms/formeditor` (`FormEditor`): GET answers the draft where one exists and the caller may draft
+  (field types and stale field labels refreshed from the class); PUT **is** the publication. It is checked
+  against the published version (`RetrieveVersion`), applies the structure and deletes the draft in the
+  same transaction (`IFormManager.SaveFormStructure(..., discardDraft: true)`). The client never deletes a
+  draft as part of publishing.
+
 ### Form Management - New/Edit (Modal)
 
 The "Add Form" and "Edit Form" modals in the **KleeneStar** web application provide the central interface for creating and maintaining forms within a selected class. They offer a structured and user-friendly UI focused on managing form-specific properties.
@@ -378,21 +397,21 @@ When editing an existing form, all properties are prefilled and can be adjusted.
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Form Management - Clone (Modal)
+### Form Management - Copy (Modal)
 
-Cloning allows quick reuse of proven form definitions within the same class. It is provided as a dedicated modal and can be opened from the class detail view (Manage Forms) or directly from the class’s form overview.
+Copying allows quick reuse of proven form definitions within the same class. It is provided as a dedicated modal and can be opened from the class detail view (Manage Forms) or directly from the class’s form overview.
 
-Cloning creates a new form with key properties inherited from the original, including tab structure and field arrangement. System-critical aspects such as the unique form key or permission-related settings are newly generated. In the modal, only the new form’s name is adjusted. All other properties are copied and can be edited later in the `FormManager` if needed.
+Copying creates a new form with key properties inherited from the original, including tab structure and field arrangement. System-critical aspects such as the unique form key or permission-related settings are newly generated. In the modal, only the new form’s name is adjusted. All other properties are copied and can be edited later in the `FormManager` if needed.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔FormCloneModal══════════════════════════════════════════════════════════╗─────┘║
+║└─────╔FormCopyModal═══════════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Form                                                           │║     │║
+║│ / Se║│ Copy Form                                                            │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
-║┌Forms║│ The form 'IncidentForm' from class 'Incident' will be cloned.        │║─────┐║
+║┌Forms║│ The form 'IncidentForm' from class 'Incident' will be copied.        │║─────┐║
 ║│     ║│ Please adjust the details for the new form.                          │║     │║
 ║│  - A║│                                                                      │║orm] │║
 ║│  - A║│        New Name*: [ IncidentForm (Copy)                            ] │║     │║
@@ -414,7 +433,7 @@ Cloning creates a new form with key properties inherited from the original, incl
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║     │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                      [Clone] [Cancel]  ║     │║
+║│     ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -476,7 +495,7 @@ Each route is designed to precisely support a specific phase in the form lifecyc
 |`/workspaces/{workspaceKey}/classes/{classKey}/forms/add`               |Create form     |Create a new form (becomes active immediately).
 |`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}`         |Form detail     |Metadata, status (Active/Archived), field assignments.
 |`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/edit`    |Edit form       |Change metadata (e.g., name).
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/clone`   |Clone form      |Create a copy of a form.
+|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/copy`    |Copy form       |Create a copy of a form.
 |`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/archive` |Archive form    |Moves the current active version to "Archived".
 |`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/restore` |Restore form    |Restores an archived version as the new active version.
 |`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/delete`  |Delete form     |Confirmed, final removal (after dependency checks).
@@ -494,9 +513,9 @@ The interfaces are REST-oriented, use JSON, enforce server-side validation, and 
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}`         |DELETE      |Permanently removes a form. Active forms must be archived first.
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/archive` |POST        |Archives the current active version (read-only).
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/restore` |POST        |Restores an archived version as the new active version.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/clone`   |POST        |Clones a form.
+|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/copy`    |POST        |Copies a form.
 
-In the context of form management in **KleeneStar**, different HTTP status codes clearly indicate the outcome of operations. Successful interactions are confirmed as follows: creating or cloning a form returns `201 Created`, signaling a new resource was created successfully. General read and write operations—such as retrieving form information, editing metadata, or running preview and validation—return `200 OK`, indicating successful processing without resource creation. Deleting a form returns `204 No Content`, indicating the deletion succeeded and no further data is returned.
+In the context of form management in **KleeneStar**, different HTTP status codes clearly indicate the outcome of operations. Successful interactions are confirmed as follows: creating or copying a form returns `201 Created`, signaling a new resource was created successfully. General read and write operations—such as retrieving form information, editing metadata, or running preview and validation—return `200 OK`, indicating successful processing without resource creation. Deleting a form returns `204 No Content`, indicating the deletion succeeded and no further data is returned.
 
 ## Form Events
 
@@ -512,7 +531,7 @@ The following events are published by the `FormManager` via the **WebExpress** `
 |`FormArchived`   |Form version set to "Archived" (read-only).
 |`FormRestored`   |Archived version restored as new active version.
 |`FormDeleted`    |Form permanently removed (after retention/dependency checks).
-|`FormCloned`     |Form successfully cloned (new active version).
+|`FormCopied`     |Form successfully copied (new active version).
 |`FormAssigned`   |Form assigned to a workflow transition.
 |`FormUnassigned` |Form unassigned from a workflow transition.
 
@@ -536,7 +555,7 @@ The following fine-grained permissions form the basis for comprehensive and cont
 |`form_delete`            |Permanently delete forms.
 |`form_archive`           |Archive active forms.
 |`form_restore`           |Restore archived forms (as new active versions).
-|`form_clone`             |Clone forms (new active version).
+|`form_copy`              |Copy forms (new active version).
 |`form_assign_transition` |Maintain assignment of a form as a transition screen.
 |`form_import`            |Import external form definitions.
 |`form_export`            |Export forms (including structure).
@@ -547,7 +566,7 @@ These permissions are bundled into logical policies representing common use case
 |------------------------|------------------------------------|------------------------------------------------------------------------
 |`form_admin_policy`     |Full access to form management      |includes all `form_*` permissions
 |`form_publisher_policy` |Lifecycle control without deletion  |`form_read`, `form_archive`, `form_restore`, `form_export`
-|`form_edit_policy`      |Model maintenance                   |`form_read`, `form_update`, `form_validate`, `form_preview`, `form_clone`
+|`form_edit_policy`      |Model maintenance                   |`form_read`, `form_update`, `form_validate`, `form_preview`, `form_copy`
 |`form_view_policy`      |Read-only access                    |`form_read`
 |`form_importer_policy`  |Import                              |`form_import`
 |`form_exporter_policy`  |Export                              |`form_export`
@@ -563,8 +582,10 @@ Server-side form management in **KleeneStar** provides a structured and powerful
 
 The form overview resolves Standard, Create, Edit and View as logical slots across the inheritance chain. Each slot appears once, represented by the closest class definition. Custom forms remain separate entries. Slot resolution happens before search, quick filters and pagination, so filtering cannot reveal a second inherited copy. The sidebar counts the same effective entries.
 
-The effective standard layout combines active base definitions from the oldest ancestor to the selected class, preserving tab and group order within each contribution. Object forms and the form editor resolve inherited field metadata from the same class chain. Definitions remain stored in their owning classes, so later base changes appear on the next load.
+The effective standard layout combines active base definitions from the oldest ancestor to the selected class, preserving tab and group order within each contribution. A tab named like a tab of a base class (trimmed, case ignored) extends that tab: its elements follow the inherited ones at the inherited tab's position instead of opening a second tab of the same name; tabs with new names follow the inherited tabs. Tabs of one form never merge with each other. `FormInheritance.GetStructure(formId, out inherited)` reports, per effective tab, how many leading elements base classes contribute; such a tab cannot be removed in the editor. When the editor saves a tab whose inherited part is unchanged, the form stores only the elements after it, under the inherited name, so later base changes keep appearing; a tab it adds nothing to is not stored. A tab whose inherited part was changed or renamed is stored whole, and its field references supersede the inherited placements. Object forms and the form editor resolve inherited field metadata from the same class chain. Definitions remain stored in their owning classes, so later base changes appear on the next load.
 
-The derived form editor marks inherited fields with a badge naming the defining class. Unchanged inherited tabs remain in the base definition. Editing an inherited tab stores a local contribution whose field references take precedence over their inherited placements. Inherited field labels, required flags and help text are configured in the field administration of the derived class. The editor uses these effective values and ignores presentation changes submitted for inherited fields. Local field references retain their existing presentation behavior. Stable field identifiers and canonical names preserve value binding after a display label override. The existing local version check continues to reject concurrent local edits.
+A field a derived class defines under the name of an inherited field (trimmed, case ignored) overrides it: `ClassFields.All` lists only the closest definition, the field administration and its sidebar count show it once, and `ClassFields.Overridden` maps the inherited field to the overriding one. Form placements of base classes that reference an overridden field stand for the overriding field (without the presentation set for the inherited one), so a merged tab shows it once; where the derived form places it too, that placement wins. Values are bound by field identifier, so values stored on the overridden field are not shown for the derived class.
+
+The derived form editor marks inherited fields with a badge naming the defining class. Unchanged inherited tabs remain in the base definition. Adding to an inherited tab stores a local extension of the same name; changing its inherited part stores a local contribution whose field references take precedence over their inherited placements. Inherited field labels, required flags and help text are configured in the field administration of the derived class. The editor uses these effective values and ignores presentation changes submitted for inherited fields. Local field references retain their existing presentation behavior. Stable field identifiers and canonical names preserve value binding after a display label override. The existing local version check continues to reject concurrent local edits.
 
 The field picker excludes references already used anywhere in the effective form, including inherited tabs and nested groups. Field identifiers remain stable when a label is overridden. Removing a field makes it available again in the current editor state. Layout groups can be added repeatedly. The save endpoint rejects duplicate field references across the complete submitted layout before separating inherited and local contributions.

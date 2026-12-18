@@ -15,6 +15,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     [Scope<global::KleeneStar.Core.WWW.Issues._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Index>]
     [Condition<global::KleeneStar.Core.WebPermission.PolicyCondition<WorkspaceViewPolicy>>]
+    [Condition<global::KleeneStar.Core.WebFragment.Object.WorkspaceConcreteCondition>]
     [Order(20)]
     [Cache]
     public sealed class IssueRecentSidebarFragment : ObjectRecentSidebarFragment

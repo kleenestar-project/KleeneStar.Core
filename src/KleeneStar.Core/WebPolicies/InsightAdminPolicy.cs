@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<InsightDeletePermission>()]
     [Permission<InsightArchivePermission>()]
     [Permission<InsightRestorePermission>()]
-    [Permission<InsightClonePermission>()]
+    [Permission<InsightCopyPermission>()]
     [Permission<InsightManageProfilesPermission>()]
     [Permission<InsightReadContentPermission>()]
     [Permission<InsightWriteContentPermission>()]

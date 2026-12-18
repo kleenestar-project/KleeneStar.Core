@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebComponent;
@@ -29,7 +30,7 @@ namespace KleeneStar.Core.WebManager
     /// <b>Hidden members block.</b> Archive, restore, delete and dissolve are refused - with the
     /// numbers, before anything changes - when the subtree holds an object the caller may not see
     /// or may not change: destroying what one cannot see is the one thing an anonymous count
-    /// already set the precedent against. A clone copies what the caller sees.
+    /// already set the precedent against. A copy copies what the caller sees.
     /// </para>
     /// <para>
     /// A run of up to <see cref="HierarchySettings.InlineLimit"/> objects is processed in the
@@ -67,14 +68,14 @@ namespace KleeneStar.Core.WebManager
         /// <inheritdoc/>
         public ObjectOperationPlan Plan(string kind, Guid rootId, string mode, Func<ObjectEntity, bool> mayWrite)
         {
-            kind = kind?.Trim().ToLowerInvariant();
+            kind = ObjectOperationKinds.Normalize(kind);
             mayWrite ??= _ => true;
 
             ObjectOperationPlan Refuse(string key, ObjectEntity root, params object[] args) =>
                 new(kind, root, [], 0, 0, 0, key, args);
 
             if (kind is not (ObjectOperationKinds.Archive or ObjectOperationKinds.Restore or ObjectOperationKinds.Delete
-                or ObjectOperationKinds.Dissolve or ObjectOperationKinds.Clone))
+                or ObjectOperationKinds.Dissolve or ObjectOperationKinds.Copy))
             {
                 return Refuse("kleenestar.core:operation.refused.kind", null);
             }
@@ -101,7 +102,7 @@ namespace KleeneStar.Core.WebManager
             var unwritable = all.Count(x => visible.Contains(x.Id) && !mayWrite(x));
             var depth = Depths(root, all);
 
-            if (kind != ObjectOperationKinds.Clone)
+            if (kind != ObjectOperationKinds.Copy)
             {
                 if (hidden > 0)
                 {
@@ -181,13 +182,15 @@ namespace KleeneStar.Core.WebManager
 
                 default:
                     {
-                        // clone: what the caller sees, parents before children; a visible object
-                        // below a hidden one has no copy to hang under and is left out
+                        // copy: what the caller sees and what is active, parents before children;
+                        // an archived object is done with and is not copied, and an object below
+                        // one that is hidden or archived has no copy to hang under and is left out
+                        // too. The root is copied whatever its state: it was asked for
                         mode = NormalizeMode(mode);
 
                         var candidates = mode == "root"
                             ? []
-                            : all.Where(x => visible.Contains(x.Id));
+                            : all.Where(x => visible.Contains(x.Id) && x.State != WorkspaceState.Archived);
 
                         var chosen = new HashSet<Guid> { rootId };
                         var ordered = new List<ObjectEntity> { root };
@@ -212,6 +215,11 @@ namespace KleeneStar.Core.WebManager
         /// <inheritdoc/>
         public ObjectOperationStart Start(string kind, Guid rootId, string mode, string key, Guid identityId, Func<ObjectEntity, bool> mayWrite)
         {
+            if (ObjectOperationKinds.Normalize(kind) == ObjectOperationKinds.Copy)
+            {
+                return StartCopy(rootId, new CopyOptions(mode), key, identityId, mayWrite);
+            }
+
             if (!string.IsNullOrWhiteSpace(key) && ModelHub.GetObjectOperationByKey(key.Trim()) is { } existing)
             {
                 return new ObjectOperationStart(existing, null);
@@ -224,15 +232,93 @@ namespace KleeneStar.Core.WebManager
                 return new ObjectOperationStart(null, plan);
             }
 
+            return Begin(plan, rootId, null, null, key, identityId);
+        }
+
+        /// <summary>
+        /// Starts a copy with options: the mode, a rename of every object the run copies and,
+        /// for the copy wizard, a copy of the root made already, below which the run copies the
+        /// contents (the root itself is then not copied again). Judged and processed like
+        /// <see cref="Start"/>.
+        /// </summary>
+        /// <param name="rootId">The original.</param>
+        /// <param name="options">The options.</param>
+        /// <param name="key">The idempotency key, or <see langword="null"/> for a new one.</param>
+        /// <param name="identityId">The identity on whose behalf the run acts.</param>
+        /// <param name="mayWrite">Whether that identity may change an object.</param>
+        /// <returns>The run, or the refusal.</returns>
+        public ObjectOperationStart StartCopy(Guid rootId, CopyOptions options, string key, Guid identityId, Func<ObjectEntity, bool> mayWrite)
+        {
+            if (!string.IsNullOrWhiteSpace(key) && ModelHub.GetObjectOperationByKey(key.Trim()) is { } existing)
+            {
+                return new ObjectOperationStart(existing, null);
+            }
+
+            const string kind = ObjectOperationKinds.Copy;
+            ObjectEntity rootCopy = null;
+
+            // a copy made already (the wizard's) receives the contents: it has to be another
+            // object of the same workspace, because the run copies within the root's workspace
+            if (options?.RootCopyId is Guid rootCopyId)
+            {
+                rootCopy = ObjectHierarchy.Read(rootCopyId);
+
+                if (rootCopy is null || rootCopy.Id == rootId || rootCopy.WorkspaceId != ObjectHierarchy.Read(rootId)?.WorkspaceId)
+                {
+                    return new ObjectOperationStart(null, new ObjectOperationPlan(kind, null, [], 0, 0, 0, "kleenestar.core:operation.refused.missing", []));
+                }
+            }
+
+            var mode = rootCopy is null ? NormalizeMode(options?.Mode) : "contents";
+            var plan = Plan(kind, rootId, mode, mayWrite);
+
+            if (plan.Refused)
+            {
+                return new ObjectOperationStart(null, plan);
+            }
+
+            if (rootCopy is not null)
+            {
+                plan = plan with { Items = [.. plan.Items.Where(x => x.Id != rootId)], ReferenceId = rootCopy.Id };
+            }
+
+            var rename = options?.Rename is { IsEmpty: false } given ? given : null;
+            var stored = rootCopy is null && rename is null
+                ? null
+                : JsonSerializer.Serialize(new StoredCopy
+                {
+                    RootCopyId = rootCopy?.Id,
+                    Find = rename?.Find,
+                    Replace = rename?.Replace,
+                    Prefix = rename?.Prefix,
+                    Suffix = rename?.Suffix
+                });
+
+            return Begin(plan, rootId, mode, stored, key, identityId);
+        }
+
+        /// <summary>
+        /// Records a planned run and processes it at once when it is small.
+        /// </summary>
+        /// <param name="plan">The plan, not refused.</param>
+        /// <param name="rootId">The root.</param>
+        /// <param name="mode">The mode of a copy, else <see langword="null"/>.</param>
+        /// <param name="options">The stored options, or <see langword="null"/>.</param>
+        /// <param name="key">The idempotency key, or <see langword="null"/> for a new one.</param>
+        /// <param name="identityId">The identity on whose behalf the run acts.</param>
+        /// <returns>The run.</returns>
+        private ObjectOperationStart Begin(ObjectOperationPlan plan, Guid rootId, string mode, string options, string key, Guid identityId)
+        {
             var now = DateTime.UtcNow;
             var operation = new ObjectOperation
             {
                 Key = string.IsNullOrWhiteSpace(key) ? Guid.NewGuid().ToString("N") : key.Trim(),
                 Kind = plan.Kind,
-                Mode = plan.Kind == ObjectOperationKinds.Clone ? NormalizeMode(mode) : null,
+                Mode = mode,
                 RootId = rootId,
                 WorkspaceId = plan.Root.WorkspaceId,
                 ReferenceId = plan.ReferenceId,
+                Options = options,
                 State = ObjectOperationState.Pending,
                 Total = plan.Items.Count,
                 IdentityId = identityId == Guid.Empty ? null : identityId,
@@ -314,6 +400,9 @@ namespace KleeneStar.Core.WebManager
             // read again under the lock: another worker may have finished it meanwhile
             operation = ModelHub.GetObjectOperation(operation.Id) ?? operation;
 
+            // a run stored before the rename of clone to copy goes on as a copy
+            operation.Kind = ObjectOperationKinds.Normalize(operation.Kind);
+
             if (operation.State is ObjectOperationState.Completed or ObjectOperationState.Failed)
             {
                 return 0;
@@ -324,8 +413,17 @@ namespace KleeneStar.Core.WebManager
             ModelHub.UpdateObjectOperation(operation);
 
             var items = ModelHub.GetObjectOperationItems(operation.Id);
-            var clones = items.Where(x => x.ResultId.HasValue).ToDictionary(x => x.ObjectId, x => x.ResultId.Value);
+            var copies = items.Where(x => x.ResultId.HasValue).ToDictionary(x => x.ObjectId, x => x.ResultId.Value);
             var root = ObjectHierarchy.Read(operation.RootId);
+            var copyOptions = operation.Kind == ObjectOperationKinds.Copy ? ReadCopyOptions(operation) : null;
+
+            // the contents of a root copied already hang below that copy
+            if (copyOptions?.RootCopyId is Guid rootCopyId)
+            {
+                copies.TryAdd(operation.RootId, rootCopyId);
+            }
+
+            var rename = ObjectRename.Of(copyOptions?.Find, copyOptions?.Replace, copyOptions?.Prefix, copyOptions?.Suffix);
 
             foreach (var item in items.Where(x => !x.Done))
             {
@@ -336,11 +434,11 @@ namespace KleeneStar.Core.WebManager
 
                 try
                 {
-                    var result = Execute(operation, item, root, clones);
+                    var result = Execute(operation, item, root, copies, rename);
 
                     if (result is Guid copy)
                     {
-                        clones[item.ObjectId] = copy;
+                        copies[item.ObjectId] = copy;
 
                         if (item.ObjectId == operation.RootId)
                         {
@@ -403,10 +501,10 @@ namespace KleeneStar.Core.WebManager
                 var name = string.IsNullOrWhiteSpace(root?.Summary) ? root?.Key : root.Summary.Trim();
                 var subject = $"{name} · {operation.Done.ToString(CultureInfo.InvariantCulture)}/{operation.Total.ToString(CultureInfo.InvariantCulture)}";
 
-                // where to look: the copy of a clone, the parent of what is gone, else the root
+                // where to look: the copy of a copy, the parent of what is gone, else the root
                 var target = operation.Kind switch
                 {
-                    ObjectOperationKinds.Clone when operation.ReferenceId is Guid copy => ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == copy)).FirstOrDefault(),
+                    ObjectOperationKinds.Copy when operation.ReferenceId is Guid copy => ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == copy)).FirstOrDefault(),
                     ObjectOperationKinds.Delete or ObjectOperationKinds.Dissolve when operation.State == ObjectOperationState.Completed =>
                         root?.ParentId is Guid parentId ? ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == parentId)).FirstOrDefault() : null,
                     _ => ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Id == operation.RootId)).FirstOrDefault()
@@ -442,8 +540,13 @@ namespace KleeneStar.Core.WebManager
         /// <summary>
         /// Processes one object of a run.
         /// </summary>
-        /// <returns>The copy a clone produced, else <see langword="null"/>.</returns>
-        private static Guid? Execute(ObjectOperation operation, ObjectOperationItem item, ObjectEntity root, IDictionary<Guid, Guid> clones)
+        /// <param name="operation">The run.</param>
+        /// <param name="item">The object to process.</param>
+        /// <param name="root">The root as it was read when processing began.</param>
+        /// <param name="copies">The copies made so far, keyed by original.</param>
+        /// <param name="rename">The rename of a copy, or <see langword="null"/>.</param>
+        /// <returns>The copy a copy produced, else <see langword="null"/>.</returns>
+        private static Guid? Execute(ObjectOperation operation, ObjectOperationItem item, ObjectEntity root, IDictionary<Guid, Guid> copies, ObjectRename rename)
         {
             var @object = CoreHub.ObjectManager.GetObject(item.ObjectId);
             var actor = operation.IdentityId;
@@ -503,26 +606,31 @@ namespace KleeneStar.Core.WebManager
                     return null;
 
                 default:
-                    return @object is null ? null : Clone(operation, @object, clones);
+                    return @object is null ? null : Copy(operation, @object, copies, rename);
             }
         }
 
         /// <summary>
         /// Copies one object - its attributes and its field values - under the copy of its parent
-        /// (the root under the original's parent).
+        /// (the root under the original's parent), renamed when the run renames.
         /// </summary>
-        private static Guid Clone(ObjectOperation operation, ObjectEntity source, IDictionary<Guid, Guid> clones)
+        /// <param name="operation">The run.</param>
+        /// <param name="source">The original.</param>
+        /// <param name="copies">The copies made so far, keyed by original.</param>
+        /// <param name="rename">The rename, or <see langword="null"/> to keep the name.</param>
+        /// <returns>The id of the copy.</returns>
+        private static Guid Copy(ObjectOperation operation, ObjectEntity source, IDictionary<Guid, Guid> copies, ObjectRename rename)
         {
             var isRoot = source.Id == operation.RootId;
             Guid? parentId = isRoot
                 ? source.ParentId
-                : source.ParentId is Guid parent && clones.TryGetValue(parent, out var copiedParent) ? copiedParent : null;
+                : source.ParentId is Guid parent && copies.TryGetValue(parent, out var copiedParent) ? copiedParent : null;
 
             var id = Guid.NewGuid();
             var copy = new ObjectEntity(id)
             {
                 Key = CoreHub.ObjectManager.NextObjectKey(source.WorkspaceId),
-                Summary = source.Summary,
+                Summary = rename?.Apply(source.Summary) ?? source.Summary,
                 Description = source.Description,
                 ClassId = source.ClassId,
                 Kind = source.Kind,
@@ -531,7 +639,6 @@ namespace KleeneStar.Core.WebManager
                 State = WorkspaceState.Active,
                 SecurityLevelId = source.SecurityLevelId,
                 AssigneeId = source.AssigneeId,
-                StoryPoints = source.StoryPoints,
                 Icon = source.Icon,
                 CreatorId = operation.IdentityId,
                 UpdaterId = operation.IdentityId,
@@ -613,7 +720,7 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Normalizes the clone mode (default: contents).
+        /// Normalizes the copy mode (default: contents).
         /// </summary>
         private static string NormalizeMode(string mode)
         {
@@ -623,6 +730,61 @@ namespace KleeneStar.Core.WebManager
                 "root" or "container" => "root",
                 _ => "contents"
             };
+        }
+
+        /// <summary>
+        /// Reads the stored options of a copy run; a run without options (or with unreadable
+        /// ones) copies as it always did.
+        /// </summary>
+        /// <param name="operation">The run.</param>
+        /// <returns>The options, or <see langword="null"/>.</returns>
+        private static StoredCopy ReadCopyOptions(ObjectOperation operation)
+        {
+            if (string.IsNullOrWhiteSpace(operation.Options))
+            {
+                return null;
+            }
+
+            try
+            {
+                return JsonSerializer.Deserialize<StoredCopy>(operation.Options, _json);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// The options of a copy run as stored in <see cref="ObjectOperation.Options"/>, so a
+        /// resumed run continues with exactly them.
+        /// </summary>
+        private sealed class StoredCopy
+        {
+            /// <summary>
+            /// Gets or sets the copy of the root made before the run, which receives the contents.
+            /// </summary>
+            public Guid? RootCopyId { get; set; }
+
+            /// <summary>
+            /// Gets or sets the text the rename replaces.
+            /// </summary>
+            public string Find { get; set; }
+
+            /// <summary>
+            /// Gets or sets the text put in its place.
+            /// </summary>
+            public string Replace { get; set; }
+
+            /// <summary>
+            /// Gets or sets the common prefix.
+            /// </summary>
+            public string Prefix { get; set; }
+
+            /// <summary>
+            /// Gets or sets the common suffix.
+            /// </summary>
+            public string Suffix { get; set; }
         }
 
         /// <summary>

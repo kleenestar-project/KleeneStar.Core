@@ -11,7 +11,7 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
     /// Builds the inputs a security level form is made of.
     /// </summary>
     /// <remarks>
-    /// The add, edit and clone dialogs ask for the same thing - a security level has no half
+    /// The add, edit and copy dialogs ask for the same thing - a security level has no half
     /// that only one of them edits - so the inputs are created here rather than written out
     /// three times. Each dialog owns its own instances; a control carries the value of the
     /// render it belongs to and cannot be shared between forms.

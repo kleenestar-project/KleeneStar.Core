@@ -5,6 +5,7 @@ using System.Net;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.WebEndpoint;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebIndex.Queries;
@@ -19,10 +20,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Password
     /// The caller is nobody yet - they are setting the password they will sign in with - so the
     /// endpoint asks for no identity; the link's secret is the authorization, and it names the
     /// account. It is spent by the first password it sets. A guess is pointless (the secret is
-    /// 256 random bits), so there is no lockout to keep.
+    /// 256 random bits), so there is no lockout to keep. WebExpress requires a signed-in caller of
+    /// every endpoint that does not say otherwise, so the endpoint says so
+    /// (<see cref="IPublicEndpoint"/>).
     /// </remarks>
     [Cache]
-    public sealed class Reset : RestApiCrud<PasswordResetEntity>
+    public sealed class Reset : RestApiCrud<PasswordResetEntity>, IPublicEndpoint
     {
         /// <summary>
         /// The field that carries the secret from the link.
@@ -92,7 +95,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Password
         protected override IRestApiValidationResult Validate(PasswordResetEntity existingItem, RestApiCrudFormData payload, IRequest request)
         {
             var result = base.Validate(existingItem, payload, request);
-            var reset = CoreHub.CredentialManager.GetPasswordReset(Profile.Password.Read(payload, TokenField));
+            var reset = CoreHub.CredentialManager.GetPasswordReset(Read(payload, TokenField));
 
             if (reset is null)
             {
@@ -102,14 +105,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Password
             }
 
             var account = CoreHub.IdentityManager.GetIdentity(reset.IdentityId);
-            var next = Profile.Password.Read(payload, NewField);
+            var next = Read(payload, NewField);
 
             foreach (var error in CoreHub.CredentialManager.ValidatePassword(account, next))
             {
                 result.Add(I18N.Translate(request, error), NewField);
             }
 
-            if (!string.Equals(next, Profile.Password.Read(payload, ConfirmField), StringComparison.Ordinal))
+            if (!string.Equals(next, Read(payload, ConfirmField), StringComparison.Ordinal))
             {
                 result.Add(I18N.Translate(request, "kleenestar.core:password.validation.mismatch"), ConfirmField);
             }
@@ -126,8 +129,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Password
 
             var result = CoreHub.CredentialManager.CompletePasswordReset
             (
-                Profile.Password.Read(fieldMap, TokenField),
-                Profile.Password.Read(fieldMap, NewField)
+                Read(fieldMap, TokenField),
+                Read(fieldMap, NewField)
             );
 
             if (!result.Succeeded)
@@ -143,6 +146,27 @@ namespace KleeneStar.Core.WWW.Api._1_.Password
             {
                 Message = $"<p>{WebUtility.HtmlEncode(done)}</p><a href=\"{WebUtility.HtmlEncode(home)}\">{WebUtility.HtmlEncode(signIn)}</a>"
             };
+        }
+
+        /// <summary>
+        /// Reads a field out of the submitted payload, whichever spelling it arrived in.
+        /// </summary>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="field">The name of the field.</param>
+        /// <returns>The value, or <see langword="null"/>.</returns>
+        private static string Read(RestApiCrudFormData payload, string field)
+        {
+            if (payload is null)
+            {
+                return null;
+            }
+
+            if (payload.TryGetValue(field.ToLowerInvariant(), out var lower))
+            {
+                return lower?.ToString();
+            }
+
+            return payload.TryGetValue(field, out var exact) ? exact?.ToString() : null;
         }
     }
 }

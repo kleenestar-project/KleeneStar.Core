@@ -189,7 +189,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Attachments._objectkey_
 
                 // the client resolves the symbolic name against the active icon set, so the
                 // page's set stays the one authority on what a document looks like
-                Icon = AttachmentProjection.ResolveIcon(attachment.ContentType, attachment.FileName).Symbol,
+                Icon = AttachmentProjection.ResolveIcon(attachment).Symbol,
+
+                // a picture shows itself instead of the glyph, in the list and on the tile
+                Image = AttachmentProjection.ResolvePreviewUri(attachment)?.ToString(),
                 Size = FormatSize(attachment.Size, request),
                 Date = FormatDate(attachment.Created, request),
                 Description = attachment.Description

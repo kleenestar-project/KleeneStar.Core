@@ -4,6 +4,7 @@ using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 
@@ -11,7 +12,8 @@ namespace KleeneStar.Core.WebFragment.Workspace
 {
     /// <summary>
     /// Represents a sidebar header fragment that displays workspace-related information within 
-    /// the user interface sidebar.
+    /// the user interface sidebar. An abstract workspace carries the badge <i>abstract</i>
+    /// after its name.
     /// </summary>
     [Section<SectionSidebarPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Index>]
@@ -32,6 +34,10 @@ namespace KleeneStar.Core.WebFragment.Workspace
         public WorkspaceSidebarHeaderFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            Badge = renderContext => ResolveWorkspace(renderContext)?.Abstract == true
+                ? "kleenestar.core:workspace.abstract.badge"
+                : null;
+            BadgeColor = _ => new PropertyColorBackgroundBadge(TypeColorBackgroundBadge.Secondary);
         }
 
         /// <summary>
@@ -48,10 +54,19 @@ namespace KleeneStar.Core.WebFragment.Workspace
         /// </returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            var keyParameter = renderContext.Request.GetParameter<WorkspaceKeyParameter>();
-            var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(keyParameter?.Value);
+            return base.Render(renderContext, visualTree, ResolveWorkspace(renderContext)?.Name);
+        }
 
-            return base.Render(renderContext, visualTree, workspace?.Name);
+        /// <summary>
+        /// Resolves the workspace the page addresses by its key.
+        /// </summary>
+        /// <param name="renderContext">The context in which the control is rendered.</param>
+        /// <returns>The workspace, or null when the page addresses none.</returns>
+        private static Model.Entities.Workspace ResolveWorkspace(IRenderControlContext renderContext)
+        {
+            var keyParameter = renderContext?.Request?.GetParameter<WorkspaceKeyParameter>();
+
+            return CoreHub.WorkspaceManager.GetWorkspaceByKey(keyParameter?.Value);
         }
     }
 }

@@ -1,3 +1,5 @@
+using KleeneStar.Model.Entities;
+using System.Linq;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.Internationalization;
@@ -9,7 +11,7 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.Profile
 {
     /// <summary>
-    /// Per-user integrations — accounts and services connected to this user.
+    /// Displays the current sign-in source and the number of active personal tokens.
     /// </summary>
     [Title("kleenestar.core:profile.integrations.title")]
     [WebIcon<IconPlug>]
@@ -34,26 +36,37 @@ namespace KleeneStar.Core.WWW.Profile
 
             visualTree.Content.MainPanel.AddPrimary(new ControlText()
             {
-                Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.integrations.header"),
-                TextColor = _ => new PropertyColorText(TypeColorText.Info),
-                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
-            });
-
-            visualTree.Content.MainPanel.AddPrimary(new ControlText()
-            {
                 Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.integrations.description"),
                 Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
             });
 
-            var table = new ControlTable()
+            var account = CoreHub.IdentityManager.GetCurrentIdentity(renderContext.Request);
+            if (account is null)
             {
-                Striped = _ => TypeStripedTable.Row
+                return;
             }
-                .AddColumn(I18N.Translate(renderContext, "kleenestar.core:profile.integrations.column.service"))
-                .AddColumn(I18N.Translate(renderContext, "kleenestar.core:profile.integrations.column.description"))
-                .AddColumn(I18N.Translate(renderContext, "kleenestar.core:profile.integrations.column.status"));
 
-            visualTree.Content.MainPanel.AddPrimary(table);
+            var source = CoreHub.AuthenticationSourceManager.Resolve(account);
+            var active = CoreHub.AccessTokenManager.GetAccessTokens(account.Id).Count(x => x.State.IsActive());
+            visualTree.Content.MainPanel.AddPrimary(new ControlText()
+            {
+                Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.integrations.source",
+                    source is null ? account.AuthenticationSource : I18N.Translate(renderContext, source.Name)),
+                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
+            });
+            visualTree.Content.MainPanel.AddPrimary(new ControlText()
+            {
+                Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.integrations.active", active),
+                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
+            });
+
+            visualTree.Content.MainPanel.AddPrimary(new ControlButtonLink()
+            {
+                Text = _ => "kleenestar.core:profile.tokens.title",
+                Uri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Profile.Tokens.Index>(),
+                BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Primary),
+                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
+            });
         }
     }
 }

@@ -36,6 +36,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         [
             nameof(Model.Entities.Identity.PasswordHash),
             nameof(Model.Entities.Identity.PasswordChanged),
+            nameof(Model.Entities.Identity.PasswordChangeRequired),
             nameof(Model.Entities.Identity.ExternalSubject)
         ];
 
@@ -47,7 +48,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         }
 
         /// <summary>
-        /// Answers a read; the reads that prepare a change (the edit, clone and delete dialogs)
+        /// Answers a read; the reads that prepare a change (the edit, copy and delete dialogs)
         /// only for an account administrator.
         /// </summary>
         /// <param name="request">The incoming request.</param>
@@ -63,7 +64,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         }
 
         /// <summary>
-        /// Creates or clones an account, once the caller administers the accounts.
+        /// Creates or copies an account, once the caller administers the accounts.
         /// </summary>
         /// <param name="request">The incoming request.</param>
         /// <returns>The HTTP response.</returns>
@@ -136,7 +137,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         }
 
         /// <summary>
-        /// Retrieves data for cloning an identity.
+        /// Retrieves data for copying an identity.
         /// </summary>
         protected override IRestApiCrudResultRetrieve RetrieveForClone(IQuery<Model.Entities.Identity> query, IRequest request)
         {
@@ -227,7 +228,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         }
 
         /// <summary>
-        /// Clones an existing identity.
+        /// Copies an existing identity.
         /// </summary>
         protected override IRestApiCrudResultCreate Clone(Model.Entities.Identity existingItem, RestApiCrudFormData fieldMap, IRequest request, out Model.Entities.Identity newItem)
         {

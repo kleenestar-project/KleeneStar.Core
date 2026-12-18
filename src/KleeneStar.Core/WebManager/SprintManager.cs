@@ -194,12 +194,44 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The matching objects, ordered by rank.</returns>
         public IReadOnlyList<Model.Entities.Object> GetSprintObjects(Guid workspaceId, Guid? sprintId)
         {
-            var readable = CoreHub.ObjectManager
-                .GetObjects(new Query<Model.Entities.Object>().Where(x => x.WorkspaceId == workspaceId && x.SprintId == sprintId))
+            var members = ModelHub.GetObjectsBySprint(workspaceId, sprintId);
+            var ids = members.Select(x => x.Id).ToList();
+            var readable = ids
+                .Chunk(500)
+                .SelectMany(chunk => CoreHub.ObjectManager.GetObjects(new Query<Model.Entities.Object>().Where(x => chunk.Contains(x.Id))))
                 .Select(x => x.Id)
                 .ToHashSet();
 
-            return [.. ModelHub.GetObjectsBySprint(workspaceId, sprintId).Where(x => readable.Contains(x.Id))];
+            return [.. members.Where(x => readable.Contains(x.Id))];
+        }
+
+        /// <summary>
+        /// Returns the planning of an object: the sprint it is committed to and its rank.
+        /// </summary>
+        /// <remarks>
+        /// The rows of a workspace are read once per reading request
+        /// (<see cref="RequestReadCache"/>), so a view that projects its items one by one
+        /// reads the planning once; outside a reading request the object's row is read alone.
+        /// The answer is shared: a caller must not change it.
+        /// </remarks>
+        /// <param name="objectEntity">The object.</param>
+        /// <returns>The planning; for an object never planned a row of the defaults (backlog,
+        /// unranked) that is not stored.</returns>
+        public ObjectPlanning GetPlanning(Model.Entities.Object objectEntity)
+        {
+            ArgumentNullException.ThrowIfNull(objectEntity);
+
+            var row = RequestReadCache.IsCaching
+                ? RequestReadCache.Get
+                (
+                    "sprint.planning",
+                    objectEntity.WorkspaceId,
+                    () => ModelHub.GetPlanning(objectEntity.WorkspaceId),
+                    typeof(ObjectPlanning)
+                ).GetValueOrDefault(objectEntity.Id)
+                : ModelHub.GetObjectPlanning(objectEntity.Id);
+
+            return row ?? new ObjectPlanning { Id = Guid.Empty, ObjectId = objectEntity.Id };
         }
 
         /// <summary>
@@ -215,19 +247,6 @@ namespace KleeneStar.Core.WebManager
         public ISprintManager MoveObjectToSprint(Guid objectId, Guid? sprintId, int? rank = null)
         {
             ModelHub.SetObjectSprint(objectId, sprintId, rank);
-
-            return this;
-        }
-
-        /// <summary>
-        /// Sets the story-point estimate of the object.
-        /// </summary>
-        /// <param name="objectId">The object to update.</param>
-        /// <param name="points">The estimate, or <c>null</c> to clear it.</param>
-        /// <returns>The current instance for method chaining.</returns>
-        public ISprintManager SetStoryPoints(Guid objectId, int? points)
-        {
-            ModelHub.SetObjectStoryPoints(objectId, points);
 
             return this;
         }

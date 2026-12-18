@@ -1,11 +1,13 @@
-﻿using KleeneStar.Core.WebParameter;
-using KleeneStar.Core.WebControl;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermission;
+using KleeneStar.Core.WebPermissions;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -27,7 +29,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Insight>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _permissionFormUri;
 
@@ -37,7 +39,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Delete>();
             _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Insight._insightid_.Permission>();
         }
@@ -125,12 +127,26 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             // them by position
             var order = columns?.Select(c => c.Id).ToList() ?? [];
 
-            return CoreHub.InsightManager.GetInsights(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
+            // one permission lookup per action for the whole page
+            var caller = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var permissions = CoreHub.PermissionManager;
+            var noEdit = permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightUpdatePermission));
+            var noCopy = ContentAuthorization.MayCreateInsight(request)
+                ? permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightCopyPermission))
+                : null;
+            var noManage = permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightManageProfilesPermission));
+            var noDelete = permissions.GetRefusedIds(PermissionScope.Insight, caller, typeof(InsightDeletePermission));
+
+            return CoreHub.InsightManager.GetInsights(ContentVisibility.Restrict(query), context)
                 .Select(x => new RestApiTableRow
                 {
                     Id = x.Id.ToString(),
                     Cells = Cells(x, order, request),
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
+                    Options = GetOptions(x, request,
+                        !noEdit.Contains(x.Id),
+                        noCopy is not null && !noCopy.Contains(x.Id),
+                        !noManage.Contains(x.Id),
+                        !noDelete.Contains(x.Id)).Select(o => o.ToJson()),
                     Uri = GetUri(x, request)?.ToString(),
                     Image = x.Icon?.Uri?.ToString()
                 });
@@ -188,6 +204,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// </returns>
         protected override IQuery<Model.Entities.Insight> Filter(IEnumerable<string> filters, IQuery<Model.Entities.Insight> query, IRequest request)
         {
+            query = InsightCategoryFilter.Apply(filters, query);
+
             foreach (var filter in filters.Where(f => f.StartsWith("qf_", StringComparison.OrdinalIgnoreCase)))
             {
                 var key = filter[3..];
@@ -226,53 +244,80 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         }
 
         /// <summary>
-        /// Retrieves a collection of options for the given row.
+        /// Lists the actions the reader may perform on an insight in the overview.
         /// </summary>
-        /// <param name="row">
-        /// The row object for which options are being retrieved. Cannot be null.
-        /// </param>
-        /// <param name="request">
-        /// The request object containing the criteria for retrieving options. Cannot be null.
-        /// </param>
-        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Insight row, IRequest request)
+        /// <param name="row">The insight displayed in the row.</param>
+        /// <param name="request">The request that supplies the reader's language.</param>
+        /// <param name="edit">Whether the reader may edit the insight.</param>
+        /// <param name="copy">Whether the reader may copy the insight and create the copy.</param>
+        /// <param name="manage">Whether the reader may administer the insight's permissions.</param>
+        /// <param name="delete">Whether the reader may delete the insight.</param>
+        /// <returns>The permitted menu items, or an empty sequence for a reader without actions.</returns>
+        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Insight row, IRequest request, bool edit, bool copy, bool manage, bool delete)
         {
-            var editUri = _editFormUri?
-                .BindParameters(new InsightIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
-                .BindParameters(new InsightIdParameter(row.Id));
-            var deleteUri = _deleteFormUri?
-                .BindParameters(new InsightIdParameter(row.Id));
-            var permissionUri = _permissionFormUri?
-                .BindParameters(new InsightIdParameter(row.Id));
+            if (!edit && !copy && !manage && !delete)
+            {
+                yield break;
+            }
 
             yield return new RestApiOptionHeader(request)
             {
+                // the header translates its text itself
                 Text = "webexpress.webapp:header.setting.label"
             };
 
-            yield return new RestApiOptionEdit(request)
+            if (edit)
             {
-                PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-            };
+                yield return new RestApiOptionEdit(request)
+                {
+                    PrimaryAction = Dialog(_editFormUri, row.Id)
+                };
+            }
 
-            yield return new RestApiOptionClone(request)
+            if (copy)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
-            };
+                yield return new RestApiOptionCopy(request)
+                {
+                    PrimaryAction = Dialog(_copyFormUri, row.Id)
+                };
+            }
 
-            yield return new RestApiOptionCustom(request)
+            if (manage)
             {
-                // a payload string is not a control: nothing on the client resolves a key in
-                // it, so the label is translated here like the built-in options translate theirs
-                Text = I18N.Translate(request, "kleenestar.core:insight.permission.label"),
-                Icon = new IconUserShield(),
-                PrimaryAction = new ActionModal("modal-form", permissionUri, TypeModalSize.ExtraLarge)
-            };
+                yield return new RestApiOptionCustom(request)
+                {
+                    Text = I18N.Translate(request, "kleenestar.core:insight.permission.label"),
+                    Icon = new IconUserShield(),
+                    PrimaryAction = Dialog(_permissionFormUri, row.Id)
+                };
+            }
 
-            yield return new RestApiOptionSeparator(request);
-            yield return new RestApiOptionDelete(request)
+            if (delete)
             {
-                PrimaryAction = new ActionModal("modal-form", deleteUri, TypeModalSize.Small)
+                if (edit || copy || manage)
+                {
+                    yield return new RestApiOptionSeparator(request);
+                }
+
+                yield return new RestApiOptionDelete(request)
+                {
+                    PrimaryAction = Dialog(_deleteFormUri, row.Id, TypeModalSize.Small)
+                };
+            }
+        }
+
+        /// <summary>
+        /// Opens a dialog that refreshes the category list and table after a successful change.
+        /// </summary>
+        /// <param name="uri">The address of the dialog page.</param>
+        /// <param name="id">The identifier of the insight to bind.</param>
+        /// <param name="size">The size of the dialog.</param>
+        /// <returns>The action for the row menu.</returns>
+        private static ActionModal Dialog(IUri uri, Guid id, TypeModalSize size = TypeModalSize.ExtraLarge)
+        {
+            return new ActionModal("modal-form", uri?.BindParameters(new InsightIdParameter(id)), size)
+            {
+                SuccessAction = TypeModalSuccessAction.Reload
             };
         }
 

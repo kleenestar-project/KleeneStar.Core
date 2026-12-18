@@ -5,6 +5,7 @@ using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Object
@@ -51,6 +52,7 @@ namespace KleeneStar.Core.WebFragment.Object
         {
             FragmentContext = fragmentContext;
 
+            Icon = _ => new IconPaperClip();
             Header = _ => "kleenestar.core:object.attachment.card.header";
             Selector = _ => "#object-attachment-section";
         }

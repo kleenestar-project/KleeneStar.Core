@@ -24,19 +24,20 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item><c>GET ?kind=archive|restore|delete|dissolve|clone&amp;object=&lt;key&gt;[&amp;mode=]</c> -
+    /// <item><c>GET ?kind=archive|restore|delete|dissolve|copy&amp;object=&lt;key&gt;[&amp;mode=]</c> -
     /// the plan: <c>{ kind, total, subtree, hidden, unwritable, refused }</c> (<c>refused</c> is the
     /// translated reason, or absent).</item>
     /// <item><c>GET ?kind=transfer&amp;object=&lt;key&gt;[&amp;targetWorkspace=&amp;map=&amp;declassify=]</c> -
     /// without a target the workspaces the caller may move into, with one the mapping.</item>
-    /// <item><c>POST { kind, object, mode?, key? }</c> or, for a transfer,
+    /// <item><c>POST { kind, object, mode?, key?, rename? }</c> (<c>rename</c>, a copy only:
+    /// <c>{ find, replace, prefix, suffix }</c> applied to every copied object) or, for a transfer,
     /// <c>{ kind: "transfer", object, targetWorkspace, classMap, declassify, key? }</c> - starts the
     /// run: <c>200 { operation }</c> when it finished within the request, <c>202 { operation }</c>
     /// while the worker runs it, <c>400 { message }</c> refused, <c>403</c> nobody signed in,
     /// <c>404</c> no such object.</item>
     /// <item><c>GET ?operation=&lt;id|key&gt;</c> - the progress
     /// <c>{ id, key, kind, state, done, total, error, result }</c>; <c>result</c> names where the
-    /// reader goes next (the copy of a clone, the moved object). Only the identity that started a
+    /// reader goes next (the copy of a copy, the moved object). Only the identity that started a
     /// run reads it.</item>
     /// </list>
     /// The object is resolved by key, narrowed: what the caller cannot see, they cannot operate on.
@@ -155,7 +156,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
                     x => ContentAuthorization.MayWrite(x, request), classId => ContentAuthorization.MayCreateIn(classId, request)), request);
             }
 
-            var started = CoreHub.ObjectOperationManager.Start(payload.Kind, root.Id, payload.Mode, payload.Key, identityId, x => ContentAuthorization.MayWrite(x, request));
+            var started = ObjectOperationKinds.Normalize(payload.Kind) == ObjectOperationKinds.Copy
+                ? CoreHub.ObjectOperationManager.StartCopy(root.Id, new CopyOptions(payload.Mode, ObjectRename.Of(payload.Rename?.Find, payload.Rename?.Replace, payload.Rename?.Prefix, payload.Rename?.Suffix)),
+                    payload.Key, identityId, x => ContentAuthorization.MayWrite(x, request))
+                : CoreHub.ObjectOperationManager.Start(payload.Kind, root.Id, payload.Mode, payload.Key, identityId, x => ContentAuthorization.MayWrite(x, request));
 
             return Answer(started, request);
         }
@@ -249,9 +253,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
 
             if (operation.State == ObjectOperationState.Completed)
             {
-                if (operation.Kind == ObjectOperationKinds.Clone && operation.ReferenceId is Guid copy && CoreHub.ObjectManager.GetObject(copy) is { } clone)
+                if (ObjectOperationKinds.Normalize(operation.Kind) == ObjectOperationKinds.Copy && operation.ReferenceId is Guid copyId && CoreHub.ObjectManager.GetObject(copyId) is { } copy)
                 {
-                    result = CoreHub.ObjectKindManager.ResolveDetailUri(clone)?.ToString();
+                    result = CoreHub.ObjectKindManager.ResolveDetailUri(copy)?.ToString();
                 }
                 else if (operation.Kind is not (ObjectOperationKinds.Delete or ObjectOperationKinds.Dissolve)
                     && CoreHub.ObjectManager.GetObject(operation.RootId) is { } root)
@@ -315,6 +319,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
             public Dictionary<string, string> ClassMap { get; set; }
 
             public bool Declassify { get; set; }
+
+            public RenamePayload Rename { get; set; }
+        }
+
+        /// <summary>
+        /// The rename of a copy: <c>{ find, replace, prefix, suffix }</c>, each optional
+        /// (<see cref="ObjectRename"/>).
+        /// </summary>
+        private sealed class RenamePayload
+        {
+            public string Find { get; set; }
+
+            public string Replace { get; set; }
+
+            public string Prefix { get; set; }
+
+            public string Suffix { get; set; }
         }
 
         /// <summary>

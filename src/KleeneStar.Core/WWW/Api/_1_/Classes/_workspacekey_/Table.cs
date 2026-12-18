@@ -1,4 +1,6 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermissions;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -30,7 +32,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
     {
         private readonly ConditionalWeakTable<IQueryContext, List<ClassNode>> _forests = new();
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _permissionFormUri;
 
@@ -40,7 +42,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Delete>();
             _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Class._classid_.Permission>();
         }
@@ -128,10 +130,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Class> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
             var layout = columns.ToArray();
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var actions = PermissionManager.ClassActions(identityId);
+
             return GetForest(query, context, request)
                 .Skip(query.Skip ?? 0)
                 .Take(query.Take ?? int.MaxValue)
-                .Select(node => BuildRow(node, layout, request));
+                .Select(node => BuildRow(node, layout, request, actions));
         }
 
         /// <summary>
@@ -180,8 +185,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// <param name="node">The class hierarchy node.</param>
         /// <param name="columns">The table columns in the user's configured order.</param>
         /// <param name="request">The request used to resolve links and labels.</param>
+        /// <param name="actions">The permissions for each class displayed in this response.</param>
         /// <returns>The class row with its nested rows.</returns>
-        private RestApiTableRow BuildRow(ClassNode node, IReadOnlyList<RestApiTableColumn> columns, IRequest request)
+        private RestApiTableRow BuildRow(ClassNode node, IReadOnlyList<RestApiTableColumn> columns, IRequest request,
+            Func<Model.Entities.Class, IReadOnlySet<Type>> actions)
         {
             var row = node.Class;
             return new RestApiTableRow
@@ -195,8 +202,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
                         Image = row.Icon?.Uri?.ToString()
                     }
                     : new RestApiTableCell { Content = CellText(row, column.Id, request) }),
-                Options = GetOptions(row, request).Select(o => o.ToJson()),
-                Children = node.Children.Count == 0 ? null : node.Children.Select(child => BuildRow(child, columns, request))
+                Options = GetOptions(row, request, actions(row)).Select(o => o.ToJson()),
+                Children = node.Children.Count == 0 ? null : node.Children.Select(child => BuildRow(child, columns, request, actions))
             };
         }
 
@@ -319,56 +326,77 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// <param name="request">
         /// The request object containing the criteria for retrieving options. Cannot be null.
         /// </param>
-        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Class row, IRequest request)
+        /// <param name="permissions">The class actions granted directly or through the workspace.</param>
+        /// <returns>The actions available for the class.</returns>
+        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Class row, IRequest request, IReadOnlySet<Type> permissions)
         {
-            var editUri = _editFormUri?
-                .BindParameters(request)
-                .BindParameters(new ClassIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
-                .BindParameters(request)
-                .BindParameters(new ClassIdParameter(row.Id));
-            var deleteUri = _deleteFormUri?
-                .BindParameters(request)
-                .BindParameters(new ClassIdParameter(row.Id));
-            var permissionUri = _permissionFormUri?
-                .BindParameters(request)
-                .BindParameters(new ClassIdParameter(row.Id));
-
+            if (permissions.Count == 0)
+            {
+                yield break;
+            }
 
             yield return new RestApiOptionHeader(request)
             {
                 Text = "webexpress.webapp:header.setting.label"
             };
 
-            yield return new RestApiOptionEdit(request)
+            if (permissions.Contains(typeof(ClassUpdatePermission)))
             {
-                Icon = new IconPen(),
-                PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-            };
+                var editUri = _editFormUri?
+                    .BindParameters(request)
+                    .BindParameters(new ClassIdParameter(row.Id));
 
-            yield return new RestApiOptionClone(request)
+                yield return new RestApiOptionEdit(request)
+                {
+                    Icon = new IconPen(),
+                    PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
+                };
+            }
+
+            if (permissions.Contains(typeof(ClassCopyPermission)))
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
-            };
+                var copyUri = _copyFormUri?
+                    .BindParameters(request)
+                    .BindParameters(new ClassIdParameter(row.Id));
 
-            yield return new RestApiOptionCustom(request)
+                yield return new RestApiOptionCopy(request)
+                {
+                    Icon = new IconCopy(),
+                    PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
+                };
+            }
+
+            if (permissions.Contains(typeof(ClassManagePermissionsPermission)))
             {
-                // a payload string is not a control: nothing on the client resolves a key in
-                // it, so the label is translated here like the built-in options translate theirs
-                Text = I18N.Translate(request, "kleenestar.core:class.permission.label"),
-                Icon = new IconUserShield(),
-                PrimaryAction = new ActionModal("modal-form", permissionUri, TypeModalSize.ExtraLarge)
-            };
+                var permissionUri = _permissionFormUri?
+                    .BindParameters(request)
+                    .BindParameters(new ClassIdParameter(row.Id));
 
-            // extended options
+                yield return new RestApiOptionCustom(request)
+                {
+                    Text = I18N.Translate(request, "kleenestar.core:class.permission.label"),
+                    Icon = new IconUserShield(),
+                    PrimaryAction = new ActionModal("modal-form", permissionUri, TypeModalSize.ExtraLarge)
+                };
+            }
 
-            yield return new RestApiOptionSeparator(request);
-            yield return new RestApiOptionDelete(request)
+            if (permissions.Contains(typeof(ClassDeletePermission)))
             {
-                Icon = new IconTrash(),
-                PrimaryAction = new ActionModal("modal-form", deleteUri, TypeModalSize.Small)
-            };
+                var deleteUri = _deleteFormUri?
+                    .BindParameters(request)
+                    .BindParameters(new ClassIdParameter(row.Id));
+
+                if (permissions.Count > 1)
+                {
+                    yield return new RestApiOptionSeparator(request);
+                }
+
+                yield return new RestApiOptionDelete(request)
+                {
+                    Icon = new IconTrash(),
+                    PrimaryAction = new ActionModal("modal-form", deleteUri, TypeModalSize.Small)
+                };
+            }
         }
 
         /// <summary>

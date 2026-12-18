@@ -52,6 +52,8 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
      */
     constructor(element) {
         super(element);
+        // a structure editor, not a value: its inputs are not tinted as changed fields
+        element.setAttribute("data-wx-changed", "off");
 
         const id = element.getAttribute("id");
         const name = element.getAttribute("name") || "levels";
@@ -947,7 +949,7 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Draws the filter of a folder: the framework's WQL prompt cloned from the prototype the
+     * Draws the filter of a folder: the framework's WQL prompt copied from the prototype the
      * server rendered, else a plain text input.
      * @param {object} folder - The folder.
      * @returns {HTMLElement} The filter input.

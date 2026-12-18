@@ -44,7 +44,7 @@ KleeneStar.Core/
         ├── WebUri/                   ← URI path segment variables
         ├── WWW/                      ← Pages and REST API endpoints
         │   ├── Api/_1_/<Entity>/     ← REST API selection endpoints per entity
-        │   ├── <Entity>/             ← Single-entity pages (Index, Edit, Clone, ...)
+        │   ├── <Entity>/             ← Single-entity pages (Index, Edit, Copy, ...)
         │   └── <Entities>/           ← Collection pages (Index, Add, ...)
         ├── CoreHub.cs                ← Static hub for managers and URI resolution
         ├── KleeneStarApplication.cs
@@ -67,7 +67,7 @@ All documentation must be placed inside the dedicated docs directory to maintain
 | Application class | `KleeneStarApplication` | — |
 | Hub | `CoreHub` | — |
 | Fragment | `<Entity><Action>FormFragment` | `ClassAddFormFragment` |
-| Page class | `Add`, `Edit`, `Index`, `Clone`, `Delete`, `Avatar` | `WWW/Classes/_workspacekey_/Add.cs` |
+| Page class | `Add`, `Edit`, `Index`, `Copy`, `Delete`, `Avatar` | `WWW/Classes/_workspacekey_/Add.cs` |
 | REST API endpoint | Named after the data it returns | `State`, `AccessModifier`, `Index`, `Table`, `Quickfilter`, `Wql`, `UniqueName`, `Tile`, `Dropdown` |
 | Permission | `<Entity><Action>Permission` | `ClassReadPermission` |
 | Policy | `<Entity><Type>Policy` | `ClassViewPolicy`, `ClassEditPolicy`, `ClassAdminPolicy` |
@@ -262,7 +262,7 @@ public sealed class ClassAddFormFragment : FragmentControlRestFormAdd
 - `Label`, `Placeholder`, `Help` always use i18n keys.
 - Controls are registered via `Add(property)` in the constructor.
 - `Uri` is set in the constructor to the corresponding REST `Index` endpoint.
-- Fragment naming: `<Entity>AddFormFragment`, `<Entity>EditFormFragment`, `<Entity>CloneFormFragment`, `<Entity>DeleteFormFragment`.
+- Fragment naming: `<Entity>AddFormFragment`, `<Entity>EditFormFragment`, `<Entity>CopyFormFragment`, `<Entity>DeleteFormFragment`.
 
 ### Form Control Rules
 

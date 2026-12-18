@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model;
@@ -11,7 +12,7 @@ namespace KleeneStar.Core.Test.WebManager
     /// Covers the recursive operations on the object hierarchy (<c>kleenestar.hierarchy.md</c>): the
     /// path index (maintained on every parent write, rebuilt from the parent relation, consistent
     /// after random moves), archive with contents and its exact restore, recursive delete,
-    /// dissolve, clone alone or with contents, hidden members block, the WQL predicate
+    /// dissolve, copy alone or with contents, hidden members block, the WQL predicate
     /// <c>within(…)</c> and the change notices.
     /// </summary>
     [Collection("NonParallelTests")]
@@ -275,29 +276,202 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
-        /// A clone copies the object alone or with everything below it - beside the original, with
+        /// A copy copies the object alone or with everything below it - beside the original, with
         /// new keys and the field values of what it copies.
         /// </summary>
         [Fact]
-        public void Clone_CopiesByMode()
+        public void Copy_ByMode()
         {
-            Seed(nameof(Clone_CopiesByMode));
+            Seed(nameof(Copy_ByMode));
 
             ObjectEntity Copy(ObjectOperation run) => Read(run.ReferenceId!.Value)!;
             List<ObjectEntity> Below(Guid id) => [.. ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.ParentId == id))];
 
-            var alone = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Clone, SubId, "root", null, Guid.Empty, _ => true).Operation;
+            var alone = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, SubId, "root", null, Guid.Empty, _ => true).Operation;
             Assert.Equal(1, alone.Done);
             Assert.Equal(RootId, Copy(alone).ParentId);
             Assert.Equal("Sub", Copy(alone).Summary);
             Assert.NotEqual("OPS3-2", Copy(alone).Key);
             Assert.Empty(Below(Copy(alone).Id));
 
-            var contents = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Clone, SubId, "contents", null, Guid.Empty, _ => true).Operation;
+            var contents = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, SubId, "contents", null, Guid.Empty, _ => true).Operation;
             Assert.Equal(3, contents.Done);
             var taskCopy = Assert.Single(Below(Assert.Single(Below(Copy(contents).Id)).Id));
             Assert.NotEqual("OPS3-6", taskCopy.Key);
             Assert.Equal("keep me", CoreHub.ValueManager.GetValue(taskCopy.Id, FieldId)?.Data);
+        }
+
+        /// <summary>
+        /// The former name of a copy, <c>clone</c>, is still understood: a caller asking for it
+        /// starts a copy, and a run stored under it before the rename goes on as a copy.
+        /// </summary>
+        [Fact]
+        public void Copy_AcceptsItsFormerName()
+        {
+            Seed(nameof(Copy_AcceptsItsFormerName));
+
+            Assert.Equal(ObjectOperationKinds.Copy, ObjectOperationKinds.Normalize(" Clone "));
+            Assert.Equal(ObjectOperationKinds.Archive, ObjectOperationKinds.Normalize("archive"));
+            Assert.Null(ObjectOperationKinds.Normalize(null));
+
+            var plan = CoreHub.ObjectOperationManager.Plan("clone", SubId, "root", _ => true);
+            Assert.False(plan.Refused);
+            Assert.Equal(ObjectOperationKinds.Copy, plan.Kind);
+
+            var run = CoreHub.ObjectOperationManager.Start("clone", SubId, "root", null, Guid.Empty, _ => true).Operation;
+            Assert.Equal(ObjectOperationKinds.Copy, run.Kind);
+            Assert.Equal(1, run.Done);
+            Assert.Equal("Sub", Read(run.ReferenceId!.Value)!.Summary);
+        }
+
+        /// <summary>
+        /// A copy into a copy made already (the copy wizard's) copies the contents below it, renamed
+        /// in one action, and does not copy the root again; the copy wizard's step lists the same
+        /// sub-objects in tree order.
+        /// </summary>
+        [Fact]
+        public void Copy_IntoAGivenCopy_RenamesTheContents()
+        {
+            Seed(nameof(Copy_IntoAGivenCopy_RenamesTheContents));
+
+            List<ObjectEntity> Below(Guid id) => [.. ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.ParentId == id))];
+
+            var detected = ObjectCopyChildren.Detect(Read(RootId), _ => true);
+            // task B is archived and is not taken along
+            Assert.Equal(["Sub", "Deep", "Task C", "Task A"], detected.Select(x => x.Object.Summary));
+            Assert.Equal([1, 2, 3, 1], detected.Select(x => x.Depth));
+
+            var rootCopy = Read(CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, RootId, "root", null, Guid.Empty, _ => true).Operation.ReferenceId!.Value)!;
+            var rename = ObjectRename.Of("Task", "Job", "[v2] ", " *");
+
+            var run = CoreHub.ObjectOperationManager.StartCopy(RootId, new CopyOptions(null, rename, rootCopy.Id), null, Guid.Empty, _ => true).Operation;
+
+            Assert.Equal(ObjectOperationState.Completed, run.State);
+            Assert.Equal(4, run.Done);
+            Assert.Equal(rootCopy.Id, run.ReferenceId);
+            Assert.Equal("Root", Read(rootCopy.Id)!.Summary);
+            Assert.Equal(2, ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Summary == "Root")).Count());
+
+            var direct = Below(rootCopy.Id).OrderBy(x => x.Summary, StringComparer.Ordinal).ToList();
+            Assert.Equal(["[v2] Job A *", "[v2] Sub *"], direct.Select(x => x.Summary));
+
+            var deep = Assert.Single(Below(direct[1].Id));
+            Assert.Equal("[v2] Deep *", deep.Summary);
+            var task = Assert.Single(Below(deep.Id));
+            Assert.Equal("[v2] Job C *", task.Summary);
+            Assert.Equal("keep me", CoreHub.ValueManager.GetValue(task.Id, FieldId)?.Data);
+
+            // the originals keep their names
+            Assert.Equal("Task C", Read(TaskCId)!.Summary);
+        }
+
+        /// <summary>
+        /// A copy with contents leaves archived objects out, and with them everything below
+        /// them, active or not; an archived object asked for itself is still copied.
+        /// </summary>
+        [Fact]
+        public void Copy_LeavesArchivedContentsOut()
+        {
+            var database = nameof(Copy_LeavesArchivedContentsOut);
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Objects.Single(x => x.Id == SubId).State = WorkspaceState.Archived;
+                db.SaveChanges();
+            }
+
+            var plan = CoreHub.ObjectOperationManager.Plan(ObjectOperationKinds.Copy, RootId, "contents", _ => true);
+            Assert.Equal([RootId, TaskAId], plan.Items.Select(x => x.Id));
+
+            var run = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, RootId, "contents", null, Guid.Empty, _ => true).Operation;
+            Assert.Equal(2, run.Done);
+            Assert.Equal("Task A", Assert.Single(ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.ParentId == run.ReferenceId))).Summary);
+
+            // the archived object itself, with its active contents below the copy
+            var archived = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, SubId, "contents", null, Guid.Empty, _ => true).Operation;
+            Assert.Equal(3, archived.Done);
+            Assert.Equal(WorkspaceState.Active, Read(archived.ReferenceId!.Value)!.State);
+        }
+
+        /// <summary>
+        /// The options of a copy are stored with the run, so the worker continues a run too large
+        /// for the request with the same rename below the same copy.
+        /// </summary>
+        [Fact]
+        public void Copy_IntoAGivenCopy_ResumesWithItsOptions()
+        {
+            Seed(nameof(Copy_IntoAGivenCopy_ResumesWithItsOptions));
+
+            var rootCopy = Read(CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, SubId, "root", null, Guid.Empty, _ => true).Operation.ReferenceId!.Value)!;
+            var property = typeof(CoreHub).GetProperty(nameof(CoreHub.HierarchySettings))!;
+            var previous = CoreHub.HierarchySettings;
+
+            property.SetValue(null, new HierarchySettings { InlineLimit = 1 });
+
+            try
+            {
+                var run = CoreHub.ObjectOperationManager.StartCopy(SubId, new CopyOptions("root", ObjectRename.Of(null, null, null, " (2)"), rootCopy.Id), null, Guid.Empty, _ => true).Operation;
+
+                Assert.Equal(ObjectOperationState.Pending, run.State);
+                Assert.Equal(2, run.Total);
+                Assert.True(CoreHub.ObjectOperationManager.ProcessDue() >= 2);
+                Assert.Equal(ObjectOperationState.Completed, CoreHub.ObjectOperationManager.GetOperation(run.Id.ToString())!.State);
+            }
+            finally
+            {
+                property.SetValue(null, previous);
+            }
+
+            var deep = Assert.Single(ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.ParentId == rootCopy.Id)));
+            Assert.Equal("Deep (2)", deep.Summary);
+            Assert.Equal("Task C (2)", Assert.Single(ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.ParentId == deep.Id))).Summary);
+        }
+
+        /// <summary>
+        /// A copy into a copy is refused when the copy is unknown, the original itself or an
+        /// object of another workspace; a copy of the root alone stays as it was without options.
+        /// </summary>
+        [Fact]
+        public void Copy_IntoAGivenCopy_IsRefusedForAWrongTarget()
+        {
+            Seed(nameof(Copy_IntoAGivenCopy_IsRefusedForAWrongTarget));
+
+            foreach (var target in new[] { Guid.NewGuid(), RootId })
+            {
+                var started = CoreHub.ObjectOperationManager.StartCopy(RootId, new CopyOptions(null, null, target), null, Guid.Empty, _ => true);
+
+                Assert.Null(started.Operation);
+                Assert.Equal("kleenestar.core:operation.refused.missing", started.Plan.RefusalKey);
+            }
+
+            var alone = CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, OtherId, "root", null, Guid.Empty, _ => true).Operation;
+            Assert.Null(alone.Options);
+            Assert.Equal("root", alone.Mode);
+        }
+
+        /// <summary>
+        /// The copy wizard's inputs are taken out of the payload: the switch and the rename.
+        /// </summary>
+        [Fact]
+        public void CopyChildren_DetachesTheWizardInputs()
+        {
+            var payload = new WebExpress.WebApp.WebRestApi.RestApiCrudFormData
+            {
+                ["summary"] = "Copy",
+                ["copychildren"] = "on",
+                ["copyrenamefind"] = "2025",
+                ["copyrenamereplace"] = "2026",
+                ["copyrenameprefix"] = "",
+                ["copyrenamesuffix"] = ""
+            };
+
+            Assert.True(ObjectCopyChildren.Detach(payload, out var rename));
+            Assert.Equal(new ObjectRename("2025", "2026", "", ""), rename);
+            Assert.Equal(["summary"], payload.Select(x => x.Key));
+
+            Assert.False(ObjectCopyChildren.Detach(new WebExpress.WebApp.WebRestApi.RestApiCrudFormData { ["copychildren"] = "false" }, out var none));
+            Assert.Null(none);
         }
 
         /// <summary>

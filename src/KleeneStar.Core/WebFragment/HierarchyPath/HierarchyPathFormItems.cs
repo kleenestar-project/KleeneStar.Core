@@ -55,8 +55,8 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
             return new ControlDataFormItemInputSelection()
             {
                 Name = _ => "sharedWith",
-                // the avatars of the accounts are drawn round
-                Classes = ["ks-hierarchypath-share"],
+                // the framework's selection of people draws the avatars of the accounts round
+                Classes = ["wx-avatar-selection"],
                 Label = _ => "kleenestar.core:hierarchypath.share.label",
                 Placeholder = _ => "kleenestar.core:hierarchypath.share.placeholder",
                 Help = _ => "kleenestar.core:hierarchypath.share.help",

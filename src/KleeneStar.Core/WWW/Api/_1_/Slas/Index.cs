@@ -84,7 +84,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -221,25 +221,25 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas
         }
 
         /// <summary>
-        /// Creates a new SLA policy by cloning the supplied existing entry. Copies the
+        /// Creates a new SLA policy by copying the supplied existing entry. Copies the
         /// class id, priority, calendar reference, notification channels, pause-on
         /// statuses, and owner from the original; resets the state to
-        /// <see cref="SlaPolicyState.Draft"/> so the clone is not immediately enforced.
+        /// <see cref="SlaPolicyState.Draft"/> so the copy is not immediately enforced.
         /// </summary>
         /// <param name="existingItem">
-        /// The policy to clone from. Its child collections (targets, scope, escalations)
+        /// The policy to copy from. Its child collections (targets, scope, escalations)
         /// are handled separately by the form payload.
         /// </param>
         /// <param name="fieldMap">
-        /// The dynamic form payload containing the values for the cloned policy.
+        /// The dynamic form payload containing the values for the copied policy.
         /// </param>
         /// <param name="request">
         /// The HTTP request providing additional operational context.
         /// </param>
         /// <param name="newItem">
-        /// When the method returns, contains the newly cloned policy.
+        /// When the method returns, contains the newly copied policy.
         /// </param>
-        /// <returns>A result object describing the clone operation.</returns>
+        /// <returns>A result object describing the copy operation.</returns>
         protected override IRestApiCrudResultCreate Clone(SlaPolicy existingItem, RestApiCrudFormData fieldMap, IRequest request, out SlaPolicy newItem)
         {
             var id = Guid.NewGuid();

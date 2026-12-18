@@ -6,12 +6,12 @@ namespace KleeneStar.Core.WebPolicies
 {
     /// <summary>
     /// Policy authorizing rule and model maintenance for priorities,
-    /// including reading, updating, and cloning.
+    /// including reading, updating, and copying.
     /// </summary>
     [Name("priority_edit_policy")]
     [Permission<PriorityReadPermission>()]
     [Permission<PriorityUpdatePermission>()]
-    [Permission<PriorityClonePermission>()]
+    [Permission<PriorityCopyPermission>()]
     public sealed class PriorityEditPolicy : IIdentityPolicy
     {
     }

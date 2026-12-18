@@ -25,15 +25,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             var refusal = Authorize(request, out var classId, out var field);
             if (refusal is not null) { return refusal; }
             var local = CoreHub.FieldManager.GetOverrides([classId]).SingleOrDefault(x => x.FieldId == field.Id);
-            var effective = ClassFields.All(classId).Single(x => x.Id == field.Id);
             return JsonApi.Json(new { data = new
             {
                 OverrideLabel = local?.Label is not null,
-                Label = effective.DisplayName ?? effective.Name,
+                Label = field.DisplayName ?? field.Name,
                 OverrideRequired = local?.Required is not null,
-                Required = effective.Required,
+                Required = field.Required,
                 OverrideHelp = local?.HelpText is not null,
-                HelpText = effective.HelpText ?? ""
+                HelpText = field.HelpText ?? ""
             }});
         }
 
@@ -69,16 +68,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
         /// </summary>
         /// <param name="request">The current request.</param>
         /// <param name="classId">The class receiving the local values.</param>
-        /// <param name="field">The canonical inherited field.</param>
+        /// <param name="field">The effective inherited field.</param>
         /// <returns>A refusal, or null when the request is authorized.</returns>
         private static IResponse Authorize(IRequest request, out Guid classId, out Model.Entities.Field field)
         {
             Guid.TryParse(request.GetParameter("target")?.Value, out classId);
-            field = Guid.TryParse(request.GetParameter("id")?.Value, out var fieldId)
-                ? CoreHub.FieldManager.GetField(fieldId) : null;
+            field = null;
             if (!ContentAuthorization.MayAdminister(classId, request)) { return new ResponseForbidden(); }
-            if (field is null || field.ClassId == classId
-                || !ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).ContainsKey(field.ClassId))
+            if (Guid.TryParse(request.GetParameter("id")?.Value, out var fieldId))
+            {
+                field = ClassFields.All(classId).SingleOrDefault(x => x.Id == fieldId);
+            }
+
+            if (field is null || field.ClassId == classId)
             {
                 return new ResponseNotFound();
             }

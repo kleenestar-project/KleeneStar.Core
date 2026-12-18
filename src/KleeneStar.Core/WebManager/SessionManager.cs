@@ -279,6 +279,7 @@ namespace KleeneStar.Core.WebManager
 
             if (accepted && request is not null)
             {
+                WebFragment.Profile.ProfileRegionalFormats.Apply(request, account);
                 _accepted.AddOrUpdate(request, credential);
             }
 

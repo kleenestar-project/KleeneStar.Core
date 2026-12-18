@@ -47,7 +47,7 @@ namespace KleeneStar.Core.WebInsight
         public string Description => "kleenestar.core:insight.view.dashboard.description";
 
         /// <inheritdoc/>
-        public IIcon Icon => new IconDashboard();
+        public IIcon Icon => new IconControlDashboard();
 
         /// <inheritdoc/>
         public int Order => 1;

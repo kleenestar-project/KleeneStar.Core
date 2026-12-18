@@ -161,7 +161,7 @@ namespace KleeneStar.Core.WebControl
         /// their values, for instance — collects them here instead.
         /// </param>
         /// <param name="values">The stored values the dialog starts from (the object's on edit, the
-        /// original's on clone, the template presets on create), keyed by field id; they choose
+        /// original's on copy, the template presets on create), keyed by field id; they choose
         /// the input (<see cref="ObjectFieldSheet.CreateDialogInput"/>). May be null.</param>
         /// <param name="include">Decides which fields of the class the dialog offers; null offers all.</param>
         /// <param name="workspaceId">The object's workspace identifier, or null to use the workspace of the selected class.</param>

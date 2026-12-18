@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<FormDeletePermission>()]
     [Permission<FormArchivePermission>()]
     [Permission<FormRestorePermission>()]
-    [Permission<FormClonePermission>()]
+    [Permission<FormCopyPermission>()]
     [Permission<FormAssignTransitionPermission>()]
     [Permission<FormImportPermission>()]
     [Permission<FormExportPermission>()]

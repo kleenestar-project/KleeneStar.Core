@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Core.WebRestApi;
@@ -24,7 +25,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     /// editing, activation and deletion as well as item move/rank/estimation are
     /// persisted through the sprint manager.
     /// </summary>
+    /// <remarks>
+    /// <see cref="IncludeSubPathsAttribute"/> is REQUIRED: the control writes sprints at
+    /// <c>{base}/sprints/{id}</c> and items at <c>{base}/items/{id}</c> (assignee and estimate),
+    /// <c>{base}/items/{id}/move</c> and <c>{base}/items/{id}/rank</c>. Without it those sub-paths
+    /// 404 and every change silently reverts on the next load.
+    /// </remarks>
     [Title("kleenestar.core:object.view.scrum.backlog.title")]
+    [IncludeSubPaths(true)]
     [Cache]
     public sealed class ScrumBacklog : RestApiScrumBacklog<Sprint, Model.Entities.Object>
     {
@@ -248,7 +256,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         protected override IRestApiCrudResultUpdate RankItem(Model.Entities.Object existingItem, RestApiScrumRankPayload payload, IRequest request)
         {
             var targetSprintId = payload.SprintId is null
-                ? existingItem.SprintId
+                ? CoreHub.SprintManager.GetPlanning(existingItem).SprintId
                 : NormalizeSprintId(payload.SprintId);
 
             CoreHub.SprintManager.MoveObjectToSprint(existingItem.Id, targetSprintId, payload.Rank);
@@ -257,7 +265,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         }
 
         /// <summary>
-        /// Updates the assignee and the story-point estimate of an item.
+        /// Updates the assignee and the story-point estimate of an item. The estimate is
+        /// written into the estimate field of the item's class (<see cref="ObjectEstimate"/>);
+        /// an item whose class carries none keeps having no estimate.
         /// </summary>
         /// <param name="existingItem">The item to update.</param>
         /// <param name="payload">The item payload.</param>
@@ -267,12 +277,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         {
             if (payload.Points is not null)
             {
-                CoreHub.SprintManager.SetStoryPoints(existingItem.Id, payload.Points);
+                ObjectEstimate.Set(existingItem, payload.Points, CoreHub.SessionManager.GetCurrentIdentityId(request));
             }
 
-            if (payload.AssigneeId is not null)
+            // the dialog always sends the assignee it shows, so an empty one clears the
+            // assignment; an id that names no active account changes nothing
+            var assigneeId = ScrumAssignee.Resolve(payload.AssigneeId, existingItem.AssigneeId);
+            if (assigneeId != existingItem.AssigneeId)
             {
-                existingItem.AssigneeId = Guid.TryParse(payload.AssigneeId, out var assigneeId) ? assigneeId : null;
+                existingItem.AssigneeId = assigneeId;
                 CoreHub.ObjectManager.Update(existingItem);
             }
 
@@ -319,7 +332,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 
         /// <summary>
         /// Returns the active objects of the workspace addressed by the request route,
-        /// ordered by their sprint rank.
+        /// ordered by their rank in their sprint or the backlog.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns>The active objects of the workspace.</returns>
@@ -339,7 +352,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 
             return CoreHub.ObjectManager.GetObjects(query)
                 .Where(x => x.State == WorkspaceState.Active)
-                .OrderBy(x => x.SprintRank)
+                .OrderBy(x => CoreHub.SprintManager.GetPlanning(x).Rank)
                 .ThenBy(x => x.Key);
         }
 
@@ -426,7 +439,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// <summary>
         /// Converts an object entity into the REST item DTO. The item status collapses
         /// the workflow status category ("todo", "doing", "waiting", "done"); objects
-        /// outside a sprint read as "backlog".
+        /// outside a sprint read as "backlog". The points are the estimate field's value, and
+        /// <see langword="null"/> for an object whose class carries no estimate, which makes
+        /// a group without any estimate count its items (<see cref="RestApiScrumEstimate"/>).
         /// </summary>
         /// <remarks>
         /// The picture goes through <see cref="ObjectIcon"/> like every other surface that
@@ -452,11 +467,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 }
             }
 
-            // the workflow and the priority value in one read
+            var estimateField = ObjectEstimate.Field(item.ClassId);
+            var planning = CoreHub.SprintManager.GetPlanning(item);
+
+            // the workflow, the priority and the estimate value in one read
             var values = CoreHub.ValueManager.GetData
             (
                 [item.Id],
-                new[] { classContext?.WorkflowField?.Id, classContext?.PriorityField?.Id }.OfType<Guid>()
+                new[] { classContext?.WorkflowField?.Id, classContext?.PriorityField?.Id, estimateField?.Id }.OfType<Guid>()
             );
 
             string Data(Model.Entities.Field field)
@@ -475,10 +493,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 Key = item.Key,
                 Title = string.IsNullOrWhiteSpace(item.Summary) ? item.Key : item.Summary,
                 Priority = ObjectBoardProjection.ResolvePriorityCode(Data(classContext?.PriorityField)),
-                Points = item.StoryPoints ?? 0,
-                SprintId = item.SprintId?.ToString(),
-                Status = item.SprintId is null ? "backlog" : ObjectBoardProjection.CategoryItemStatus(category),
-                Rank = item.SprintRank,
+                Points = estimateField is null ? null : ObjectEstimate.Parse(Data(estimateField)),
+                SprintId = planning.SprintId?.ToString(),
+                Status = planning.SprintId is null ? "backlog" : ObjectBoardProjection.CategoryItemStatus(category),
+                Rank = planning.Rank,
                 AssigneeId = assignee?.Id.ToString(),
                 AssigneeName = assignee?.Name,
                 AssigneeInitials = assignee is null ? null : ObjectBoardProjection.Initials(assignee.Name),

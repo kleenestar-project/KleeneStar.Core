@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
     public sealed class Table : KleeneStarRestApiTable<NavigatorLink>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _moveUri;
 
@@ -38,7 +38,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.NavigatorLink._navigatorlinkid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.NavigatorLink._navigatorlinkid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.NavigatorLink._navigatorlinkid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.NavigatorLink._navigatorlinkid_.Delete>();
             _moveUri = CoreHub.GetUri<Move>();
         }
@@ -281,7 +281,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new NavigatorLinkIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new NavigatorLinkIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -298,9 +298,9 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

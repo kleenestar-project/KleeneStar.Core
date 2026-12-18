@@ -56,6 +56,7 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
 
             var form = new ControlModalForm("approval-policy-delete-form")
             {
+                Icon = _ => new IconTrash(),
                 Uri = _ => CoreHub.GetUri<Api._1_.ApprovalPolicies._workspacekey_.Delete>()?.BindParameters(keyParameter),
                 RedirectUri = _ => CoreHub.GetUri<Index>()?.BindParameters(keyParameter)
             };

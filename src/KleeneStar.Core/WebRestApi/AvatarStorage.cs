@@ -20,8 +20,8 @@ namespace KleeneStar.Core.WebRestApi
     /// fallback icon after the binding where the property is <see langword="null"/>.
     /// <para>
     /// A picture is stored or removed on an update (<c>PUT</c>, <c>PATCH</c>) only. On a create
-    /// the record has no id that could name the file, and on a clone the hooks receive the source
-    /// record, whose pictures must stay; the create and clone paths assign a generated icon.
+    /// the record has no id that could name the file, and on a copy the hooks receive the source
+    /// record, whose pictures must stay; the create and copy paths assign a generated icon.
     /// </para>
     /// </remarks>
     public static class AvatarStorage
@@ -75,7 +75,7 @@ namespace KleeneStar.Core.WebRestApi
         /// Stores the inline picture a new record was bound with under its own id.
         /// </summary>
         /// <remarks>
-        /// On a create or clone <see cref="Store"/> stores nothing, so the binding leaves an
+        /// On a create or copy <see cref="Store"/> stores nothing, so the binding leaves an
         /// inline picture as a <c>data:</c> address on the record. This writes it to the icons
         /// directory under the new id; a record without a picture, or with one that does not
         /// decode, takes the fallback.

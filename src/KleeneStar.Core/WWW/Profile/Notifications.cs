@@ -9,7 +9,7 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.Profile
 {
     /// <summary>
-    /// Notification preferences — which events deliver to which channel.
+    /// Displays the delivery preferences for in-app notifications and email.
     /// </summary>
     [Title("kleenestar.core:profile.notifications.title")]
     [WebIcon<IconBell>]
@@ -34,57 +34,19 @@ namespace KleeneStar.Core.WWW.Profile
 
             visualTree.Content.MainPanel.AddPrimary(new ControlText()
             {
-                Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.notifications.header"),
-                TextColor = _ => new PropertyColorText(TypeColorText.Info),
-                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
-            });
-
-            visualTree.Content.MainPanel.AddPrimary(new ControlText()
-            {
                 Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.notifications.description"),
                 Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
             });
 
-            var table = new ControlTable()
+            visualTree.Content.MainPanel.Headline.AddSecondary(new ControlButtonLink("profile-notifications-open")
             {
-                Striped = _ => TypeStripedTable.Row
-            }
-                .AddColumn(I18N.Translate(renderContext, "kleenestar.core:profile.notifications.column.event"))
-                .AddColumn(I18N.Translate(renderContext, "kleenestar.core:profile.notifications.column.email"))
-                .AddColumn(I18N.Translate(renderContext, "kleenestar.core:profile.notifications.column.inapp"));
-
-            AddRow(table, renderContext, "kleenestar.core:profile.notifications.event.mention");
-            AddRow(table, renderContext, "kleenestar.core:profile.notifications.event.assign");
-            AddRow(table, renderContext, "kleenestar.core:profile.notifications.event.comment");
-            AddRow(table, renderContext, "kleenestar.core:profile.notifications.event.status");
-            AddRow(table, renderContext, "kleenestar.core:profile.notifications.event.review");
-            AddRow(table, renderContext, "kleenestar.core:profile.notifications.event.digest");
-
-            visualTree.Content.MainPanel.AddPrimary(table);
-        }
-
-        /// <summary>
-        /// Adds a row with a translated label and value to the control table.
-        /// </summary>
-        /// <param name="table">
-        /// The control table to add the row to.
-        /// </param>
-        /// <param name="renderContext">
-        /// The render context used for translating the label and value.
-        /// </param>
-        /// <param name="labelKey">
-        /// The translation key for the label cell.
-        /// </param>
-        private static void AddRow(IControlTable table, IRenderContext renderContext, string labelKey)
-        {
-            var on = I18N.Translate(renderContext, "kleenestar.core:profile.notifications.on");
-
-            table.AddRow
-            (
-                new ControlTableCell() { Text = _ => I18N.Translate(renderContext, labelKey) },
-                new ControlTableCellPanel().Add(new ControlText() { Text = _ => on }),
-                new ControlTableCellPanel().Add(new ControlText() { Text = _ => on })
-            );
+                Text = _ => "kleenestar.core:profile.notifications.open",
+                Tooltip = _ => "kleenestar.core:profile.notifications.open",
+                Icon = _ => new IconArrowUpRightFromSquare(),
+                Uri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Notifications.Index>(),
+                Outline = _ => true,
+                Size = _ => TypeSizeButton.Small
+            });
         }
     }
 }

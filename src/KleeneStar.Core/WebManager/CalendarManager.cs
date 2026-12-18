@@ -43,7 +43,7 @@ namespace KleeneStar.Core.WebManager
         public static IEnumerable<string> ReservedCalendarNames =>
         [
             "default", "admin", "system", "assets", "api", "add", "edit",
-            "delete", "clone", "settings", "icons"
+            "delete", "copy", "settings", "icons"
         ];
 
         /// <summary>

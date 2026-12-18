@@ -105,10 +105,13 @@ namespace KleeneStar.Core.WebManager
         /// <see cref="Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException"/> when the
         /// server has moved on.
         /// </param>
+        /// <param name="discardDraft">
+        /// Whether the save publishes the form's draft, which then ends in the same transaction.
+        /// </param>
         /// <returns>The new version number after the save.</returns>
-        public int SaveFormStructure(Guid formId, FormStructureSnapshot snapshot, int expectedVersion)
+        public int SaveFormStructure(Guid formId, FormStructureSnapshot snapshot, int expectedVersion, bool discardDraft = false)
         {
-            var newVersion = ModelHub.SaveFormStructure(formId, snapshot, expectedVersion);
+            var newVersion = ModelHub.SaveFormStructure(formId, snapshot, expectedVersion, discardDraft);
 
             var form = GetForm(formId);
             if (form is not null)
@@ -117,6 +120,40 @@ namespace KleeneStar.Core.WebManager
             }
 
             return newVersion;
+        }
+
+        /// <summary>
+        /// Returns the unpublished draft of the structure of a form.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <returns>The draft, or <c>null</c> when the form has none.</returns>
+        public FormDraft GetDraft(Guid formId)
+        {
+            return ModelHub.GetFormDraft(formId);
+        }
+
+        /// <summary>
+        /// Stores the structure as the unpublished draft of a form, unless it was edited on top
+        /// of another revision than the one stored.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <param name="content">The drafted structure (JSON) as the editor sent it.</param>
+        /// <param name="expectedRevision">The revision the structure was edited on top of.</param>
+        /// <param name="updaterId">The identity that wrote the change, or <c>null</c>.</param>
+        /// <returns>The stored draft, or <c>null</c> when the revision is stale or the form
+        /// does not exist.</returns>
+        public FormDraft StoreDraft(Guid formId, string content, int expectedRevision, Guid? updaterId)
+        {
+            return ModelHub.StoreFormDraft(formId, content, expectedRevision, updaterId);
+        }
+
+        /// <summary>
+        /// Discards the unpublished draft of a form. No-op when the form has none.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        public void RemoveDraft(Guid formId)
+        {
+            ModelHub.RemoveFormDraft(formId);
         }
 
         /// <summary>

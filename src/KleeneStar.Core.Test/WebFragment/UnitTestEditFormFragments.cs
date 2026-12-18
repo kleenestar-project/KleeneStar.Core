@@ -346,7 +346,7 @@ namespace KleeneStar.Core.Test.WebFragment
         }
 
         /// <summary>
-        /// Verifies that the workspace edit and clone dialogs are wizards of two
+        /// Verifies that the workspace edit and copy dialogs are wizards of two
         /// steps in their mode, bound to the <c>…/Api/_1_/Workspaces/Index</c>
         /// endpoint, whose steps carry all nine workspace controls.
         /// </summary>
@@ -356,7 +356,7 @@ namespace KleeneStar.Core.Test.WebFragment
             CoreHubFixture.Initialize(nameof(Workspace_Fragment_HasExpectedShape));
 
             AssertWorkspaceWizard(new WorkspaceEditFormFragment(null!), WebExpress.WebApp.WebControl.TypeRestFormMode.Edit);
-            AssertWorkspaceWizard(new WorkspaceCloneFormFragment(null!), WebExpress.WebApp.WebControl.TypeRestFormMode.Clone);
+            AssertWorkspaceWizard(new WorkspaceCopyFormFragment(null!), WebExpress.WebApp.WebControl.TypeRestFormMode.Clone);
         }
 
         /// <summary>
@@ -374,7 +374,7 @@ namespace KleeneStar.Core.Test.WebFragment
             var pages = frag.Pages.ToList();
 
             Assert.Equal(2, pages.Count);
-            Assert.Equal(9, pages.Sum(x => x.Items.Count()));
+            Assert.Equal(10, pages.Sum(x => x.Items.Count()));
 
             foreach (var p in typeof(WorkspaceWizardFragmentBase).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {

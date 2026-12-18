@@ -22,7 +22,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Object>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
 
         /// <summary>
@@ -30,10 +30,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// </summary>
         public Table()
         {
-            // this table lists the issue kind only (see RetrieveRows), so the edit / clone /
+            // this table lists the issue kind only (see RetrieveRows), so the edit / copy /
             // delete modals target the issue action pages that host the generic object CRUD
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Delete>();
         }
 
@@ -183,7 +183,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new ObjectKeyParameter(row.Key));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new ObjectKeyParameter(row.Key));
             var deleteUri = _deleteFormUri?
@@ -200,9 +200,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             // extended options

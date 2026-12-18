@@ -1,16 +1,16 @@
-﻿using KleeneStar.Core.WebIcon;
-using KleeneStar.Model.Entities;
+﻿using KleeneStar.Model.Entities;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebPage;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WWW.Workspaces
 {
     /// <summary>
     /// Represents the main workspace management page within the kleenestar web application.
     /// </summary>
-    [WebIcon<WorkspaceIcon>]
+    [WebIcon<IconLayerGroup>]
     [Title("kleenestar.core:workspace.manage.title")]
     [Scope<IScopeGeneral>]
     // the overview lists every workspace and is administered on none of them; the rows a caller

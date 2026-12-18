@@ -1,4 +1,6 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -9,7 +11,6 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 using WebExpress.WebIndex.Wql;
-using WebExpress.WebUI.WebControl;
 
 namespace KleeneStar.Core.WWW.Api._1_.Workspaces._workspacekey_
 {
@@ -51,7 +52,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces._workspacekey_
         }
 
         /// <summary>
-        /// Retrieves valid inheritance options while preventing cyclic selections.
+        /// Retrieves valid inheritance options while preventing cyclic selections and leaving
+        /// out the bases that do not reach the workspace (<see cref="WorkspaceInheritance"/>).
         /// </summary>
         protected override IQueryable<RestApiSelectionItem> RetrieveItems(IQuery<Workspace> query, IQueryContext context, IRequest request)
         {
@@ -66,15 +68,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces._workspacekey_
                 CollectDescendantIds(current.Id, all, invalidIds);
             }
 
-            return all
+            // a base must reach the workspace: not sealed, not private, and of a shared tenant
+            // unless it is public (the stored tenants; a change in the same dialog is judged on save)
+            var tenantIds = current?.TenantIds ?? [];
+
+            return InheritedOptions.Create(all
                 .Where(x => !invalidIds.Contains(x.Id))
-                .Select(x => new RestApiSelectionItem
-                {
-                    Id = x.Id,
-                    Text = $"{x.Name} ({x.Key})",
-                    Color = TypeColorSelection.Primary.ToClass()
-                })
-                .ToList()
+                .Where(x => WorkspaceInheritance.MayInherit(x, tenantIds)), request)
                 .AsQueryable();
         }
 

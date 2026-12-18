@@ -4,6 +4,7 @@ using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebFragment.Audit
@@ -44,6 +45,7 @@ namespace KleeneStar.Core.WebFragment.Audit
         {
             FragmentContext = fragmentContext;
 
+            Icon = _ => new IconShieldHalved();
             Header = _ => "kleenestar.core:audit.detail.title";
             Selector = _ => $".{AuditDetailFragment.ContentClass}";
         }

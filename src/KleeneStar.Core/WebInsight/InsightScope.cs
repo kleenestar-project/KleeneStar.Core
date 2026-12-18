@@ -44,7 +44,7 @@ namespace KleeneStar.Core.WebInsight
         /// <remarks>
         /// Only an active insight is in use. One set to <see cref="Model.Entities.InsightState.Deleted"/>
         /// lies in the overview until it is restored or deleted for good - its tabs, boards and
-        /// reports answer as if it did not exist. The dialogs of the overview (edit, clone,
+        /// reports answer as if it did not exist. The dialogs of the overview (edit, copy,
         /// delete, permissions) do not ask here; they reach it through the insight CRUD endpoint.
         /// </remarks>
         /// <param name="request">The request.</param>

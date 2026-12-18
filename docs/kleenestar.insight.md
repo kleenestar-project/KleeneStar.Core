@@ -22,7 +22,7 @@ Insights are not embedded in a workspace. They exist on their own in the install
 
 ## Lifecycle of the Insight
 
-Insights know two states, **active** and **deleted** (`InsightState`), chosen in the add, edit and clone dialogs (a create without a state is active) and shown in the state column of the overview. **Only an active insight is in use** (`InsightScope.IsInUse`). One set to *deleted* is taken out of use without being removed: the header menu and the sidebar of the insight page leave it out, its page redirects to the overview, and its tabs, boards, reports and exports answer as if it did not exist (`InsightScope.Resolve` answers `null`). It stays in the overview, where it can be edited, cloned, set active again or deleted for good. Taking an insight out of use needs `insight_archive`, putting it back `insight_restore` - each beside `insight_update`, refused on the state field of the edit dialog.
+Insights know two states, **active** and **deleted** (`InsightState`), chosen in the add, edit and copy dialogs (a create without a state is active) and shown in the state column of the overview. **Only an active insight is in use** (`InsightScope.IsInUse`). One set to *deleted* is taken out of use without being removed: the header menu and the sidebar of the insight page leave it out, its page redirects to the overview, and its tabs, boards, reports and exports answer as if it did not exist (`InsightScope.Resolve` answers `null`). It stays in the overview, where it can be edited, copied, set active again or deleted for good. Taking an insight out of use needs `insight_archive`, putting it back `insight_restore` - each beside `insight_update`, refused on the state field of the edit dialog.
 
 An active insight is configured and usable. Changes are made in place: the metadata through the edit dialog, the tabs and the board of a dashboard tab live on the insight page, where every change is saved as it is made (autosave). There are no versions of an insight; the audit log records each change with its before and after values.
 
@@ -103,7 +103,7 @@ The migrations behind this: `20261004214616_RenameDashboardToInsight` (since squ
 
 At the center of insight management is the `InsightManager`, reached as `CoreHub.InsightManager` through its interface `IInsightManager`. It owns the insights and their tabs and is the only component that writes them; the data itself is the `Insight` entity of `KleeneStar.Model`, persisted through `ModelHub` in the provider-agnostic `KleeneStarDbContext`. There is no separate `IInsight` interface: endpoints and fragments work with the entity and change it only through the manager's methods.
 
-The manager reads with `GetInsight` and `GetInsights` and writes with `Add`, `Update` and `Remove`. The board of a dashboard tab is changed with `SetColumns` (column-only change, widgets kept) and `SetBoard` (full board change, widgets rebuilt), both addressed by the tab id. The tabs are handled by `GetViews`, `GetView`, `AddView` (appended; a taken name is numbered), `RemoveView`, `RenameView` (a name another tab carries is refused, not numbered), `SetViewColor`, `ReorderViews`, `AddDefaultViews` (a new insight starts with *Objects* and *Reports*) and `CopyViews` (a clone takes its original's tabs and a copy of each tab's board).
+The manager reads with `GetInsight` and `GetInsights` and writes with `Add`, `Update` and `Remove`. The board of a dashboard tab is changed with `SetColumns` (column-only change, widgets kept) and `SetBoard` (full board change, widgets rebuilt), both addressed by the tab id. The tabs are handled by `GetViews`, `GetView`, `AddView` (appended; a taken name is numbered), `RemoveView`, `RenameView` (a name another tab carries is refused, not numbered), `SetViewColor`, `ReorderViews`, `AddDefaultViews` (a new insight starts with *Objects* and *Reports*) and `CopyViews` (a copy takes its original's tabs and a copy of each tab's board).
 
 For loosely coupled communication the manager raises `InsightAdded`, `InsightUpdated` and `InsightRemoved`. The audit log subscribes to them centrally in `AuditManager.Connect()`; other components can subscribe the same way without a dependency on the manager's internals.
 
@@ -192,7 +192,7 @@ The **reports** are computed from the history of the workflow field, replayed fr
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-Responsible for all insights in the system is the `InsightManager`. It implements `IComponentManager` and is registered and constructed by the component hub of WebExpress like every other manager of the **KleeneStar**.Core module; it is resolved lazily through `CoreHub` and registered in the test fixture `CoreHubFixture`. As the central administration unit it handles the lifecycle of insights from creation and cloning to retrieval and deletion.
+Responsible for all insights in the system is the `InsightManager`. It implements `IComponentManager` and is registered and constructed by the component hub of WebExpress like every other manager of the **KleeneStar**.Core module; it is resolved lazily through `CoreHub` and registered in the test fixture `CoreHubFixture`. As the central administration unit it handles the lifecycle of insights from creation and copying to retrieval and deletion.
 
 `Add`, `Update` and `Remove` raise a notification (`notification.insight.created|updated|deleted`), delivered as a toast to the acting session and recorded in the notification center. The live editing on the insight page - the board autosave and every tab change - raises `InsightUpdated` without a notification, so arranging an insight does not flood the reader with toasts.
 
@@ -204,7 +204,7 @@ Unlike other system components, insights are not organizationally embedded in wo
 
 ## UI Concepts and Pages
 
-The insight pages follow the established design principles of the **KleeneStar** WebApp: a header menu for quick access, an overview page with a table, modal dialogs for creating, editing, cloning, deleting and the permissions, and a page per insight that hosts its tabs. All of them are for signed-in callers only.
+The insight pages follow the established design principles of the **KleeneStar** WebApp: a header menu for quick access, an overview page with a table, modal dialogs for creating, editing, copying, deleting and the permissions, and a page per insight that hosts its tabs. All of them are for signed-in callers only.
 
 The overview and the dialogs manage the insight as a record; the insight page is where it is used and arranged. A reader without `insight_write_content` sees the tab control read-only - no adding, dragging, renaming, recolouring or closing of tabs.
 
@@ -254,9 +254,11 @@ The following schematic illustrates the position and function of the dropdown in
 
 ### Insight Management (Page)
 
-The overview page `/insights` (`WWW/Insights/Index`) is the central point for managing the insights. In contrast to the header dropdown it shows the whole inventory the caller may read - insights set to deleted included - with search, the quickfilter *Active* and paging, and it offers the management actions per row.
+The overview page `/insights` (`WWW/Insights/Index`) lists every insight the caller may read, including insights set to deleted. The table at `/api/1/insights/table` shows the name, query, description and translated state. The column chooser stores the reader's layout. A click on a row opens the insight. The row menu offers the dialogs for editing, copying, managing permissions and deleting. The headline offers *Add Insight* to creators.
 
-The heart of the page is a table (`/api/1/insights/table`) with the columns name, query, description and state (translated), and the column chooser stores the reader's layout. A click on a row opens the insight. The row menu offers *Edit*, *Clone*, *Permissions* and, after a separator, *Delete* - each opening its modal dialog. The headline carries *Add Insight* for a caller who may create insights and, for the installation's administrators, *Permissions*, the dialog that says which groups may create insights (`WWW/Insights/Permission`, `InsightCreationPermissionFragment`, see the permissions model). Above the table stands a short description of what an insight is, and the sidebar carries the *All Insights* entry that resets the filter. The page declares the insight domain, so the table refreshes when an insight is added, changed or removed.
+The overview sidebar lists the distinct categories of those readable insights in alphabetical order. The reader can select one category at a time. The table combines this selection with the current text or WQL search and the *Active* quickfilter. *All Insights* clears only the category selection. A category remains available when its last workspace drops it if an insight still uses it.
+
+The overview refreshes after a successful dialog so that changes to category assignments appear alongside the updated table. Both sidebars use `GetInsightSummaries` to read the metadata and categories without loading dashboard columns or widgets.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -266,20 +268,20 @@ The heart of the page is a table (`/api/1/insights/table`) with the columns name
 ║┌Breadcrumb──────────────────────────────────────────────────────────────────────────┐║
 ║│ / Insights                                                                         │║
 ║└────────────────────────────────────────────────────────────────────────────────────┘║
-║┌Sidebar───────────────┐ ┌Insights───────────────────── [Permissions] [+ Add Insight]┐║
+║┌Sidebar───────────────┐ ┌Insights─────────────────────────────────── [+ Add Insight]┐║
 ║│                      │░│                                                           │║
-║│ - All Insights       │░│ This overview lists all available insights. ...           │║
-║│                      │░│                                       [Search] [Active]   │║
-║│                      │░│ Name               | Query              | Desc… | State   │║
-║│                      │░│--------------------|--------------------|-----------------│║
-║│                      │░│ Operations Overvi… | Workspace.Key = "… | Dash… | Active  │║
-║│                      │░│ Engineering Insig… | Workspace.Key = "… | Dash… | Active  │║
+║│ All Insights         │░│ This overview lists all available insights. ...           │║
+║│ Development          │░│                                       [Search] [Active]   │║
+║│ Engineering          │░│ Name               | Query              | Desc… | State   │║
+║│ Finance              │░│--------------------|--------------------|-----------------│║
+║│ Operations           │░│ Operations Overvi… | Workspace.Key = "… | Dash… | Active  │║
+║│ Support              │░│ Engineering Insig… | Workspace.Key = "… | Dash… | Active  │║
 ║│                      │░│ Finance Summary    | Workspace.Key = "… | Dash… | Deleted │║
 ║│                      │░│                                                        ¦  │║
 ║│                      │░│                                   ‹ Prev  ┌────────────┴┐ │║
 ║│                      │<│                                           │ Setting     │ │║
 ║│                      │<│                                           │ Edit        │ │║
-║│                      │<│                                           │ Clone       │ │║
+║│                      │<│                                           │ Copy        │ │║
 ║│                      │░│                                           │ Permissions │ │║
 ║│                      │░│                                           ├─────────────┤ │║
 ║│                      │░│                                           │ Delete      │ │║
@@ -297,7 +299,11 @@ The heart of the page is a table (`/api/1/insights/table`) with the columns name
 
 ### Insight Management - Display (Page)
 
-The insight page `/insight/{insightid}` (`WWW/Insight/_insightid_/Index`) is where an insight is used. It is reached from the dropdown, from a row of the overview or directly by its address; the page title and headline are the insight's name. An insight set to deleted (or an id that names none) is not opened: the page redirects to the overview. The sidebar (`InsightSidebarFilterFragment`) lists the active insights the caller may read, by name, as links to their pages with the open one marked - the same narrowing as the header menu.
+The insight page `/insight/{insightid}` (`WWW/Insight/_insightid_/Index`) opens an active insight by its address, through the header dropdown or from the overview. The title and headline show the insight name. A missing or deleted insight redirects to the overview. The breadcrumb resolves the name and icon only when the caller can read the insight.
+
+The detail sidebar (`InsightSidebarFilterFragment`) shows the name and picture of the open insight. A reader with `insight_update` can use the pencil to change the picture; removing it in the dialog restores the generated icon. Below it, *My Insights* lists the active insights the reader created (`Insight.CreatorId`, set by the insight endpoint on create and copy, never taken from a payload, cleared when the account is removed) and *Favorites* the ones the reader starred in the header dropdown (`InsightBookmark`); an own starred insight is listed once, among the own ones. Both groups are alphabetical, hold only insights the reader may see and are left out with their heading when empty. An open insight in neither group stands above them without a heading, so the selection always marks it. A reader with neither own nor starred insights gets all of them under *Insights* instead; on an installation from before the creator was recorded that is every reader at first, because existing insights have no creator and none can be derived. The links carry no count. A copy gets its own picture when its source's is uploaded or generated (both named after the source's id); a shared catalog icon is kept. Icons and tooltips identify the links when the sidebar is collapsed.
+
+The settings menu (`InsightSidebarSettingFragment`) lists the permitted actions for the open insight. These are *Edit*, *Copy*, *Permissions* and *Delete*. Copying requires both permission to copy the original and permission to create an insight. The cog appears only when at least one action is available. Saving refreshes the page and deleting the open insight returns the reader to the overview.
 
 The content is one tab control, `InsightTabFragment` - a `FragmentControlDataTab` over `/api/1/insights/{insightid}/tab`. Every tab type contributes a tab template scoped to it, exactly like the issue overview's `IssueTabFragment` and its templates. A new tab is added from the template picker (`+`); the tabs are dragged into order (persisted), and the "…" menu of a tab renames it, colours it or closes it. A rename to a name another tab of the insight carries is refused rather than suffixed, the label holds at most 64 characters. For a caller who may not arrange the insight the control is read-only.
 
@@ -321,13 +327,13 @@ What the tabs show:
 ║┌Sidebar───────────────┐ ┌───────────────────────────────────────────────────────────┐║
 ║│                      │░│                                                           │║
 ║│ Operations Overview  │░│ Operations Overview                                       │║
-║│ Engineering Insights │░│                                                           │║
-║│ Finance Summary      │░│ [Dashboard…] [Objects…] [Kanban…] [Calendar…] [Reports…] +│║
+║│   [Picture]   [Edit] │░│                                                           │║
+║│                      │░│ [Dashboard…] [Objects…] [Kanban…] [Calendar…] [Reports…] +│║
 ║│                      │░│ ┌───────────────────────────────────────────────────────┐ │║
-║│                      │░│ │ Report: [Cumulative flow ▼] Range: [90 days ▼]        │ │║
-║│                      │░│ │ Interval: [Week ▼]                  [Report as CSV]   │ │║
-║│                      │░│ │                                                       │ │║
-║│                      │░│ │  60 ┤                              ▓▓▓▓▓▓▓▓▓▓▓▓▓▓     │ │║
+║│ MY INSIGHTS          │░│ │ Report: [Cumulative flow ▼] Range: [90 days ▼]        │ │║
+║│ Operations Overview  │░│ │ Interval: [Week ▼]                  [Report as CSV]   │ │║
+║│ FAVORITES            │░│ │                                                       │ │║
+║│ Finance Summary      │░│ │  60 ┤                              ▓▓▓▓▓▓▓▓▓▓▓▓▓▓     │ │║
 ║│                      │░│ │  45 ┤                ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒     │ │║
 ║│                      │░│ │  30 ┤   ▓▓▓▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░░░    │ │║
 ║│                      │░│ │  15 ┤   ▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░░░░░░░░░░░░░░░░░     │ │║
@@ -338,7 +344,7 @@ What the tabs show:
 ║│                      │░│ └───────────────────────────────────────────────────────┘ │║
 ║│                      │░│                                                           │║
 ║├──────────────────────┤░│                                                           │║
-║│                   << │░│                                                           │║
+║│       [Settings]  << │░│                                                           │║
 ║└──────────────────────┘ └───────────────────────────────────────────────────────────┘║
 ║┌Footer──────────────────────────────────────────────────────────────────────────────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -388,19 +394,19 @@ Both carry the same fields: the **name** (required, unique, checked while typing
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Insight Management - Clone (Modal)
+### Insight Management - Copy (Modal)
 
-Cloning an insight uses a modal dialog of its own (`WWW/Insight/{insightid}/Clone`, `InsightCloneFormFragment`), opened by *Clone* in the row menu of the overview. It is the quick way to reuse a proven arrangement of tabs and boards for another set of objects.
+Copying an insight uses a modal dialog of its own (`WWW/Insight/{insightid}/Copy`, `InsightCopyFormFragment`), opened by *Copy* in the row menu of the overview. It is the quick way to reuse a proven arrangement of tabs and boards for another set of objects.
 
-The dialog carries the same fields as the edit dialog, pre-filled from the original: the name with the suffix " (Copy)", the query, the categories, the description and the state. The new insight receives a new id and new timestamps, a copy of each of the original's tabs (name, type, configuration, colour) and of each tab's board - dashboard columns and widgets, Kanban and Scrum configuration - under new identifiers; should the original have no tabs, it gets the default ones. The grants of the original are **not** copied: a clone starts without grants of its own.
+The dialog carries the same fields as the edit dialog, pre-filled from the original: the name with the suffix " (Copy)", the query, the categories, the description and the state. The new insight receives a new id and new timestamps, a copy of each of the original's tabs (name, type, configuration, colour) and of each tab's board - dashboard columns and widgets, Kanban and Scrum configuration - under new identifiers; should the original have no tabs, it gets the default ones. The grants of the original are **not** copied: a copy starts without grants of its own.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insights ▼        [+ AddObject]         [Search]    │║
-║└─────╔InsightCloneModal═══════════════════════════════════════════════════════╗─────┘║
+║└─────╔InsightCopyModal════════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / In║│ Clone Insight                                                        │║     │║
+║│ / In║│ Copy Insight                                                         │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Side ║│                                                                      │║─────┐║
 ║│     ║│   Insight Name*: [ Operations Overview (Copy)                      ] │║     │║
@@ -423,7 +429,7 @@ The dialog carries the same fields as the edit dialog, pre-filled from the origi
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║     │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                      [Clone] [Cancel]  ║     │║
+║│     ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -526,14 +532,12 @@ The sitemap defines the pages of insight management and their addresses. The ins
 |`/insight`                           |Insight                |Hidden segment; redirects to the start page.
 |`/insights`                          |Insight Overview       |Table of all readable insights with search, quickfilter, paging and the row menu.
 |`/insights/add`                      |Insight Creation       |Modal form for creating a new insight (`insight_create`).
-|`/insights/permission`               |Creation Permissions   |Modal for the groups that may create insights (administrators only).
 |`/insight/{insightid}`               |Insight Detail View    |The insight's tabs (`insight_read`); an insight not in use redirects to the overview.
 |`/insight/{insightid}/edit`          |Insight Editing        |Modal form for editing the metadata of an insight (`insight_update`).
-|`/insight/{insightid}/clone`         |Insight Cloning        |Modal form for cloning an insight with adjustable fields (`insight_clone`).
+|`/insight/{insightid}/avatar`        |Insight Picture        |Modal form for changing or resetting the picture (`insight_update`).
+|`/insight/{insightid}/copy`          |Insight Copying        |Modal form for copying an insight with adjustable fields (`insight_copy` and `insight_create`).
 |`/insight/{insightid}/delete`        |Insight Deletion       |Modal for confirming and performing the permanent deletion (`insight_delete`).
 |`/insight/{insightid}/permission`    |Insight Permissions    |Modal for managing the group-policy assignments of an insight (`insight_manage_profiles`).
-
-The start page's *Choose start page* leads to the insight overview.
 
 ## API Interfaces (REST Endpoints)
 
@@ -542,10 +546,10 @@ For programmatic interaction, integration with third-party systems and automatio
 |Endpoint                                            |HTTP Method       |Description
 |----------------------------------------------------|------------------|------------------------------------------------------------------------
 |`/api/1/insights`                                   |GET               |Lists the readable insights (`RestApiCrud<Insight>`); with `id` and `mode=edit\|delete\|clone` the data for a dialog.
-|`/api/1/insights`                                   |POST              |Creates an insight (`insight_create`; name required; query validated; default tabs added) or, with `id`, clones it (`insight_clone` on the original and `insight_create`).
-|`/api/1/insights?id={insightid}`                    |PUT, PATCH        |Updates the metadata (name, query, categories, description, state); a change of state also needs `insight_archive` or `insight_restore`.
+|`/api/1/insights`                                   |POST              |Creates an insight (`insight_create`; name required; query validated; default tabs added) or, with `id`, copies it (`insight_copy` on the original and `insight_create`).
+|`/api/1/insights?id={insightid}`                    |PUT, PATCH        |Updates the name, query, categories, description, state or picture. An inline `Icon` uploads a picture. An empty `Icon` restores the generated icon. A state change also needs `insight_archive` or `insight_restore`.
 |`/api/1/insights?id={insightid}`                    |DELETE            |Permanently deletes an insight.
-|`/api/1/insights/table`, `/list`, `/dropdown`       |GET               |Overview table (with stored column layout), list and header menu entries (active insights only).
+|`/api/1/insights/table`, `/list`, `/dropdown`       |GET               |The table accepts `insight-cat-{categoryid}` alongside `qf_active` in the `f` parameter. The header menu lists active insights only.
 |`/api/1/insights/state`, `/uniquename`              |GET               |State selection and name availability of the dialogs.
 |`/api/1/insights/quickfilter`, `/wql`               |GET               |Quickfilter and WQL prompt of the overview.
 |`/api/1/insights/{insightid}/tab`                   |GET, POST, PUT, DELETE|The tabs: list, add (by template id), reorder, rename, colour, remove.
@@ -560,9 +564,9 @@ For programmatic interaction, integration with third-party systems and automatio
 |`/api/1/insight/{insightid}/permission`             |GET, POST, PUT, DELETE|Grants of the insight (`insight_manage_profiles`).
 |`/api/1/insight/{insightid}/permissiongroups`, `/permissionpolicies`|GET|Groups and policies offered by the permission dialog.
 |`/api/1/insights/permission`                        |GET, POST, PUT, DELETE|Grants of the creation resource (administrators only; `insight_creator_policy` alone).
-|`/api/1/insights/permissiongroups`, `/permissionpolicies`|GET          |Groups and the creator policy offered by the creation dialog.
+|`/api/1/insights/permissiongroups`, `/permissionpolicies`|GET          |Groups and the creator policy offered by the creation section of the settings.
 
-**Reports.** `/api/1/insights/{insightid}/reports` answers the catalog without `report`, and one report for `?report=cumulativeflow|velocity|averageage|createdresolved|resolutiontime|slacompliance`, over the last `range` days (default 90, 7 to 3650) cut by `interval` (`day`, `week` - default - or `month`; a range too wide for days is coarsened); velocity takes the last `sprints` sprints (default 8). A series on `y1` (the open count of *average age* and *created vs. resolved*, the resolved count of *resolution time*) is drawn on the chart's second value axis. Known limits, said in the answer: an object whose class has no workflow has no state and is left out (`notice` says how many); velocity reads today's sprint membership, because no history of it is kept; an object without a recorded change of its workflow field counts as having stood in its current category since its creation; a change dated in the future counts as made now.
+**Reports.** `/api/1/insights/{insightid}/reports` answers the catalog without `report`, and one report for `?report=cumulativeflow|velocity|averageage|createdresolved|resolutiontime|slacompliance`, over the last `range` days (default 90, 7 to 3650) cut by `interval` (`day`, `week` - default - or `month`; a range too wide for days is coarsened); velocity takes the last `sprints` sprints (default 8). A series on `y1` (the open count of *average age* and *created vs. resolved*, the resolved count of *resolution time*) is drawn on the chart's second value axis. Known limits, said in the answer: an object whose class has no workflow has no state and is left out (`notice` says how many); velocity reads today's sprint membership, because no history of it is kept, and counts story points (the first estimate field of the class) when any object of the sprints has such a field, else objects; an object without a recorded change of its workflow field counts as having stood in its current category since its creation; a change dated in the future counts as made now.
 
 **Service level compliance.** The report `slacompliance` evaluates the service level targets of the objects created in the period - now, the way the SLA card and the escalation rules see them (`SlaEvaluations.For`) - and stacks per interval how many were **met**, **breached**, are **at risk** or still **running**. The summary gives the compliance rate (met of decided), the counts and the most breached target (`WebInsight/Reports/InsightSlaReport`).
 
@@ -578,7 +582,7 @@ The following events are raised by the `InsightManager`:
 
 |Event Name       |Description
 |-----------------|-----------------------------------------------------------------------------
-|`InsightAdded`   |Raised when an insight has been created - a clone included.
+|`InsightAdded`   |Raised when an insight has been created - a copy included.
 |`InsightUpdated` |Raised when the metadata of an insight changed, and on every board autosave and tab change (add, remove, rename, colour, reorder).
 |`InsightRemoved` |Raised when an insight has been permanently deleted.
 
@@ -593,21 +597,23 @@ Who acted and when is not part of the payload: the audit log, which subscribes t
 
 **KleeneStar**'s permission model is applied to each insight individually. Groups are bound to permission policies through grants, which are valid exclusively within one insight (scope `PermissionScope.Insight` = `insight`). Insights belong to no workspace, so the workspace grants that keep an anonymous visitor out say nothing about them: **insights are for signed-in callers** - an anonymous caller reads none and opens no insight page - and an insight's own grants decide beyond that.
 
-**Who may create insights** is decided on an installation-wide resource of its own, because a new insight is on no resource yet: scope `insight`, scope id `creation` (`ContentAuthorization.InsightCreationResource`; not a guid, so the per-insight readers `GetRefusedIds`/`GetGrantedIds` pass it by). Its grants are made in the *Permissions* dialog of the overview (`/insights/permission`), which offers and accepts `insight_creator_policy` alone and is for the installation's administrators only (`MayAdministerInsightCreation`, fail-closed on `Group.AdministratorsId`). `ContentAuthorization.MayCreateInsight` asks it for the create dialog, the *Add Insight* entries and `POST /api/1/insights`.
+**Who may create insights** is decided on an installation-wide resource of its own, because a new insight is on no resource yet: scope `insight`, scope id `creation` (`ContentAuthorization.InsightCreationResource`; not a guid, so the per-insight readers `GetRefusedIds`/`GetGrantedIds` pass it by). Its grants are made in the section *Who may create insights* of the application settings page (*Settings → General → Application*, `WWW/Settings/Branding`, `InsightCreationPermissionFragment`), which offers and accepts `insight_creator_policy` alone and is for the installation's administrators only (`MayAdministerInsightCreation`, fail-closed on `Group.AdministratorsId`). `ContentAuthorization.MayCreateInsight` asks it for the create dialog, the *Add Insight* entries and `POST /api/1/insights`.
 
-As for every resource, an insight - or the creation resource - that carries **no grant at all is unrestricted for use**: every signed-in caller holds every insight permission on it. The first grant makes it administered, and from then on only what the grants give applies. The insight permissions are deliberately unscoped (`PermissionImplication`): no workspace grant implies them, and they are not treated as administrative, so the fail-closed rule for administration does not apply to an unadministered insight. What an insight shows is never more than its reader may see, and changing an object through an insight (moving a card, dragging a bar, planning into a sprint) needs the same right on that object or workspace it needs anywhere else.
+As for every resource, an insight - or the creation resource - that carries **no grant at all is unrestricted for use**: every signed-in caller holds every insight permission on it. The first grant makes it administered, and from then on only what the grants give applies. So that the first grant takes nobody's access away, the permission dialog of an insight writes the defaults beside it (`InsightPermissionDefaults`, like `WorkspacePermissionDefaults`): administrators hold `insight_admin_policy`, signed-in users `insight_edit_policy` - except for the group the first grant names, which keeps what was chosen for it. Restricting an insight is then removing the row of the signed-in users.
+
+**The owner always holds full rights.** The account that created an insight (`Insight.CreatorId`, set by the create and copy endpoint, never taken from a payload) holds every insight permission on it, whatever its grants say - as the owner of a personal workspace does on that workspace. `PermissionManager` judges it with the insight's administrator policy (`OwnedInsightsOf`, active accounts only) in `IsGranted`, `GetRefusedIds` and `GetGrantedIds`, so a grant made or removed by anybody cannot lock the owner out of the insight, its lists or its permission dialog. An insight without a recorded creator (created before the column existed, or whose creator was deleted) has no owner. The permission dialog shows the owner as its first row, the name with the badge *Owner* and the admin policy, locked: the row is neither changed nor revoked (the endpoint answers 409). Every permission dialog of an owned resource does the same (`RestApiPermissionScoped.OwnerPolicy` / `ResolveOwner`): workspaces (personal owner or creator) and their classes, insights, saved searches. (Without them a lone *Support may view* would lock out everybody else, administrators included, and the dialog itself would answer 403.) The insight permissions are deliberately unscoped (`PermissionImplication`): no workspace grant implies them, and they are not treated as administrative, so the fail-closed rule for administration does not apply to an unadministered insight. What an insight shows is never more than its reader may see, and changing an object through an insight (moving a card, dragging a bar, planning into a sprint) needs the same right on that object or workspace it needs anywhere else.
 
 The following table lists the individual permissions and where they are demanded:
 
 |Permission                |Description
 |--------------------------|-----------------------------------------------------------------------------------
-|`insight_create`          |Create insights, and clone them (on the creation resource; create dialog, *Add Insight*, `POST`).
+|`insight_create`          |Create insights, and copy them (on the creation resource; create dialog, *Add Insight*, `POST`).
 |`insight_read`            |Read an insight's metadata; lists, dropdown and the insight page.
 |`insight_update`          |Change an insight's metadata (edit dialog, `PUT`/`PATCH`).
 |`insight_delete`          |Delete an insight (delete dialog, `DELETE`).
 |`insight_archive`         |Take an insight out of use - set it to *deleted* (edit dialog, `PUT`/`PATCH`).
 |`insight_restore`         |Put an insight set to *deleted* back into use (edit dialog, `PUT`/`PATCH`).
-|`insight_clone`           |Clone an insight (clone dialog, `POST` with `id`).
+|`insight_copy`            |Copy an insight (copy dialog, `POST` with `id`).
 |`insight_manage_profiles` |Administer an insight's grants (permission dialog and endpoint).
 |`insight_read_content`    |Read an insight's tabs and the objects they show.
 |`insight_write_content`   |Arrange an insight: its tabs, its dashboards, its Kanban and Scrum configuration.

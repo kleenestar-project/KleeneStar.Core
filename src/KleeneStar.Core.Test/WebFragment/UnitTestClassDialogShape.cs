@@ -10,7 +10,7 @@ using WebExpress.WebUI.WebControl;
 namespace KleeneStar.Core.Test.WebFragment
 {
     /// <summary>
-    /// Verifies the class creation and editing wizards and the clone dialog.
+    /// Verifies the class creation and editing wizards and the copy dialog.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestClassDialogShape
@@ -82,15 +82,15 @@ namespace KleeneStar.Core.Test.WebFragment
         }
 
         /// <summary>
-        /// The clone dialog asks for the name in the body as well, through the availability
-        /// check: a clone is a new class and competes with every name of the workspace.
+        /// The copy dialog asks for the name in the body as well, through the availability
+        /// check: a copy is a new class and competes with every name of the workspace.
         /// </summary>
         [Fact]
-        public void CloneDialog_ChecksTheName()
+        public void CopyDialog_ChecksTheName()
         {
-            CoreHubFixture.Initialize(nameof(CloneDialog_ChecksTheName));
+            CoreHubFixture.Initialize(nameof(CopyDialog_ChecksTheName));
 
-            var fragment = new ClassCloneFormFragment(null!);
+            var fragment = new ClassCopyFormFragment(null!);
 
             Assert.IsType<ControlDataFormItemInputUnique>(fragment.ClassName);
             Assert.Contains(fragment.ClassName, Items(fragment));

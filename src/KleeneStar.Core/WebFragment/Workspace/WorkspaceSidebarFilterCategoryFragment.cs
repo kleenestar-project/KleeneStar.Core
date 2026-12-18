@@ -1,6 +1,7 @@
 ﻿using KleeneStar.Core.WebPolicies;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
+using System.Linq;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -63,7 +64,9 @@ namespace KleeneStar.Core.WebFragment.Workspace
                     .Render(renderContext, visualTree)
             };
 
-            foreach (var category in CoreHub.WorkspaceManager.GetCategories(new Query<Category>()))
+            var query = new Query<Category>().Where(x => x.Workspaces.Any());
+
+            foreach (var category in CoreHub.WorkspaceManager.GetCategories(query))
             {
                 list.Add(new ControlSidebarItemLink($"cat-{category.Id}")
                 {

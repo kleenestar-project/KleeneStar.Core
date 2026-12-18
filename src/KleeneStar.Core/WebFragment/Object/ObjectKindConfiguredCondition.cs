@@ -5,7 +5,9 @@ namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
     /// Shared base for the conditions that gate the objects sidebar links: the link of a
-    /// kind is rendered only where the workspace has a class of that kind.
+    /// kind is rendered only where the workspace has a class of that kind and is not
+    /// abstract. An abstract workspace holds no objects, so no kind of it has anything to
+    /// lead to.
     /// </summary>
     /// <remarks>
     /// A concrete subclass names one kind. The subclasses exist because a condition is
@@ -21,14 +23,14 @@ namespace KleeneStar.Core.WebFragment.Object
         protected abstract string Kind { get; }
 
         /// <summary>
-        /// Determines whether the addressed workspace has at least one active class of the
-        /// kind.
+        /// Determines whether the addressed workspace is not abstract and has at least one
+        /// active class of the kind.
         /// </summary>
         /// <param name="request">The request the condition is evaluated for.</param>
-        /// <returns>True when the kind is configured in the workspace.</returns>
+        /// <returns>True when the kind is configured in a workspace that holds objects.</returns>
         public bool Fulfillment(IRequest request)
         {
-            return ObjectKindScope.IsConfigured(request, Kind);
+            return !ObjectKindScope.IsAbstract(request) && ObjectKindScope.IsConfigured(request, Kind);
         }
     }
 

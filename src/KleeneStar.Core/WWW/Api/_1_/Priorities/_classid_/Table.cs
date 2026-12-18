@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Priority>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _moveUri;
 
@@ -38,7 +38,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Priority._priorityid_.Delete>();
             _moveUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Priorities.Move>();
         }
@@ -120,6 +120,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
         /// </returns>
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Priority> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
+            query = ClassStructureScope.Unpaged(query, out var skip, out var take);
+
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out Guid id) ? id : Guid.Empty;
 
@@ -148,7 +150,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()
                 })
-                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
+                .Page(skip, take, RetrieveDefaultColumns(request), columns, request);
+        }
+
+        /// <summary>
+        /// Counts the rows of the table, so the pager offers every page.
+        /// </summary>
+        /// <param name="query">The filtered query before paging.</param>
+        /// <param name="context">The query context shared with the row retrieval.</param>
+        /// <param name="request">The request naming the class.</param>
+        /// <returns>The number of rows.</returns>
+        protected override int RetrieveTotal(IQuery<Model.Entities.Priority> query, IQueryContext context, IRequest request)
+        {
+            return RetrieveRows(query, context, RetrieveDefaultColumns(request), request).Count();
         }
 
         /// <summary>
@@ -279,7 +293,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new PriorityIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new PriorityIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -298,10 +312,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Priorities._classid_
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

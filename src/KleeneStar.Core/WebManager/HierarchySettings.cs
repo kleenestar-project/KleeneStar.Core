@@ -30,7 +30,7 @@ namespace KleeneStar.Core.WebManager
         public int EffectiveMaxDepth => MaxDepth < 1 ? 1 : MaxDepth;
 
         /// <summary>
-        /// Gets or sets the most objects one recursive operation (archive, delete, clone …) may
+        /// Gets or sets the most objects one recursive operation (archive, delete, copy …) may
         /// act on (<c>Hierarchy:RecursiveLimit</c>, 10,000); a larger subtree is refused.
         /// </summary>
         public int RecursiveLimit { get; set; } = 10000;

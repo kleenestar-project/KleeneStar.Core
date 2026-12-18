@@ -6,17 +6,17 @@ namespace KleeneStar.Core.WebPolicies
 {
     /// <summary>
     /// Policy allowing creation and modification of class definitions,
-    /// including cloning and updating metadata or fields.
+    /// including copying and updating metadata or fields.
     /// </summary>
     [Name("class_edit_policy")]
     [Permission<ClassCreatePermission>()]
     [Permission<ClassReadPermission>()]
     [Permission<ClassUpdatePermission>()]
-    [Permission<ClassClonePermission>()]
+    [Permission<ClassCopyPermission>()]
     [Permission<SecurityLevelReadPermission>()]
     [Permission<SecurityLevelCreatePermission>()]
     [Permission<SecurityLevelUpdatePermission>()]
-    [Permission<SecurityLevelClonePermission>()]
+    [Permission<SecurityLevelCopyPermission>()]
     public sealed class ClassEditPolicy : IIdentityPolicy
     {
     }

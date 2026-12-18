@@ -183,7 +183,7 @@ namespace KleeneStar.Core.WebRestApi
         {
             objects = objects
                 .Where(x => x.State == WorkspaceState.Active)
-                .Where(x => sprintId is null || x.SprintId == sprintId);
+                .Where(x => sprintId is null || CoreHub.SprintManager.GetPlanning(x).SprintId == sprintId);
 
             objects = ApplyQuickfilter(objects, request);
 
@@ -472,6 +472,7 @@ namespace KleeneStar.Core.WebRestApi
                 .Concat(contextByClass.Keys.Select(x => catalog.WorkflowOf(x).Field?.Id))
                 .OfType<Guid>();
             var values = CoreHub.ValueManager.GetData(cards.Select(x => x.Id), fieldIds);
+            var estimates = ObjectEstimate.Of(cards);
 
             string Data(Guid objectId, Field field)
             {
@@ -492,7 +493,7 @@ namespace KleeneStar.Core.WebRestApi
 
                 if (catalog.IsEmpty)
                 {
-                    yield return BuildCard(entity, priority, columnId, swimlaneId, identityById);
+                    yield return BuildCard(entity, priority, estimates.GetValueOrDefault(entity.Id), columnId, swimlaneId, identityById);
                     continue;
                 }
 
@@ -515,7 +516,7 @@ namespace KleeneStar.Core.WebRestApi
                     mayMoveByClass[entity.ClassId] = mayMove;
                 }
 
-                var card = BuildCard(entity, priority, columnId, swimlaneId, identityById);
+                var card = BuildCard(entity, priority, estimates.GetValueOrDefault(entity.Id), columnId, swimlaneId, identityById);
 
                 card.StatusId = statusKey;
 
@@ -917,6 +918,8 @@ namespace KleeneStar.Core.WebRestApi
         /// </summary>
         /// <param name="entity">The object to project.</param>
         /// <param name="priority">The priority display code of the object, or an empty string.</param>
+        /// <param name="points">The estimate of the object, or <see langword="null"/> when its
+        /// class carries none (<see cref="ObjectEstimate"/>).</param>
         /// <param name="columnId">The resolved column id the card is placed in.</param>
         /// <param name="swimlaneId">The resolved swimlane id the card is placed in.</param>
         /// <param name="identityById">A request-scoped identity cache.</param>
@@ -925,6 +928,7 @@ namespace KleeneStar.Core.WebRestApi
         (
             Model.Entities.Object entity,
             string priority,
+            int? points,
             string columnId,
             string swimlaneId,
             Dictionary<Guid, Identity> identityById
@@ -946,7 +950,7 @@ namespace KleeneStar.Core.WebRestApi
                 AssigneeInitials = assignee is null ? null : ObjectBoardProjection.Initials(assignee.Name),
                 AssigneeColor = assignee is null ? null : ObjectBoardProjection.AvatarColor(assignee.Id),
                 AssigneeImage = ObjectBoardProjection.AvatarImage(assignee),
-                Footer = BuildFooter(entity, priority).ToList()
+                Footer = BuildFooter(priority, points).ToList()
             };
 
             return card;
@@ -956,10 +960,11 @@ namespace KleeneStar.Core.WebRestApi
         /// Builds the footer chips of a card: the priority code (when the object carries
         /// a priority value) and the story-point estimate (when estimated).
         /// </summary>
-        /// <param name="entity">The object to project.</param>
         /// <param name="priority">The priority display code of the object, or an empty string.</param>
+        /// <param name="points">The estimate, or <see langword="null"/> when the class carries
+        /// none; an estimate of zero is not estimated yet and shows no chip.</param>
         /// <returns>The footer chips.</returns>
-        private static IEnumerable<RestApiKanbanCardChip> BuildFooter(Model.Entities.Object entity, string priority)
+        private static IEnumerable<RestApiKanbanCardChip> BuildFooter(string priority, int? points)
         {
             if (!string.IsNullOrWhiteSpace(priority))
             {
@@ -972,7 +977,7 @@ namespace KleeneStar.Core.WebRestApi
                 };
             }
 
-            if (entity.StoryPoints is int points)
+            if (points is > 0)
             {
                 yield return new RestApiKanbanCardChip
                 {

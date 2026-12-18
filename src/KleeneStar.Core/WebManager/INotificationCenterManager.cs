@@ -57,6 +57,14 @@ namespace KleeneStar.Core.WebManager
         int GetUnreadCount(IRequest request);
 
         /// <summary>
+        /// Opens a notification of the calling identity and marks it as read.
+        /// </summary>
+        /// <param name="request">The request identifying the reader.</param>
+        /// <param name="notificationId">The id of the notification.</param>
+        /// <returns>The notification or <see langword="null"/> if it is unavailable to the reader.</returns>
+        UserNotification Open(IRequest request, Guid notificationId);
+
+        /// <summary>
         /// Marks a single notification of the calling identity as seen.
         /// </summary>
         /// <param name="request">The current HTTP request.</param>

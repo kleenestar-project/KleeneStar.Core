@@ -45,10 +45,11 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         {
             var id = fragmentContext?.FragmentId?.ToString()?.Replace(".", "-");
 
-            Add(new global::KleeneStar.Core.WebControl.TabBoardViewState(id + "-viewstate")
+            var viewState = new global::KleeneStar.Core.WebControl.TabBoardViewState(id + "-viewstate")
                 .State(_ => { })
                 .Service<WWW.Api._1_.Objects._workspacekey_.ScrumSprintKanban>(service => service.Method(HttpMethod.Get))
                 .Service<WWW.Api._1_.Objects._workspacekey_.ScrumBacklog>(service => service.Method(HttpMethod.Get))
+                .Service<WWW.Api._1_.AssigneeUsers.Index>(service => service.Method(HttpMethod.Get))
                 .Resource<IssueSprintBoardResource>(resource => resource
                     .Service<WWW.Api._1_.Objects._workspacekey_.ScrumSprintKanban>()
                     .Param("f", "filter")
@@ -56,7 +57,13 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
                 .Resource<IssueScrumBacklogResource>(resource => resource
                     .Service<WWW.Api._1_.Objects._workspacekey_.ScrumBacklog>()
                     .Param("f", "filter")
-                    .Param("q", "search")));
+                    .Param("q", "search"));
+
+            // the board and swimlane filters of the sprint board are checked against the
+            // endpoint of the search bar
+            global::KleeneStar.Core.WebControl.BoardFilterService.Add<global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Wql>(viewState);
+
+            Add(viewState);
         }
 
         /// <summary>

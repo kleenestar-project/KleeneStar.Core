@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Tenant>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _avatarFormUri;
 
@@ -38,7 +38,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Tenant._tenantid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Tenant._tenantid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Tenant._tenantid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Tenant._tenantid_.Delete>();
             _avatarFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Tenant._tenantid_.Avatar>();
         }
@@ -145,7 +145,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
                         })
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
+                    Uri = GetUri(x, request)?.ToString(),
+                    // a tenant without a picture of its own shows its initials
+                    Image = InitialsAvatar.Resolve(x.Icon, x.Id, x.Name)
                 });
         }
 
@@ -232,7 +234,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new TenantIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new TenantIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -252,9 +254,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionCustom(request)

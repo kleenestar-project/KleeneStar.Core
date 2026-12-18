@@ -151,14 +151,33 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// Ensures a stored link to a private base stops the chain before any ancestor is exposed.
+        /// </summary>
+        [Fact]
+        public void PrivateBaseStopsStoredInheritance()
+        {
+            // arrange
+            var root = new Class { Name = "Root", AccessModifier = AccessModifier.Public };
+            var parent = new Class { Name = "Parent", InheritedId = root.Id, AccessModifier = AccessModifier.Private };
+            var child = new Class { Name = "Child", InheritedId = parent.Id };
+            var classes = new[] { root, parent, child }.ToDictionary(x => x.Id);
+
+            // act
+            var scope = ClassStructureScope.Resolve(child.Id, id => classes.GetValueOrDefault(id));
+
+            // validation
+            Assert.Equal(child.Id, Assert.Single(scope).Key);
+        }
+
+        /// <summary>
         /// Verifies that inheritance excludes composition parents and terminates on cycles and missing bases.
         /// </summary>
         [Fact]
         public void ResolveFollowsOnlyInheritanceAndStopsSafely()
         {
             // arrange
-            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
-            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, ParentId = Guid.NewGuid() };
+            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true, AccessModifier = AccessModifier.Public };
+            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, ParentId = Guid.NewGuid(), AccessModifier = AccessModifier.Public };
             var classes = new[] { hardware, pc }.ToDictionary(x => x.Id);
 
             // act
@@ -178,6 +197,93 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies the source badge, grouping and visibility of inherited class permissions.
+        /// </summary>
+        /// <param name="details">Whether the caller may view workspace profiles.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void InheritedPermissionsHaveReadOnlySourceBadges(bool details)
+        {
+            // arrange
+            CoreHubFixture.Initialize(nameof(InheritedPermissionsHaveReadOnlySourceBadges));
+            var request = CreateRequest(Guid.NewGuid().ToString());
+            var team = new Group { Id = Guid.NewGuid(), Name = "Design & <Review>" };
+            var grants = new[]
+            {
+                new PermissionAssignment { Group = team, GroupId = team.Id, Policy = "workspace_view_policy" },
+                new PermissionAssignment { Group = team, GroupId = team.Id, Policy = "workspace_edit_policy" }
+            };
+            var fragment = typeof(global::KleeneStar.Core.WebFragment.Class.ClassPermissionFragment);
+            var render = fragment.GetMethod("RenderInherited", BindingFlags.Static | BindingFlags.NonPublic)!;
+
+            // act
+            var html = render.Invoke(null, [request, "Inherited from A&B", grants, details, null])!.ToString()!;
+
+            // validation
+            const string badge = "<span class=\"badge rounded-pill text-bg-info\">Inherited from A&amp;B</span>";
+            Assert.Contains(badge, html);
+            Assert.Equal(html.IndexOf(badge, StringComparison.Ordinal), html.LastIndexOf(badge, StringComparison.Ordinal));
+            Assert.DoesNotContain("<button", html);
+            Assert.DoesNotContain("<input", html);
+            Assert.DoesNotContain("wx-webapp-permission", html);
+            if (details)
+            {
+                Assert.Contains("Design &amp; &lt;Review&gt;", html);
+                Assert.Contains("View, Edit", html);
+            }
+            else
+            {
+                Assert.DoesNotContain("Design", html);
+                Assert.DoesNotContain("View, Edit", html);
+                Assert.DoesNotContain("<table", html);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that an active owner retains the workspace badge after all group profiles are removed.
+        /// </summary>
+        /// <param name="details">Whether the caller may see the source of the administrator policy.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PersonalWorkspaceOwnershipHasAnIndependentBadge(bool details)
+        {
+            // arrange
+            var database = $"{nameof(PersonalWorkspaceOwnershipHasAnIndependentBadge)}_{details}";
+            CoreHubFixture.Initialize(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var owner = new Identity
+            {
+                Id = Guid.NewGuid(), Name = "Owner", UserName = "owner", Email = "owner@example.test",
+                PasswordHash = "test", State = IdentityState.Active
+            };
+            db.Identities.Add(owner);
+            db.SaveChanges();
+            var fragment = typeof(global::KleeneStar.Core.WebFragment.Class.ClassPermissionFragment);
+            var render = fragment.GetMethod("RenderInherited", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var request = CreateRequest(Guid.NewGuid().ToString());
+            object[] arguments = [request, "Inherited from HOME", Array.Empty<PermissionAssignment>(), details, owner.Id];
+
+            // act
+            var html = render.Invoke(null, arguments)!.ToString()!;
+            owner.State = IdentityState.Locked;
+            db.SaveChanges();
+            var inactive = render.Invoke(null, arguments);
+            arguments[4] = null!;
+            var ordinary = render.Invoke(null, arguments);
+
+            // validation
+            Assert.Contains("badge rounded-pill text-bg-info", html);
+            Assert.Contains("Inherited from HOME", html);
+            Assert.Equal(details, html.Contains("<td>Admin</td>", StringComparison.Ordinal));
+            Assert.DoesNotContain("owner@example.test", html);
+            Assert.DoesNotContain("<button", html);
+            Assert.Null(inactive);
+            Assert.Null(ordinary);
+        }
+
+        /// <summary>
         /// Verifies inherited field rows, edit buttons and combined filters through the table endpoint.
         /// </summary>
         [Fact]
@@ -186,10 +292,10 @@ namespace KleeneStar.Core.Test.WebRestApi
             // arrange
             const string database = nameof(FieldTableShowsAncestorsAndCanHideThem);
             CoreHubFixture.Initialize(database);
-            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true };
-            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id };
+            var hardware = new Class { Id = Guid.NewGuid(), Name = "Hardware", IsAbstract = true, AccessModifier = AccessModifier.Public };
+            var pc = new Class { Id = Guid.NewGuid(), Name = "PC", InheritedId = hardware.Id, AccessModifier = AccessModifier.Public };
             var laptop = new Class { Id = Guid.NewGuid(), Name = "Laptop", InheritedId = pc.Id };
-            var serial = new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, Name = "Serial", State = FieldState.Active };
+            var serial = new Field { Id = Guid.NewGuid(), ClassId = hardware.Id, AccessModifier = AccessModifier.Public, Name = "Serial", State = FieldState.Active };
             using (var db = CoreHubFixture.CreateDbContext(database))
             {
                 var workspace = new Workspace { Id = Guid.NewGuid(), Key = "INH", Name = "Inheritance" };
@@ -200,8 +306,8 @@ namespace KleeneStar.Core.Test.WebRestApi
                     db.Classes.Add(item);
                 }
                 db.Fields.Add(serial);
-                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory & DIMM", State = FieldState.Active });
-                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Old", State = FieldState.Archived });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Memory & DIMM", AccessModifier = AccessModifier.Public, State = FieldState.Active });
+                db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = pc.Id, Name = "Old", AccessModifier = AccessModifier.Public, State = FieldState.Archived });
                 db.Fields.Add(new Field { Id = Guid.NewGuid(), ClassId = laptop.Id, Name = "Battery", State = FieldState.Active });
                 db.SaveChanges();
             }
