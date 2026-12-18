@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WebHierarchy
                 RestEndpoint = renderContext => CoreHub.GetUri<TTable>()?.BindParameters(renderContext.Request),
                 Default = _ => HierarchyPathPresets.Parent,
                 Searchable = _ => true,
-                Starrable = _ => true,
+                AllowFavorites = _ => true,
                 // nobody signed in defines nothing, so the chip offers no entry leading to a
                 // refusal; the chip appends the active path as id when it is the caller's own
                 ManageAction = renderContext => CoreHub.SessionManager.GetCurrentIdentityId(renderContext.Request) == Guid.Empty

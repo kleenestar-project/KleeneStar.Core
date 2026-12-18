@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 {
     /// <summary>
     /// Marks an object as a favorite for the caller or removes the mark: the favorite toggles of the per-kind menus in
-    /// the header (documents, blogs, issues, assets) post <c>{ id, starred }</c> here. The mark is the
+    /// the header (documents, blogs, issues, assets) post <c>{ id, favorite }</c> here. The mark is the
     /// caller's favorite (<see cref="WebManager.IObjectManager.SetFavorite"/>), the same mark the
     /// favorite entry of an object page toggles and the <i>Favorites</i> quickfilter reads.
     /// </summary>
@@ -32,7 +32,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// <summary>
         /// Stores the favorite mark of an object.
         /// </summary>
-        /// <param name="request">The request, carrying <c>{ id, starred }</c>.</param>
+        /// <param name="request">The request, carrying <c>{ id, favorite }</c>.</param>
         /// <returns>The stored state, 400 without an object id, 403 for nobody, 404 for an object the caller cannot read.</returns>
         [Method(RequestMethod.POST)]
         public IResponse Update(IRequest request)
@@ -63,7 +63,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             CoreHub.ObjectManager.SetFavorite(identityId, @object.Id, payload.Favorite);
 
-            return JsonApi.Json(new { id = @object.Id, starred = payload.Favorite });
+            return JsonApi.Json(new { id = @object.Id, favorite = payload.Favorite });
         }
     }
 }

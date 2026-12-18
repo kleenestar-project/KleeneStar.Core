@@ -75,7 +75,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 {
                     Id = x.Id,
                     Text = x.Name,
-                    Starred = ownerId == System.Guid.Empty ? null : favoriteIds.Contains(x.Id),
+                    Favorite = ownerId == System.Guid.Empty ? null : favoriteIds.Contains(x.Id),
                     Image = x.Icon?.Uri?.ToString(),
                     Uri = GetUri(x, request)?.ToString()
                 });

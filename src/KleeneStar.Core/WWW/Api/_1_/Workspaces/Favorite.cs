@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 {
     /// <summary>
     /// Marks a workspace as a favorite for the caller or removes the mark: the favorite toggle of the workspace menu in
-    /// the header posts <c>{ id, starred }</c> here. The mark is the caller's favorite
+    /// the header posts <c>{ id, favorite }</c> here. The mark is the caller's favorite
     /// (<see cref="WebManager.IWorkspaceManager.SetFavorite"/>), the same mark the favorite page
     /// toggles.
     /// </summary>
@@ -29,7 +29,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// <summary>
         /// Stores the favorite mark of a workspace.
         /// </summary>
-        /// <param name="request">The request, carrying <c>{ id, starred }</c>.</param>
+        /// <param name="request">The request, carrying <c>{ id, favorite }</c>.</param>
         /// <returns>The stored state, 400 without a workspace id, 403 for nobody, 404 for a workspace the caller cannot read.</returns>
         [Method(RequestMethod.POST)]
         public IResponse Update(IRequest request)
@@ -57,7 +57,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             CoreHub.WorkspaceManager.SetFavorite(identityId, workspace.Id, payload.Favorite);
 
-            return JsonApi.Json(new { id = workspace.Id, starred = payload.Favorite });
+            return JsonApi.Json(new { id = workspace.Id, favorite = payload.Favorite });
         }
     }
 }

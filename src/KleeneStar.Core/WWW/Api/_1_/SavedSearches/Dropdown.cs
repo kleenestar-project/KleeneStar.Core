@@ -131,7 +131,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             {
                 Id = savedSearch.Id,
                 Text = savedSearch.Name,
-                Starred = favorite,
+                Favorite = favorite,
                 Uri = SavedSearchRun.RunUri(savedSearch)?.ToString()
             };
         }

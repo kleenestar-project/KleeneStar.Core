@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
 {
     /// <summary>
     /// Marks an insight as a favorite for the caller or removes the mark: the favorite toggle of the insights menu in
-    /// the header posts <c>{ id, starred }</c> here (<see cref="WebManager.IInsightManager.SetFavorite"/>).
+    /// the header posts <c>{ id, favorite }</c> here (<see cref="WebManager.IInsightManager.SetFavorite"/>).
     /// </summary>
     /// <remarks>
     /// Nobody signed in has no favorites (403); an insight the caller may not read is answered as
@@ -29,7 +29,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
         /// <summary>
         /// Stores the favorite mark of an insight.
         /// </summary>
-        /// <param name="request">The request, carrying <c>{ id, starred }</c>.</param>
+        /// <param name="request">The request, carrying <c>{ id, favorite }</c>.</param>
         /// <returns>The stored state, 400 without an insight id, 403 for nobody, 404 for an insight the caller cannot read.</returns>
         [Method(RequestMethod.POST)]
         public IResponse Update(IRequest request)
@@ -57,7 +57,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 return new ResponseNotFound();
             }
 
-            return JsonApi.Json(new { id = insight.Id, starred = payload.Favorite });
+            return JsonApi.Json(new { id = insight.Id, favorite = payload.Favorite });
         }
     }
 }

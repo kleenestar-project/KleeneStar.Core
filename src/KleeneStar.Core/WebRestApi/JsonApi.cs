@@ -150,7 +150,7 @@ namespace KleeneStar.Core.WebRestApi
             public string Id { get; set; }
 
             /// <summary>Gets or sets whether the record is a favorite now.</summary>
-            [System.Text.Json.Serialization.JsonPropertyName("starred")]
+            [System.Text.Json.Serialization.JsonPropertyName("favorite")]
             public bool Favorite { get; set; }
         }
     }

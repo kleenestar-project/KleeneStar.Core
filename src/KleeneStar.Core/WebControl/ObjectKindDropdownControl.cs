@@ -42,7 +42,7 @@ namespace KleeneStar.Core.WebControl
             ServiceFactory = renderContext => DataServiceDescriptor.QueryData(serviceUri(renderContext));
 
             // a signed-in user marks an object as favorite in the menu itself; the favorites come first
-            StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
+            FavoriteUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
                 ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.Favorite>()?.ToString()
                 : null;
         }

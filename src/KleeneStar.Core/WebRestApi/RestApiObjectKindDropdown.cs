@@ -127,7 +127,7 @@ namespace KleeneStar.Core.WebRestApi
             {
                 Id = @object.Id,
                 Text = @object.Summary,
-                Starred = favorite,
+                Favorite = favorite,
                 Image = ObjectIcon.Uri(@object),
                 Uri = GetUri(@object, request)?.ToString()
             };

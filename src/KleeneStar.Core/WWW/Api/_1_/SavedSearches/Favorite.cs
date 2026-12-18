@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 {
     /// <summary>
     /// Marks a saved search as a favorite or removes the mark: the favorite toggle of the search menu in the header
-    /// posts <c>{ id, starred }</c> here. The favorite is the search's own mark
+    /// posts <c>{ id, favorite }</c> here. The favorite is the search's own mark
     /// (<see cref="WebManager.ISavedSearchManager.SetFavorite"/>), so only its owner sets it.
     /// </summary>
     /// <remarks>
@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         /// <summary>
         /// Stores the favorite mark of a saved search.
         /// </summary>
-        /// <param name="request">The request, carrying <c>{ id, starred }</c>.</param>
+        /// <param name="request">The request, carrying <c>{ id, favorite }</c>.</param>
         /// <returns>The stored state, 400 without a search id, 403 for nobody, 404 for a search that is not the caller's.</returns>
         [Method(RequestMethod.POST)]
         public IResponse Update(IRequest request)
@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
             CoreHub.SavedSearchManager.SetFavorite(savedSearch.Id, payload.Favorite);
 
-            return JsonApi.Json(new { id = savedSearch.Id, starred = payload.Favorite });
+            return JsonApi.Json(new { id = savedSearch.Id, favorite = payload.Favorite });
         }
     }
 }

@@ -181,7 +181,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = workspace.Id,
                 Text = workspace.Name,
-                Starred = favorite,
+                Favorite = favorite,
                 Image = workspace.Icon?.Uri?.ToString(),
                 Uri = GetUri(workspace, request)?.ToString()
             };

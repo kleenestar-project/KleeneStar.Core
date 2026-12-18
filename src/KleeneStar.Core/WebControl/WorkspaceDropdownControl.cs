@@ -58,7 +58,7 @@ namespace KleeneStar.Core.WebControl
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Workspaces.Dropdown>();
 
             // a signed-in user marks a workspace as favorite in the menu itself; the favorites come first
-            StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
+            FavoriteUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
                 ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workspaces.Favorite>()?.ToString()
                 : null;
 

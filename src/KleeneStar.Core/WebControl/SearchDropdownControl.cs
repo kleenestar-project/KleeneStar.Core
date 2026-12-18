@@ -36,7 +36,7 @@ namespace KleeneStar.Core.WebControl
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Dropdown>().ToString());
 
             // the caller marks their own searches as favorite in the menu itself; the favorites come first
-            StarUri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Favorite>()?.ToString();
+            FavoriteUri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.SavedSearches.Favorite>()?.ToString();
 
             Add(OpenSearch);
         }
