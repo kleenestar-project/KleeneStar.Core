@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WWW.Issues._workspacekey_
     /// The issue overview of a workspace: a tab control
     /// (<see cref="WebFragment.Object.Issues.IssueTabFragment"/>) hosting the workspace's
     /// persisted views. The leading issues tab lists the objects of the issue kind,
-    /// most recently updated first, with search, quickfilters (starred, assigned to
+    /// most recently updated first, with search, quickfilters (favorites, assigned to
     /// me, created by me, archived), and pagination; further user-defined views
     /// (table, list, dashboard, Kanban, Scrum) can be added, reordered, and removed
     /// via the template picker. The sidebar carries the kind links shared with the

@@ -90,7 +90,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
     }
 
     /// <summary>
-    /// The quickfilter bar of the objects tab: starred, assigned to me, created by me, archived,
+    /// The quickfilter bar of the objects tab: favorites, assigned to me, created by me, archived,
     /// and the filters users defined on the insight.
     /// </summary>
     [Section<SectionViewHeaderSecondary>]

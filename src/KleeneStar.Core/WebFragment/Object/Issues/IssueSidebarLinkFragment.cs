@@ -6,7 +6,7 @@ using WebExpress.WebCore.WebFragment;
 namespace KleeneStar.Core.WebFragment.Object.Issues
 {
     /// <summary>
-    /// Sidebar link that leads to the issue overview (the recent/starred issue list and
+    /// Sidebar link that leads to the issue overview (the recent/favorite issue list and
     /// the user-defined views) of the current workspace. Rendered on every kind overview
     /// and on the object detail page so the kinds stay switchable from everywhere.
     /// </summary>

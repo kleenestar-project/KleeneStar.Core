@@ -20,7 +20,7 @@ namespace KleeneStar.Core.WebFragment.Search
 
     /// <summary>
     /// Renders the saved searches of the calling identity into the global search page
-    /// sidebar: a "new search" entry, the own saved searches (starred first) and the saved
+    /// sidebar: a "new search" entry, the own saved searches (favorites first) and the saved
     /// searches others shared with the caller. Each saved search
     /// runs on click and can be edited on double-click where the caller may change it.
     /// </summary>
@@ -75,7 +75,7 @@ namespace KleeneStar.Core.WebFragment.Search
 
             foreach (var savedSearch in CoreHub.SavedSearchManager.GetForOwner(ownerId))
             {
-                nodes.Add(RenderItem(savedSearch, savedSearch.Starred, running, renderContext, visualTree));
+                nodes.Add(RenderItem(savedSearch, savedSearch.Favorite, running, renderContext, visualTree));
             }
 
             // a new saved search is made from the search on screen, with the save button beside
@@ -93,7 +93,7 @@ namespace KleeneStar.Core.WebFragment.Search
 
                 foreach (var savedSearch in shared)
                 {
-                    // the star is the owner's pin, not the reader's
+                    // the favorite mark is the owner's pin, not the reader's
                     nodes.Add(RenderItem(savedSearch, false, running, renderContext, visualTree));
                 }
             }
@@ -106,12 +106,12 @@ namespace KleeneStar.Core.WebFragment.Search
         /// double-click where the caller may change it.
         /// </summary>
         /// <param name="savedSearch">The saved search.</param>
-        /// <param name="starred">Whether to mark it with the star.</param>
+        /// <param name="favorite">Whether to mark it as a favorite.</param>
         /// <param name="running">The saved search the page runs, if any.</param>
         /// <param name="renderContext">The render context.</param>
         /// <param name="visualTree">The visual tree.</param>
         /// <returns>The rendered link.</returns>
-        private static IHtmlNode RenderItem(SavedSearch savedSearch, bool starred, Guid? running, IRenderControlContext renderContext, IVisualTreeControl visualTree)
+        private static IHtmlNode RenderItem(SavedSearch savedSearch, bool favorite, Guid? running, IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
             var editUri = SavedSearchAuthorization.MayUpdate(savedSearch, renderContext?.Request)
                 ? CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Edit>()?
@@ -123,7 +123,7 @@ namespace KleeneStar.Core.WebFragment.Search
             // the framework link binds path variables only, so the `use` query of the entry stays its own
             return new ControlSidebarItemLink($"ss-{savedSearch.Id}")
             {
-                Text = _ => (starred ? "★ " : string.Empty) + savedSearch.Name,
+                Text = _ => (favorite ? "★ " : string.Empty) + savedSearch.Name,
                 Tooltip = _ => tooltip,
                 Uri = _ => SavedSearchRun.RunUri(savedSearch),
                 Active = _ => savedSearch.Id == running ? TypeActive.Active : TypeActive.None,

@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     /// REST table over the saved searches the calling identity may see - their own and those
     /// shared with them. Each row runs its query, and the row options edit, share or delete it
     /// as far as the caller may.
-    /// Supports the <c>q</c> substring search (by name) and a <c>qf_starred</c> quickfilter.
+    /// Supports the <c>q</c> substring search (by name) and a <c>qf_favorites</c> quickfilter.
     /// </summary>
     [Title("kleenestar.core:search.saved.table.header")]
     [Cache]
@@ -80,8 +80,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
             yield return new RestApiTableColumn()
             {
-                Id = "starred",
-                Label = I18N.Translate(request, "kleenestar.core:search.saved.column.starred"),
+                Id = "favorite",
+                Label = I18N.Translate(request, "kleenestar.core:search.saved.column.favorite"),
                 Visible = false
             };
         }
@@ -111,16 +111,16 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 .Where(x => x.State == SavedSearchState.Active && (x.OwnerId == identityId || shared.Contains(x.Id)));
 
             return CoreHub.SavedSearchManager.GetSavedSearches(query, context)
-                .OrderByDescending(x => x.Starred)
+                .OrderByDescending(x => x.Favorite)
                 .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(x => new RestApiTableRow
                 {
                     Id = x.Id.ToString(),
                     Cells =
                     [
-                        new RestApiTableCell() { Content = (x.Starred && x.OwnerId == identityId ? "★ " : string.Empty) + x.Name },
+                        new RestApiTableCell() { Content = (x.Favorite && x.OwnerId == identityId ? "★ " : string.Empty) + x.Name },
                         new() { Content = x.Query },
-                        new() { Content = x.Starred.ToString() }
+                        new() { Content = x.Favorite.ToString() }
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
                     Uri = SavedSearchRun.RunUri(x)?.ToString()
@@ -145,7 +145,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Applies the quickfilter criteria (the starred chip).
+        /// Applies the quickfilter criteria (the favorite chip).
         /// </summary>
         /// <param name="filters">The selected quickfilter ids.</param>
         /// <param name="query">The query to filter.</param>
@@ -157,8 +157,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             {
                 switch (filter[3..].ToLowerInvariant())
                 {
-                    case "starred":
-                        query = query.Where(x => x.Starred);
+                    case "favorite":
+                        query = query.Where(x => x.Favorite);
                         break;
                     default:
                         continue;

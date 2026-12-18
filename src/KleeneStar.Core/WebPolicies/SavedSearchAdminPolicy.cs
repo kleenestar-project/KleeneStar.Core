@@ -6,7 +6,7 @@ namespace KleeneStar.Core.WebPolicies
 {
     /// <summary>
     /// Policy handing a saved search over entirely: its members may run, change and delete it
-    /// and decide who else may - everything its owner may, except starring it for the owner.
+    /// and decide who else may - everything its owner may, except marking it as a favorite for the owner.
     /// </summary>
     [Name("savedsearch_admin_policy")]
     [Permission<SavedSearchReadPermission>()]

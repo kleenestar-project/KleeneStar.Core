@@ -80,7 +80,7 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Determines whether the caller owns a saved search - the one who may star it and whose
+        /// Determines whether the caller owns a saved search - the one who may mark it as a favorite and whose
         /// recently-used list running it updates.
         /// </summary>
         /// <param name="savedSearch">The saved search, may be absent.</param>

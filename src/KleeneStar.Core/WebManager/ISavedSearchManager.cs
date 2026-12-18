@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WebManager
     /// <summary>
     /// Defines the contract for managing per-identity saved searches — named, reusable
     /// queries over the object model that back the global "search over all workspaces"
-    /// navigation dropdown (recently used) and the search-page sidebar (starred + all).
+    /// navigation dropdown (recently used) and the search-page sidebar (favorites + all).
     /// </summary>
     /// <remarks>
     /// Implementations should ensure thread-safety if used in a multi-threaded environment.
@@ -57,7 +57,7 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Returns the active saved searches owned by the given identity, ordered with the
-        /// starred ones first and then by name.
+        /// favorite ones first and then by name.
         /// </summary>
         /// <param name="ownerId">The owning identity.</param>
         /// <returns>The owner's saved searches.</returns>
@@ -98,7 +98,7 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Stores the column layout the results table shows a saved search with. Quiet like
-        /// <see cref="SetStarred"/>: it fires on every column the reader moves, hides or resizes,
+        /// <see cref="SetFavorite"/>: it fires on every column the reader moves, hides or resizes,
         /// so it raises <see cref="SavedSearchUpdated"/> but no notification.
         /// </summary>
         /// <param name="savedSearchId">The saved search.</param>
@@ -140,12 +140,12 @@ namespace KleeneStar.Core.WebManager
         SavedSearch RecordUse(Guid savedSearchId);
 
         /// <summary>
-        /// Sets the starred flag of a saved search. This is a quiet mutation — it does not
+        /// Sets the favorite flag of a saved search. This is a quiet mutation — it does not
         /// raise a user-facing notification.
         /// </summary>
         /// <param name="savedSearchId">The id of the saved search.</param>
-        /// <param name="starred">Whether the saved search should be starred.</param>
+        /// <param name="favorite">Whether the saved search should be a favorite.</param>
         /// <returns>The updated saved search, or <see langword="null"/> when unknown.</returns>
-        SavedSearch SetStarred(Guid savedSearchId, bool starred);
+        SavedSearch SetFavorite(Guid savedSearchId, bool favorite);
     }
 }

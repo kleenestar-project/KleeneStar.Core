@@ -88,7 +88,7 @@ namespace KleeneStar.Core.WebRestApi
         /// Applies an optional in-memory quickfilter to the board's objects (both the cards
         /// and the swimlane population). The default is a no-op, so the board shows every
         /// object of the kind/sprint. The sprint board overrides this to honour the personal
-        /// scope chips (assigned to me, starred) that a WebIndex query cannot express.
+        /// scope chips (assigned to me, favorites) that a WebIndex query cannot express.
         /// </summary>
         /// <param name="objects">The objects that would become cards / populate swimlanes.</param>
         /// <param name="request">The request that provides the operational context.</param>

@@ -9,7 +9,7 @@ using WebExpress.WebCore.WebPage;
 namespace KleeneStar.Core.WWW.Issue._objectkey_
 {
     /// <summary>
-    /// Toggles the calling identity's star on the addressed object and redirects back
+    /// Toggles the calling identity's favorite mark on the addressed object and redirects back
     /// to the object detail page. The URL is <c>/object/{objectkey}/favorite</c>; the
     /// <c>{objectkey}</c> segment is declared by the sibling <see cref="Index"/> page,
     /// so this sibling must NOT redeclare it.
@@ -17,8 +17,8 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
     /// <remarks>
     /// The toggle is reached from the object headline's more menu and from the issue
     /// overview's row menu, whose labels already reflect the current state, so a single
-    /// navigating link is enough: opening the page flips the star and the subsequent
-    /// redirect re-renders the detail page (and the issue overview's starred filter)
+    /// navigating link is enough: opening the page flips the favorite mark and the subsequent
+    /// redirect re-renders the detail page (and the issue overview's favorite filter)
     /// with the new state. Persistence and the confirmation toast are owned by
     /// <see cref="IObjectManager.SetFavorite"/>.
     /// </remarks>
@@ -31,7 +31,7 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="objectManager">
-        /// The object manager used to resolve the object and toggle the star. Cannot be null.
+        /// The object manager used to resolve the object and toggle the favorite mark. Cannot be null.
         /// </param>
         public Favorite(IObjectManager objectManager)
         {
@@ -39,7 +39,7 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
         }
 
         /// <summary>
-        /// Processing of the resource: flips the star of the addressed object for the
+        /// Processing of the resource: flips the favorite mark of the addressed object for the
         /// calling identity, then redirects to the object detail page.
         /// </summary>
         /// <param name="renderContext">The context for rendering the page.</param>

@@ -208,29 +208,29 @@ namespace KleeneStar.Core.WebManager
         ObjectVisit RecordVisit(System.Guid ownerId, System.Guid objectId);
 
         /// <summary>
-        /// Returns the active objects the supplied identity has starred, ordered by key.
-        /// Backs the "starred" quickfilter of the issues overview.
+        /// Returns the active objects the supplied identity has marked as favorites, ordered by key.
+        /// Backs the "favorites" quickfilter of the issues overview.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
-        /// <returns>The starred objects. The collection may be empty.</returns>
+        /// <returns>The favorite objects. The collection may be empty.</returns>
         IReadOnlyList<Object> GetFavoriteObjects(System.Guid ownerId);
 
         /// <summary>
-        /// Returns whether the supplied identity has starred the supplied object.
+        /// Returns whether the supplied identity has marked the supplied object as a favorite.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
         /// <param name="objectId">The id of the object.</param>
-        /// <returns><see langword="true"/> when the object is starred by the identity.</returns>
+        /// <returns><see langword="true"/> when the object is a favorite of the identity.</returns>
         bool IsFavorite(System.Guid ownerId, System.Guid objectId);
 
         /// <summary>
-        /// Sets the starred state of the supplied object for the supplied identity, inserting
+        /// Sets the favorite state of the supplied object for the supplied identity, inserting
         /// or updating the backing visit row. Returns <see langword="null"/> when the owner or
         /// object does not exist.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
         /// <param name="objectId">The id of the object.</param>
-        /// <param name="favorite">The new starred state.</param>
+        /// <param name="favorite">The new favorite state.</param>
         /// <returns>The persisted visit row, or <see langword="null"/>.</returns>
         ObjectVisit SetFavorite(System.Guid ownerId, System.Guid objectId, bool favorite);
 
@@ -254,7 +254,7 @@ namespace KleeneStar.Core.WebManager
         /// <see langword="null"/> when the owner or object does not exist.
         /// </summary>
         /// <remarks>
-        /// A like is public and a star is private, so unlike <see cref="SetFavorite"/> this is
+        /// A like is public and a favorite mark is private, so unlike <see cref="SetFavorite"/> this is
         /// counted and shown to everybody. It writes no commit and raises no audit event: what a
         /// reader thought of a post is not a revision of it.
         /// </remarks>

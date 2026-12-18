@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WebInsight
 {
     /// <summary>
     /// Project-wide base of the quickfilter bars of an insight's tabs: the personal chips
-    /// (starred, assigned to me, created by me) followed by the filters users defined for the
+    /// (favorites, assigned to me, created by me) followed by the filters users defined for the
     /// insight, which are stored under <see cref="InsightScope.QuickfilterView"/> with the
     /// insight id as their context. Each concrete endpoint registers at its own route, so the
     /// base must stay abstract.
@@ -39,8 +39,8 @@ namespace KleeneStar.Core.WebInsight
         {
             yield return new RestApiQuickfilterItem()
             {
-                Id = ObjectKindQuickfilter.StarredId,
-                Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.starred")
+                Id = ObjectKindQuickfilter.FavoritesId,
+                Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.favorites")
             };
 
             yield return new RestApiQuickfilterItem()

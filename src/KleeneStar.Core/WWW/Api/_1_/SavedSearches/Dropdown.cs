@@ -19,7 +19,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
     /// <summary>
     /// Provides the entries of the search menu in the application header: the caller's saved
-    /// searches (starred first), the ones shared with them, and the searches they ran last.
+    /// searches (favorites first), the ones shared with them, and the searches they ran last.
     /// </summary>
     /// <remarks>
     /// The last searches are the WQL history of the object search
@@ -27,9 +27,9 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     /// what they typed - and open the search page on the expression again. A term typed into the
     /// menu's own search box narrows all three groups by name or expression. Each entry names its
     /// group, which the menu shows as a heading; the group names travel as payload text, so they
-    /// are translated here. The caller's own searches say whether they are starred: the menu lists
-    /// the starred ones first and toggles the star through <see cref="Star"/>; a shared or a
-    /// recent search carries no star.
+    /// are translated here. The caller's own searches say whether they are favorite: the menu lists
+    /// the favorites first and toggles the favorite through <see cref="Favorite"/>; a shared or a
+    /// recent search carries no favorite mark.
     /// </remarks>
     [Title("kleenestar.core:search.dropdown.label")]
     [Cache]
@@ -81,7 +81,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             var own = CoreHub.SavedSearchManager.GetForOwner(identityId)
                 .Where(x => matches(x.Name) || matches(x.Query))
                 .Take(MaxSaved)
-                .Select(x => SavedItem(x, x.Starred));
+                .Select(x => SavedItem(x, x.Favorite));
 
             var shared = CoreHub.SavedSearchManager.GetSharedWith(identityId)
                 .Where(x => matches(x.Name) || matches(x.Query))
@@ -121,17 +121,17 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         /// Describes a saved search as an entry that runs it.
         /// </summary>
         /// <param name="savedSearch">The saved search.</param>
-        /// <param name="starred">
-        /// Whether it is starred, or <see langword="null"/> for a search the caller cannot star.
+        /// <param name="favorite">
+        /// Whether it is a favorite, or <see langword="null"/> for a search the caller cannot mark as favorite.
         /// </param>
         /// <returns>The entry.</returns>
-        private static RestApiDropdownItem SavedItem(SavedSearch savedSearch, bool? starred)
+        private static RestApiDropdownItem SavedItem(SavedSearch savedSearch, bool? favorite)
         {
             return new RestApiDropdownItem()
             {
                 Id = savedSearch.Id,
                 Text = savedSearch.Name,
-                Starred = starred,
+                Starred = favorite,
                 Uri = SavedSearchRun.RunUri(savedSearch)?.ToString()
             };
         }

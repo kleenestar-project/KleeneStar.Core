@@ -20,13 +20,13 @@ namespace KleeneStar.Core.WebFragment.Insight
 {
     /// <summary>
     /// Displays the open insight and provides navigation to the reader's own insights and to the
-    /// insights the reader starred.
+    /// insights the reader marked as favorites.
     /// </summary>
     /// <remarks>
     /// Both groups hold active insights the reader may see only. An own insight the reader also
-    /// starred is listed once, among the own ones; a group without insights is left out with its
+    /// favorite is listed once, among the own ones; a group without insights is left out with its
     /// heading. The open insight is always listed and marked: when it is in neither group it
-    /// stands above them without a heading. A reader with neither own nor starred insights - on
+    /// stands above them without a heading. A reader with neither own nor favorite insights - on
     /// an installation older than the recorded creator every reader at first - gets the whole
     /// list under one heading instead, so the sidebar never stops leading to the other insights.
     /// </remarks>
@@ -103,7 +103,7 @@ namespace KleeneStar.Core.WebFragment.Insight
 
         /// <summary>
         /// Arranges the listed insights into the sections of the sidebar: the open insight when it
-        /// is in no group, the reader's own, the starred ones - or, when the reader has neither,
+        /// is in no group, the reader's own, the favorites - or, when the reader has neither,
         /// all of them.
         /// </summary>
         /// <param name="insights">The active insights the reader may see, in order.</param>
@@ -112,9 +112,9 @@ namespace KleeneStar.Core.WebFragment.Insight
         /// <returns>The sections, each with its id, its heading key (null for none) and its insights.</returns>
         internal static IReadOnlyList<(string Id, string Heading, IReadOnlyList<Model.Entities.Insight> Insights)> GetSections(IReadOnlyList<Model.Entities.Insight> insights, Guid identityId, Guid currentId)
         {
-            var (mine, starred) = GetGroups(insights, identityId);
+            var (mine, favorites) = GetGroups(insights, identityId);
 
-            if (mine.Count == 0 && starred.Count == 0)
+            if (mine.Count == 0 && favorites.Count == 0)
             {
                 return [("insight-all", "kleenestar.core:insight.sidebar.all.heading", insights)];
             }
@@ -122,13 +122,13 @@ namespace KleeneStar.Core.WebFragment.Insight
             var sections = new List<(string, string, IReadOnlyList<Model.Entities.Insight>)>();
             var current = insights.FirstOrDefault(x => x.Id == currentId);
 
-            if (current is not null && !mine.Any(x => x.Id == currentId) && !starred.Any(x => x.Id == currentId))
+            if (current is not null && !mine.Any(x => x.Id == currentId) && !favorites.Any(x => x.Id == currentId))
             {
                 sections.Add(("insight-open", null, [current]));
             }
 
             sections.Add(("insight-mine", "kleenestar.core:insight.sidebar.mine.heading", mine));
-            sections.Add(("insight-starred", "kleenestar.core:insight.sidebar.starred.heading", starred));
+            sections.Add(("insight-favorites", "kleenestar.core:insight.sidebar.favorites.heading", favorites));
 
             return sections;
         }
@@ -188,24 +188,24 @@ namespace KleeneStar.Core.WebFragment.Insight
         }
 
         /// <summary>
-        /// Splits the listed insights into the reader's own and the ones the reader starred,
-        /// keeping their order; an own starred insight is among the own ones only.
+        /// Splits the listed insights into the reader's own and the ones the reader marked as favorites,
+        /// keeping their order; an own favorite insight is among the own ones only.
         /// </summary>
         /// <param name="insights">The active insights the reader may see, in order.</param>
         /// <param name="identityId">The reader; <see cref="Guid.Empty"/> has neither group.</param>
-        /// <returns>The own and the starred insights.</returns>
-        internal static (IReadOnlyList<Model.Entities.Insight> Mine, IReadOnlyList<Model.Entities.Insight> Starred) GetGroups(IReadOnlyList<Model.Entities.Insight> insights, Guid identityId)
+        /// <returns>The own and the favorite insights.</returns>
+        internal static (IReadOnlyList<Model.Entities.Insight> Mine, IReadOnlyList<Model.Entities.Insight> Favorites) GetGroups(IReadOnlyList<Model.Entities.Insight> insights, Guid identityId)
         {
             if (identityId == Guid.Empty)
             {
                 return ([], []);
             }
 
-            var starredIds = CoreHub.InsightManager.GetStarredInsightIds(identityId);
+            var favoriteIds = CoreHub.InsightManager.GetFavoriteInsightIds(identityId);
             var mine = insights.Where(x => x.CreatorId == identityId).ToList();
-            var starred = insights.Where(x => x.CreatorId != identityId && starredIds.Contains(x.Id)).ToList();
+            var favorites = insights.Where(x => x.CreatorId != identityId && favoriteIds.Contains(x.Id)).ToList();
 
-            return (mine, starred);
+            return (mine, favorites);
         }
 
         /// <summary>

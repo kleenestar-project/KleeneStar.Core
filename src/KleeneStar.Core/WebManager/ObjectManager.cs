@@ -361,11 +361,11 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns the active objects the supplied identity has starred, ordered by key.
-        /// Backs the "starred" quickfilter of the issues overview.
+        /// Returns the active objects the supplied identity has marked as favorites, ordered by key.
+        /// Backs the "favorites" quickfilter of the issues overview.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
-        /// <returns>The starred objects. The collection may be empty.</returns>
+        /// <returns>The favorite objects. The collection may be empty.</returns>
         public IReadOnlyList<Model.Entities.Object> GetFavoriteObjects(Guid ownerId)
         {
             return [.. ModelHub.GetObjectVisits(new Query<Model.Entities.ObjectVisit>())
@@ -378,11 +378,11 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns whether the supplied identity has starred the supplied object.
+        /// Returns whether the supplied identity has marked the supplied object as a favorite.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
         /// <param name="objectId">The id of the object.</param>
-        /// <returns><see langword="true"/> when the object is starred by the identity.</returns>
+        /// <returns><see langword="true"/> when the object is a favorite of the identity.</returns>
         public bool IsFavorite(Guid ownerId, Guid objectId)
         {
             return ModelHub.GetObjectVisit(ownerId, objectId)?.Favorite ?? false;
@@ -408,7 +408,7 @@ namespace KleeneStar.Core.WebManager
         public bool IsRead(Guid ownerId, Guid objectId)
         {
             // a row exists as soon as anything about the object was recorded for this identity -
-            // a star, a like - so the timestamp is what says it was opened, not the row
+            // a favorite mark, a like - so the timestamp is what says it was opened, not the row
             return ModelHub.GetObjectVisit(ownerId, objectId)?.LastVisited > default(DateTime);
         }
 
@@ -433,7 +433,7 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <remarks>
         /// No commit and no audit event: what a reader thought of a post is not a revision of it.
-        /// The star does raise an update, because a starred object changes what its owner's lists
+        /// The favorite mark does raise an update, because a favorite object changes what its owner's lists
         /// show; a like changes only a number under the post.
         /// </remarks>
         /// <param name="ownerId">The id of the liking identity.</param>
@@ -446,13 +446,13 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Sets the starred state of the supplied object for the supplied identity, inserting
+        /// Sets the favorite state of the supplied object for the supplied identity, inserting
         /// or updating the backing visit row. Returns <see langword="null"/> when the owner or
         /// object does not exist.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
         /// <param name="objectId">The id of the object.</param>
-        /// <param name="favorite">The new starred state.</param>
+        /// <param name="favorite">The new favorite state.</param>
         /// <returns>The persisted visit row, or <see langword="null"/>.</returns>
         public Model.Entities.ObjectVisit SetFavorite(Guid ownerId, Guid objectId, bool favorite)
         {

@@ -43,13 +43,13 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
         public ControlFormItemInputText Description { get; } = SavedSearchFormItems.BuildDescription();
 
         /// <summary>
-        /// Gets the checkbox control for the starred flag.
+        /// Gets the checkbox control for the favorite flag.
         /// </summary>
-        public ControlFormItemInputCheck Starred { get; } = new()
+        public ControlFormItemInputCheck Favorite { get; } = new()
         {
-            Name = _ => nameof(Model.Entities.SavedSearch.Starred),
-            Label = _ => "kleenestar.core:search.saved.starred.label",
-            Help = _ => "kleenestar.core:search.saved.starred.help",
+            Name = _ => nameof(Model.Entities.SavedSearch.Favorite),
+            Label = _ => "kleenestar.core:search.saved.favorite.label",
+            Help = _ => "kleenestar.core:search.saved.favorite.help",
             Layout = _ => TypeLayoutCheck.Switch
         };
 
@@ -63,7 +63,7 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
             Add(SavedSearchName);
             Add(SavedSearchFormItems.BuildQueryPanel(Query));
             Add(Description);
-            Add(Starred);
+            Add(Favorite);
 
             // opened from the search page, the dialog names the expression on screen, which
             // the endpoint answers as the query the new saved search starts with

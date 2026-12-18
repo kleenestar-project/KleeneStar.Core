@@ -10,7 +10,7 @@ namespace KleeneStar.Core.Test.WebManager
 {
     /// <summary>
     /// Provides unit tests for <see cref="KleeneStar.Core.WebManager.SavedSearchManager"/> —
-    /// the per-identity saved-search CRUD plus the recency and starring helpers.
+    /// the per-identity saved-search CRUD plus the recency and favorite helpers.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestSavedSearchManager
@@ -46,17 +46,17 @@ namespace KleeneStar.Core.Test.WebManager
         /// Builds an active saved search owned by <see cref="OwnerId"/>.
         /// </summary>
         /// <param name="name">The display name.</param>
-        /// <param name="starred">Whether the search is starred.</param>
+        /// <param name="favorite">Whether the search is a favorite.</param>
         /// <param name="lastUsedHoursAgo">How long ago the search was last used.</param>
         /// <returns>The saved search.</returns>
-        private static SavedSearch New(string name, bool starred, int lastUsedHoursAgo)
+        private static SavedSearch New(string name, bool favorite, int lastUsedHoursAgo)
         {
             return new SavedSearch(Guid.NewGuid())
             {
                 Name = name,
                 Query = "Summary ~ \"x\"",
                 OwnerId = OwnerId,
-                Starred = starred,
+                Favorite = favorite,
                 State = SavedSearchState.Active,
                 LastUsed = DateTime.UtcNow.AddHours(-lastUsedHoursAgo)
             };
@@ -71,27 +71,27 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Add_Then_GetForOwner_IsScopedToOwner));
 
-            CoreHub.SavedSearchManager.Add(New("Alpha", starred: false, lastUsedHoursAgo: 1));
+            CoreHub.SavedSearchManager.Add(New("Alpha", favorite: false, lastUsedHoursAgo: 1));
 
             Assert.Single(CoreHub.SavedSearchManager.GetForOwner(OwnerId));
             Assert.Empty(CoreHub.SavedSearchManager.GetForOwner(OtherOwnerId));
         }
 
         /// <summary>
-        /// Verifies that <c>GetForOwner</c> orders starred searches before unstarred ones.
+        /// Verifies that <c>GetForOwner</c> orders favorite searches before the others.
         /// </summary>
         [Fact]
-        public void GetForOwner_OrdersStarredFirst()
+        public void GetForOwner_OrdersFavoritesFirst()
         {
-            Seed(nameof(GetForOwner_OrdersStarredFirst));
+            Seed(nameof(GetForOwner_OrdersFavoritesFirst));
 
-            CoreHub.SavedSearchManager.Add(New("Zebra", starred: false, lastUsedHoursAgo: 1));
-            CoreHub.SavedSearchManager.Add(New("Apple", starred: true, lastUsedHoursAgo: 2));
+            CoreHub.SavedSearchManager.Add(New("Zebra", favorite: false, lastUsedHoursAgo: 1));
+            CoreHub.SavedSearchManager.Add(New("Apple", favorite: true, lastUsedHoursAgo: 2));
 
             var result = CoreHub.SavedSearchManager.GetForOwner(OwnerId);
 
             Assert.Equal("Apple", result[0].Name);
-            Assert.True(result[0].Starred);
+            Assert.True(result[0].Favorite);
             Assert.Equal("Zebra", result[1].Name);
         }
 
@@ -103,8 +103,8 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(GetRecent_OrdersByLastUsedAndLimits));
 
-            CoreHub.SavedSearchManager.Add(New("Old", starred: false, lastUsedHoursAgo: 100));
-            CoreHub.SavedSearchManager.Add(New("Fresh", starred: false, lastUsedHoursAgo: 1));
+            CoreHub.SavedSearchManager.Add(New("Old", favorite: false, lastUsedHoursAgo: 100));
+            CoreHub.SavedSearchManager.Add(New("Fresh", favorite: false, lastUsedHoursAgo: 1));
 
             var recent = CoreHub.SavedSearchManager.GetRecent(OwnerId, 1);
 
@@ -113,19 +113,19 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
-        /// Verifies that <c>SetStarred</c> persists the new starred flag.
+        /// Verifies that <c>SetFavorite</c> persists the new favorite flag.
         /// </summary>
         [Fact]
-        public void SetStarred_TogglesFlag()
+        public void SetFavorite_TogglesFlag()
         {
-            Seed(nameof(SetStarred_TogglesFlag));
+            Seed(nameof(SetFavorite_TogglesFlag));
 
-            var item = New("Star me", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Favorite me", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
-            CoreHub.SavedSearchManager.SetStarred(item.Id, true);
+            CoreHub.SavedSearchManager.SetFavorite(item.Id, true);
 
-            Assert.True(CoreHub.SavedSearchManager.GetSavedSearch(item.Id).Starred);
+            Assert.True(CoreHub.SavedSearchManager.GetSavedSearch(item.Id).Favorite);
         }
 
         /// <summary>
@@ -136,7 +136,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(SetColumns_StoresAndClearsTheLayout));
 
-            var item = New("Columns", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Columns", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
             CoreHub.SavedSearchManager.SetColumns(item.Id, "[{\"id\":\"summary\"}]");
@@ -154,7 +154,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(RecordUse_AdvancesLastUsed));
 
-            var item = New("Run me", starred: false, lastUsedHoursAgo: 48);
+            var item = New("Run me", favorite: false, lastUsedHoursAgo: 48);
             CoreHub.SavedSearchManager.Add(item);
             var before = CoreHub.SavedSearchManager.GetSavedSearch(item.Id).LastUsed;
 
@@ -173,7 +173,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Remove_SoftDeletesSavedSearch));
 
-            var item = New("Delete me", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Delete me", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
             CoreHub.SavedSearchManager.Remove(item.Id);
@@ -194,7 +194,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(IsGranted_OwnerMayDoEverything));
 
-            var item = New("Mine", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Mine", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
             Assert.True(CoreHub.SavedSearchManager.IsGranted(item, OwnerId, typeof(SavedSearchReadPermission)));
@@ -212,7 +212,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(IsGranted_UnsharedSearchIsPrivate));
 
-            var item = New("Private", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Private", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
             Assert.False(CoreHub.SavedSearchManager.IsGranted(item, OtherOwnerId, typeof(SavedSearchReadPermission)));
@@ -229,7 +229,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(IsGranted_RefusesNobodyAndDeletedSearches));
 
-            var item = New("Gone", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Gone", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
             Assert.False(CoreHub.SavedSearchManager.IsGranted(item, Guid.Empty, typeof(SavedSearchReadPermission)));
@@ -250,7 +250,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(GetSharedWith_IgnoresGrantsThatCarryNothing));
 
-            var item = New("Granted", starred: false, lastUsedHoursAgo: 1);
+            var item = New("Granted", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
 
             // written directly: Assign refuses a policy the fixture's empty registry does not know

@@ -12,7 +12,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// Composite view inside the <see cref="IssueTabViewTemplateFragment"/> tab template.
     /// The view itself is empty — the search, quickfilter, table, and pagination child
     /// fragments attach themselves via <c>[Scope&lt;IssueViewFragment&gt;]</c> and
-    /// compose the recent/starred issue list declaratively.
+    /// compose the recent/favorite issue list declaratively.
     /// </summary>
     [Section<SectionTabTemplatePrimary>]
     [Scope<IssueTabViewTemplateFragment>]

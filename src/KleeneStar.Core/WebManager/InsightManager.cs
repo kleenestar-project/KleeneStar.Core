@@ -446,26 +446,26 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns the ids of the insights an identity has starred. Backs the stars of the
+        /// Returns the ids of the insights an identity has marked as favorites. Backs the favorite toggles of the
         /// insights menu in the header.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
-        /// <returns>The ids of the starred insights. The set may be empty.</returns>
-        public IReadOnlySet<Guid> GetStarredInsightIds(Guid ownerId)
+        /// <returns>The ids of the favorite insights. The set may be empty.</returns>
+        public IReadOnlySet<Guid> GetFavoriteInsightIds(Guid ownerId)
         {
-            return ownerId == Guid.Empty ? new HashSet<Guid>() : ModelHub.GetStarredInsightIds(ownerId);
+            return ownerId == Guid.Empty ? new HashSet<Guid>() : ModelHub.GetFavoriteInsightIds(ownerId);
         }
 
         /// <summary>
-        /// Stars an insight for an identity or takes its star away.
+        /// Marks an insight as a favorite for an identity or removes the mark.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
         /// <param name="insightId">The id of the insight.</param>
-        /// <param name="starred">The new state of the star.</param>
-        /// <returns><see langword="true"/> when the star was stored; <see langword="false"/> when the owner or the insight does not exist.</returns>
-        public bool SetStarred(Guid ownerId, Guid insightId, bool starred)
+        /// <param name="favorite">The new state of the favorite mark.</param>
+        /// <returns><see langword="true"/> when the favorite mark was stored; <see langword="false"/> when the owner or the insight does not exist.</returns>
+        public bool SetFavorite(Guid ownerId, Guid insightId, bool favorite)
         {
-            return ownerId != Guid.Empty && ModelHub.UpsertInsightBookmark(ownerId, insightId, starred) is not null;
+            return ownerId != Guid.Empty && ModelHub.UpsertInsightBookmark(ownerId, insightId, favorite) is not null;
         }
 
         /// <summary>

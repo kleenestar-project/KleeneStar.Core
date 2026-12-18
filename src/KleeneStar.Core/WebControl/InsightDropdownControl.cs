@@ -53,9 +53,9 @@ namespace KleeneStar.Core.WebControl
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Dropdown>().ToString());
 
-            // a signed-in user stars an insight in the menu itself; the starred come first
+            // a signed-in user marks an insight as favorite in the menu itself; the favorites come first
             StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
-                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Star>()?.ToString()
+                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Favorite>()?.ToString()
                 : null;
 
             Add(AddInsight);

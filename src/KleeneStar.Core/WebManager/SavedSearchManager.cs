@@ -15,11 +15,11 @@ namespace KleeneStar.Core.WebManager
 {
     /// <summary>
     /// Manages per-identity saved searches, including adding, retrieving, updating, and
-    /// removing, as well as the quiet "record use" and "set starred" mutations.
+    /// removing, as well as the quiet "record use" and "set favorite" mutations.
     /// </summary>
     /// <remarks>
     /// The class owns the user-facing notifications for create/update/delete; endpoints must
-    /// not also notify. The recency and starring mutations are deliberately quiet because
+    /// not also notify. The recency and favorite mutations are deliberately quiet because
     /// they fire on every search run / toggle.
     /// </remarks>
     public sealed class SavedSearchManager : ISavedSearchManager
@@ -84,7 +84,7 @@ namespace KleeneStar.Core.WebManager
         {
             return [.. ModelHub.GetSavedSearches(new Query<SavedSearch>())
                 .Where(x => x.OwnerId == ownerId && x.State == SavedSearchState.Active)
-                .OrderByDescending(x => x.Starred)
+                .OrderByDescending(x => x.Favorite)
                 .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)];
         }
 
@@ -205,7 +205,7 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <inheritdoc/>
-        public SavedSearch SetStarred(Guid savedSearchId, bool starred)
+        public SavedSearch SetFavorite(Guid savedSearchId, bool favorite)
         {
             var savedSearch = GetSavedSearch(savedSearchId);
 
@@ -214,7 +214,7 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            savedSearch.Starred = starred;
+            savedSearch.Favorite = favorite;
             savedSearch.Updated = DateTime.UtcNow;
             ModelHub.Update(savedSearch);
 

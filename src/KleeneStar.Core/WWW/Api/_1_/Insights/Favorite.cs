@@ -9,25 +9,25 @@ using WebExpress.WebIndex.Queries;
 namespace KleeneStar.Core.WWW.Api._1_.Insights
 {
     /// <summary>
-    /// Stars an insight for the caller or takes its star away: the star of the insights menu in
-    /// the header posts <c>{ id, starred }</c> here (<see cref="WebManager.IInsightManager.SetStarred"/>).
+    /// Marks an insight as a favorite for the caller or removes the mark: the favorite toggle of the insights menu in
+    /// the header posts <c>{ id, starred }</c> here (<see cref="WebManager.IInsightManager.SetFavorite"/>).
     /// </summary>
     /// <remarks>
-    /// Nobody signed in has no stars (403); an insight the caller may not read is answered as
+    /// Nobody signed in has no favorites (403); an insight the caller may not read is answered as
     /// unknown (404), so the answer tells nothing about it.
     /// </remarks>
-    [Title("kleenestar.core:insight.star.label")]
-    public sealed class Star : IRestApi
+    [Title("kleenestar.core:insight.favorite.label")]
+    public sealed class Favorite : IRestApi
     {
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
-        public Star()
+        public Favorite()
         {
         }
 
         /// <summary>
-        /// Stores the star of an insight.
+        /// Stores the favorite mark of an insight.
         /// </summary>
         /// <param name="request">The request, carrying <c>{ id, starred }</c>.</param>
         /// <returns>The stored state, 400 without an insight id, 403 for nobody, 404 for an insight the caller cannot read.</returns>
@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 return new ResponseForbidden();
             }
 
-            var payload = JsonApi.Read<JsonApi.StarPayload>(request);
+            var payload = JsonApi.Read<JsonApi.FavoritePayload>(request);
 
             if (JsonApi.ParseId(payload?.Id) is not Guid id)
             {
@@ -52,12 +52,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 .GetInsights(WebPermission.ContentVisibility.Restrict(new Query<Model.Entities.Insight>().WhereEquals(x => x.Id, id)))
                 .FirstOrDefault();
 
-            if (insight is null || !CoreHub.InsightManager.SetStarred(identityId, insight.Id, payload.Starred))
+            if (insight is null || !CoreHub.InsightManager.SetFavorite(identityId, insight.Id, payload.Favorite))
             {
                 return new ResponseNotFound();
             }
 
-            return JsonApi.Json(new { id = insight.Id, starred = payload.Starred });
+            return JsonApi.Json(new { id = insight.Id, starred = payload.Favorite });
         }
     }
 }

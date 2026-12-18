@@ -271,9 +271,9 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
-        /// Verifies the star round trip: <c>SetFavorite</c> flips the flag,
+        /// Verifies the favorite mark round trip: <c>SetFavorite</c> flips the flag,
         /// <c>IsFavorite</c> reflects it, and <c>GetFavoriteObjects</c> surfaces only
-        /// starred objects.
+        /// favorite objects.
         /// </summary>
         [Fact]
         public void SetFavorite_Toggle_SurfacesInFavorites()
@@ -281,7 +281,7 @@ namespace KleeneStar.Core.Test.WebManager
             Seed(nameof(SetFavorite_Toggle_SurfacesInFavorites));
             var ownerId = SeedOwner(nameof(SetFavorite_Toggle_SurfacesInFavorites));
 
-            var obj = Sample("INC-200", "Starrable");
+            var obj = Sample("INC-200", "Favorable");
             CoreHub.ObjectManager.Add(obj);
 
             Assert.False(CoreHub.ObjectManager.IsFavorite(ownerId, obj.Id));
@@ -300,9 +300,9 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
-        /// Verifies that starring alone does not surface the object in the recents (the
-        /// star leaves the last-visited timestamp untouched) and that a subsequent visit
-        /// keeps the star.
+        /// Verifies that marking as favorite alone does not surface the object in the recents (the
+        /// favorite mark leaves the last-visited timestamp untouched) and that a subsequent visit
+        /// keeps the favorite mark.
         /// </summary>
         [Fact]
         public void SetFavorite_DoesNotAffectRecents()
@@ -310,7 +310,7 @@ namespace KleeneStar.Core.Test.WebManager
             Seed(nameof(SetFavorite_DoesNotAffectRecents));
             var ownerId = SeedOwner(nameof(SetFavorite_DoesNotAffectRecents));
 
-            var obj = Sample("INC-201", "Starred, never visited");
+            var obj = Sample("INC-201", "Favorite, never visited");
             CoreHub.ObjectManager.Add(obj);
 
             CoreHub.ObjectManager.SetFavorite(ownerId, obj.Id, true);

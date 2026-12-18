@@ -375,32 +375,32 @@ namespace KleeneStar.Core.Test.WebPermission
         }
 
         /// <summary>
-        /// The sidebar groups the reader's own insights and the starred ones of others: an own
-        /// starred insight is listed once, among the own ones, another's unstarred insight not
+        /// The sidebar groups the reader's own insights and the favorites of others: an own
+        /// favorite insight is listed once, among the own ones, another's insight that is no favorite not
         /// at all, and nobody has either group.
         /// </summary>
         [Fact]
-        public void TheSidebarGroupsOwnAndStarredInsights()
+        public void TheSidebarGroupsOwnAndFavoriteInsights()
         {
-            Seed(nameof(TheSidebarGroupsOwnAndStarredInsights));
+            Seed(nameof(TheSidebarGroupsOwnAndFavoriteInsights));
 
             var own = AddInsight("Own", InsightState.Active);
-            var ownStarred = AddInsight("Own starred", InsightState.Active);
-            var starred = AddInsight("Starred", InsightState.Active);
+            var ownFavorite = AddInsight("Own favorite", InsightState.Active);
+            var favorite = AddInsight("Favorite", InsightState.Active);
             var other = AddInsight("Other", InsightState.Active);
 
             own.CreatorId = MemberId;
-            ownStarred.CreatorId = MemberId;
-            starred.CreatorId = AdministratorId;
+            ownFavorite.CreatorId = MemberId;
+            favorite.CreatorId = AdministratorId;
             other.CreatorId = AdministratorId;
 
-            foreach (var insight in new[] { own, ownStarred, starred, other })
+            foreach (var insight in new[] { own, ownFavorite, favorite, other })
             {
                 CoreHub.InsightManager.Update(insight);
             }
 
-            Assert.True(CoreHub.InsightManager.SetStarred(MemberId, ownStarred.Id, true));
-            Assert.True(CoreHub.InsightManager.SetStarred(MemberId, starred.Id, true));
+            Assert.True(CoreHub.InsightManager.SetFavorite(MemberId, ownFavorite.Id, true));
+            Assert.True(CoreHub.InsightManager.SetFavorite(MemberId, favorite.Id, true));
 
             var groups = typeof(global::KleeneStar.Core.WebFragment.Insight.InsightSidebarFilterFragment)
                 .GetMethod("GetGroups", BindingFlags.Static | BindingFlags.NonPublic);
@@ -411,8 +411,8 @@ namespace KleeneStar.Core.Test.WebPermission
             {
                 var (mine, favorites) = ((IReadOnlyList<Insight>, IReadOnlyList<Insight>))groups!.Invoke(null, [SidebarInsights(), MemberId])!;
 
-                Assert.Equal([own.Id, ownStarred.Id], mine.Select(x => x.Id));
-                Assert.Equal([starred.Id], favorites.Select(x => x.Id));
+                Assert.Equal([own.Id, ownFavorite.Id], mine.Select(x => x.Id));
+                Assert.Equal([favorite.Id], favorites.Select(x => x.Id));
             }
 
             using (CoreHub.SessionManager.BeginIdentity(Guid.Empty))
@@ -425,7 +425,7 @@ namespace KleeneStar.Core.Test.WebPermission
         }
 
         /// <summary>
-        /// Arranges the sidebar for the open insight: a reader without own or starred insights
+        /// Arranges the sidebar for the open insight: a reader without own or favorite insights
         /// gets the whole list, an open insight in neither group stands above them unheaded, and
         /// one in a group is listed there only.
         /// </summary>
@@ -462,13 +462,13 @@ namespace KleeneStar.Core.Test.WebPermission
 
             // another's insight open: above the own group, without a heading
             var open = Arrange(MemberId, other.Id);
-            Assert.Equal(["insight-open", "insight-mine", "insight-starred"], open.Select(x => x.Id));
+            Assert.Equal(["insight-open", "insight-mine", "insight-favorites"], open.Select(x => x.Id));
             Assert.Null(open[0].Heading);
             Assert.Equal([other.Id], open[0].Insights.Select(x => x.Id));
 
             // an own insight open: in its group only
             var mine = Arrange(MemberId, own.Id);
-            Assert.Equal(["insight-mine", "insight-starred"], mine.Select(x => x.Id));
+            Assert.Equal(["insight-mine", "insight-favorites"], mine.Select(x => x.Id));
             Assert.Equal([own.Id], mine[0].Insights.Select(x => x.Id));
         }
 

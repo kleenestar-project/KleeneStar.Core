@@ -26,8 +26,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
     /// identity has no bookmarks yet it falls back to the full list so the dropdown is never empty
     /// on first use. Abstract workspaces are never offered: they are bases for other workspaces
     /// and hold no objects of their own. Every entry of a signed-in caller says whether it is a favorite
-    /// (<c>starred</c>): the menu lists the favorites first and toggles the star through
-    /// <see cref="Star"/>.
+    /// (<c>favorite</c>): the menu lists the favorites first and toggles the favorite through
+    /// <see cref="Favorite"/>.
     /// </remarks>
     [Title("Workspace")]
     [Cache]
@@ -87,8 +87,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             var favorites = ownerId == Guid.Empty ? [] : CoreHub.WorkspaceManager.GetFavoriteWorkspaces(ownerId);
             var favoriteIds = favorites.Select(x => x.Id).ToHashSet();
 
-            // nobody signed in has no favorites, so the entries carry no star
-            bool? Starred(Workspace workspace) => ownerId == Guid.Empty ? null : favoriteIds.Contains(workspace.Id);
+            // nobody signed in has no favorites, so the entries carry no favorite mark
+            bool? IsFavorite(Workspace workspace) => ownerId == Guid.Empty ? null : favoriteIds.Contains(workspace.Id);
 
             // an abstract workspace is a base for others and no place to work in: the dropdown
             // never offers it, neither in a search nor among the visits and favorites
@@ -98,7 +98,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             if (!string.IsNullOrWhiteSpace(filter) && filter != "null")
             {
                 return CoreHub.WorkspaceManager?.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
-                    .Select(x => ToItem(x, request, Starred(x)));
+                    .Select(x => ToItem(x, request, IsFavorite(x)));
             }
 
             // otherwise surface the personal shortcuts: recent visits first (newest first), then
@@ -111,7 +111,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 if (recent is not null && !recent.Abstract && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(recent.Id) && seen.Add(recent.Id))
                 {
-                    items.Add(ToItem(recent, request, Starred(recent)));
+                    items.Add(ToItem(recent, request, IsFavorite(recent)));
                 }
             }
 
@@ -119,7 +119,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 if (favorite is not null && !favorite.Abstract && global::KleeneStar.Core.WebPermission.ContentVisibility.MayRead(favorite.Id) && seen.Add(favorite.Id))
                 {
-                    items.Add(ToItem(favorite, request, Starred(favorite)));
+                    items.Add(ToItem(favorite, request, IsFavorite(favorite)));
                 }
             }
 
@@ -128,7 +128,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             if (items.Count == 0)
             {
                 return CoreHub.WorkspaceManager?.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
-                    .Select(x => ToItem(x, request, Starred(x)));
+                    .Select(x => ToItem(x, request, IsFavorite(x)));
             }
 
             return items;
@@ -170,18 +170,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// </summary>
         /// <param name="workspace">The workspace to project. Cannot be null.</param>
         /// <param name="request">The request that provides the operational context.</param>
-        /// <param name="starred">
+        /// <param name="favorite">
         /// Whether the workspace is a favorite of the caller, or <see langword="null"/> when the
-        /// caller has no favorites, which leaves the entry without a star.
+        /// caller has no favorites, which leaves the entry without a favorite mark.
         /// </param>
         /// <returns>The dropdown item.</returns>
-        private static RestApiDropdownItem ToItem(Workspace workspace, IRequest request, bool? starred)
+        private static RestApiDropdownItem ToItem(Workspace workspace, IRequest request, bool? favorite)
         {
             return new RestApiDropdownItem()
             {
                 Id = workspace.Id,
                 Text = workspace.Name,
-                Starred = starred,
+                Starred = favorite,
                 Image = workspace.Icon?.Uri?.ToString(),
                 Uri = GetUri(workspace, request)?.ToString()
             };

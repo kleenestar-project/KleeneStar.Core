@@ -12,7 +12,7 @@ using ObjectEntity = KleeneStar.Model.Entities.Object;
 namespace KleeneStar.Core.WebRestApi
 {
     /// <summary>
-    /// The personal scopes the quickfilter bar of a kind overview offers — starred, assigned to
+    /// The personal scopes the quickfilter bar of a kind overview offers — favorites, assigned to
     /// me, created by me, archived — and their translation into a query.
     /// </summary>
     /// <remarks>
@@ -30,8 +30,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>The quickfilter id prefix shared by every chip.</summary>
         public const string IdPrefix = "qf_";
 
-        /// <summary>Quickfilter id of the starred chip.</summary>
-        public const string StarredId = IdPrefix + "starred";
+        /// <summary>Quickfilter id of the favorite chip.</summary>
+        public const string FavoritesId = IdPrefix + "favorites";
 
         /// <summary>Quickfilter id of the assigned-to-me chip.</summary>
         public const string MineId = IdPrefix + "mine";
@@ -73,15 +73,15 @@ namespace KleeneStar.Core.WebRestApi
                 : Model.Entities.WorkspaceState.Active;
             query = query.Where(x => x.State == state);
 
-            if (selected.Contains(StarredId))
+            if (selected.Contains(FavoritesId))
             {
-                // starring is a mark on the caller's visit row rather than a property of the
+                // a favorite is a mark on the caller's visit row rather than a property of the
                 // object, so the ids are read first and the query narrowed to them
-                var starred = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
+                var favorites = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
                     .Select(x => x.Id)
                     .ToList();
 
-                query = query.Where(x => starred.Contains(x.Id));
+                query = query.Where(x => favorites.Contains(x.Id));
             }
 
             if (selected.Contains(MineId))

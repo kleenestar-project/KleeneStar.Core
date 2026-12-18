@@ -27,8 +27,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>The quickfilter id prefix shared by every board chip.</summary>
         public const string IdPrefix = "qf_";
 
-        /// <summary>Quickfilter id of the starred chip.</summary>
-        public const string StarredId = IdPrefix + "starred";
+        /// <summary>Quickfilter id of the favorite chip.</summary>
+        public const string FavoritesId = IdPrefix + "favorites";
 
         /// <summary>Quickfilter id of the assigned-to-me chip.</summary>
         public const string MineId = IdPrefix + "mine";
@@ -63,13 +63,13 @@ namespace KleeneStar.Core.WebRestApi
             {
                 var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
 
-                if (selected.Contains(StarredId))
+                if (selected.Contains(FavoritesId))
                 {
-                    var starredIds = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
+                    var favoriteIds = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
                         .Select(x => x.Id)
                         .ToHashSet();
 
-                    objects = objects.Where(x => starredIds.Contains(x.Id));
+                    objects = objects.Where(x => favoriteIds.Contains(x.Id));
                 }
 
                 if (selected.Contains(MineId))

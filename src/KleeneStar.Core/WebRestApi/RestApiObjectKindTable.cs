@@ -27,7 +27,7 @@ namespace KleeneStar.Core.WebRestApi
     /// <summary>
     /// Project-wide base for the table endpoint of a kind's overview: the workspace's
     /// objects of the <see cref="Kind"/>, filtered by the search term and the personal
-    /// quickfilters (starred, assigned to me, created by me, archived), sorted, and paged.
+    /// quickfilters (favorites, assigned to me, created by me, archived), sorted, and paged.
     /// </summary>
     /// <remarks>
     /// The columns are not fixed. Every field of every class of the kind in the workspace is
@@ -40,11 +40,11 @@ namespace KleeneStar.Core.WebRestApi
     /// of each tab's table tells them apart, so two tabs of the same workspace keep separate
     /// column sets.
     ///
-    /// Starring is deliberately not a column: it is a mark on the row, so a starred object
-    /// shows a star beside its key and is toggled from the row menu.
+    /// Being a favorite is deliberately not a column: it is a mark on the row, so a favorite object
+    /// shows a favorite mark beside its key and is toggled from the row menu.
     ///
     /// The endpoint is a plain <see cref="IRestApi"/> rather than a
-    /// <c>RestApiTable&lt;Object&gt;</c> because the starred scope is a per-identity
+    /// <c>RestApiTable&lt;Object&gt;</c> because the favorite scope is a per-identity
     /// projection (the favorite flag lives on the caller's visit rows) that a WebIndex query
     /// cannot express — the base class would page the wrong set. Filtering, sorting and
     /// paging therefore run in memory over the workspace's objects. The endpoint honours the
@@ -77,8 +77,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>The quickfilter id prefix shared by every chip.</summary>
         private const string IdPrefix = "qf_";
 
-        /// <summary>Quickfilter id of the starred chip.</summary>
-        protected const string StarredId = IdPrefix + "starred";
+        /// <summary>Quickfilter id of the favorite chip.</summary>
+        protected const string FavoritesId = IdPrefix + "favorites";
 
         /// <summary>Quickfilter id of the assigned-to-me chip.</summary>
         protected const string MineId = IdPrefix + "mine";
@@ -106,10 +106,10 @@ namespace KleeneStar.Core.WebRestApi
         /// them must not offer entries that lead nowhere.
         /// </summary>
         /// <param name="entity">The object the options act on.</param>
-        /// <param name="starred">Whether the calling identity has starred the object.</param>
+        /// <param name="favorite">Whether the calling identity has marked the object as a favorite.</param>
         /// <param name="request">The request used to resolve localized labels and URIs.</param>
         /// <returns>The overflow menu options.</returns>
-        protected virtual IEnumerable<RestApiOption> GetOptions(ObjectEntity entity, bool starred, IRequest request)
+        protected virtual IEnumerable<RestApiOption> GetOptions(ObjectEntity entity, bool favorite, IRequest request)
         {
             return [];
         }
@@ -142,7 +142,7 @@ namespace KleeneStar.Core.WebRestApi
                 .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
             var selected = new HashSet<string>(filters, StringComparer.OrdinalIgnoreCase);
 
-            var starredIds = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
+            var favoriteIds = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
                 .Select(x => x.Id)
                 .ToHashSet();
 
@@ -156,9 +156,9 @@ namespace KleeneStar.Core.WebRestApi
             var population = objects.Where(x => x.State == state).ToList();
             objects = population;
 
-            if (selected.Contains(StarredId))
+            if (selected.Contains(FavoritesId))
             {
-                objects = objects.Where(x => starredIds.Contains(x.Id));
+                objects = objects.Where(x => favoriteIds.Contains(x.Id));
             }
 
             if (selected.Contains(MineId))
@@ -210,7 +210,7 @@ namespace KleeneStar.Core.WebRestApi
             {
                 Title = null,
                 Columns = layout.Select(x => x.Column.ToRestApiColumn(x.Visible, x.Width)),
-                Rows = page.Select(x => BuildRow(x, layout, projection, starredIds, request)),
+                Rows = page.Select(x => BuildRow(x, layout, projection, favoriteIds, request)),
                 Pagination = new RestApiPaginationInfo()
                 {
                     PageNumber = pageNumber,
@@ -537,7 +537,7 @@ namespace KleeneStar.Core.WebRestApi
         /// (the queried type, see <see cref="KleeneStarRestApiWqlPrompt{TIndexItem}"/>).
         /// </summary>
         /// <remarks>
-        /// The objects are already in memory - the scope, the starred and lifecycle chips are
+        /// The objects are already in memory - the scope, the favorite and lifecycle chips are
         /// applied there - so the condition is evaluated exactly, the way the index reads it.
         /// Only the condition is taken: the table sorts and pages by its own parameters. An
         /// expression that does not parse narrows nothing and is not recorded, as on the
@@ -700,7 +700,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="node">The row.</param>
         /// <param name="layout">The effective columns.</param>
         /// <param name="projection">The loaded class definitions and field values.</param>
-        /// <param name="starredIds">The objects the calling identity has starred.</param>
+        /// <param name="favoriteIds">The objects the calling identity has marked as favorites.</param>
         /// <param name="request">The request used to resolve localized content and URIs.</param>
         /// <returns>The table row.</returns>
         private RestApiTableRow BuildRow
@@ -708,7 +708,7 @@ namespace KleeneStar.Core.WebRestApi
             HierarchyNode node,
             IReadOnlyList<ObjectTableColumnState> layout,
             ObjectTableProjection projection,
-            IReadOnlySet<Guid> starredIds,
+            IReadOnlySet<Guid> favoriteIds,
             IRequest request
         )
         {
@@ -718,12 +718,12 @@ namespace KleeneStar.Core.WebRestApi
                     ? BuildGroupRow(node, layout, request)
                     : node.IsFolder
                         ? BuildStructureRow($"folder:{node.Folder.Id}", "kleenestar-hierarchy-folder", node.Folder.Name, new IconFolder().Class, layout)
-                        : BuildObjectRow(node.Object, layout, projection, starredIds, request);
+                        : BuildObjectRow(node.Object, layout, projection, favoriteIds, request);
 
             // the builder orders every level, so the rows below keep its order
             row.Children = node.Children.Count == 0
                 ? null
-                : [.. node.Children.Select(x => BuildRow(x, layout, projection, starredIds, request))];
+                : [.. node.Children.Select(x => BuildRow(x, layout, projection, favoriteIds, request))];
             row.Context = node.IsContext;
 
             return row;
@@ -820,7 +820,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <param name="entity">The object to project.</param>
         /// <param name="layout">The effective columns.</param>
         /// <param name="projection">The loaded class definitions and field values.</param>
-        /// <param name="starredIds">The objects the calling identity has starred.</param>
+        /// <param name="favoriteIds">The objects the calling identity has marked as favorites.</param>
         /// <param name="request">The request used to resolve localized content and URIs.</param>
         /// <returns>The table row.</returns>
         private RestApiTableRow BuildObjectRow
@@ -828,7 +828,7 @@ namespace KleeneStar.Core.WebRestApi
             ObjectEntity entity,
             IReadOnlyList<ObjectTableColumnState> layout,
             ObjectTableProjection projection,
-            IReadOnlySet<Guid> starredIds,
+            IReadOnlySet<Guid> favoriteIds,
             IRequest request
         )
         {
@@ -836,7 +836,7 @@ namespace KleeneStar.Core.WebRestApi
             // route named here, so a kind brings its own detail page without this base
             // knowing it
             var uri = CoreHub.ObjectKindManager.ResolveDetailUri(entity.Kind ?? Kind, entity.Key);
-            var starred = starredIds.Contains(entity.Id);
+            var favorite = favoriteIds.Contains(entity.Id);
 
             return new RestApiTableRow()
             {
@@ -845,13 +845,13 @@ namespace KleeneStar.Core.WebRestApi
                 {
                     Content = x.Column.Read?.Invoke(entity, projection)
                 })],
-                Options = GetOptions(entity, starred, request).Select(o => o.ToJson()),
+                Options = GetOptions(entity, favorite, request).Select(o => o.ToJson()),
                 Bind = BuildRowBinding(entity, layout, projection),
                 Uri = uri?.ToString(),
                 RestApi = ResolveObjectRestUri(entity, request)?.ToString(),
-                // a starred object is marked rather than given a column of its own; the star
+                // a favorite object is marked rather than given a column of its own; the favorite mark
                 // sits beside the object icon in the row's leading cell
-                Icon = starred ? "fas fa-star" : null,
+                Icon = favorite ? "fas fa-star" : null,
                 Image = ObjectIcon.Uri(entity)
             };
         }

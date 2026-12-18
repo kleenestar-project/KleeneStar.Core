@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
 {
     /// <summary>
     /// Quickfilter endpoint of the asset overview. Offers the personal scopes as
-    /// toggleable chips: starred assets, assets assigned to the caller, assets created
+    /// toggleable chips: favorite assets, assets assigned to the caller, assets created
     /// by the caller, and the archived history, followed by the filters the users defined
     /// for the workspace's assets. The <see cref="Table"/>, <see cref="List"/> and
     /// <see cref="Tile"/> endpoints translate the selected ids back into filters.
@@ -42,8 +42,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
         /// </summary>
         public const string IdPrefix = "qf_";
 
-        /// <summary>Quickfilter id of the starred-assets chip.</summary>
-        public const string StarredId = IdPrefix + "starred";
+        /// <summary>Quickfilter id of the favorite-assets chip.</summary>
+        public const string FavoritesId = IdPrefix + "favorites";
 
         /// <summary>Quickfilter id of the assigned-to-me chip.</summary>
         public const string MineId = IdPrefix + "mine";
@@ -71,8 +71,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
         {
             yield return new RestApiQuickfilterItem()
             {
-                Id = StarredId,
-                Name = I18N.Translate(request, "kleenestar.core:object.kind.assets.filter.starred")
+                Id = FavoritesId,
+                Name = I18N.Translate(request, "kleenestar.core:object.kind.assets.filter.favorites")
             };
 
             yield return new RestApiQuickfilterItem()

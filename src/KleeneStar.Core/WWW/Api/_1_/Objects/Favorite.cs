@@ -9,28 +9,28 @@ using WebExpress.WebIndex.Queries;
 namespace KleeneStar.Core.WWW.Api._1_.Objects
 {
     /// <summary>
-    /// Stars an object for the caller or takes its star away: the stars of the per-kind menus in
-    /// the header (documents, blogs, issues, assets) post <c>{ id, starred }</c> here. A star is the
+    /// Marks an object as a favorite for the caller or removes the mark: the favorite toggles of the per-kind menus in
+    /// the header (documents, blogs, issues, assets) post <c>{ id, starred }</c> here. The mark is the
     /// caller's favorite (<see cref="WebManager.IObjectManager.SetFavorite"/>), the same mark the
-    /// favorite entry of an object page toggles and the <i>Starred</i> quickfilter reads.
+    /// favorite entry of an object page toggles and the <i>Favorites</i> quickfilter reads.
     /// </summary>
     /// <remarks>
     /// Nobody signed in has no favorites (403); an object the caller may not read - its workspace,
     /// its class or its security level refuses it - is answered as unknown (404), so the answer
     /// tells nothing about it.
     /// </remarks>
-    [Title("kleenestar.core:object.star.label")]
-    public sealed class Star : IRestApi
+    [Title("kleenestar.core:object.favorite.label")]
+    public sealed class Favorite : IRestApi
     {
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
-        public Star()
+        public Favorite()
         {
         }
 
         /// <summary>
-        /// Stores the star of an object.
+        /// Stores the favorite mark of an object.
         /// </summary>
         /// <param name="request">The request, carrying <c>{ id, starred }</c>.</param>
         /// <returns>The stored state, 400 without an object id, 403 for nobody, 404 for an object the caller cannot read.</returns>
@@ -44,7 +44,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return new ResponseForbidden();
             }
 
-            var payload = JsonApi.Read<JsonApi.StarPayload>(request);
+            var payload = JsonApi.Read<JsonApi.FavoritePayload>(request);
 
             if (JsonApi.ParseId(payload?.Id) is not Guid id)
             {
@@ -61,9 +61,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return new ResponseNotFound();
             }
 
-            CoreHub.ObjectManager.SetFavorite(identityId, @object.Id, payload.Starred);
+            CoreHub.ObjectManager.SetFavorite(identityId, @object.Id, payload.Favorite);
 
-            return JsonApi.Json(new { id = @object.Id, starred = payload.Starred });
+            return JsonApi.Json(new { id = @object.Id, starred = payload.Favorite });
         }
     }
 }

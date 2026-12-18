@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 {
     /// <summary>
     /// Quickfilter endpoint of the Scrum tab's board and backlog. Offers the personal scopes as
-    /// toggleable chips - issues assigned to the caller and starred issues - followed by the
+    /// toggleable chips - issues assigned to the caller and favorite issues - followed by the
     /// filters the users defined for the tab. The selected chip ids flow through the Scrum
     /// ViewState into the <c>f</c> query parameter the <see cref="ScrumSprintKanban"/> and
     /// <see cref="ScrumBacklog"/> endpoints apply.
@@ -37,8 +37,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// <summary>Quickfilter id of the assigned-to-me chip.</summary>
         public const string MineId = IdPrefix + "mine";
 
-        /// <summary>Quickfilter id of the starred chip.</summary>
-        public const string StarredId = IdPrefix + "starred";
+        /// <summary>Quickfilter id of the favorite chip.</summary>
+        public const string FavoritesId = IdPrefix + "favorites";
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -78,8 +78,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
 
             yield return new RestApiQuickfilterItem()
             {
-                Id = StarredId,
-                Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.starred")
+                Id = FavoritesId,
+                Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.favorites")
             };
 
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;

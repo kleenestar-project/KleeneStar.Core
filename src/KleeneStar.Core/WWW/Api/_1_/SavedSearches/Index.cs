@@ -30,7 +30,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     /// (<see cref="SavedSearchAuthorization"/>); changing and deleting one needs the
     /// permission its grants carry, and every refusal is a <c>403</c>. The owner stays the
     /// identity that created the saved search - a payload cannot hand it to somebody else, and
-    /// only the owner's star is stored on the row, so another editor cannot move it.
+    /// only the owner's favorite mark is stored on the row, so another editor cannot move it.
     /// </remarks>
     [Cache]
     public sealed class Index : RestApiCrud<SavedSearch>
@@ -239,7 +239,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         /// Persists a newly created saved search owned by the calling identity and answers the
         /// address that runs it, which the add dialog follows.
         /// </summary>
-        /// <param name="fieldMap">The form payload (Name, Query, Description, Starred).</param>
+        /// <param name="fieldMap">The form payload (Name, Query, Description, Favorite).</param>
         /// <param name="request">The HTTP request.</param>
         /// <param name="newItem">The created saved search.</param>
         /// <returns>The create result.</returns>
@@ -278,8 +278,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Updates an existing saved search. The owner, the state and the owner's star are not
-        /// the payload's to change - the star only when the owner is the one saving.
+        /// Updates an existing saved search. The owner, the state and the owner's favorite mark are not
+        /// the payload's to change - the favorite mark only when the owner is the one saving.
         /// </summary>
         /// <param name="existingItem">The currently persisted item.</param>
         /// <param name="payload">The dynamic payload containing updated fields.</param>
@@ -289,7 +289,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             var ownerId = existingItem.OwnerId;
             var state = existingItem.State;
-            var starred = existingItem.Starred;
+            var favorite = existingItem.Favorite;
             var created = existingItem.Created;
             var lastUsed = existingItem.LastUsed;
 
@@ -302,7 +302,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
             if (!SavedSearchAuthorization.IsOwner(existingItem, request))
             {
-                existingItem.Starred = starred;
+                existingItem.Favorite = favorite;
             }
 
             CoreHub.SavedSearchManager.Update(existingItem);

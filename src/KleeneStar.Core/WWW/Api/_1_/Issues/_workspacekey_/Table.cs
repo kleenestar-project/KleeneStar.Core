@@ -34,14 +34,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         protected override string ViewKey => Quickfilter.ViewKey;
 
         /// <summary>
-        /// Builds the row overflow menu: edit and copy modals, the star toggle (whose label
+        /// Builds the row overflow menu: edit and copy modals, the favorite toggle (whose label
         /// reflects the current state and whose link flips it), and the delete modal.
         /// </summary>
         /// <param name="entity">The issue the options act on. Cannot be null.</param>
-        /// <param name="starred">Whether the calling identity has starred the issue.</param>
+        /// <param name="favorite">Whether the calling identity has marked the issue as a favorite.</param>
         /// <param name="request">The request used to resolve localized labels and URIs.</param>
         /// <returns>The overflow menu options.</returns>
-        protected override IEnumerable<RestApiOption> GetOptions(ObjectEntity entity, bool starred, IRequest request)
+        protected override IEnumerable<RestApiOption> GetOptions(ObjectEntity entity, bool favorite, IRequest request)
         {
             var keyParameter = new ObjectKeyParameter(entity.Key);
             var editUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Edit>()?
@@ -73,11 +73,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
                 PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
-            // toggle the calling identity's star; the label reflects the current state
+            // toggle the calling identity's favorite mark; the label reflects the current state
             // and the link flips it, redirecting back to the object detail page
             yield return new RestApiOptionCustom(request)
             {
-                Text = I18N.Translate(request, starred
+                Text = I18N.Translate(request, favorite
                     ? "kleenestar.core:object.favorite.remove.label"
                     : "kleenestar.core:object.favorite.add.label"),
                 Icon = new WebExpress.WebUI.WebIcon.IconStar(),

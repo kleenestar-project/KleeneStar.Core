@@ -13,10 +13,10 @@ namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
     /// Dropdown item in the object headline 'more' overflow menu that toggles the
-    /// calling identity's star on the current object. The label reflects the current
+    /// calling identity's favorite mark on the current object. The label reflects the current
     /// state; following the link flips it via the
     /// <see cref="global::KleeneStar.Core.WWW.Issue._objectkey_.Favorite"/> redirect
-    /// page. Starred objects surface in the issue overview's "starred" quickfilter.
+    /// page. Favorite objects surface in the issue overview's "favorites" quickfilter.
     /// </summary>
     [Section<SectionHeadlineMorePrimary>]
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Index>]
@@ -64,13 +64,13 @@ namespace KleeneStar.Core.WebFragment.Object
         }
 
         /// <summary>
-        /// Determines whether the calling identity has starred the object addressed by
-        /// the current request.
+        /// Determines whether the calling identity has marked the object addressed by
+        /// the current request as a favorite.
         /// </summary>
         /// <param name="renderContext">
         /// The rendering context that provides information about the current HTTP request.
         /// </param>
-        /// <returns><see langword="true"/> when the object is starred.</returns>
+        /// <returns><see langword="true"/> when the object is a favorite.</returns>
         private static bool IsFavorite(IRenderControlContext renderContext)
         {
             var keyParameter = renderContext?.Request?.GetParameter<ObjectKeyParameter>();

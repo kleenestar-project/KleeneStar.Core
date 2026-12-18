@@ -403,13 +403,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 items = items.Where(x => x.AssigneeId == ownerId);
             }
 
-            if (selected.Contains(ScrumSprintQuickfilter.StarredId))
+            if (selected.Contains(ScrumSprintQuickfilter.FavoritesId))
             {
-                var starredIds = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
+                var favoriteIds = CoreHub.ObjectManager.GetFavoriteObjects(ownerId)
                     .Select(x => x.Id)
                     .ToHashSet();
 
-                items = items.Where(x => starredIds.Contains(x.Id));
+                items = items.Where(x => favoriteIds.Contains(x.Id));
             }
 
             // the filters the users defined for the tab narrow further, so they combine with the
