@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// </para>
     /// <para>
     /// <c>GET {base}?id={objectId}&amp;after={revision}</c> answers
-    /// <c>{ revision, notifications: [{ id, heading, message, icon, type, durability }] }</c>:
+    /// <c>{ revision, notifications: [{ id, heading, message, icon, headingIcon, type, durability }] }</c>:
     /// the revision of the head now, and per person who committed after the given revision -
     /// the caller's own commits left out - one notification in the shape of WebExpress's popup
     /// notifications, pinned (durability -1) and keyed by object and person, so a second change
@@ -54,6 +54,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// until it has brought itself up to date).
         /// </summary>
         private const string AlertType = "alert-warning";
+
+        /// <summary>
+        /// The icon in front of the heading, a symbol of WebExpress's icon set: the warning
+        /// triangle that goes with the alert type.
+        /// </summary>
+        private const string HeadingIcon = "triangle-exclamation";
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -147,6 +153,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 heading = I18N.Translate(request, "kleenestar.core:object.changed.heading", @object.Key),
                 message,
                 icon = latest.CreatedBy?.Avatar?.Uri?.ToString(),
+                headingIcon = HeadingIcon,
                 type = AlertType,
                 durability = -1
             };
