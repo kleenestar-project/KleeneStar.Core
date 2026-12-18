@@ -14,7 +14,9 @@ namespace KleeneStar.Core.WebFragment.Object
     /// so the refresh script (<see cref="WebInclude.IncludeObjectRefreshScript"/>) can tell a
     /// dialog that changed <em>this</em> record from one that changed something else, run the
     /// links to the object's transition endpoint in the background and follow the announcements
-    /// of the data change channel for this object.
+    /// of the data change channel for this object; and so the change notice script
+    /// (<see cref="WebInclude.IncludeObjectChangeNoticeScript"/>) can ask who else committed
+    /// after the revision the page was rendered at.
     /// </summary>
     /// <remarks>
     /// The route carries the object's key, the dialogs and the change channel address the
@@ -54,6 +56,20 @@ namespace KleeneStar.Core.WebFragment.Object
         public const string DomainMetaName = "kleenestar.object.domain";
 
         /// <summary>
+        /// The name of the meta tag carrying the revision of the object the page was rendered
+        /// at (the number of the head of its commit chain). The change notice script asks which
+        /// commits came after it, to tell the reader who else changed the object while the page
+        /// was open. It has to match the name the script reads.
+        /// </summary>
+        public const string RevisionMetaName = "kleenestar.object.revision";
+
+        /// <summary>
+        /// The name of the meta tag carrying the address of the endpoint that names who changed
+        /// the object after a revision. It has to match the name the script reads.
+        /// </summary>
+        public const string ChangesMetaName = "kleenestar.object.changes";
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
@@ -82,6 +98,7 @@ namespace KleeneStar.Core.WebFragment.Object
 
             visualTree?.AddMeta(MetaName, @object.Id.ToString());
             visualTree?.AddMeta(DomainMetaName, DataChangedNotifier.DomainName(typeof(Model.Entities.Object)));
+            visualTree?.AddMeta(RevisionMetaName, CoreHub.CommitManager.GetHeadNumber(@object.Id).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             // the endpoint the status menu links to (ObjectWorkflowTargets.TransitionUri),
             // without the field and the state each entry adds
@@ -91,6 +108,13 @@ namespace KleeneStar.Core.WebFragment.Object
             if (transition is not null)
             {
                 visualTree?.AddMeta(TransitionMetaName, transition.ToString());
+            }
+
+            var changes = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.Changes>();
+
+            if (changes is not null)
+            {
+                visualTree?.AddMeta(ChangesMetaName, changes.ToString());
             }
 
             return null;
