@@ -62,6 +62,29 @@ namespace KleeneStar.Core.WebRestApi
         public Func<ObjectEntity, ObjectTableProjection, string> Read { get; init; }
 
         /// <summary>
+        /// Gets the projection of an object onto the value a file export writes for this
+        /// column: text as a reader reads it (names rather than ids, prose as plain text),
+        /// numbers, dates and booleans typed, so a workbook can calculate with them, and
+        /// secrets left out. Null for a column whose cell content is already that value.
+        /// </summary>
+        public Func<ObjectEntity, ObjectTableProjection, object> Export { get; init; }
+
+        /// <summary>
+        /// Returns the value a file export writes for an object in this column.
+        /// </summary>
+        /// <param name="object">The object of the row.</param>
+        /// <param name="projection">The loaded class definitions and field values.</param>
+        /// <returns>
+        /// A text, a number, a date or a boolean; <see langword="null"/> for an empty cell.
+        /// </returns>
+        public object ReadExport(ObjectEntity @object, ObjectTableProjection projection)
+        {
+            return Export is not null
+                ? Export(@object, projection)
+                : Read?.Invoke(@object, projection);
+        }
+
+        /// <summary>
         /// Projects the column onto the REST payload the client renders it from.
         /// </summary>
         /// <param name="visible">Whether the user has the column shown.</param>

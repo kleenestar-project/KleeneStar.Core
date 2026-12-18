@@ -24,6 +24,12 @@ view.board.title=Board
 view.list.title=List
 view.split.title=Split
 view.table.title=Table
+view.table.export.csv=CSV
+view.table.export.csv.tooltip=Download the rows of the table as a CSV file
+view.table.export.label=Export
+view.table.export.tooltip=Download the rows of the table across all pages
+view.table.export.xlsx=Excel
+view.table.export.xlsx.tooltip=Download the rows of the table as an Excel workbook
 view.tile.title=Tile
 
 workspace.accessmodifier.help=Controls visibility of this workspace.

@@ -24,6 +24,12 @@ view.board.title=Board
 view.list.title=Liste
 view.split.title=Geteilt
 view.table.title=Tabelle
+view.table.export.csv=CSV
+view.table.export.csv.tooltip=Die Zeilen der Tabelle als CSV-Datei herunterladen
+view.table.export.label=Export
+view.table.export.tooltip=Die Zeilen der Tabelle mit allen Seiten herunterladen
+view.table.export.xlsx=Excel
+view.table.export.xlsx.tooltip=Die Zeilen der Tabelle als Excel-Arbeitsmappe herunterladen
 view.tile.title=Kacheln
 
 workspace.accessmodifier.help=Steuert die Sichtbarkeit und den Nutzungsbereich dieses Arbeitsbereichs.

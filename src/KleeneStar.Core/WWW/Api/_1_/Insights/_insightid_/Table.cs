@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebInsight;
 using KleeneStar.Core.WebRestApi;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -54,6 +55,26 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
             var objects = InsightScope.GetObjects(InsightScope.ResolveReadable(request));
 
             return ObjectTableColumnCatalog.Build(objects.Select(x => x.ClassId), request);
+        }
+
+        /// <summary>
+        /// Names an export file after the insight, the characters a file name cannot hold
+        /// replaced; an insight the caller cannot read falls back to the base's name.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The file name, without extension.</returns>
+        protected override string ExportName(IRequest request)
+        {
+            var name = InsightScope.ResolveReadable(request)?.Name?.Trim();
+
+            if (string.IsNullOrEmpty(name))
+            {
+                return base.ExportName(request);
+            }
+
+            var invalid = Path.GetInvalidFileNameChars();
+
+            return string.Concat(name.Select(c => invalid.Contains(c) || c == '"' ? '_' : c));
         }
 
         /// <summary>

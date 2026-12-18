@@ -3270,6 +3270,23 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     color: var(--wx-table-striped-color);
 }
 
+/* the export menu of an object table shares the footer with the pager: the pager keeps its
+   place, the menu sits at the trailing edge (ObjectTableExportControl) */
+.wx-view-footer:has(> .ks-table-export) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.wx-view-footer > .ks-table-export {
+    margin-left: auto;
+}
+
+.ks-table-export .dropdown-toggle {
+    white-space: nowrap;
+}
+
 /* the object lists (the list view of issues, assets and insights) are striped like the tables,
    by their objects alone. A list item carries no class of its own, but an object opens its
    preview and a folder, group or class row of a hierarchy path is no record and opens nothing,

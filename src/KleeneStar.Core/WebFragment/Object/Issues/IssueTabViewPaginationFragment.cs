@@ -29,6 +29,17 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
         };
 
         /// <summary>
+        /// Gets the export menu of the table and the list: the rows the shown view lists, as
+        /// CSV and as an Excel workbook, beside the pager they share the footer with.
+        /// </summary>
+        public global::KleeneStar.Core.WebControl.ObjectTableExportControl Export { get; } = new()
+        {
+            Uri = renderContext => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Table>()?
+                .BindParameters(renderContext.Request)?
+                .ToString()
+        };
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
@@ -36,6 +47,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             : base(fragmentContext)
         {
             Add(Pagination);
+            Add(Export);
         }
 
         /// <summary>

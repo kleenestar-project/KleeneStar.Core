@@ -3,6 +3,7 @@ using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Core.WebHierarchy;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebQuickfilter;
+using KleeneStar.Core.WebReport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -50,7 +51,9 @@ namespace KleeneStar.Core.WebRestApi
     /// same query parameters the other REST tables use: <c>q</c> (substring search), <c>wql</c>
     /// (an expression of the advanced search, which takes the place of <c>q</c>), <c>f</c>
     /// (comma-separated quickfilter ids), <c>p</c> (zero-based page number), <c>l</c> (page
-    /// size), <c>o</c> (order column id) and <c>d</c> (order direction).
+    /// size), <c>o</c> (order column id) and <c>d</c> (order direction). <c>export</c>
+    /// (<c>csv</c> or <c>xlsx</c>) answers every row of the same query as a file instead of a
+    /// page (<see cref="TableExport"/>).
     ///
     /// A concrete subclass fixes the kind it lists and the view its user-defined
     /// quickfilters are stored under; each concrete endpoint registers at its own route, so
@@ -186,6 +189,13 @@ namespace KleeneStar.Core.WebRestApi
             // children would show orphans
             var roots = Arrange(filtered, population, catalog, layout, request);
 
+            // an export writes every row the table shows across all pages, in its order and
+            // with its visible columns
+            if (TableExport.FormatOf(request) is { } format)
+            {
+                return Export(format, roots, layout, request);
+            }
+
             var page = roots
                 .Skip(pageNumber * pageSize)
                 .Take(pageSize)
@@ -210,6 +220,79 @@ namespace KleeneStar.Core.WebRestApi
             };
 
             return result.ToResponse();
+        }
+
+        /// <summary>
+        /// Answers the rows of the table as a file (<c>export=csv</c> or <c>export=xlsx</c>):
+        /// the records the filters matched, across every page, in the order the table shows
+        /// them, with the columns the user has shown, in their order.
+        /// </summary>
+        /// <remarks>
+        /// The rows are those of the table, so an export never holds more than the screen:
+        /// the scope, the chips, the search and the hierarchy path narrow it alike. A hierarchy
+        /// path flattens into its records; the rows of folders, groups and classes, and the
+        /// rows shown only as context or as a link, are no results and are left out.
+        /// </remarks>
+        /// <param name="format">The format, <see cref="TableExport.Csv"/> or <see cref="TableExport.Xlsx"/>.</param>
+        /// <param name="roots">The root rows, ordered.</param>
+        /// <param name="layout">The effective columns.</param>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The download.</returns>
+        private IResponse Export(string format, IReadOnlyList<HierarchyNode> roots, IReadOnlyList<ObjectTableColumnState> layout, IRequest request)
+        {
+            var objects = Records(roots).Take(TableExport.MaxRows).ToList();
+            var columns = layout.Where(x => x.Visible).Select(x => x.Column).ToList();
+
+            if (columns.Count == 0)
+            {
+                columns = [.. layout.Select(x => x.Column)];
+            }
+
+            var projection = ObjectTableProjection.Build(objects);
+            var rows = objects.Select(o => (IReadOnlyList<object>)[.. columns.Select(c => c.ReadExport(o, projection))]);
+
+            return TableExport.ToResponse(format, ExportName(request), [.. columns.Select(x => x.Label)], rows, request);
+        }
+
+        /// <summary>
+        /// Returns the name of an export file, without extension: the workspace key and the
+        /// kind (<c>DEV-issue</c>).
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The file name.</returns>
+        protected virtual string ExportName(IRequest request)
+        {
+            var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
+
+            return string.IsNullOrWhiteSpace(workspaceKey) ? Kind : $"{workspaceKey}-{Kind}";
+        }
+
+        /// <summary>
+        /// Walks the rows of the table in the order they are drawn and returns the records
+        /// among them, each once: no structure rows, and no rows shown only as context or as a
+        /// link.
+        /// </summary>
+        /// <param name="roots">The root rows, ordered.</param>
+        /// <returns>The records, in table order.</returns>
+        private static IEnumerable<ObjectEntity> Records(IEnumerable<HierarchyNode> roots)
+        {
+            var seen = new HashSet<Guid>();
+            var pending = new Stack<HierarchyNode>(roots.Reverse());
+
+            while (pending.Count > 0)
+            {
+                var current = pending.Pop();
+
+                if (current.IsObject && !current.IsContext && !current.IsLink && seen.Add(current.Id))
+                {
+                    yield return current.Object;
+                }
+
+                for (var i = current.Children.Count - 1; i >= 0; i--)
+                {
+                    pending.Push(current.Children[i]);
+                }
+            }
         }
 
         /// <summary>
