@@ -41,9 +41,9 @@ namespace KleeneStar.Core.WebControl
             Icon = _ => kind.Icon;
             ServiceFactory = renderContext => DataServiceDescriptor.QueryData(serviceUri(renderContext));
 
-            // a signed-in user stars an object in the menu itself; the starred come first
-            StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
-                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.Star>()?.ToString()
+            // a signed-in user marks an object as favorite in the menu itself; the favorites come first
+            FavoriteUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
+                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.Favorite>()?.ToString()
                 : null;
         }
 

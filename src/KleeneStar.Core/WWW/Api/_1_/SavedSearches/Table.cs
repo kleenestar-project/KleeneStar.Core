@@ -26,9 +26,9 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
     /// <summary>
     /// REST table over the saved searches the calling identity may see - their own and those
-    /// shared with them. Each row runs its query, and the row options edit, share or delete it
+    /// shared with them. Each row runs its query, and the row options edit or delete it
     /// as far as the caller may.
-    /// Supports the <c>q</c> substring search (by name) and a <c>qf_starred</c> quickfilter.
+    /// Supports the <c>q</c> substring search (by name) and a <c>qf_favorites</c> quickfilter.
     /// </summary>
     [Title("kleenestar.core:search.saved.table.header")]
     [Cache]
@@ -36,7 +36,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     {
         private readonly IUri _editFormUri;
         private readonly IUri _deleteFormUri;
-        private readonly IUri _permissionFormUri;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -45,7 +44,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Edit>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Delete>();
-            _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Permission>();
         }
 
         /// <summary>
@@ -80,8 +78,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
             yield return new RestApiTableColumn()
             {
-                Id = "starred",
-                Label = I18N.Translate(request, "kleenestar.core:search.saved.column.starred"),
+                Id = "favorite",
+                Label = I18N.Translate(request, "kleenestar.core:search.saved.column.favorite"),
                 Visible = false
             };
         }
@@ -103,24 +101,22 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 return [];
             }
 
-            var shared = CoreHub.PermissionManager
-                .GetGrantedIds(PermissionScope.SavedSearch, identityId, typeof(SavedSearchReadPermission))
-                .ToList();
+            var shared = CoreHub.SavedSearchManager.GetSharedIds(identityId).ToList();
 
             query = query
                 .Where(x => x.State == SavedSearchState.Active && (x.OwnerId == identityId || shared.Contains(x.Id)));
 
             return CoreHub.SavedSearchManager.GetSavedSearches(query, context)
-                .OrderByDescending(x => x.Starred)
+                .OrderByDescending(x => x.Favorite)
                 .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(x => new RestApiTableRow
                 {
                     Id = x.Id.ToString(),
                     Cells =
                     [
-                        new RestApiTableCell() { Content = (x.Starred && x.OwnerId == identityId ? "★ " : string.Empty) + x.Name },
+                        new RestApiTableCell() { Content = (x.Favorite && x.OwnerId == identityId ? "★ " : string.Empty) + x.Name },
                         new() { Content = x.Query },
-                        new() { Content = x.Starred.ToString() }
+                        new() { Content = x.Favorite.ToString() }
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
                     Uri = SavedSearchRun.RunUri(x)?.ToString()
@@ -145,7 +141,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Applies the quickfilter criteria (the starred chip).
+        /// Applies the quickfilter criteria (the favorite chip).
         /// </summary>
         /// <param name="filters">The selected quickfilter ids.</param>
         /// <param name="query">The query to filter.</param>
@@ -157,8 +153,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             {
                 switch (filter[3..].ToLowerInvariant())
                 {
-                    case "starred":
-                        query = query.Where(x => x.Starred);
+                    case "favorite":
+                        query = query.Where(x => x.Favorite);
                         break;
                     default:
                         continue;
@@ -169,7 +165,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Builds the per-row option menu (run / edit / permissions / delete), offering only
+        /// Builds the per-row option menu (run / edit / delete), offering only
         /// what the caller may do with the row.
         /// </summary>
         /// <param name="row">The saved search.</param>
@@ -179,7 +175,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             var editUri = _editFormUri?.BindParameters(new SavedSearchIdParameter(row.Id));
             var deleteUri = _deleteFormUri?.BindParameters(new SavedSearchIdParameter(row.Id));
-            var permissionUri = _permissionFormUri?.BindParameters(new SavedSearchIdParameter(row.Id));
 
             yield return new RestApiOptionHeader(request)
             {
@@ -199,18 +194,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 {
                     Icon = new IconPen(),
                     PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-                };
-            }
-
-            if (SavedSearchAuthorization.MayAdminister(row, request))
-            {
-                yield return new RestApiOptionCustom(request)
-                {
-                    // a payload string is not a control: nothing on the client resolves a key in
-                    // it, so the label is translated here like the built-in options translate theirs
-                    Text = I18N.Translate(request, "kleenestar.core:search.saved.permission.label"),
-                    Icon = new IconUserShield(),
-                    PrimaryAction = new ActionModal("modal-form", permissionUri, TypeModalSize.ExtraLarge)
                 };
             }
 

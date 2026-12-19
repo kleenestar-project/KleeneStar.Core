@@ -14,7 +14,7 @@ namespace KleeneStar.Core.WebControl
     /// <remarks>
     /// The default is written into the render context before the selection renders and reaches
     /// the client as <c>data-value</c>, as <see cref="PresetInputTile"/> does for tiles. An edit or
-    /// clone dialog loads its record afterwards and overwrites it with the stored state; a create
+    /// copy dialog loads its record afterwards and overwrites it with the stored state; a create
     /// dialog loads no record, so the default stays.
     /// </remarks>
     public class StateInputSelection : ControlDataFormItemInputSelection

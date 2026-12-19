@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
     public sealed class Table : KleeneStarRestApiTable<Model.Entities.Group>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
 
         /// <summary>
@@ -33,7 +33,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Group._groupid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Group._groupid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Group._groupid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Group._groupid_.Delete>();
         }
 
@@ -94,7 +94,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
                         }
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString()
+                    Uri = GetUri(x, request)?.ToString(),
+                    // a group stores no picture: every row shows its initials
+                    Image = InitialsAvatar.Of(x.Id, x.Name)
                 });
         }
 
@@ -144,7 +146,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new GroupIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new GroupIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -161,9 +163,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

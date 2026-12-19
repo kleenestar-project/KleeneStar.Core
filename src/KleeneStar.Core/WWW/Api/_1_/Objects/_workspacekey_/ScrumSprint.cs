@@ -45,7 +45,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                     return response;
                 }
 
-                var items = ScrumProjection.GetItems(request).Where(x => x.SprintId == sprint.Id).ToList();
+                var items = ScrumProjection.GetItems(request).Where(x => CoreHub.SprintManager.GetPlanning(x).SprintId == sprint.Id).ToList();
 
                 return SprintBurndown.Apply(response, sprint, items, x => ScrumProjection.ToRestItem(x).Status == "done", DateTime.UtcNow);
             }

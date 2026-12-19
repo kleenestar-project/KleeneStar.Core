@@ -102,7 +102,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 Classes = ["ks-people"]
             };
 
-            people.Add(BuildAssignee(@object, request));
+            people.Add(BuildAssignee("object-property-assignee", @object, request));
 
             if (Person("object-property-creator", @object.CreatorId, "kleenestar.core:object.creator.label") is { } creator)
             {
@@ -132,18 +132,20 @@ namespace KleeneStar.Core.WebFragment.Object
 
         /// <summary>
         /// Builds the assignee row, seeded with the stored assignment so it renders without a
-        /// round trip.
+        /// round trip. The reduced reading view (<see cref="ObjectPreviewPropertyFragment"/>)
+        /// shows the same row.
         /// </summary>
+        /// <param name="id">The id of the row.</param>
         /// <param name="object">The object.</param>
         /// <param name="request">The request.</param>
         /// <returns>The row.</returns>
-        private static ControlDataAssignment BuildAssignee(Model.Entities.Object @object, IRequest request)
+        internal static ControlDataAssignment BuildAssignee(string id, Model.Entities.Object @object, IRequest request)
         {
             var assignee = AssigneeApi.ToItem(@object.AssigneeId);
             var self = AssigneeApi.ToItem(CoreHub.SessionManager.GetCurrentIdentityId(request));
             var mayChange = AssigneeApi.MayChange(@object, request);
 
-            return new ControlDataAssignment("object-property-assignee")
+            return new ControlDataAssignment(id)
             {
                 Caption = _ => "kleenestar.core:object.assignee.label",
                 Placeholder = _ => "kleenestar.core:object.assignee.unassigned.label",

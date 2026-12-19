@@ -149,6 +149,58 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that the owner can reopen a notification without another change announcement.
+        /// </summary>
+        [Fact]
+        public void Open_ReturnsDetailsAndAnnouncesOnlyTheFirstRead()
+        {
+            // arrange
+            using var acting = Seed($"NotificationOpen_{Guid.NewGuid()}");
+            var manager = CoreHub.NotificationCenterManager;
+            var entry = manager.Record("created", "message", "BUG-1", "/kleenestar/issue/BUG-1");
+            manager.Record("updated", "other", "BUG-2");
+            var changes = new List<Guid>();
+            manager.NotificationsChanged += (_, ownerId) => changes.Add(ownerId);
+
+            // act
+            var first = manager.Open(null, entry.Id);
+            var second = manager.Open(null, entry.Id);
+
+            // validation
+            Assert.True(first.Read);
+            Assert.Equal("BUG-1", first.Subject);
+            Assert.Equal("message", first.MessageKey);
+            Assert.Equal("/kleenestar/issue/BUG-1", first.TargetUri);
+            Assert.Equal(first.Id, second.Id);
+            Assert.True(second.Read);
+            Assert.Equal(OwnerId, Assert.Single(changes));
+            Assert.Equal(1, manager.GetUnreadCount(null));
+        }
+
+        /// <summary>
+        /// Verifies that a different reader cannot retrieve the details or change the owner's count.
+        /// </summary>
+        [Fact]
+        public void Open_ForeignNotification_ReturnsNothingAndLeavesItUnread()
+        {
+            // arrange
+            using var acting = Seed($"NotificationOpenForeign_{Guid.NewGuid()}");
+            var manager = CoreHub.NotificationCenterManager;
+            var entry = manager.Record("created", "message", "BUG-1", "/kleenestar/issue/BUG-1");
+
+            // act
+            UserNotification result;
+            using (CoreHub.SessionManager.BeginIdentity(Guid.NewGuid()))
+            {
+                result = manager.Open(null, entry.Id);
+            }
+
+            // validation
+            Assert.Null(result);
+            Assert.Equal(1, manager.GetUnreadCount(null));
+        }
+
+        /// <summary>
         /// Verifies that reading a single notification marks only that one, and that the
         /// unread count follows.
         /// </summary>
@@ -227,6 +279,35 @@ namespace KleeneStar.Core.Test.WebManager
 
             Assert.Equal(0, CoreHub.NotificationCenterManager.GetUnreadCount(null));
             Assert.Equal(2, CoreHub.NotificationCenterManager.GetNotifications(null).Count());
+        }
+
+        /// <summary>
+        /// Verifies that repeated reads and removals announce only the changes that were saved.
+        /// </summary>
+        [Fact]
+        public void NotificationsChanged_OnlyAnnouncesPersistedChanges()
+        {
+            // arrange
+            using var acting = Seed($"NotificationChanges_{Guid.NewGuid()}");
+            var manager = CoreHub.NotificationCenterManager;
+            var first = manager.Record("created", "first");
+            var second = manager.Record("created", "second");
+            var changes = new List<Guid>();
+            manager.NotificationsChanged += (_, ownerId) => changes.Add(ownerId);
+
+            // act
+            manager.MarkRead(null, first.Id);
+            manager.MarkRead(null, first.Id);
+            manager.MarkAllRead(null);
+            manager.MarkAllRead(null);
+            manager.Remove(null, second.Id);
+            manager.Remove(null, second.Id);
+            manager.Clear(null);
+            manager.Clear(null);
+
+            // validation
+            Assert.Equal([OwnerId, OwnerId, OwnerId, OwnerId], changes);
+            Assert.Empty(manager.GetNotifications(null));
         }
 
         /// <summary>

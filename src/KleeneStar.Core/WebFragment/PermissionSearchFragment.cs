@@ -1,7 +1,6 @@
 using KleeneStar.Core.WebFragment.Calendar;
 using KleeneStar.Core.WebFragment.Class;
 using KleeneStar.Core.WebFragment.Insight;
-using KleeneStar.Core.WebFragment.SavedSearch;
 using KleeneStar.Core.WebFragment.Workspace;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
@@ -34,7 +33,6 @@ namespace KleeneStar.Core.WebFragment
     [Scope<WorkspacePermissionFragment>]
     [Scope<InsightPermissionFragment>]
     [Scope<CalendarPermissionFragment>]
-    [Scope<SavedSearchPermissionFragment>]
     [Cache]
     public sealed class PermissionSearchFragment : FragmentControlSearch
     {

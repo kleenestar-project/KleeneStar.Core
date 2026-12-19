@@ -19,6 +19,14 @@ kleenestar.core = kleenestar.core || {}
  * 2. Showing the result. The sidebar and the headline are rendered once; after an edit, permission
  *    or delete dialog succeeds the page is reloaded, after a delete without the deleted search's id.
  *    A create answers data.created and is followed by its dialog (success action follow-uri).
+ *
+ * 3. Favorites in the sidebar. The own saved searches carry the star of the search menu in the
+ *    header: shown on hover, kept in the warning colour for a favorite. A click marks the search
+ *    at once, posts { id, favorite } to the favorite address and moves the link among the
+ *    favorites (favorites first, then by name, the order the sidebar is rendered in); a refusal
+ *    restores the previous state. The framework's sidebar rebuilds its links and keeps no data of
+ *    its own, so the address and the own searches come from the meta tags the sidebar fragment
+ *    writes (SearchSidebarSavedFragment), and the links are found by their id, ss-{id}.
  */
 kleenestar.core.SavedSearch = new class {
     /**
@@ -28,9 +36,24 @@ kleenestar.core.SavedSearch = new class {
     CARRY_ATTRIBUTE = "data-ks-savedsearch-carry";
 
     /**
+     * The meta tag naming the address the favorite mark is stored at.
+     */
+    FAVORITE_META = "kleenestar.savedsearch.favorite";
+
+    /**
+     * The meta tag listing the own saved searches as {id}:1 or {id}:0, joined by semicolons.
+     */
+    OWN_META = "kleenestar.savedsearch.own";
+
+    /**
      * The expression last announced by a search host, keyed by the host.
      */
     _current = new WeakMap();
+
+    /**
+     * The favorite mark of the own saved searches, keyed by id.
+     */
+    _favorites = new Map();
 
     /**
      * Constructor
@@ -56,6 +79,188 @@ kleenestar.core.SavedSearch = new class {
         }, true);
 
         document.addEventListener(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, (event) => this._onSuccess(event));
+
+        // the framework builds the sidebar on DOMContentLoaded, in a listener registered before
+        // this one, so the links exist once this one runs. A deferred script already finds the
+        // page parsed ("interactive") while DOMContentLoaded is still to come: decorating then
+        // would put the stars on the server's placeholders, which the sidebar replaces when it
+        // builds - so a deferred script waits as well, as the framework's controller does
+        if (document.readyState === "loading" || document.currentScript?.defer === true) {
+            document.addEventListener("DOMContentLoaded", () => this.decorateSidebar());
+        } else {
+            this.decorateSidebar();
+        }
+    }
+
+    /**
+     * Adds the favorite star to the sidebar link of every own saved search.
+     */
+    decorateSidebar() {
+        const uri = this._meta(this.FAVORITE_META);
+        const own = this._meta(this.OWN_META);
+
+        if (!uri || !own) {
+            return;
+        }
+
+        this._favoriteUri = uri;
+
+        for (const entry of own.split(";")) {
+            const [id, mark] = entry.split(":");
+
+            if (id) {
+                this._favorites.set(id, mark === "1");
+            }
+        }
+
+        for (const id of this._favorites.keys()) {
+            const link = document.getElementById("ss-" + id);
+
+            if (link && !link.querySelector(".ks-sidebar-favorite")) {
+                link.classList.add("ks-sidebar-favorite-row");
+                link.appendChild(this._createStar(id));
+            }
+        }
+    }
+
+    /**
+     * Creates the star of a sidebar link, as the search menu draws it.
+     * @param {string} id - The id of the saved search.
+     * @returns {HTMLElement} The star.
+     */
+    _createStar(id) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ks-sidebar-favorite btn btn-sm";
+        button.dataset.item = id;
+        button.appendChild(webexpress.webui.Icon.create("star"));
+        this._paintStar(button, this._favorites.get(id) === true);
+
+        // the link runs the search on a click and opens its dialog on a double click; the star
+        // does neither
+        for (const type of ["mousedown", "pointerdown", "dblclick"]) {
+            button.addEventListener(type, (e) => e.stopPropagation());
+        }
+        button.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.toggleFavorite(id);
+        });
+
+        return button;
+    }
+
+    /**
+     * Shows the favorite state on a star.
+     * @param {HTMLElement} button - The star.
+     * @param {boolean} on - Whether the search is a favorite.
+     */
+    _paintStar(button, on) {
+        button.classList.toggle("active", on);
+        button.title = on
+            ? this._i18n("webexpress.webapp:dropdown.favorite.remove", "Remove from favorites")
+            : this._i18n("webexpress.webapp:dropdown.favorite.add", "Add to favorites");
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+
+    /**
+     * Marks an own saved search as favorite or removes the mark: shows it at once, posts it and
+     * restores the previous state when it is refused.
+     * @param {string} id - The id of the saved search.
+     * @returns {Promise<boolean>} Whether the change was stored.
+     */
+    async toggleFavorite(id) {
+        if (!this._favoriteUri || !this._favorites.has(id)) {
+            return false;
+        }
+
+        const next = !this._favorites.get(id);
+        const apply = (value) => {
+            this._favorites.set(id, value);
+            const link = document.getElementById("ss-" + id);
+            const button = link?.querySelector(".ks-sidebar-favorite");
+
+            if (button) {
+                this._paintStar(button, value);
+            }
+
+            this._arrange();
+            button?.focus({ preventScroll: true });
+        };
+
+        apply(next);
+
+        let ok = false;
+        try {
+            const response = await webexpress.webapp.ServiceRegistry.request(this._favoriteUri, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ id: id, favorite: next })
+            });
+            ok = Boolean(response && response.ok);
+        } catch (err) {
+            console.error("failed to store the favorite of the saved search:", err);
+        }
+
+        if (!ok) {
+            apply(!next);
+        }
+
+        return ok;
+    }
+
+    /**
+     * Orders the links of the own saved searches as the sidebar is rendered: favorites first,
+     * then by name. The links stand together, so they are put back in their place in the new
+     * order.
+     */
+    _arrange() {
+        const links = [...this._favorites.keys()]
+            .map((id) => ({ id: id, element: document.getElementById("ss-" + id) }))
+            .filter((x) => x.element);
+
+        if (links.length < 2) {
+            return;
+        }
+
+        const parent = links[0].element.parentElement;
+
+        if (!parent || links.some((x) => x.element.parentElement !== parent)) {
+            return;
+        }
+
+        const name = (x) => (x.element.querySelector(".wx-label")?.textContent || "").trim();
+        const anchor = links
+            .map((x) => x.element)
+            .reduce((last, element) => (last.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) ? element : last)
+            .nextSibling;
+
+        links
+            .sort((a, b) => (this._favorites.get(b.id) === true) - (this._favorites.get(a.id) === true)
+                || name(a).localeCompare(name(b), undefined, { sensitivity: "base" }))
+            .forEach((x) => parent.insertBefore(x.element, anchor));
+    }
+
+    /**
+     * Reads a meta tag of the page.
+     * @param {string} name - The name of the tag.
+     * @returns {string} Its content, empty when the page has none.
+     */
+    _meta(name) {
+        return (document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") || "").trim();
+    }
+
+    /**
+     * Translates a key, falling back to a text where the key is unknown.
+     * @param {string} key - The key.
+     * @param {string} fallback - The text without a translation.
+     * @returns {string} The text.
+     */
+    _i18n(key, fallback) {
+        const text = webexpress?.webui?.I18N?.translate(key);
+
+        return text != null && text !== key ? text : fallback;
     }
 
     /**

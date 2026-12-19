@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WebControl
     /// <remarks>
     /// <para>
     /// It is a control of its own for two reasons. The first is that the three class dialogs -
-    /// add, clone and edit - would otherwise each carry the same twenty lines, which is how
+    /// add, copy and edit - would otherwise each carry the same twenty lines, which is how
     /// the six avatar dialogs came to disagree with one another; there is one picker here and
     /// the dialogs name it.
     /// </para>

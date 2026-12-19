@@ -48,7 +48,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
-        /// Runs the endpoint's validation the way the CRUD base does before a create, a clone
+        /// Runs the endpoint's validation the way the CRUD base does before a create, a copy
         /// or an update: with the persisted class where there is one and the payload as the
         /// form parser hands it over, keys lower-cased.
         /// </summary>
@@ -88,7 +88,7 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
 
         /// <summary>
         /// Builds a request of the given method, optionally addressing a class through the id
-        /// query parameter - which is how a clone differs from a create on the wire.
+        /// query parameter - which is how a copy differs from a create on the wire.
         /// </summary>
         /// <param name="method">The http method.</param>
         /// <param name="id">The addressed class, or null.</param>
@@ -226,13 +226,41 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
         }
 
         /// <summary>
-        /// A clone is a new class in the workspace of its original: it competes with every
+        /// Verifies that editing and copying retain the workspace whose grants authorized the operation.
+        /// </summary>
+        /// <param name="method">The HTTP method used for editing or copying.</param>
+        [Theory]
+        [InlineData("POST")]
+        [InlineData("PUT")]
+        [InlineData("PATCH")]
+        public void ExistingClassKeepsItsWorkspace(string method)
+        {
+            // arrange
+            var database = $"{nameof(ExistingClassKeepsItsWorkspace)}_{method}";
+            Seed(database);
+            var original = Load(database, InvoiceId);
+            var request = CreateRequest(method, InvoiceId);
+
+            // act
+            var changed = Validate(original, request, ("WorkspaceId", ProcurementId.ToString()), ("Name", "Credit note"));
+            var same = Validate(original, request, ("WorkspaceId", FinanceId.ToString()), ("Name", "Credit note"));
+            var omitted = Validate(original, request, ("Name", "Credit note"));
+
+            // validation
+            Assert.False(changed.IsValid);
+            Assert.Equal(nameof(Model.Entities.Class.WorkspaceId), Assert.Single(changed.Errors).Field);
+            Assert.True(same.IsValid);
+            Assert.True(omitted.IsValid);
+        }
+
+        /// <summary>
+        /// A copy is a new class in the workspace of its original: it competes with every
         /// class there, its original included, and needs no workspace in its payload.
         /// </summary>
         [Fact]
-        public void Clone_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt()
+        public void Copy_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt()
         {
-            const string database = nameof(Clone_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt);
+            const string database = nameof(Copy_TakesTheWorkspaceOfTheOriginal_AndCompetesWithIt);
             Seed(database);
 
             var original = Load(database, InvoiceId);
@@ -242,6 +270,174 @@ namespace KleeneStar.Core.Test.WWW.Api.Classes
             Assert.False(sameName.IsValid);
             Assert.Equal(nameof(Model.Entities.Class.Name), sameName.Errors.Single().Field);
             Assert.True(freeName.IsValid);
+        }
+
+        /// <summary>
+        /// Checks that submitted base references respect class visibility and workspace ancestry.
+        /// </summary>
+        /// <param name="parent">The visibility of the candidate base class.</param>
+        /// <param name="child">The proposed visibility of the new class.</param>
+        /// <param name="valid">Whether this combination permits inheritance.</param>
+        [Theory]
+        [InlineData(AccessModifier.Internal, AccessModifier.Public, false)]
+        [InlineData(AccessModifier.Private, AccessModifier.Private, false)]
+        [InlineData(AccessModifier.Internal, AccessModifier.Protected, true)]
+        [InlineData(AccessModifier.Public, AccessModifier.Internal, true)]
+        public void ValidateInheritance(AccessModifier parent, AccessModifier child, bool valid)
+        {
+            // arrange
+            var database = $"{nameof(ValidateInheritance)}_{parent}_{child}";
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Classes.Single(x => x.Id == InvoiceId).AccessModifier = parent;
+            db.SaveChanges();
+            var request = CreateRequest("POST");
+
+            // act
+            var local = Validate(null, request, ("Name", "Copy"), ("WorkspaceId", FinanceId.ToString()),
+                ("InheritedId", InvoiceId.ToString()), ("AccessModifier", child.Id().ToString()));
+            var unrelated = Validate(null, request, ("Name", "Copy"), ("WorkspaceId", ProcurementId.ToString()),
+                ("InheritedId", InvoiceId.ToString()), ("AccessModifier", child.Id().ToString()));
+
+            // validation
+            Assert.Equal(valid, local.IsValid);
+            Assert.Equal(nameof(Class.InheritedId), Assert.Single(unrelated.Errors).Field);
+        }
+
+        /// <summary>
+        /// Verifies partial edits, cycles and copy validation against the stored class chain.
+        /// </summary>
+        [Fact]
+        public void ChangesPreserveExistingInheritance()
+        {
+            // arrange
+            const string database = nameof(ChangesPreserveExistingInheritance);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var parent = db.Classes.Single(x => x.Id == InvoiceId);
+            var child = db.Classes.Single(x => x.Id == ContractId);
+            parent.AccessModifier = AccessModifier.Internal;
+            child.AccessModifier = AccessModifier.Internal;
+            child.InheritedId = parent.Id;
+            db.SaveChanges();
+
+            // act
+            var narrow = Validate(parent, CreateRequest("PUT"), ("AccessModifier", "Protected"));
+            var seal = Validate(parent, CreateRequest("PUT"), ("Sealed", "true"));
+            var cycle = Validate(parent, CreateRequest("PUT"), ("InheritedId", child.Id.ToString()));
+            var broaden = Validate(child, CreateRequest("PUT"), ("AccessModifier", "Public"));
+            var copy = Validate(child, CreateRequest("POST", child.Id), ("Name", "Copy"), ("AccessModifier", "Public"));
+            var detach = Validate(child, CreateRequest("PUT"), ("InheritedId", ""), ("AccessModifier", "Public"));
+
+            // validation
+            Assert.False(narrow.IsValid);
+            Assert.False(seal.IsValid);
+            Assert.False(cycle.IsValid);
+            Assert.False(broaden.IsValid);
+            Assert.False(copy.IsValid);
+            Assert.True(detach.IsValid);
+        }
+
+        /// <summary>
+        /// Verifies that narrowing a class is checked against a grandchild in another tenant.
+        /// Tenant overlap is not transitive: the middle workspace shares a tenant with both
+        /// others, which share none with each other.
+        /// </summary>
+        [Fact]
+        public void NarrowingChecksEveryDescendant()
+        {
+            // arrange
+            const string database = nameof(NarrowingChecksEveryDescendant);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var first = new Tenant { Name = "First" };
+            var second = new Tenant { Name = "Second" };
+            var root = new Workspace { Key = "ROOT", Name = "Root", AccessModifier = WorkspaceAccessModifier.Public, Tenants = [first] };
+            var middle = new Workspace
+            {
+                Key = "MID", Name = "Middle", AccessModifier = WorkspaceAccessModifier.Public, InheritedId = root.Id, Tenants = [first, second]
+            };
+            var leaf = new Workspace
+            {
+                Key = "LEAF", Name = "Leaf", AccessModifier = WorkspaceAccessModifier.Public, InheritedId = middle.Id, Tenants = [second]
+            };
+            var asset = new Model.Entities.Class { Name = "Asset", WorkspaceId = root.Id, AccessModifier = AccessModifier.Public };
+            var hardware = new Model.Entities.Class
+            {
+                Name = "Hardware", WorkspaceId = middle.Id, InheritedId = asset.Id, AccessModifier = AccessModifier.Protected
+            };
+            var laptop = new Model.Entities.Class
+            {
+                Name = "Laptop", WorkspaceId = leaf.Id, InheritedId = hardware.Id, AccessModifier = AccessModifier.Protected
+            };
+            db.Workspaces.AddRange(root, middle, leaf);
+            db.Classes.AddRange(asset, hardware, laptop);
+            db.SaveChanges();
+
+            // act
+            var narrow = Validate(asset, CreateRequest("PUT"), ("AccessModifier", AccessModifier.Protected.Id().ToString()));
+            var unchanged = Validate(asset, CreateRequest("PUT"), ("Name", "Equipment"));
+
+            // validation
+            var error = Assert.Single(narrow.Errors);
+            Assert.Equal(nameof(Model.Entities.Class.AccessModifier), error.Field);
+            Assert.Contains("class.derived.validation.conflict", error.Message);
+            Assert.True(unchanged.IsValid);
+        }
+
+        /// <summary>
+        /// Verifies that an edit keeping the base is not refused over a stored chain that no
+        /// longer resolves, while choosing such a base again is refused with its reason.
+        /// </summary>
+        [Fact]
+        public void EditKeepingTheBaseIgnoresTheStoredChain()
+        {
+            // arrange
+            const string database = nameof(EditKeepingTheBaseIgnoresTheStoredChain);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Classes.Single(x => x.Id == InvoiceId).AccessModifier = AccessModifier.Private;
+            db.Classes.Single(x => x.Id == ContractId).InheritedId = InvoiceId;
+            db.SaveChanges();
+            var contract = Load(database, ContractId);
+
+            // act
+            var rename = Validate(contract, CreateRequest("PUT"), ("Name", "Agreement"), ("InheritedId", InvoiceId.ToString()));
+            var modifier = Validate(contract, CreateRequest("PUT"), ("AccessModifier", AccessModifier.Protected.Id().ToString()));
+            var create = Validate(null, CreateRequest("POST"), ("Name", "Copy"), ("WorkspaceId", FinanceId.ToString()),
+                ("InheritedId", InvoiceId.ToString()), ("AccessModifier", AccessModifier.Private.Id().ToString()));
+
+            // validation
+            Assert.True(rename.IsValid);
+            Assert.True(modifier.IsValid);
+            var error = Assert.Single(create.Errors);
+            Assert.Equal(nameof(Model.Entities.Class.InheritedId), error.Field);
+            Assert.Contains("class.inherited.validation.private", error.Message);
+        }
+
+        /// <summary>
+        /// Verifies that an empty modifier below a less visible base takes the base's modifier,
+        /// while an explicit broader one is refused at the modifier.
+        /// </summary>
+        [Fact]
+        public void EmptyModifierTakesTheBaseModifier()
+        {
+            // arrange
+            const string database = nameof(EmptyModifierTakesTheBaseModifier);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Classes.Single(x => x.Id == InvoiceId).AccessModifier = AccessModifier.Internal;
+            db.SaveChanges();
+
+            // act
+            var empty = Validate(null, CreateRequest("POST"), ("Name", "Copy"), ("WorkspaceId", FinanceId.ToString()),
+                ("InheritedId", InvoiceId.ToString()), ("AccessModifier", ""));
+            var broader = Validate(null, CreateRequest("POST"), ("Name", "Copy"), ("WorkspaceId", FinanceId.ToString()),
+                ("InheritedId", InvoiceId.ToString()), ("AccessModifier", AccessModifier.Public.Id().ToString()));
+
+            // validation
+            Assert.True(empty.IsValid);
+            Assert.Equal(nameof(Model.Entities.Class.AccessModifier), Assert.Single(broader.Errors).Field);
         }
 
         /// <summary>

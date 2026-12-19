@@ -6,12 +6,12 @@ namespace KleeneStar.Core.WebPolicies
 {
     /// <summary>
     /// Policy authorizing form model maintenance,
-    /// including reading, updating, cloning, and related operations.
+    /// including reading, updating, copying, and related operations.
     /// </summary>
     [Name("form_edit_policy")]
     [Permission<FormReadPermission>()]
     [Permission<FormUpdatePermission>()]
-    [Permission<FormClonePermission>()]
+    [Permission<FormCopyPermission>()]
     public sealed class FormEditPolicy : IIdentityPolicy
     {
     }

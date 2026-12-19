@@ -29,7 +29,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
     {
         private readonly IUri _editFormUri;
         private readonly IUri _overrideFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
 
         /// <summary>
@@ -39,7 +39,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Edit>();
             _overrideFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Fields._classid_.Override>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Field._fieldid_.Delete>();
         }
 
@@ -84,6 +84,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             {
                 Id = "fieldtype",
                 Label = "Type",
+                Visible = true
+            };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "forms",
+                Label = I18N.Translate(request, "kleenestar.core:field.table.forms"),
                 Visible = true
             };
 
@@ -148,6 +155,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         /// </returns>
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Field> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
+            query = ClassStructureScope.Unpaged(query, out var skip, out var take);
+
             var classId = request.GetParameter<ClassIdParameter>();
             var guid = Guid.TryParse(classId?.Value, out Guid id) ? id : Guid.Empty;
 
@@ -156,8 +165,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             query = query.Where(x => classIds.Contains(x.ClassId));
 
             var effective = global::KleeneStar.Core.WebManager.ClassFields.All(guid).ToDictionary(x => x.Id);
+            var placements = global::KleeneStar.Core.WebManager.FormInheritance.CountPlacements(guid);
+            // an inherited field a closer class overrides by name is represented by the overriding one
             return CoreHub.FieldManager.GetFields(query, context)
-                .Select(x => effective.GetValueOrDefault(x.Id) ?? x)
+                .Where(x => effective.ContainsKey(x.Id))
+                .Select(x => effective[x.Id])
                 .Select(x =>
                 {
                     var inherited = x.ClassId != guid;
@@ -171,6 +183,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                             CreateNameCell(x.DisplayName ?? x.Name, editAction),
                             new() { Content = ProseText.ToPlainText(x.Description) },
                             new() { Content = I18N.Translate(request, x.FieldType.Text()) },
+                            new() { Content = placements.GetValueOrDefault(x.Id).ToString() },
                             new() { Content = x.Cardinality.ToString() },
                             new() { Content = x.Required ? "Yes" : "No" },
                             new() { Content = x.AccessModifier.ToString() },
@@ -181,7 +194,19 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                         Uri = GetUri(x, request)?.ToString()
                     };
                 })
-                .Select(row => ClassStructureScope.Arrange(row, RetrieveDefaultColumns(request), columns));
+                .Page(skip, take, RetrieveDefaultColumns(request), columns, request);
+        }
+
+        /// <summary>
+        /// Counts the rows of the table, so the pager offers every page.
+        /// </summary>
+        /// <param name="query">The filtered query before paging.</param>
+        /// <param name="context">The query context shared with the row retrieval.</param>
+        /// <param name="request">The request naming the class.</param>
+        /// <returns>The number of rows.</returns>
+        protected override int RetrieveTotal(IQuery<Model.Entities.Field> query, IQueryContext context, IRequest request)
+        {
+            return RetrieveRows(query, context, RetrieveDefaultColumns(request), request).Count();
         }
 
         /// <summary>
@@ -247,12 +272,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                     case "active":
                         query = query.Where(x => x.State == FieldState.Active);
                         break;
+                    case "placed":
+                        var placed = PlacedFieldIds(request);
+                        query = query.Where(x => placed.Contains(x.Id));
+                        break;
                     default:
                         continue;
                 }
             }
 
             return query;
+        }
+
+        /// <summary>
+        /// Returns the fields that at least one form of the selected class places.
+        /// </summary>
+        /// <param name="request">The request carrying the class identifier.</param>
+        /// <returns>The identifiers of the placed fields.</returns>
+        private static Guid[] PlacedFieldIds(IRequest request)
+        {
+            return global::KleeneStar.Core.WebManager.FormInheritance
+                .CountPlacements(ClassStructureScope.GetClassId(request))
+                .Keys
+                .ToArray();
         }
 
         /// <summary>
@@ -324,7 +366,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                 yield break;
             }
 
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new FieldIdParameter(row.Id));
             var deleteUri = _deleteFormUri?
@@ -342,10 +384,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                 yield return edit;
             }
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

@@ -74,6 +74,9 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
 
             Board.Resource<IssueKanbanResource>();
 
+            // the board and swimlane filters are checked against the endpoint of the search bar
+            global::KleeneStar.Core.WebControl.BoardFilterService.Add<global::KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_.Wql>(viewState);
+
             // the pane shows the reduced reading view, the same one the list tab shows: a
             // detail frame embeds a page's main content region, and that region of the full
             // reading view is written for a full-width column. The bridge page resolves the

@@ -1,20 +1,92 @@
-using System;
+using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System;
+using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebFragment.Profile
 {
     /// <summary>
-    /// The time zones and date patterns the account page offers, plus the labels that show what
-    /// choosing one of them actually does.
+    /// Defines the regional settings supported by the profile form.
     /// </summary>
-    /// <remarks>
-    /// The time-zone list is curated rather than the full IANA database for the same reason the
-    /// dialling prefixes are: the setting is picked once and a list of six hundred entries is
-    /// harder to use than a short one that covers the installations this product serves.
-    /// </remarks>
     internal static class ProfileRegionalFormats
     {
+        // request scoped culture cache in WebExpress 2.0.3
+        private static readonly FieldInfo _culture = typeof(RequestBase).GetField("_culture", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        /// <summary>
+        /// Applies the account preferences to translations and date formatting for this request.
+        /// </summary>
+        /// <remarks>
+        /// WebExpress 2.0.3 resolves the browser culture before authentication and exposes only a getter.
+        /// Updating the request cache leaves the shared browser culture and other requests unchanged.
+        /// </remarks>
+        /// <param name="request">The authenticated request.</param>
+        /// <param name="account">The active account associated with the request.</param>
+        public static void Apply(IRequest request, Model.Entities.Identity account)
+        {
+            if (request is not RequestBase || _culture?.FieldType != typeof(CultureInfo))
+            {
+                return;
+            }
+
+            var language = Languages.FirstOrDefault(x => x.Code == account.Language);
+            var browser = request.Culture ?? CultureInfo.CurrentCulture;
+            var culture = language is null || language.Code == browser.TwoLetterISOLanguageName
+                ? browser
+                : CultureInfo.GetCultureInfo($"{language.Code}-{language.Country}");
+            if (culture == browser && culture.DateTimeFormat.FirstDayOfWeek == account.WeekStart.ToDayOfWeek()
+                && !DatePatterns.Contains(account.DateFormat))
+            {
+                return;
+            }
+
+            var preferred = (CultureInfo)culture.Clone();
+            preferred.DateTimeFormat.FirstDayOfWeek = account.WeekStart.ToDayOfWeek();
+            if (DatePatterns.Contains(account.DateFormat))
+            {
+                // the date controls hand the pattern to the browser, which reads every character
+                // literally: the slash stays unescaped and the separator it stands for is a slash
+                preferred.DateTimeFormat.ShortDatePattern = account.DateFormat;
+                if (account.DateFormat.Contains('/'))
+                {
+                    preferred.DateTimeFormat.DateSeparator = "/";
+                }
+            }
+
+            _culture.SetValue(request, CultureInfo.ReadOnly(preferred));
+        }
+
+        /// <summary>
+        /// Formats a stored UTC timestamp for the current account.
+        /// </summary>
+        /// <param name="request">The request supplying the caller and culture.</param>
+        /// <param name="utc">The stored UTC timestamp.</param>
+        /// <param name="pattern">The date and time format specifier.</param>
+        /// <returns>The localized date or timestamp.</returns>
+        public static string Format(IRequest request, DateTime utc, string pattern = "g")
+        {
+            var zoneId = CoreHub.IdentityManager.GetCurrentIdentity(request)?.TimeZone;
+            var zone = !string.IsNullOrEmpty(zoneId) && TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var selected)
+                ? selected : TimeZoneInfo.Local;
+
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone)
+                .ToString(pattern, request?.Culture ?? CultureInfo.CurrentCulture);
+        }
+
+        /// <summary>
+        /// Identifies a default choice in an HTML select element.
+        /// </summary>
+        public const string Automatic = "auto";
+
+        /// <summary>
+        /// Gets the languages for which the application ships interface translations.
+        /// </summary>
+        public static IReadOnlyList<UiLanguage> Languages { get; } =
+            [.. UiLanguage.All.Where(x => x.Code is "de" or "en")];
+
         /// <summary>
         /// Gets the offered time zones as (IANA id, label) pairs.
         /// </summary>
@@ -58,9 +130,7 @@ namespace KleeneStar.Core.WebFragment.Profile
         ];
 
         /// <summary>
-        /// Describes the automatic time-zone entry by naming the zone the server currently
-        /// runs in and its offset, so the entry says what it will do rather than only that it
-        /// will do something.
+        /// Formats the current UTC offset of the server time zone.
         /// </summary>
         /// <returns>The label of the automatic entry.</returns>
         public static string DescribeAutomaticTimeZone()
@@ -69,7 +139,7 @@ namespace KleeneStar.Core.WebFragment.Profile
             var offset = local.GetUtcOffset(DateTime.Now);
             var sign = offset < TimeSpan.Zero ? "-" : "+";
 
-            return $"{local.Id} · GMT{sign}{offset:hh\\:mm}";
+            return $"UTC{sign}{offset:hh\\:mm}";
         }
 
         /// <summary>
@@ -77,14 +147,15 @@ namespace KleeneStar.Core.WebFragment.Profile
         /// itself, so the entry can be recognized without knowing the format letters.
         /// </summary>
         /// <param name="pattern">The .NET date pattern to describe.</param>
+        /// <param name="culture">The culture used for the example.</param>
         /// <returns>The label of the pattern entry.</returns>
-        public static string DescribeDatePattern(string pattern)
+        public static string DescribeDatePattern(string pattern, CultureInfo culture)
         {
             var sample = new DateTime(2026, 5, 21);
 
             try
             {
-                return $"{sample.ToString(pattern, CultureInfo.CurrentCulture)} ({pattern})";
+                return $"{sample.ToString(pattern.Replace("/", "\\/"), culture)} ({pattern})";
             }
             catch (FormatException)
             {

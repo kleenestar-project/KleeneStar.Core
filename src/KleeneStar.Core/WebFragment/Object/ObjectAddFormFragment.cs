@@ -330,7 +330,11 @@ namespace KleeneStar.Core.WebFragment.Object
                     Header = _ => workspace.Name,
                     Icon = _ => workspace.Icon,
                     Badge = _ => category ?? workspace.Key,
-                    BadgeColor = _ => new PropertyColorTile(CoreHub.AccentColor(workspace.Id))
+                    BadgeColor = _ => new PropertyColorTile(CoreHub.AccentColor(workspace.Id)),
+
+                    // a personal workspace is named after its owner, which alone does not tell it
+                    // apart from a shared one
+                    Chip = _ => workspace.Personal ? "kleenestar.core:workspace.personal.badge" : null
                 };
 
                 if (!ProseText.IsEmpty(workspace.Description))
@@ -689,6 +693,9 @@ namespace KleeneStar.Core.WebFragment.Object
                     Workspaces = [.. CoreHub.WorkspaceManager
                         .GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(new Query<WorkspaceEntity>()))
                         .Where(x => x.State == WorkspaceState.Active)
+
+                        // an abstract workspace is a base for others and takes no objects
+                        .Where(x => !x.Abstract)
                         .OrderBy(x => x.Name)],
                     Classes = [.. classes.OrderBy(x => x.WorkspaceId).ThenBy(x => x.Name)],
                     Templates = [.. templates.Where(x => classesOfTemplates[x.Id].Any(known.Contains))],

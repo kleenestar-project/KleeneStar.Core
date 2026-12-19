@@ -45,7 +45,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// Retrieves the response for the specified request using the configured retrieval logic.
         /// </summary>
         /// <remarks>
-        /// The dialog modes - the data the edit, clone and delete forms are filled from - are
+        /// The dialog modes - the data the edit, copy and delete forms are filled from - are
         /// gated the way the dialog pages are, so the form data of a refused dialog is not
         /// answered to a caller who asks the endpoint directly. Reading a workspace as such is
         /// not guarded: the list narrows by nothing yet, and a read gate here would only make
@@ -67,7 +67,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 "edit" => WorkspaceAuthorization.MayUpdate(workspace, request),
                 "delete" => WorkspaceAuthorization.MayDelete(workspace, request),
-                "clone" or "new" => WorkspaceAuthorization.MayClone(workspace, request),
+                "clone" or "new" => WorkspaceAuthorization.MayCopy(workspace, request),
                 _ => true
             };
 
@@ -75,10 +75,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
-        /// Creates a workspace, or clones one when the request names an original.
+        /// Creates a workspace, or copies one when the request names an original.
         /// </summary>
         /// <remarks>
-        /// The clone is guarded on the original: the copy does not exist yet and is on no chain.
+        /// The copy is guarded on the original: the copy does not exist yet and is on no chain.
         /// Neither is a workspace created from nothing, so no grant can say who may create one -
         /// but a caller who is not signed in may not (the add page refuses them too), because the
         /// workspace a template sets up is set up for whoever creates it.
@@ -95,7 +95,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 return new ResponseForbidden();
             }
 
-            return WorkspaceAuthorization.MayClone(original, request)
+            return WorkspaceAuthorization.MayCopy(original, request)
                 ? base.Create(request)
                 : new ResponseForbidden();
         }
@@ -187,7 +187,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -214,6 +214,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 State = WorkspaceState.Active,
                 InheritedId = data.InheritedId,
                 Sealed = data.Sealed,
+                Abstract = data.Abstract,
                 AccessModifier = data.AccessModifier,
                 Tenants = data.Tenants
             };
@@ -317,7 +318,189 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 ValidateName(result, name, nameSent, existingItem, request);
             }
 
+            ValidateInheritance(result, existingItem, payload, request);
+            ValidateAbstract(result, existingItem, payload, request);
+
             return result;
+        }
+
+        /// <summary>
+        /// Refuses to mark a workspace abstract while it holds objects other than its home
+        /// page. An abstract workspace holds no objects of its own and offers no place to work
+        /// with them: its kind links and lists leave the sidebar, the create wizard skips it,
+        /// a move into it is refused. Objects kept there would be stranded, so the switch
+        /// waits until they are moved or deleted.
+        /// </summary>
+        /// <remarks>
+        /// Only the switch from concrete to abstract is checked: a new workspace and a copy
+        /// (a POST, which hands in the original as <paramref name="existingItem"/>) start
+        /// without objects, and a workspace that already is abstract stays as it is. The home
+        /// page is the one object every workspace has and is exempt; the opening post of the
+        /// template is an ordinary blog post and counts.
+        /// </remarks>
+        /// <param name="result">The result the errors are collected in.</param>
+        /// <param name="existingItem">The persisted workspace (the original on a copy), otherwise null.</param>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="request">The request, for the method and the culture of the message.</param>
+        private static void ValidateAbstract(IRestApiValidationResult result, Workspace existingItem, RestApiCrudFormData payload, IRequest request)
+        {
+            if (existingItem is null || existingItem.Abstract || request?.Method == RequestMethod.POST)
+            {
+                return;
+            }
+
+            var (abstractRaw, abstractSent) = ReadRaw(payload, nameof(Workspace.Abstract));
+
+            if (!abstractSent || !ReadBool(abstractRaw))
+            {
+                return;
+            }
+
+            var workspaceId = existingItem.Id;
+            var homeId = existingItem.HomeId ?? Guid.Empty;
+            int count;
+
+            // the rule is about what the workspace holds, not about what the caller may read:
+            // an object hidden by its security level would otherwise be stranded unseen
+            using (CoreHub.SecurityLevelManager.BeginUnrestricted())
+            {
+                count = CoreHub.ObjectManager.CountObjects(new Query<Model.Entities.Object>()
+                    .Where(x => x.WorkspaceId == workspaceId && x.Id != homeId));
+            }
+
+            if (count > 0)
+            {
+                const string key = "kleenestar.core:workspace.abstract.validation.objects";
+
+                result.Add(request is null ? I18N.Translate(key, count) : I18N.Translate(request, key, count), nameof(Workspace.Abstract));
+            }
+        }
+
+        /// <summary>
+        /// Checks the workspace as it would be stored against the inheritance rules
+        /// (<see cref="WorkspaceInheritance.Check"/>): an abstract workspace is not sealed; the
+        /// base exists, closes no circle, is not sealed, reaches the workspace through its access
+        /// modifier and tenants, and is not less visible than the workspace; and the workspaces
+        /// derived from an edited one can still inherit from it.
+        /// </summary>
+        /// <remarks>
+        /// A field the payload leaves out keeps its stored value. On a copy the framework hands
+        /// in the original as <paramref name="existingItem"/>: the copy starts from its values but
+        /// is a new workspace, so nothing derives from it yet.
+        /// </remarks>
+        /// <param name="result">The result the errors are collected in.</param>
+        /// <param name="existingItem">The persisted workspace (the original on a copy), otherwise null.</param>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="request">The request, for the culture the messages are written in.</param>
+        private static void ValidateInheritance(IRestApiValidationResult result, Workspace existingItem, RestApiCrudFormData payload, IRequest request)
+        {
+            var copying = existingItem is not null && request?.Method == RequestMethod.POST;
+            var (abstractRaw, abstractSent) = ReadRaw(payload, nameof(Workspace.Abstract));
+            var (sealedRaw, sealedSent) = ReadRaw(payload, nameof(Workspace.Sealed));
+            var (modifierRaw, modifierSent) = ReadRaw(payload, nameof(Workspace.AccessModifier));
+            var (inheritedRaw, inheritedSent) = ReadRaw(payload, nameof(Workspace.InheritedId));
+            var (tenantsRaw, tenantsSent) = ReadRaw(payload, nameof(Workspace.TenantIds));
+
+            var proposed = new Workspace(copying || existingItem is null ? Guid.NewGuid() : existingItem.Id)
+            {
+                Name = existingItem?.Name,
+                Abstract = abstractSent ? ReadBool(abstractRaw) : existingItem?.Abstract ?? false,
+                Sealed = sealedSent ? ReadBool(sealedRaw) : existingItem?.Sealed ?? false,
+                AccessModifier = modifierSent
+                    ? (WorkspaceAccessModifier)new Model.Converters.WorkspaceAccessModifierConverter().FromRaw(modifierRaw, typeof(WorkspaceAccessModifier))
+                    : existingItem?.AccessModifier ?? WorkspaceAccessModifier.Public,
+                InheritedId = inheritedSent
+                    ? (Guid?)new Model.Converters.OptionalReferenceConverter().FromRaw(inheritedRaw, typeof(Guid?))
+                    : existingItem?.InheritedId,
+                Tenants = tenantsSent
+                    ? [.. (new Model.Converters.GuidListConverter().FromRaw(tenantsRaw, typeof(List<Guid>)) as List<Guid> ?? [])
+                        .Select(x => new Tenant { Id = x })]
+                    : [.. existingItem?.Tenants ?? []]
+            };
+
+            // the rules are judged on the stored workspaces, whoever may read them: a base the
+            // caller cannot see is refused by the selection, not let through here
+            using var context = ModelHub.CreateDbContext();
+            var existingId = existingItem?.Id;
+            var derived = copying || existingItem is null
+                ? []
+                : CoreHub.WorkspaceManager.GetWorkspaces(new Query<Workspace>().Where(x => x.InheritedId == existingId), context).ToList();
+
+            foreach (var (key, argument) in WorkspaceInheritance.Check(proposed, CoreHub.WorkspaceManager.GetWorkspace, derived))
+            {
+                var field = key.Contains(".abstract.", StringComparison.Ordinal)
+                    ? nameof(Workspace.Abstract)
+                    : key.Contains(".derived.", StringComparison.Ordinal)
+                        ? nameof(Workspace.AccessModifier)
+                        : nameof(Workspace.InheritedId);
+
+                result.Add(request is null ? I18N.Translate(key, argument) : I18N.Translate(request, key, argument), field);
+            }
+
+            if (copying || existingItem is null)
+            {
+                return;
+            }
+
+            // class inheritance across workspaces follows the modifier, seal, base and tenants of
+            // every workspace on the way, so a change of them must not cut off a derived class
+            var tenantsChanged = !proposed.TenantIds.ToHashSet().SetEquals(existingItem.TenantIds);
+            if (!tenantsChanged && proposed.AccessModifier == existingItem.AccessModifier
+                && proposed.Sealed == existingItem.Sealed && proposed.InheritedId == existingItem.InheritedId)
+            {
+                return;
+            }
+
+            if (ClassInheritance.Broken(proposed).FirstOrDefault() is { } broken)
+            {
+                const string key = "kleenestar.core:workspace.classes.validation.conflict";
+                var field = tenantsChanged
+                    ? nameof(Workspace.TenantIds)
+                    : proposed.InheritedId != existingItem.InheritedId ? nameof(Workspace.InheritedId) : nameof(Workspace.AccessModifier);
+
+                result.Add(request is null ? I18N.Translate(key, broken.Name) : I18N.Translate(request, key, broken.Name), field);
+            }
+        }
+
+        /// <summary>
+        /// Reads a check box value: true for <c>true</c>, <c>on</c> or <c>1</c>.
+        /// </summary>
+        /// <param name="raw">The submitted value.</param>
+        /// <returns>The flag.</returns>
+        private static bool ReadBool(object raw)
+        {
+            if (raw is bool flag)
+            {
+                return flag;
+            }
+
+            var text = raw?.ToString()?.Trim();
+
+            return bool.TryParse(text, out var parsed)
+                ? parsed
+                : string.Equals(text, "on", StringComparison.OrdinalIgnoreCase) || text == "1";
+        }
+
+        /// <summary>
+        /// Reads a field out of the submitted payload as it was sent, under either spelling of
+        /// its name (see <see cref="ReadField"/>).
+        /// </summary>
+        /// <param name="payload">The submitted form data.</param>
+        /// <param name="field">The name of the field, as the property spells it.</param>
+        /// <returns>The raw value, and whether the payload carried the field at all.</returns>
+        private static (object Value, bool Sent) ReadRaw(RestApiCrudFormData payload, string field)
+        {
+            if (payload is null)
+            {
+                return (null, false);
+            }
+
+            if (payload.TryGetValue(field.ToLowerInvariant(), out var lower))
+            {
+                return (lower, true);
+            }
+
+            return payload.TryGetValue(field, out var exact) ? (exact, true) : (null, false);
         }
 
         /// <summary>
@@ -482,7 +665,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
 
             var tenants = DetachTenants(fieldMap);
 
+            // a personal workspace is created for its owner only (Personal), never by a payload;
+            // the creator is whoever sends the request, never what the payload claims
+            fieldMap.Detach(nameof(Workspace.OwnerId), out _);
+            fieldMap.Detach(nameof(Workspace.CreatorId), out _);
+
             fieldMap.BindTo(newItem);
+
+            newItem.CreatorId = GetCreatorId(request);
 
             newItem.Tenants = tenants ?? [];
 
@@ -608,11 +798,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         }
 
         /// <summary>
-        /// Creates a new workspace instance by cloning data from the specified form fields and 
+        /// Creates a new workspace instance by copying data from the specified form fields and 
         /// adds it to the workspace manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing workspace item to use as a reference for the clone operation. This parameter 
+        /// The existing workspace item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -620,7 +810,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created workspace instance populated 
@@ -636,12 +826,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Icon = CoreHub.GenerateIcon(id),
                 State = WorkspaceState.Active,
-                AccessModifier = WorkspaceAccessModifier.Public
+                AccessModifier = existingItem.AccessModifier,
+                InheritedId = existingItem.InheritedId,
+                Abstract = existingItem.Abstract,
+                Sealed = existingItem.Sealed
             };
 
             var tenants = DetachTenants(fieldMap);
 
+            // a personal workspace is created for its owner only (Personal), never by a payload;
+            // the creator is whoever sends the request, never what the payload claims
+            fieldMap.Detach(nameof(Workspace.OwnerId), out _);
+            fieldMap.Detach(nameof(Workspace.CreatorId), out _);
+
             fieldMap.BindTo(newItem);
+
+            newItem.CreatorId = GetCreatorId(request);
 
             // a payload without a tenant list keeps the assignments of the original
             newItem.Tenants = tenants ?? [.. existingItem?.Tenants ?? []];
@@ -657,6 +857,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             EnsureHome(newItem, request);
 
             return new RestApiCrudResultCreate();
+        }
+
+        /// <summary>
+        /// Returns the account that sends the request, the creator of a new workspace.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The account id, or null for nobody (never <see cref="Guid.Empty"/>).</returns>
+        private static Guid? GetCreatorId(IRequest request)
+        {
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+
+            return identityId == Guid.Empty ? null : identityId;
         }
 
         /// <summary>
@@ -709,7 +921,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// <summary>
         /// Stores the picture an update sends in the icons directory (<see cref="AvatarStorage.Store"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property the picture belongs to.</param>
         /// <param name="image">The decoded and checked picture.</param>
         /// <param name="request">The HTTP request.</param>
@@ -722,7 +934,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         /// <summary>
         /// Removes the stored pictures when an update empties the picture (<see cref="AvatarStorage.Remove"/>).
         /// </summary>
-        /// <param name="item">The persisted record; the source on a clone, null on a create.</param>
+        /// <param name="item">The persisted record; the source on a copy, null on a create.</param>
         /// <param name="field">The property whose picture is removed.</param>
         /// <param name="request">The HTTP request.</param>
         protected override void RemoveImage(Workspace item, string field, IRequest request)
@@ -747,6 +959,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             // the home page is the workspace's dedicated document; it is not re-pointed through
             // the workspace's own form or a hand-written payload
             payload.Detach(nameof(Workspace.HomeId), out _);
+
+            // nobody claims a workspace or hands one to somebody else through the form
+            payload.Detach(nameof(Workspace.OwnerId), out _);
+            payload.Detach(nameof(Workspace.CreatorId), out _);
 
             var tenants = DetachTenants(payload);
 

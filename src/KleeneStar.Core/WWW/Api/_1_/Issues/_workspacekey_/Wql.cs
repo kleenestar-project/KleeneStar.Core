@@ -1,10 +1,6 @@
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
 
-// The entity type Object collides with System.Object; alias it so the
-// prompt type argument reads naturally.
-using ObjectEntity = KleeneStar.Model.Entities.Object;
-
 namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
 {
     /// <summary>
@@ -14,7 +10,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
     /// expression as <c>wql</c>, which the table records in the history read back here.
     /// </summary>
     [Cache]
-    public sealed class Wql : KleeneStarRestApiWqlPrompt<ObjectEntity>
+    public sealed class Wql : KleeneStarRestApiObjectWqlPrompt
     {
         /// <summary>
         /// Initializes a new instance of the class.
@@ -22,5 +18,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         public Wql()
         {
         }
+
+        /// <summary>
+        /// Gets the object kind the prompt queries: issues.
+        /// </summary>
+        protected override string Kind => Model.Entities.ObjectKind.Issue;
     }
 }

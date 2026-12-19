@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebIdentity;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
+using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -152,16 +153,73 @@ namespace KleeneStar.Core.WebManager
 
             var errors = ValidatePassword(account, newPassword);
 
+            // a change to the password the account already has changes nothing, and would clear
+            // a required change with the very password somebody else gave the owner
+            if (errors.Count == 0 && IdentityPassword.Verify(account, newPassword) != PasswordVerificationResult.Failed)
+            {
+                errors = ["kleenestar.core:password.validation.unchanged"];
+            }
+
             if (errors.Count > 0)
             {
                 return new CredentialResult(CredentialOutcome.WeakPassword, errors);
             }
 
-            ModelHub.SetPasswordHash(account.Id, IdentityPassword.Hash(account, newPassword), DateTime.UtcNow);
+            if (!ReplaceConfirmed(account, currentPassword, IdentityPassword.Hash(account, newPassword)))
+            {
+                return CredentialResult.Of(CredentialOutcome.WrongPassword);
+            }
 
             PasswordChanged?.Invoke(this, account);
 
             return CredentialResult.Of(CredentialOutcome.Succeeded);
+        }
+
+        /// <summary>
+        /// Stores a new password hash, provided the stored one still belongs to the confirmed
+        /// current password.
+        /// </summary>
+        /// <remarks>
+        /// The hash is replaced only where it is still the one compared, in the same statement
+        /// (<see cref="ModelHub.ReplacePasswordHash"/>): two changes confirmed with the same
+        /// password do not both succeed, the second finds the first one's hash and is refused.
+        ///
+        /// A stored hash that moved is not by itself a refusal. Verifying may store a fresh
+        /// hash of the very same password - this check's own, or a sign-in's at the same time -
+        /// when the scheme asks for one; the change is still confirmed then and goes on against
+        /// that hash. Only a hash the current password no longer matches refuses it. The owner
+        /// chose the new password, so nobody else knows it: a required change is done with it.
+        /// </remarks>
+        /// <param name="account">The account, as read before the current password was checked.</param>
+        /// <param name="currentPassword">The confirmed current password.</param>
+        /// <param name="newHash">The hash of the new password.</param>
+        /// <returns><see langword="true"/> when the new hash was stored.</returns>
+        private static bool ReplaceConfirmed(Identity account, string currentPassword, string newHash)
+        {
+            var expected = account.PasswordHash;
+
+            // a few rounds suffice: each one needs a fresh hash of the same password written in
+            // between, and a scheme asks for that once per raise of its work factor
+            for (var round = 0; round < 3; round++)
+            {
+                if (ModelHub.ReplacePasswordHash(account.Id, expected, newHash, DateTime.UtcNow, changeRequired: false))
+                {
+                    return true;
+                }
+
+                var stored = ModelHub.GetPasswordHash(account.Id);
+
+                if (stored is null
+                    || string.Equals(stored, expected, StringComparison.Ordinal)
+                    || IdentityPassword.Verify(account, stored, currentPassword ?? string.Empty) == PasswordVerificationResult.Failed)
+                {
+                    return false;
+                }
+
+                expected = stored;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -255,9 +313,17 @@ namespace KleeneStar.Core.WebManager
                 return new CredentialResult(CredentialOutcome.WeakPassword, errors);
             }
 
+            // a link that sets the password the account already has does not clear a required
+            // change: that password may still be known to whoever gave it. The link is not
+            // refused for it, because a refusal that leaves the link open would let its holder
+            // test guesses of the current password; the next sign-in asks for the change instead
+            var unchanged = account.PasswordChangeRequired
+                && IdentityPassword.IsUsable(account.PasswordHash)
+                && IdentityPassword.Verify(account, newPassword) != PasswordVerificationResult.Failed;
+
             // the link is re-read and spent inside the same save that sets the password, so two
             // submissions of one link cannot both succeed
-            if (ModelHub.CompletePasswordReset(reset.Id, IdentityPassword.Hash(account, newPassword)) is null)
+            if (ModelHub.CompletePasswordReset(reset.Id, IdentityPassword.Hash(account, newPassword), keepChangeRequired: unchanged) is null)
             {
                 return CredentialResult.Of(CredentialOutcome.InvalidLink);
             }

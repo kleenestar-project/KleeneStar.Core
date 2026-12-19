@@ -1,4 +1,5 @@
-﻿using WebExpress.WebApp.WebApiControl;
+﻿using System.Linq;
+using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
@@ -26,7 +27,12 @@ namespace KleeneStar.Core.WebControl
             Visible = ctx => WebRestApi.ContentAuthorization.MayCreateInsight(ctx?.Request),
             Text = _ => "kleenestar.core:insight.add.label",
             Icon = _ => new IconPlus(),
-            PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Add>(), TypeModalSize.ExtraLarge),
+            PrimaryAction = context => new ActionModal("modal-form", CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Add>(), TypeModalSize.ExtraLarge)
+            {
+                SuccessAction = context?.PageContext?.Domains?.Contains(typeof(Model.Entities.Insight)) == true
+                    ? TypeModalSuccessAction.Reload
+                    : null
+            },
         };
 
         /// <summary>
@@ -47,9 +53,9 @@ namespace KleeneStar.Core.WebControl
         {
             ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Dropdown>().ToString());
 
-            // a signed-in user stars an insight in the menu itself; the starred come first
-            StarUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
-                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Star>()?.ToString()
+            // a signed-in user marks an insight as favorite in the menu itself; the favorites come first
+            FavoriteUri = ctx => WebPermission.RouteAuthorization.IsSignedIn(ctx?.Request)
+                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights.Favorite>()?.ToString()
                 : null;
 
             Add(AddInsight);

@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
 {
     /// <summary>
     /// Quickfilter endpoint of the asset Kanban board. Offers the personal scopes the board
-    /// can honour as toggleable chips — starred assets, assets assigned to the caller and
+    /// can honour as toggleable chips — favorite assets, assets assigned to the caller and
     /// assets created by the caller — followed by the filters the user defined.
     /// </summary>
     /// <remarks>
@@ -50,8 +50,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
         {
             yield return new RestApiQuickfilterItem()
             {
-                Id = ObjectKindBoardFilter.StarredId,
-                Name = I18N.Translate(request, "kleenestar.core:object.kind.assets.filter.starred")
+                Id = ObjectKindBoardFilter.FavoritesId,
+                Name = I18N.Translate(request, "kleenestar.core:object.kind.assets.filter.favorites")
             };
 
             yield return new RestApiQuickfilterItem()

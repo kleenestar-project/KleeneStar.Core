@@ -85,7 +85,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -222,11 +222,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
         }
 
         /// <summary>
-        /// Creates a new instance by cloning data from the specified form workflows and 
+        /// Creates a new instance by copying data from the specified form workflows and 
         /// adds it to the class manager.
         /// </summary>
         /// <param name="existingItem">
-        /// The existing item to use as a reference for the clone operation. This parameter 
+        /// The existing item to use as a reference for the copy operation. This parameter 
         /// is not modified.
         /// </param>
         /// <param name="fieldMap">
@@ -234,7 +234,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
         /// </param>
         /// <param name="request">
         /// The current request context for the operation. Provides additional information or 
-        /// services required during cloning.
+        /// services required during copying.
         /// </param>
         /// <param name="newItem">
         /// When this method returns, contains the newly created instance populated 
@@ -254,7 +254,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
 
             fieldMap.BindTo(newItem);
 
-            // a clone stays in the class of its original when the payload names none
+            // a copy stays in the class of its original when the payload names none
             if (newItem.ClassId == Guid.Empty)
             {
                 newItem.ClassId = existingItem?.ClassId ?? Guid.Empty;

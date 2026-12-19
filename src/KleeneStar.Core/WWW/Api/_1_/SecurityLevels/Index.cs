@@ -64,7 +64,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
         }
 
         /// <summary>
-        /// Retrieves a result object containing default values and metadata for cloning a item.
+        /// Retrieves a result object containing default values and metadata for copying a item.
         /// </summary>
         /// <param name="query">The query parameters. Cannot be null.</param>
         /// <param name="request">The request.</param>
@@ -89,8 +89,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
                 Rank = data.Rank,
                 ClassId = data.ClassId,
 
-                // the clearance travels with the copy - a level cloned without one would be
-                // closed to everyone, which is not what "clone this" asks for. The default flag
+                // the clearance travels with the copy - a level copied without one would be
+                // closed to everyone, which is not what "copy this" asks for. The default flag
                 // does not: a class starts its objects on one level, not on two
                 PermittedGroupIds = data.PermittedGroupIds is null ? [] : [.. data.PermittedGroupIds],
                 IsDefault = false
@@ -213,7 +213,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
         /// <summary>
         /// Creates a new security level from the values of an existing one.
         /// </summary>
-        /// <param name="existingItem">The item the clone is based on.</param>
+        /// <param name="existingItem">The item the copy is based on.</param>
         /// <param name="fieldMap">The form data to bind to the new instance. Cannot be null.</param>
         /// <param name="request">The current request context.</param>
         /// <param name="newItem">Receives the newly created item.</param>
@@ -230,7 +230,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
 
             fieldMap.BindTo(newItem);
 
-            // a clone stays in the class of its original when the payload names none
+            // a copy stays in the class of its original when the payload names none
             newItem.ClassId = newItem.ClassId == Guid.Empty
                 ? existingItem?.ClassId ?? Guid.Empty
                 : newItem.ClassId;

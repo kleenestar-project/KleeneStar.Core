@@ -46,7 +46,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         protected override WqlQueryMode QueryMode => WqlQueryMode.Translatable;
 
         /// <summary>
-        /// Returns the active tenants, ordered by name.
+        /// Returns the active tenants, ordered by name, each with its icon.
         /// </summary>
         /// <param name="query">The query parameters. Cannot be null.</param>
         /// <param name="context">The context in which the query is executed. Cannot be null.</param>
@@ -69,6 +69,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 {
                     Id = x.Id,
                     Text = x.Name,
+                    // a tenant that never got an icon (seeded directly) shows the generated one
+                    Image = (x.Icon ?? CoreHub.GenerateIcon(x.Id)).Uri?.ToString(),
                     Color = TypeColorSelection.Primary.ToClass()
                 })
                 .AsQueryable();

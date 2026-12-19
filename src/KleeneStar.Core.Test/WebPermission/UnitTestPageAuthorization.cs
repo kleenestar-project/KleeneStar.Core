@@ -107,6 +107,80 @@ namespace KleeneStar.Core.Test.WebPermission
         }
 
         /// <summary>
+        /// Verifies that administration through the default group ends when the group or account is disabled.
+        /// </summary>
+        /// <param name="disableGroup">Indicates whether to disable the group instead of the account.</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void InactiveAdministratorLosesInheritedClassAdministration(bool disableGroup)
+        {
+            // arrange
+            var database = $"{nameof(InactiveAdministratorLosesInheritedClassAdministration)}_{disableGroup}";
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var permission = typeof(ClassManagePermissionsPermission);
+            var chain = PageAuthorization.ChainOf(GuardedObject());
+            var manager = CoreHub.PermissionManager;
+            var before = manager.IsGranted(AdministratorId, permission, chain);
+
+            // act
+            if (disableGroup)
+            {
+                db.Groups.Single(x => x.Id == Group.AdministratorsId).State = GroupState.Disabled;
+            }
+            else
+            {
+                db.Identities.Single(x => x.Id == AdministratorId).State = IdentityState.Disabled;
+            }
+
+            db.SaveChanges();
+            var after = manager.IsGranted(AdministratorId, permission, chain);
+            var refused = manager.GetRefusedClassIds(AdministratorId, permission);
+
+            // validation
+            Assert.True(before);
+            Assert.False(after);
+            Assert.Contains(ClassId, refused);
+        }
+
+        /// <summary>
+        /// Verifies that a derived class uses the profiles of its own workspace and class.
+        /// </summary>
+        [Fact]
+        public void StructuralInheritanceKeepsWorkspaceAndClassProfilesSeparate()
+        {
+            // arrange
+            const string database = nameof(StructuralInheritanceKeepsWorkspaceAndClassProfilesSeparate);
+            Seed(database);
+            using var db = CoreHubFixture.CreateDbContext(database);
+            var workspace = new Workspace { Id = Guid.NewGuid(), Key = "ws-child", Name = "Child", InheritedId = WorkspaceId };
+            var derived = new Class { Id = Guid.NewGuid(), Name = "Derived", WorkspaceId = workspace.Id, InheritedId = ClassId };
+            db.Workspaces.Add(workspace);
+            db.Classes.Add(derived);
+            db.SaveChanges();
+            Grant(database, PermissionScope.Workspace, WorkspaceId, "workspace_view_policy");
+            Grant(database, PermissionScope.Class, ClassId, "object_view_policy");
+
+            // act
+            var manager = CoreHub.PermissionManager;
+            var permission = typeof(ObjectReadPermission);
+            var chain = PageAuthorization.ChainOf(derived);
+            var before = manager.GetRefusedClassIds(OutsiderId, permission);
+            Grant(database, PermissionScope.Workspace, workspace.Id, "workspace_view_policy");
+            var after = manager.GetRefusedClassIds(OutsiderId, permission);
+
+            // validation
+            Assert.Contains(ClassId, before);
+            Assert.DoesNotContain(derived.Id, before);
+            Assert.Contains(derived.Id, after);
+            Assert.False(manager.IsGranted(OutsiderId, permission, chain));
+            Assert.Equal(new PermissionResource(PermissionScope.Class, derived.Id.ToString()), chain[0]);
+            Assert.Equal(new PermissionResource(PermissionScope.Workspace, workspace.Id.ToString()), chain[1]);
+            Assert.Equal(2, chain.Length);
+        }
+
+        /// <summary>
         /// The chain of a workspace is the workspace; the chain of an object is its class and
         /// then its workspace, never the object itself; nothing at all yields an empty chain.
         /// </summary>

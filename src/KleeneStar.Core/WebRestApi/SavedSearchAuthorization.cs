@@ -7,16 +7,16 @@ using SavedSearchEntity = KleeneStar.Model.Entities.SavedSearch;
 namespace KleeneStar.Core.WebRestApi
 {
     /// <summary>
-    /// Answers whether a request may run, change, delete or share a saved search.
+    /// Answers whether a request may run, change or delete a saved search.
     /// </summary>
     /// <remarks>
-    /// A saved search belongs to its owner, who may do everything with it. Its permission
-    /// dialog is how it is shared: a group granted a <c>savedsearch_…</c> policy on it sees it
-    /// and may do what the policy carries. Nobody else sees it - a saved search nobody shared
-    /// is <b>private</b>, the opposite reading of every other resource, where silence means open
-    /// (<see cref="WebManager.ISavedSearchManager.IsGranted"/>).
+    /// A saved search belongs to its owner, who may do everything with it, deleting it and
+    /// sharing it included. The <i>Share</i> tab of its dialog is how it is shared: whom the view
+    /// list names see and run it, whom the edit list names also change it. Nobody else sees it -
+    /// a saved search nobody shared is <b>private</b>
+    /// (<see cref="WebManager.ISavedSearchManager.IsGranted"/>). It knows no grants.
     /// <para>
-    /// The pages (<c>WWW/SavedSearch/{id}/Edit</c>, <c>Delete</c>, <c>Permission</c>) and the
+    /// The pages (<c>WWW/SavedSearch/{id}/Edit</c>, <c>Delete</c>) and the
     /// endpoints ask the same question, so a dialog is never offered for an act the endpoint
     /// refuses. A saved search that does not resolve is not a permission question - an
     /// endpoint answers it as not found. Creating one needs a signed-in caller, who becomes its
@@ -69,18 +69,7 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Determines whether the caller may decide who else may use a saved search.
-        /// </summary>
-        /// <param name="savedSearch">The saved search, may be absent.</param>
-        /// <param name="request">The incoming request.</param>
-        /// <returns><see langword="true"/> when the grants may be read and changed.</returns>
-        public static bool MayAdminister(SavedSearchEntity savedSearch, IRequest request)
-        {
-            return Check(savedSearch, request, typeof(SavedSearchManageProfilesPermission));
-        }
-
-        /// <summary>
-        /// Determines whether the caller owns a saved search - the one who may star it and whose
+        /// Determines whether the caller owns a saved search - the one who may mark it as a favorite and whose
         /// recently-used list running it updates.
         /// </summary>
         /// <param name="savedSearch">The saved search, may be absent.</param>

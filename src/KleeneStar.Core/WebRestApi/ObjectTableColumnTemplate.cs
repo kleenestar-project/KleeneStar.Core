@@ -19,6 +19,18 @@ namespace KleeneStar.Core.WebRestApi
     /// </remarks>
     internal sealed class ObjectTableColumnTemplate : IRestApiTableColumnTemplate
     {
+        /// <summary>
+        /// A person an <see cref="Avatar"/> cell offers, with the portrait it is drawn with.
+        /// </summary>
+        public sealed class PersonItem : RestApiTableColumnTemplateItem
+        {
+            /// <summary>
+            /// Gets the address of the person's portrait, or <see langword="null"/> when the
+            /// initials stand in.
+            /// </summary>
+            public string Image { get; init; }
+        }
+
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -37,7 +49,7 @@ namespace KleeneStar.Core.WebRestApi
 
         /// <summary>
         /// Gets the stock renderer the read-only side of the cell is drawn with, one of
-        /// <c>text</c>, <c>numeric</c>, <c>date</c>, <c>tag</c> or <c>combo</c>.
+        /// <c>text</c>, <c>numeric</c>, <c>date</c>, <c>tag</c>, <c>combo</c> or <c>avatar</c>.
         /// </summary>
         public string Kind { get; private init; }
 
@@ -104,6 +116,24 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Returns a cell that shows a person as the framework's avatar (the picture or the
+        /// initials in a circle, the name beside it) and, when editable, offers the people as a
+        /// drop-down. The items are <see cref="PersonItem"/>s, whose image travels along.
+        /// </summary>
+        /// <param name="items">The people, keyed by the value the cell holds.</param>
+        /// <param name="editable">Whether the cell offers the editor.</param>
+        /// <returns>The template.</returns>
+        public static ObjectTableColumnTemplate Avatar(IReadOnlyList<RestApiTableColumnTemplateItem> items, bool editable)
+        {
+            return new ObjectTableColumnTemplate
+            {
+                Kind = "avatar",
+                Editable = editable,
+                Items = items ?? []
+            };
+        }
+
+        /// <summary>
         /// Creates a selection editor for fields that allow multiple choices.
         /// </summary>
         /// <param name="items">The selectable items in display order.</param>
@@ -132,6 +162,11 @@ namespace KleeneStar.Core.WebRestApi
                 options["multiselection"] = true;
                 options["options"] = JsonSerializer.Serialize(Items.Where(item => !string.IsNullOrEmpty(item.Id))
                     .Select(item => new { id = item.Id, label = item.Text, content = WebUtility.HtmlEncode(item.Text) }), _jsonOptions);
+            }
+            else if (Kind == "avatar")
+            {
+                options["options"] = JsonSerializer.Serialize(Items
+                    .Select(item => new { value = item.Id, text = item.Text, image = (item as PersonItem)?.Image }), _jsonOptions);
             }
             else if (Items.Count > 0)
             {

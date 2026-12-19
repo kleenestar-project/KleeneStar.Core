@@ -1,8 +1,8 @@
 ﻿using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermissions;
 using KleeneStar.Core.WebUri;
-using KleeneStar.Core.WebRestApi;
 using System;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebPage;
@@ -83,7 +83,7 @@ namespace KleeneStar.Core.WWW.Class._classid_
 
             if (@class is not null && renderContext.Request.GetParameter(PreviewParameter)?.Value == "1")
             {
-                AddPreviewActions(renderContext, visualTree, guid);
+                AddPreviewActions(renderContext, visualTree, @class);
             }
         }
 
@@ -92,9 +92,10 @@ namespace KleeneStar.Core.WWW.Class._classid_
         /// </summary>
         /// <param name="renderContext">The context of the class preview request.</param>
         /// <param name="visualTree">The visual tree containing the headline.</param>
-        /// <param name="classId">The identifier of the class shown in the pane.</param>
-        private static void AddPreviewActions(IRenderContext renderContext, VisualTreeWebApp visualTree, Guid classId)
+        /// <param name="class">The class shown in the pane.</param>
+        private static void AddPreviewActions(IRenderContext renderContext, VisualTreeWebApp visualTree, Model.Entities.Class @class)
         {
+            var classId = @class.Id;
             var headline = visualTree.Content.MainPanel.Headline;
             var fullUri = CoreHub.GetUri<Index>().BindParameters(new ClassIdParameter(classId));
             headline.AddSecondary(new ControlButtonLink("class-preview-open")
@@ -107,38 +108,50 @@ namespace KleeneStar.Core.WWW.Class._classid_
                 Size = _ => TypeSizeButton.Small
             });
 
-            if (!ContentAuthorization.MayAdminister(classId, renderContext.Request))
-            {
-                return;
-            }
-
             var parameter = new ClassIdParameter(classId);
-            headline.More.AddPrimary(
-                new ControlDropdownItemLink("class-preview-edit")
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(renderContext.Request);
+            var actions = PermissionManager.ClassActions(identityId)(@class);
+
+            if (actions.Contains(typeof(ClassUpdatePermission)))
+            {
+                headline.More.AddPrimary(new ControlDropdownItemLink("class-preview-edit")
                 {
                     Text = _ => "kleenestar.core:class.edit.label",
                     Icon = _ => new IconPen(),
                     PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Edit>().BindParameters(parameter), TypeModalSize.ExtraLarge)
-                },
-                new ControlDropdownItemLink("class-preview-clone")
+                });
+            }
+
+            if (actions.Contains(typeof(ClassCopyPermission)))
+            {
+                headline.More.AddPrimary(new ControlDropdownItemLink("class-preview-copy")
                 {
-                    Text = _ => "kleenestar.core:class.clone.title",
-                    Icon = _ => new IconClone(),
-                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Clone>().BindParameters(parameter), TypeModalSize.ExtraLarge)
-                },
-                new ControlDropdownItemLink("class-preview-permissions")
+                    Text = _ => "kleenestar.core:class.copy.title",
+                    Icon = _ => new IconCopy(),
+                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Copy>().BindParameters(parameter), TypeModalSize.ExtraLarge)
+                });
+            }
+
+            if (actions.Contains(typeof(ClassManagePermissionsPermission)))
+            {
+                headline.More.AddPrimary(new ControlDropdownItemLink("class-preview-permissions")
                 {
                     Text = _ => "kleenestar.core:class.permission.label",
                     Icon = _ => new IconUserShield(),
                     PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Permission>().BindParameters(parameter), TypeModalSize.ExtraLarge)
                 });
-            headline.More.AddSecondary(new ControlDropdownItemLink("class-preview-delete")
+            }
+
+            if (actions.Contains(typeof(ClassDeletePermission)))
             {
-                Text = _ => "kleenestar.core:class.delete.title",
-                Icon = _ => new IconTrash(),
-                Color = _ => TypeColorText.Danger,
-                PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Delete>().BindParameters(parameter), TypeModalSize.Small)
-            });
+                headline.More.AddSecondary(new ControlDropdownItemLink("class-preview-delete")
+                {
+                    Text = _ => "kleenestar.core:class.delete.title",
+                    Icon = _ => new IconTrash(),
+                    Color = _ => TypeColorText.Danger,
+                    PrimaryAction = _ => new ActionModal("modal-form", CoreHub.GetUri<Delete>().BindParameters(parameter), TypeModalSize.Small)
+                });
+            }
         }
     }
 }

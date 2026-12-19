@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebSection;
@@ -15,17 +16,24 @@ namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
     /// The identity block of the reduced object view: the attributes that say which object the
-    /// detail pane is showing and who it belongs to - key, kind, class, workspace, assignee.
+    /// detail pane is showing and who it belongs to - key, kind, class, workspace, assignee -
+    /// and, for an asset, its QR code beside them.
     /// </summary>
     /// <remarks>
     /// On the full reading view these attributes are spread over the property column
     /// (<c>#wx-content-property</c>), which a detail frame never receives because it embeds the
     /// main content region alone. The reduced view therefore carries them itself, collapsed from
-    /// four sections into one read-only list: a pane a few hundred pixels wide has room to say what
-    /// the object is, not to offer every way of changing it. The interactive affordances of the
-    /// property column - the assign-to-me link, the watcher strip, the workflow split button -
-    /// are intentionally absent; the button of
-    /// <see cref="ObjectPreviewOpenFragment"/> leads to the view that has them.
+    /// four sections into one list: a pane a few hundred pixels wide has room to say what the
+    /// object is, not to offer every way of changing it. The one exception is the assignee: who
+    /// works on a record is what a list is triaged by, so the pane shows the same assignment row
+    /// as the people card (<see cref="ObjectPropertyPeopleCardFragment.BuildAssignee"/>), with
+    /// <i>assign to me</i>, <i>unassign</i> and the search for another assignee. The watcher
+    /// strip and the workflow split button stay on the full view, which the button of
+    /// <see cref="ObjectPreviewOpenFragment"/> leads to.
+    /// <para>
+    /// An asset carries its QR code (<see cref="ObjectQrCode"/>) at the right of the block, so
+    /// a label can be scanned or checked from the list without opening the record.
+    /// </para>
     /// </remarks>
     [Section<SectionContentPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Preview>]
@@ -35,7 +43,6 @@ namespace KleeneStar.Core.WebFragment.Object
     {
         private readonly IObjectManager _objectManager;
         private readonly IClassManager _classManager;
-        private readonly IIdentityManager _identityManager;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -44,20 +51,16 @@ namespace KleeneStar.Core.WebFragment.Object
         /// <param name="objectManager">The object manager used to resolve the current object
         /// from the URL-bound object key.</param>
         /// <param name="classManager">The class manager used to resolve the class name.</param>
-        /// <param name="identityManager">The identity manager used to resolve the assignee
-        /// display name.</param>
         public ObjectPreviewPropertyFragment
         (
             IFragmentContext fragmentContext,
             IObjectManager objectManager,
-            IClassManager classManager,
-            IIdentityManager identityManager
+            IClassManager classManager
         )
             : base(fragmentContext)
         {
             _objectManager = objectManager;
             _classManager = classManager;
-            _identityManager = identityManager;
         }
 
         /// <summary>
@@ -89,7 +92,12 @@ namespace KleeneStar.Core.WebFragment.Object
                 Layout = _ => TypeLayoutSection.Rule
             };
 
-            section.Add(new ControlAttribute("object-preview-key")
+            var attributes = new ControlPanel("object-preview-property-attributes")
+            {
+                Classes = ["ks-object-preview-attributes"]
+            };
+
+            attributes.Add(new ControlAttribute("object-preview-key")
             {
                 Icon = _ => new IconKey(),
                 Key = _ => "kleenestar.core:object.preview.key.label",
@@ -101,7 +109,7 @@ namespace KleeneStar.Core.WebFragment.Object
             // raw key rather than blank
             var kind = CoreHub.ObjectKindManager.GetKind(@object.Kind);
 
-            section.Add(new ControlAttribute("object-preview-kind")
+            attributes.Add(new ControlAttribute("object-preview-kind")
             {
                 Icon = _ => kind?.Icon ?? new IconCube(),
                 Key = _ => "kleenestar.core:object.preview.kind.label",
@@ -112,32 +120,41 @@ namespace KleeneStar.Core.WebFragment.Object
 
             var className = _classManager.GetClass(@object.ClassId)?.Name;
 
-            section.Add(new ControlAttribute("object-preview-class")
+            attributes.Add(new ControlAttribute("object-preview-class")
             {
                 Icon = _ => new IconShapes(),
                 Key = _ => "kleenestar.core:object.sidebar.class.label",
                 Value = _ => Fallback(className)
             });
 
-            section.Add(new ControlAttribute("object-preview-workspace")
+            attributes.Add(new ControlAttribute("object-preview-workspace")
             {
                 Icon = _ => new IconFolder(),
                 Key = _ => "kleenestar.core:object.sidebar.workspace.label",
                 Value = _ => Fallback(@object.Workspace?.Name)
             });
 
-            var assigneeName = @object.AssigneeId.HasValue
-                ? _identityManager.GetIdentity(@object.AssigneeId.Value)?.Name
-                : null;
+            attributes.Add(ObjectPropertyPeopleCardFragment.BuildAssignee("object-preview-assignee", @object, renderContext.Request));
 
-            section.Add(new ControlAttribute("object-preview-assignee")
+            var qrCode = ObjectQrCode.Create("object-preview-qrcode", @object, renderContext.Request, 3);
+
+            if (qrCode is null)
             {
-                Icon = _ => new IconUserCheck(),
-                Key = _ => "kleenestar.core:object.assignee.label",
-                Value = ctx => string.IsNullOrWhiteSpace(assigneeName)
-                    ? I18N.Translate(ctx, "kleenestar.core:object.assignee.unassigned.label")
-                    : assigneeName
-            });
+                section.Add(attributes);
+            }
+            else
+            {
+                // the code sits at the top right of the block and gives way below the
+                // attributes when the pane is too narrow for both
+                var row = new ControlPanel("object-preview-property-row")
+                {
+                    Classes = ["ks-object-preview-identity"]
+                };
+
+                row.Add(attributes);
+                row.Add(qrCode);
+                section.Add(row);
+            }
 
             return section.Render(renderContext, visualTree);
         }

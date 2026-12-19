@@ -8,7 +8,7 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.SavedSearch._savedsearchid_
 {
     /// <summary>
-    /// Modal host page for the "edit saved search" form (rename, change query, star/unstar).
+    /// Modal host page for the "edit saved search" form (rename, change query, mark/unmark as favorite).
     /// </summary>
     [WebIcon<IconPen>]
     [Title("kleenestar.core:search.saved.edit.title")]

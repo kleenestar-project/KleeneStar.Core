@@ -64,7 +64,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
                 .Select(x => x.Id)
                 .ToHashSet();
 
-            var inSprint = list.Where(x => x.SprintId is { } sprintId && running.Contains(sprintId));
+            var inSprint = list.Where(x => CoreHub.SprintManager.GetPlanning(x).SprintId is { } sprintId && running.Contains(sprintId));
 
             return ObjectKindBoardFilter.Apply(inSprint, request, InsightScope.QuickfilterView);
         }

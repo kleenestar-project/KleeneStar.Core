@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// <summary>
     /// The built-in issue kind: work items such as incidents, problems, or tasks. The
     /// overview lists the most recently updated issues and offers quickfilters for
-    /// starred issues and personal scopes. Issues are the default kind — every object
+    /// favorite issues and personal scopes. Issues are the default kind — every object
     /// predating the kind partition behaves like a work item.
     /// </summary>
     public sealed class Issue : IObjectKind

@@ -12,7 +12,7 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.Profile
 {
     /// <summary>
-    /// Sidebar link to the profile landing page (display name, avatar, contact channels).
+    /// Links to the combined profile and account settings.
     /// </summary>
     [Section<SectionSidebarPreferences>]
     [Order(0)]

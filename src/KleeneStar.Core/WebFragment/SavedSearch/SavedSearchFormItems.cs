@@ -2,6 +2,7 @@ using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.Search;
 using System;
 using System.Linq;
+using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebUI.WebControl;
@@ -11,7 +12,8 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
 {
     /// <summary>
     /// Composes the fields the add and the edit dialog of a saved search share: the query as
-    /// the WQL prompt of the search page, and the description in the prose editor.
+    /// the WQL prompt of the search page, the description in the prose editor, and whom the
+    /// saved search is shared with for viewing and for editing - laid out in two tabs, <i>General</i> and <i>Share</i>.
     /// </summary>
     /// <remarks>
     /// The query is written in the same prompt the advanced search offers - highlighting,
@@ -78,6 +80,58 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
                 LinkLibraryUri = CoreHub.EditorLinkLibrary,
                 Required = _ => false
             };
+        }
+
+        /// <summary>
+        /// Builds the field of the accounts and groups who may see and run the saved search.
+        /// </summary>
+        /// <returns>The field.</returns>
+        public static ControlDataFormItemInputSelection BuildShareView()
+        {
+            return ShareSelection.BuildView(nameof(Model.Entities.SavedSearch.SharedWith), "kleenestar.core:search.saved.share.view.help");
+        }
+
+        /// <summary>
+        /// Builds the field of the accounts and groups who may also change the saved search.
+        /// </summary>
+        /// <returns>The field.</returns>
+        public static ControlDataFormItemInputSelection BuildShareEdit()
+        {
+            return ShareSelection.BuildEdit(nameof(Model.Entities.SavedSearch.SharedEditWith), "kleenestar.core:search.saved.share.edit.help");
+        }
+
+        /// <summary>
+        /// Lays the fields of a dialog out in their tabs: name, query and description under
+        /// <i>General</i>, the recipients under <i>Share</i>.
+        /// </summary>
+        /// <param name="id">The element id prefix, distinct per dialog.</param>
+        /// <param name="name">The name field.</param>
+        /// <param name="query">The query panel (<see cref="BuildQueryPanel"/>).</param>
+        /// <param name="description">The description field.</param>
+        /// <param name="shareView">The recipients who may view it (<see cref="BuildShareView"/>).</param>
+        /// <param name="shareEdit">The recipients who may also change it (<see cref="BuildShareEdit"/>).</param>
+        /// <returns>The tab group.</returns>
+        public static ControlFormItemGroupTab BuildTabs(string id, ControlFormItemInputText name, ControlFormItemPanel query, ControlFormItemInputText description, ControlDataFormItemInputSelection shareView, ControlDataFormItemInputSelection shareEdit)
+        {
+            var general = new ControlFormItemGroupTabView($"{id}-general")
+            {
+                Title = _ => "kleenestar.core:search.saved.tab.general"
+            };
+            general.Add(name, query, description);
+
+            var sharing = new ControlFormItemGroupTabView($"{id}-share")
+            {
+                Title = _ => "kleenestar.core:search.saved.tab.share"
+            };
+            sharing.Add(shareView, shareEdit);
+
+            var tabs = new ControlFormItemGroupTab($"{id}-tabs")
+            {
+                Layout = _ => TypeLayoutTab.Underline
+            };
+            tabs.AddView(general, sharing);
+
+            return tabs;
         }
 
         /// <summary>

@@ -23,14 +23,15 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.Workspace
 {
     /// <summary>
-    /// Modal content fragment that renders the objects of a workspace as a movable
-    /// <see cref="ControlDataTree"/> over <c>/api/1/organize/{workspacekey}</c>
+    /// Modal content fragment that renders the objects of a workspace in WebExpress's
+    /// <see cref="ControlDataHierarchyEditor"/> over <c>/api/1/organize/{workspacekey}</c>
     /// (<see cref="global::KleeneStar.Core.WWW.Api._1_.Organize._workspacekey_.Index"/>), which
-    /// loads one level per expansion and re-parents a dropped object.
+    /// reads every level in pages, searches the objects and moves them below another object or
+    /// to the top level.
     /// </summary>
     /// <remarks>
     /// The query parameter <c>select</c> (an object id, set by
-    /// <c>ObjectItemOrganizeMoreFragment</c>) selects and reveals that object when the tree opens.
+    /// <c>ObjectItemOrganizeMoreFragment</c>) reveals and marks that object when the dialog opens.
     /// The badge counts the objects of the workspace the caller may read.
     /// </remarks>
     [Title("kleenestar.core:workspace.organize.title")]
@@ -86,18 +87,16 @@ namespace KleeneStar.Core.WebFragment.Workspace
             var count = _objectManager.CountObjects(new Query<Model.Entities.Object>()
                 .WhereEquals(x => x.WorkspaceId, workspace.Id));
 
-            var tree = new ControlDataTree("workspace-organize-tree")
+            // the address carries the workspace key of the request, which DataService<T>() would
+            // leave unbound, so the service is declared on the bound address
+            var organize = new ControlDataHierarchyEditor("workspace-organize")
             {
-                Movable = _ => true,
+                ServiceFactory = context => DataServiceDescriptor.Data(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Organize._workspacekey_.Index>()?
+                    .BindParameters(context.Request)?
+                    .ToString()),
                 Selected = context => Guid.TryParse(context?.Request?.GetParameter(SelectParameter)?.Value, out var id)
                     ? id.ToString()
-                    : null,
-                ServiceFactory = context => DataServiceDescriptor.Data
-                (
-                    CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Organize._workspacekey_.Index>()?
-                        .BindParameters(context.Request)?
-                        .ToString()
-                )
+                    : null
             };
 
             // the instruction explains the gesture, not the hierarchy - it belongs above the
@@ -133,7 +132,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
                 return WrapForModal(renderContext, visualTree, help, section);
             }
 
-            section.Add(tree);
+            section.Add(organize);
 
             return WrapForModal(renderContext, visualTree, help, section);
         }

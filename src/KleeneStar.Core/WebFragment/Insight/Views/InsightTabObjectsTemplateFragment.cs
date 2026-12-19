@@ -90,7 +90,7 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
     }
 
     /// <summary>
-    /// The quickfilter bar of the objects tab: starred, assigned to me, created by me, archived,
+    /// The quickfilter bar of the objects tab: favorites, assigned to me, created by me, archived,
     /// and the filters users defined on the insight.
     /// </summary>
     [Section<SectionViewHeaderSecondary>]
@@ -124,7 +124,9 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
     }
 
     /// <summary>
-    /// The pager of the objects tab, shared by the table and the list.
+    /// The pager of the objects tab, shared by the table and the list, and beside it the export
+    /// menu of the table and the list: the rows the shown view lists, as CSV or as an Excel
+    /// workbook.
     /// </summary>
     [Section<SectionViewFooterPrimary>]
     [Scope<InsightTabObjectsViewFragment>]
@@ -144,6 +146,13 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             : base(fragmentContext)
         {
             Add(new ControlPagination(ContentId));
+            Add(new ObjectTableExportControl()
+            {
+                // the fallback only; the script asks the table for the address of its tab
+                Uri = renderContext => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.Table>()?
+                    .BindParameters(renderContext.Request)?
+                    .ToString()
+            });
         }
     }
 

@@ -60,6 +60,13 @@ namespace KleeneStar.Core.WebManager
         IEnumerable<Insight> GetInsights(IQuery<Insight> query);
 
         /// <summary>
+        /// Reads the metadata and categories of the matching insights without loading dashboard columns or widgets.
+        /// </summary>
+        /// <param name="query">The query that restricts the insights to display.</param>
+        /// <returns>The matching insights for display in navigation.</returns>
+        IReadOnlyList<Insight> GetInsightSummaries(IQuery<Insight> query);
+
+        /// <summary>
         /// Retrieves a collection of insights that satisfy the specified filter criteria.
         /// </summary>
         /// <param name="query">
@@ -216,20 +223,20 @@ namespace KleeneStar.Core.WebManager
         IInsightManager CopyViews(Guid sourceId, Guid targetId);
 
         /// <summary>
-        /// Returns the ids of the insights an identity has starred. Backs the stars of the
+        /// Returns the ids of the insights an identity has marked as favorites. Backs the favorite toggles of the
         /// insights menu in the header.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
-        /// <returns>The ids of the starred insights. The set may be empty.</returns>
-        IReadOnlySet<Guid> GetStarredInsightIds(Guid ownerId);
+        /// <returns>The ids of the favorite insights. The set may be empty.</returns>
+        IReadOnlySet<Guid> GetFavoriteInsightIds(Guid ownerId);
 
         /// <summary>
-        /// Stars an insight for an identity or takes its star away.
+        /// Marks an insight as a favorite for an identity or removes the mark.
         /// </summary>
         /// <param name="ownerId">The id of the owning identity.</param>
         /// <param name="insightId">The id of the insight.</param>
-        /// <param name="starred">The new state of the star.</param>
-        /// <returns><see langword="true"/> when the star was stored; <see langword="false"/> when the owner or the insight does not exist.</returns>
-        bool SetStarred(Guid ownerId, Guid insightId, bool starred);
+        /// <param name="favorite">The new state of the favorite mark.</param>
+        /// <returns><see langword="true"/> when the favorite mark was stored; <see langword="false"/> when the owner or the insight does not exist.</returns>
+        bool SetFavorite(Guid ownerId, Guid insightId, bool favorite);
     }
 }

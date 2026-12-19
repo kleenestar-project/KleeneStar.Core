@@ -236,7 +236,7 @@ namespace KleeneStar.Core.WebFragment.Profile
                 (
                     CultureInfo.CurrentCulture,
                     I18N.Translate(renderContext, "kleenestar.core:profile.tokens.created"),
-                    token.Created.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)
+                    ProfileRegionalFormats.Format(renderContext.Request, token.Created, "d")
                 )
             };
 
@@ -245,7 +245,7 @@ namespace KleeneStar.Core.WebFragment.Profile
                 (
                     CultureInfo.CurrentCulture,
                     I18N.Translate(renderContext, "kleenestar.core:profile.tokens.lastused"),
-                    token.LastUsed.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+                    ProfileRegionalFormats.Format(renderContext.Request, token.LastUsed.Value, "g")
                 )
                 : I18N.Translate(renderContext, "kleenestar.core:profile.tokens.neverused"));
 
@@ -255,7 +255,7 @@ namespace KleeneStar.Core.WebFragment.Profile
                 (
                     CultureInfo.CurrentCulture,
                     I18N.Translate(renderContext, "kleenestar.core:profile.tokens.expires"),
-                    token.Expires.Value.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)
+                    ProfileRegionalFormats.Format(renderContext.Request, token.Expires.Value, "d")
                 ));
             }
 

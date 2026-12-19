@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebHierarchy;
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
@@ -18,9 +19,10 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
     /// <remarks>
     /// The path dialog loads, creates and changes a path here and removes one. The view and its
     /// context travel as the query parameters <c>view</c> and <c>context</c>, which the dialog was
-    /// opened with. A path belongs to the account that defined it: only that account reads it for
-    /// editing, changes or removes it; the accounts and groups it is shared with see it in the
-    /// chip only. Nobody signed in defines nothing.
+    /// opened with. A path belongs to the account that defined it. The accounts and groups it is
+    /// shared with for editing read it for editing and change its name and levels as well; those
+    /// it is shared with for viewing see it in the chip only. Removing it and changing its share
+    /// lists stay the owner's. Nobody signed in defines nothing.
     /// </remarks>
     [Title("kleenestar.core:hierarchypath.api.title")]
     public sealed class Index : IRestApi
@@ -50,11 +52,12 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                 {
                     name = string.Empty,
                     levels = HierarchyPathPresets.Get(HierarchyPathPresets.Parent).Definition.ToJson(),
-                    sharedWith = string.Empty
+                    sharedWith = string.Empty,
+                    sharedEditWith = string.Empty
                 });
             }
 
-            var path = Own(id, request);
+            var path = Editable(id, request);
 
             if (path is null)
             {
@@ -115,6 +118,7 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                     ContextKey = contextKey,
                     OwnerId = identityId,
                     SharedWith = [],
+                    SharedEditWith = [],
                     Created = now,
                     Updated = now
                 };
@@ -132,6 +136,7 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                 return refusal;
             }
 
+            var (viewers, editors) = ShareRecipients.Split(payload.SharedWith, payload.SharedEditWith, identityId);
             var path = new HierarchyPath(Guid.NewGuid())
             {
                 Name = payload.Name.Trim(),
@@ -139,7 +144,8 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                 ViewKey = view.Trim(),
                 ContextKey = string.IsNullOrWhiteSpace(context) || context == "null" ? null : context.Trim(),
                 OwnerId = identityId,
-                SharedWith = HierarchyPathSupport.Recipients(payload.SharedWith, identityId),
+                SharedWith = viewers,
+                SharedEditWith = editors,
                 Created = now,
                 Updated = now
             };
@@ -150,15 +156,17 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
         }
 
         /// <summary>
-        /// Changes the caller's path the <c>id</c> names. The view, context and owner stay as
-        /// they are, so an edit cannot move a path into another table or hand it to somebody else.
+        /// Changes the path the <c>id</c> names, once the caller owns it or it is shared with them
+        /// for editing. The view, context and owner stay as they are, so an edit cannot move a
+        /// path into another table or hand it to somebody else; the share lists change only when
+        /// the owner saves.
         /// </summary>
         /// <param name="request">The request.</param>
-        /// <returns>The changed path, 400 with the reason when it is refused, 404 for a path that is not the caller's.</returns>
+        /// <returns>The changed path, 400 with the reason when it is refused, 404 for a path the caller may not change.</returns>
         [Method(RequestMethod.PUT)]
         public IResponse Update(IRequest request)
         {
-            var path = Own(request?.GetParameter("id")?.Value, request);
+            var path = Editable(request?.GetParameter("id")?.Value, request);
 
             if (path is null)
             {
@@ -175,7 +183,12 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
 
             path.Name = payload.Name.Trim();
             path.Levels = payload.Definition.ToJson();
-            path.SharedWith = HierarchyPathSupport.Recipients(payload.SharedWith, path.OwnerId);
+
+            if (path.OwnerId == CoreHub.SessionManager.GetCurrentIdentityId(request))
+            {
+                (path.SharedWith, path.SharedEditWith) = ShareRecipients.Split(payload.SharedWith, payload.SharedEditWith, path.OwnerId);
+            }
+
             path.Updated = DateTime.UtcNow;
 
             CoreHub.HierarchyPathManager.Update(path);
@@ -229,6 +242,27 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
             var path = HierarchyPathSupport.Find(id, null);
 
             return path?.OwnerId == identityId ? path : null;
+        }
+
+        /// <summary>
+        /// Returns the stored path an id names, provided the caller may change it: its owner, or
+        /// somebody it is shared with for editing.
+        /// </summary>
+        /// <param name="id">The option id or the bare id.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The path, or null.</returns>
+        private static HierarchyPath Editable(string id, IRequest request)
+        {
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+
+            if (identityId == Guid.Empty || string.IsNullOrWhiteSpace(id))
+            {
+                return null;
+            }
+
+            var path = HierarchyPathSupport.Find(id, null);
+
+            return HierarchyPathSupport.IsEditableBy(path, identityId) ? path : null;
         }
 
         /// <summary>
@@ -286,9 +320,14 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
             public HierarchyPathDefinition Definition { get; private init; }
 
             /// <summary>
-            /// Gets the accounts and groups the path is shared with.
+            /// Gets the accounts and groups the path is shared with for viewing.
             /// </summary>
             public List<Guid> SharedWith { get; private init; } = [];
+
+            /// <summary>
+            /// Gets the accounts and groups the path is shared with for editing.
+            /// </summary>
+            public List<Guid> SharedEditWith { get; private init; } = [];
 
             /// <summary>
             /// Reads the payload of a request.
@@ -304,7 +343,8 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                 {
                     Name = Text(values, "name"),
                     Definition = Levels(values),
-                    SharedWith = Ids(values, "sharedWith")
+                    SharedWith = Ids(values, "sharedWith"),
+                    SharedEditWith = Ids(values, "sharedEditWith")
                 };
             }
 

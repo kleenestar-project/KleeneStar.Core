@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using WebExpress.WebApp.WebControl;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebIcon;
@@ -12,8 +13,10 @@ using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
+using AssigneeApi = global::KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_.Index;
 using FieldEntity = KleeneStar.Model.Entities.Field;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
+using UserFieldApi = global::KleeneStar.Core.WWW.Api._1_.UserField._objectkey_.Index;
 
 namespace KleeneStar.Core.WebControl
 {
@@ -260,6 +263,7 @@ namespace KleeneStar.Core.WebControl
 
             var editable = Editable && Uri is not null;
             var empty = new List<IHtmlNode>();
+            var emptyNames = new List<string>();
 
             foreach (var field in _fields)
             {
@@ -271,6 +275,7 @@ namespace KleeneStar.Core.WebControl
                 if (CollapseEmpty && !filled)
                 {
                     empty.Add(row);
+                    emptyNames.Add(LabelOf(field));
                 }
                 else
                 {
@@ -280,14 +285,28 @@ namespace KleeneStar.Core.WebControl
 
             if (empty.Count > 0)
             {
+                // a quiet row under the filled fields: the chevron of the sections, what opening
+                // it shows (how many fields and which), and what closing it does once it is open
                 var summary = new HtmlElementInteractiveSummary
                 (
-                    new HtmlText(string.Format
+                    new HtmlElementTextSemanticsSpan() { Class = "wx-icon-light wx-icon-light-chevron-down ks-field-sheet-more-chevron" },
+                    new HtmlElementTextSemanticsSpan(new HtmlText(string.Format
                     (
                         renderContext?.Request?.Culture ?? CultureInfo.InvariantCulture,
-                        I18N.Translate(renderContext, "kleenestar.core:object.detail.more"),
+                        I18N.Translate(renderContext, empty.Count == 1 ? "kleenestar.core:object.detail.more.one" : "kleenestar.core:object.detail.more"),
                         empty.Count
-                    ))
+                    )))
+                    {
+                        Class = "ks-field-sheet-more-show"
+                    },
+                    new HtmlElementTextSemanticsSpan(new HtmlText(I18N.Translate(renderContext, "kleenestar.core:object.detail.less")))
+                    {
+                        Class = "ks-field-sheet-more-hide"
+                    },
+                    new HtmlElementTextSemanticsSpan(new HtmlText(string.Join(", ", emptyNames)))
+                    {
+                        Class = "ks-field-sheet-more-names"
+                    }
                 )
                 {
                     Class = "ks-field-sheet-more-summary"
@@ -307,6 +326,17 @@ namespace KleeneStar.Core.WebControl
             }
 
             return sheet;
+        }
+
+        /// <summary>
+        /// Returns the label a row shows for a field: the form's override, else the field's own.
+        /// </summary>
+        /// <param name="field">The field.</param>
+        /// <returns>The label.</returns>
+        private string LabelOf(FieldEntity field)
+        {
+            return (Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride : null)
+                ?? field.DisplayName ?? field.Name;
         }
 
         /// <summary>
@@ -340,7 +370,7 @@ namespace KleeneStar.Core.WebControl
             }
 
             label.Add(FieldIcon(field.FieldType).Render(renderContext, visualTree, css: "ks-field-icon"));
-            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(Presentation.TryGetValue(field.Id, out var presentation) ? presentation.LabelOverride ?? field.DisplayName ?? field.Name : field.DisplayName ?? field.Name))
+            label.Add(new HtmlElementTextSemanticsSpan(new HtmlText(LabelOf(field)))
             {
                 Class = "ks-field-name"
             });
@@ -358,9 +388,14 @@ namespace KleeneStar.Core.WebControl
                 Class = "ks-field-value"
             };
 
-            var input = editable ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
+            // a person is shown and changed through its own row, not an inline input
+            var input = editable && field.FieldType != FieldType.User ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
 
-            if (input is not null)
+            if (field.FieldType == FieldType.User)
+            {
+                cell.Add(RenderPerson(field, data, editable, renderContext, visualTree));
+            }
+            else if (input is not null)
             {
                 if (Presentation.TryGetValue(field.Id, out var inputPresentation))
                 {
@@ -434,6 +469,56 @@ namespace KleeneStar.Core.WebControl
             }
 
             return html;
+        }
+
+        /// <summary>
+        /// Renders the person of a user field as the framework's person row
+        /// (<see cref="ControlDataAssignment"/>), the row the assignee of the people card is:
+        /// the portrait or the initials in a circle beside the name and, for a caller who may
+        /// change the object, "assign to me" and the search for another account, stored through
+        /// <c>/api/1/userfield/{objectkey}?field={id}</c>.
+        /// </summary>
+        /// <param name="field">The user field.</param>
+        /// <param name="data">The stored display name, or <see langword="null"/>.</param>
+        /// <param name="editable">Whether the caller may change the value.</param>
+        /// <param name="renderContext">The render context.</param>
+        /// <param name="visualTree">The visual tree.</param>
+        /// <returns>The row.</returns>
+        private IHtmlNode RenderPerson
+        (
+            FieldEntity field,
+            string data,
+            bool editable,
+            IRenderControlContext renderContext,
+            IVisualTreeControl visualTree
+        )
+        {
+            var person = UserFieldApi.ToItem(data);
+            var self = editable
+                ? AssigneeApi.ToItem(CoreHub.SessionManager.GetCurrentIdentityId(renderContext?.Request))
+                : null;
+
+            // the row's own caption repeats the label beside it and is hidden by kleenestar.css
+            var row = new ControlDataAssignment($"{Id}-{field.Id:N}")
+            {
+                Classes = ["ks-field-person"],
+                Placeholder = _ => "kleenestar.core:object.detail.empty",
+                Assignee = _ => person,
+                Self = _ => self,
+                MayChange = _ => editable,
+                Readonly = _ => !editable
+            };
+
+            if (editable)
+            {
+                var query = $"{UserFieldApi.FieldParameter}={field.Id}";
+
+                row
+                    .DataService<UserFieldApi>(x => x.WithBaseUri(x.BaseUri + (x.BaseUri?.Contains('?') == true ? "&" : "?") + query))
+                    .UsersService<global::KleeneStar.Core.WWW.Api._1_.WatcherUsers._objectkey_.Index>();
+            }
+
+            return row.Render(renderContext, visualTree);
         }
 
         /// <summary>
@@ -717,6 +802,9 @@ namespace KleeneStar.Core.WebControl
             var selection = new ControlFormItemInputSelection()
             {
                 Name = _ => field.Name,
+                // the framework's selection of people draws every portrait round, in the list
+                // and in the chosen chip alike
+                Classes = ["wx-avatar-selection"],
                 Label = _ => field.DisplayName ?? field.Name,
                 Placeholder = _ => field.Placeholder,
                 Help = _ => field.HelpText,

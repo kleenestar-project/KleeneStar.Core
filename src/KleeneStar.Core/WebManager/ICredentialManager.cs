@@ -28,7 +28,7 @@ namespace KleeneStar.Core.WebManager
         /// The longest password accepted. Hashing work grows with the length, so an unbounded
         /// password is a way to make the server busy.
         /// </summary>
-        const int MaximumLength = 256;
+        const int MaximumLength = KleeneStar.Model.IdentityPassword.MaximumLength;
 
         /// <summary>
         /// How long a reset link sets a password after it was issued.

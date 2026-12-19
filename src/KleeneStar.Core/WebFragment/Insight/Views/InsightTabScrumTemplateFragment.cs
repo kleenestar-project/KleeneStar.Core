@@ -73,10 +73,11 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
         {
             var id = fragmentContext?.FragmentId?.ToString()?.Replace(".", "-");
 
-            Add(new global::KleeneStar.Core.WebControl.TabBoardViewState(id + "-viewstate")
+            var viewState = new global::KleeneStar.Core.WebControl.TabBoardViewState(id + "-viewstate")
                 .State(_ => { })
                 .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBoard>(service => service.Method(HttpMethod.Get))
                 .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBacklog>(service => service.Method(HttpMethod.Get))
+                .Service<global::KleeneStar.Core.WWW.Api._1_.AssigneeUsers.Index>(service => service.Method(HttpMethod.Get))
                 .Resource<InsightScrumBoardResource>(resource => resource
                     .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBoard>()
                     .Param("f", "filter")
@@ -84,7 +85,12 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
                 .Resource<InsightScrumBacklogResource>(resource => resource
                     .Service<global::KleeneStar.Core.WWW.Api._1_.Insights._insightid_.ScrumBacklog>()
                     .Param("f", "filter")
-                    .Param("q", "search")));
+                    .Param("q", "search"));
+
+            // the board and swimlane filters of the sprint board run over objects across workspaces
+            global::KleeneStar.Core.WebControl.BoardFilterService.Add<global::KleeneStar.Core.WWW.Api._1_.Objects.Wql>(viewState);
+
+            Add(viewState);
         }
     }
 
@@ -175,8 +181,10 @@ namespace KleeneStar.Core.WebFragment.Insight.Views
             Icon = _ => new IconListCheck();
             Title = _ => "kleenestar.core:view.backlog.title";
 
-            var backlog = new ControlDataScrumBacklog();
+            // the "…" menu stands in the header of the tab, as on the Scrum tab of a workspace
+            var backlog = new ControlDataScrumBacklog() { MenuTarget = _ => SlotTarget.TabToolbar };
             backlog.Resource<InsightScrumBacklogResource>();
+            backlog.UsersService<global::KleeneStar.Core.WWW.Api._1_.AssigneeUsers.Index>();
 
             Add(InsightBoard.WithDetail(id, backlog, doubleClick: false));
         }

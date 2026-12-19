@@ -1,7 +1,11 @@
 ﻿using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
+using System;
 using System.Linq;
+using WebExpress.WebApp.WebControl;
+using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -15,14 +19,17 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
-    /// Object-scoped property card that renders the tags (labels) attached to the current
-    /// object on <see cref="WWW.Issue._objectkey_.Index"/> as a row of colored badges.
+    /// Object-scoped property card that shows the tags (labels) attached to the current object
+    /// on the detail pages of issues, assets and the add-on kinds, and lets a caller who may
+    /// change the object add and remove them.
     /// </summary>
     /// <remarks>
-    /// The tags are resolved through <see cref="IObjectTagManager"/>. Each tag is rendered as
-    /// a <see cref="ControlBadge"/> whose background is the tag's stored
-    /// <see cref="ObjectTag.Color"/>, or a color derived deterministically from the tag name
-    /// when no color is stored. The card is hidden when the object carries no tags.
+    /// The tags are the framework's tag control over <c>/api/1/tags/{objectkey}</c>, as in the
+    /// closing line of documents and posts (<see cref="ObjectEngagementFragment"/>): the chips,
+    /// all alike in the info color (a stored <see cref="ObjectTag.Color"/> is not shown), and for
+    /// a caller who may change the object the <c>+</c> that adds and the remove on each chip,
+    /// with suggestions from the labels already used in the workspace. A reader who may not
+    /// change the object sees the chips read-only, and no card at all when there are none.
     /// </remarks>
     [Section<SectionPropertyPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Index>]
@@ -52,7 +59,7 @@ namespace KleeneStar.Core.WebFragment.Object
         /// <summary>
         /// Renders the tag card for the current object. Returns <c>null</c> when the
         /// fragment's render conditions exclude it, when no object can be resolved from the
-        /// request, or when the object carries no tags.
+        /// request, or when the object carries no tags and the caller may not add any.
         /// </summary>
         /// <param name="renderContext">The render context.</param>
         /// <param name="visualTree">The visual tree.</param>
@@ -72,9 +79,11 @@ namespace KleeneStar.Core.WebFragment.Object
                 return null;
             }
 
-            var tags = _tagManager.GetTags(@object.Id).ToList();
+            var request = renderContext?.Request;
+            var mayWrite = CoreHub.SessionManager.GetCurrentIdentityId(request) != Guid.Empty
+                && ContentAuthorization.MayWrite(@object, request);
 
-            if (tags.Count == 0)
+            if (!mayWrite && !_tagManager.GetTags(@object.Id).Any())
             {
                 return null;
             }
@@ -86,17 +95,18 @@ namespace KleeneStar.Core.WebFragment.Object
                 Layout = _ => TypeLayoutSection.Rule
             };
 
-            var list = new ControlPanel("object-tag-list")
+            section.Add(new ControlDataTag("object-tag-list")
             {
-                Styles = ["display: flex; flex-wrap: wrap; gap: 0.35em;"]
-            };
-
-            foreach (var tag in tags)
-            {
-                list.Add(ObjectTagBadge.Create(tag, "object-tag-"));
-            }
-
-            section.Add(list);
+                Readonly = _ => !mayWrite,
+                Color = _ => new PropertyColorTag(TypeColorTag.Info),
+                Placeholder = _ => "kleenestar.core:object.tags.placeholder",
+                ServiceFactory = ctx => DataServiceDescriptor.QueryData
+                (
+                    CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Tags._objectkey_.Index>()
+                        .BindParameters(ctx.Request)
+                        .ToString()
+                )
+            });
 
             return section.Render(renderContext, visualTree);
         }

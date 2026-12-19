@@ -17,7 +17,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
 {
     /// <summary>
     /// Quickfilter header of the asset overview: offers the personal scope chips
-    /// (starred, assigned to me, created by me, archived) served by the asset
+    /// (favorites, assigned to me, created by me, archived) served by the asset
     /// quickfilter endpoint, followed by the filters the users defined, with the chip that
     /// opens the editor for a new one.
     /// </summary>

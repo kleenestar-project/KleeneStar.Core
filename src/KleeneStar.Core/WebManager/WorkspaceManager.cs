@@ -403,7 +403,11 @@ namespace KleeneStar.Core.WebManager
                 Updated = now
             };
 
-            CoreHub.ObjectManager.Add(home);
+            // the home page is written into an abstract workspace as well
+            using (WorkspaceSetup.Begin())
+            {
+                CoreHub.ObjectManager.Add(home);
+            }
 
             // read again: the update below must not write back a copy of the workspace that is
             // older than what the add left behind
@@ -514,7 +518,7 @@ namespace KleeneStar.Core.WebManager
                 WorkspaceRemoved?.Invoke(this, workspace);
 
                 // remove notification (only when a workspace was actually removed)
-                CoreHub.AddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.workspace.deleted", workspace);
+                CoreHub.AddRemovalNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.workspace.deleted", workspace);
             }
 
             return this;

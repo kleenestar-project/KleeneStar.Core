@@ -17,7 +17,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
 {
     /// <summary>
     /// Quickfilter header of the issue overview: offers the personal scope chips
-    /// (starred, assigned to me, created by me, archived) served by the issue
+    /// (favorites, assigned to me, created by me, archived) served by the issue
     /// quickfilter endpoint.
     /// </summary>
     [Section<SectionViewHeaderSecondary>]

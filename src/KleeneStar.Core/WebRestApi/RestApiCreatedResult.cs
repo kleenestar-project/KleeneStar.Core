@@ -7,7 +7,7 @@ using WebExpress.WebCore.WebMessage;
 namespace KleeneStar.Core.WebRestApi
 {
     /// <summary>
-    /// The answer of a create or clone that names the page of the new record.
+    /// The answer of a create or copy that names the page of the new record.
     /// </summary>
     /// <remarks>
     /// The JSON answer is <c>{ "data": …, "uri": … }</c>. <c>uri</c> stands at the top level,

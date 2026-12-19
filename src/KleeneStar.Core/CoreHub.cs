@@ -118,6 +118,13 @@ namespace KleeneStar.Core
         public static WebManager.HierarchySettings HierarchySettings { get; internal set; } = new();
 
         /// <summary>
+        /// Gets the settings of the administrator account (<c>Plugins:kleenestar.core:Administrator</c>):
+        /// its initial password, whether it has to be changed, and the recovery of the access.
+        /// Holds the defaults until the application binds the configured ones.
+        /// </summary>
+        public static Model.Settings.AdministratorSettings AdministratorSettings { get; internal set; } = new();
+
+        /// <summary>
         /// Gets the workspace manager responsible for managing workspaces within the application.
         /// </summary>
         public static IWorkspaceManager WorkspaceManager => _workspaceManager ??= ComponentHub.GetComponentManager<WorkspaceManager>();
@@ -399,7 +406,7 @@ namespace KleeneStar.Core
 
         /// <summary>
         /// Gets the manager of the recursive operations on subtrees (archive, restore, delete,
-        /// dissolve, clone).
+        /// dissolve, copy).
         /// </summary>
         public static IObjectOperationManager ObjectOperationManager => _objectOperationManager ??= ComponentHub.GetComponentManager<ObjectOperationManager>();
 
@@ -566,6 +573,30 @@ namespace KleeneStar.Core
         }
 
         /// <summary>
+        /// Creates a notification about a record that has just been removed.
+        /// </summary>
+        /// <remarks>
+        /// The entry keeps the name and icon of the record but no target: the page of a removed
+        /// record no longer exists, and a link to it would only lead to a not-found page. Use
+        /// <see cref="AddNotification(string, string, object, int)"/> instead when the record
+        /// handed over survives the removal (the object a comment was removed from).
+        /// </remarks>
+        /// <param name="header">The i18n key of the title/heading. Cannot be null.</param>
+        /// <param name="message">The i18n key of the body text. Cannot be null.</param>
+        /// <param name="entity">The record that was removed. May be null.</param>
+        /// <param name="durability">
+        /// The duration, in milliseconds, that the notification remains visible. Specify -1
+        /// to use the default duration.
+        /// </param>
+        /// <returns>An object representing the created notification.</returns>
+        public static INotification AddRemovalNotification(string header, string message, object entity, int durability = 5000)
+        {
+            var subject = NotificationSubject.Describe(entity);
+
+            return AddNotification(header, message, durability, subject?.Label, null, subject?.IconUri);
+        }
+
+        /// <summary>
         /// Opens a scope in which no notification is raised - neither the toast nor the entry in
         /// the notification center.
         /// </summary>
@@ -626,11 +657,14 @@ namespace KleeneStar.Core
                 return null;
             }
 
-            // the toast below is transient. Recording the same event in the notification center
-            // is what lets the user find it afterwards, addressed to them and naming what it
-            // was about.
+            // shared delivery decision for the center, email and interactive feedback
             _notificationCenterManager ??= ComponentHub.GetComponentManager<NotificationCenterManager>();
-            _notificationCenterManager?.Record(header, message, subject, targetUri, subjectIcon);
+            var popup = false;
+            _notificationCenterManager?.Record(header, message, subject, targetUri, subjectIcon, out popup);
+            if (!popup)
+            {
+                return null;
+            }
 
             var application = WebEx.ComponentHub?.ApplicationManager?.GetApplication<KleeneStarApplication>();
             if (application is null)
@@ -644,6 +678,11 @@ namespace KleeneStar.Core
             // classified record somebody else had just changed. Work without a request (a
             // scheduled job, the start-up) raises no toast; the center above is the record.
             if (WebEx.CurrentRequest is not WebExpress.WebCore.WebMessage.Request request || request.Session is null)
+            {
+                return null;
+            }
+
+            if (SessionManager.GetCurrentIdentityId(request) != SessionManager.GetCurrentIdentityId(null))
             {
                 return null;
             }

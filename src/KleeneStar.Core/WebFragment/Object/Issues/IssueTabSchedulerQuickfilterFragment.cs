@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
 {
     /// <summary>
     /// Quickfilter header of the issue calendar tab: the personal scopes the calendar can honour
-    /// (starred, assigned to me, created by me) followed by the filters the user defined,
+    /// (favorites, assigned to me, created by me) followed by the filters the user defined,
     /// with the chip that opens the editor for a new one.
     /// </summary>
     /// <remarks>

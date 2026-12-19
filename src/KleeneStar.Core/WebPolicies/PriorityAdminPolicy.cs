@@ -7,7 +7,7 @@ namespace KleeneStar.Core.WebPolicies
     /// <summary>
     /// Policy providing full administrative control over priority management,
     /// including creation, modification, deletion, lifecycle operations,
-    /// cloning, import/export, and permission administration.
+    /// copying, import/export, and permission administration.
     /// </summary>
     [Name("priority_admin_policy")]
     [Permission<PriorityCreatePermission>()]
@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<PriorityDeletePermission>()]
     [Permission<PriorityArchivePermission>()]
     [Permission<PriorityRestorePermission>()]
-    [Permission<PriorityClonePermission>()]
+    [Permission<PriorityCopyPermission>()]
     [Permission<PriorityImportPermission>()]
     [Permission<PriorityExportPermission>()]
     public sealed class PriorityAdminPolicy : IIdentityPolicy

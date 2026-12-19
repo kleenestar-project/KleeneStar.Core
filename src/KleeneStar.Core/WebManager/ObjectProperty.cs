@@ -1,7 +1,6 @@
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -47,13 +46,22 @@ namespace KleeneStar.Core.WebManager
         /// <summary>The identity the object is assigned to.</summary>
         public const string Assignee = "assignee";
 
-        /// <summary>The sprint the object is committed to.</summary>
+        /// <summary>
+        /// The sprint the object was committed to. Retired: the sprint left the object row
+        /// (<see cref="ObjectPlanning"/>); the name stays readable in older history entries.
+        /// </summary>
         public const string Sprint = "sprint";
 
-        /// <summary>The ordering rank of the object within its sprint or backlog.</summary>
+        /// <summary>
+        /// The ordering rank of the object within its sprint or backlog. Retired like
+        /// <see cref="Sprint"/>.
+        /// </summary>
         public const string SprintRank = "sprintrank";
 
-        /// <summary>The story-point estimate of the object.</summary>
+        /// <summary>
+        /// The story-point estimate of the object. Retired: the estimate is a field of the
+        /// class (<see cref="ObjectEstimate"/>), recorded like every field.
+        /// </summary>
         public const string StoryPoints = "storypoints";
 
         /// <summary>The security level the object is classified with.</summary>
@@ -74,22 +82,31 @@ namespace KleeneStar.Core.WebManager
             Kind,
             Parent,
             Assignee,
-            Sprint,
-            SprintRank,
-            StoryPoints,
             SecurityLevel,
             PortalRestricted
+        ];
+
+        /// <summary>
+        /// The properties the object row no longer carries. Older history entries name them,
+        /// so they are still labelled and described, but they are neither read nor restored.
+        /// </summary>
+        public static readonly IReadOnlyList<string> Retired =
+        [
+            Sprint,
+            SprintRank,
+            StoryPoints
         ];
 
         /// <summary>
         /// Returns whether the supplied name addresses a system property.
         /// </summary>
         /// <param name="name">The attribute name.</param>
-        /// <returns><see langword="true"/> when the name is one of <see cref="All"/>.</returns>
+        /// <returns><see langword="true"/> when the name is one of <see cref="All"/> or
+        /// <see cref="Retired"/>.</returns>
         public static bool IsSystem(string name)
         {
             return !string.IsNullOrWhiteSpace(name)
-                && All.Contains(name, StringComparer.OrdinalIgnoreCase);
+                && (All.Contains(name, StringComparer.OrdinalIgnoreCase) || Retired.Contains(name, StringComparer.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -140,9 +157,6 @@ namespace KleeneStar.Core.WebManager
                 Kind => Blank(@object.Kind),
                 Parent => @object.ParentId?.ToString(),
                 Assignee => @object.AssigneeId?.ToString(),
-                Sprint => @object.SprintId?.ToString(),
-                SprintRank => @object.SprintRank == 0 ? null : @object.SprintRank.ToString(CultureInfo.InvariantCulture),
-                StoryPoints => @object.StoryPoints?.ToString(CultureInfo.InvariantCulture),
                 SecurityLevel => @object.SecurityLevelId?.ToString(),
                 PortalRestricted => @object.PortalRestricted ? bool.TrueString : null,
                 _ => null
@@ -199,18 +213,6 @@ namespace KleeneStar.Core.WebManager
 
                 case Assignee:
                     @object.AssigneeId = ParseGuid(value);
-                    return true;
-
-                case Sprint:
-                    @object.SprintId = ParseGuid(value);
-                    return true;
-
-                case SprintRank:
-                    @object.SprintRank = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rank) ? rank : 0;
-                    return true;
-
-                case StoryPoints:
-                    @object.StoryPoints = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var points) ? points : null;
                     return true;
 
                 default:

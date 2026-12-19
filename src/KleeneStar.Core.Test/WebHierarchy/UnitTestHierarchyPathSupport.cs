@@ -263,6 +263,31 @@ namespace KleeneStar.Core.Test.WebHierarchy
         }
 
         /// <summary>
+        /// Verifies that disabling a group ends its shares while a direct share still applies.
+        /// </summary>
+        [Fact]
+        public void DisabledGroupStopsSharingPaths()
+        {
+            // arrange
+            const string database = nameof(DisabledGroupStopsSharingPaths);
+            Seed(database);
+            var team = new HierarchyPath { OwnerId = OwnerId, SharedWith = [TeamId] };
+            var direct = new HierarchyPath { OwnerId = OwnerId, SharedWith = [OtherId] };
+            var before = HierarchyPathSupport.Principals(OtherId);
+
+            // act
+            using var db = CoreHubFixture.CreateDbContext(database);
+            db.Groups.Single(x => x.Id == TeamId).State = GroupState.Disabled;
+            db.SaveChanges();
+            var after = HierarchyPathSupport.Principals(OtherId);
+
+            // validation
+            Assert.True(HierarchyPathSupport.IsVisibleTo(team, OtherId, before));
+            Assert.False(HierarchyPathSupport.IsVisibleTo(team, OtherId, after));
+            Assert.True(HierarchyPathSupport.IsVisibleTo(direct, OtherId, after));
+        }
+
+        /// <summary>
         /// The option id of a stored path parses back; the presets and malformed ids do not.
         /// </summary>
         [Theory]
@@ -362,6 +387,28 @@ namespace KleeneStar.Core.Test.WebHierarchy
         private static HierarchyPathLevel Level(params string[] keys)
         {
             return new HierarchyPathLevel { Rules = [.. keys.Select(x => new HierarchyPathRule { Key = x })] };
+        }
+
+        /// <summary>
+        /// Verifies that the edit list of a path lets its recipients change it and see it in the
+        /// chip, while the view list lets them see it only; the owner may always change it.
+        /// </summary>
+        [Fact]
+        public void SharedEditWith_EditIncludesView()
+        {
+            Seed(nameof(SharedEditWith_EditIncludesView));
+
+            var edited = new HierarchyPath { OwnerId = OwnerId, SharedEditWith = [TeamId] };
+            var viewed = new HierarchyPath { OwnerId = OwnerId, SharedWith = [OtherId] };
+
+            Assert.True(HierarchyPathSupport.IsVisibleTo(edited, OtherId, HierarchyPathSupport.Principals(OtherId)));
+            Assert.True(HierarchyPathSupport.IsEditableBy(edited, OtherId));
+            Assert.True(HierarchyPathSupport.IsEditableBy(edited, OwnerId));
+            Assert.False(HierarchyPathSupport.IsEditableBy(edited, ThirdId));
+            Assert.False(HierarchyPathSupport.IsEditableBy(edited, Guid.Empty));
+
+            Assert.True(HierarchyPathSupport.IsVisibleTo(viewed, OtherId, HierarchyPathSupport.Principals(OtherId)));
+            Assert.False(HierarchyPathSupport.IsEditableBy(viewed, OtherId));
         }
     }
 }

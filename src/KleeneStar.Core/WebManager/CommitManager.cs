@@ -217,6 +217,29 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the revision number of the head of an object's chain.
+        /// </summary>
+        /// <param name="objectId">The id of the object.</param>
+        /// <returns>The number of the newest commit, or 0 when the object has no history.</returns>
+        public int GetHeadNumber(Guid objectId)
+        {
+            return ModelHub.GetHeadNumber(objectId);
+        }
+
+        /// <summary>
+        /// Returns the commits of an object written after a revision, oldest first, with their
+        /// authors but without their changes.
+        /// </summary>
+        /// <param name="objectId">The id of the object.</param>
+        /// <param name="number">The revision already known; only newer ones are returned.</param>
+        /// <param name="limit">The most commits to return, the newest ones.</param>
+        /// <returns>The newer commits, oldest first.</returns>
+        public IEnumerable<Commit> GetCommitsAfter(Guid objectId, int number, int limit)
+        {
+            return Hydrate(ModelHub.GetCommitsAfter(objectId, number, limit));
+        }
+
+        /// <summary>
         /// Returns the complete field state of an object at one revision by replaying its chain
         /// up to that commit.
         /// </summary>

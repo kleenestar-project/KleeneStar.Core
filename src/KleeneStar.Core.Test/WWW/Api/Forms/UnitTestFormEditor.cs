@@ -314,6 +314,32 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
         }
 
         /// <summary>
+        /// A description written through the form's dialog is a prose document: the editor,
+        /// which prints the description as text in its preview, is shown its words, and a save
+        /// that sends the words back unchanged keeps the document.
+        /// </summary>
+        [Fact]
+        public void RetrieveItem_ShowsTheWordsOfADescriptionDocument()
+        {
+            Seed(nameof(RetrieveItem_ShowsTheWordsOfADescriptionDocument));
+
+            const string document = "{\"version\":1,\"doc\":{\"type\":\"doc\",\"children\":[{\"type\":\"p\",\"children\":[{\"type\":\"text\",\"text\":\"Checked before go-live.\"}]}]}}";
+            using (var db = CoreHubFixture.CreateDbContext(nameof(RetrieveItem_ShowsTheWordsOfADescriptionDocument)))
+            {
+                db.Forms.Single(x => x.Id == FormId).Description = document;
+                db.SaveChanges();
+            }
+
+            var loaded = Retrieve();
+            Assert.Equal("Checked before go-live.", loaded.FormDescription);
+
+            Update(new RestApiFormEditorItem { FormName = "Standard", FormDescription = loaded.FormDescription, Version = 0, Tabs = [] });
+
+            Assert.Equal(document, CoreHub.FormManager.GetForm(FormId).Description);
+            Assert.Equal("Checked before go-live.", Retrieve().FormDescription);
+        }
+
+        /// <summary>
         /// A save that names an unknown form is refused, not answered with an empty structure.
         /// </summary>
         [Fact]
@@ -353,8 +379,9 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
         /// Seeds inherited standard layouts with distinct fields and matching form slots.
         /// </summary>
         /// <param name="database">The isolated database name.</param>
+        /// <param name="localTab">The name of the derived form's tab.</param>
         /// <returns>The base standard form identifier.</returns>
-        private static Guid SeedInheritance(string database)
+        private static Guid SeedInheritance(string database, string localTab = "PC")
         {
             Seed(database);
             var hardwareId = Guid.NewGuid();
@@ -362,11 +389,11 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             var baseFieldId = Guid.NewGuid();
             using (var db = CoreHubFixture.CreateDbContext(database))
             {
-                db.Classes.Add(new Class { Id = hardwareId, WorkspaceId = WorkspaceId, Name = "Hardware", IsAbstract = true });
+                db.Classes.Add(new Class { Id = hardwareId, WorkspaceId = WorkspaceId, Name = "Hardware", IsAbstract = true, AccessModifier = AccessModifier.Public });
                 db.Classes.Single(x => x.Id == ClassId).InheritedId = hardwareId;
                 db.Forms.Add(new Form { Id = baseFormId, ClassId = hardwareId, Name = "Standard", State = FormState.Active });
                 db.Forms.Single(x => x.Id == FormId).State = FormState.Active;
-                db.Fields.Add(new Field { Id = baseFieldId, ClassId = hardwareId, Name = "Serial", FieldType = FieldType.Text, State = FieldState.Active });
+                db.Fields.Add(new Field { Id = baseFieldId, ClassId = hardwareId, AccessModifier = AccessModifier.Public, Name = "Serial", FieldType = FieldType.Text, State = FieldState.Active });
                 foreach (var type in new[] { FormType.Create, FormType.Edit, FormType.View })
                 {
                     db.Forms.Add(new Form { ClassId = hardwareId, Name = type.ToString(), FormType = type, State = FormState.Active });
@@ -386,9 +413,55 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
             {
                 FormName = "Standard",
-                Tabs = [new Model.Forms.TabSnapshot { Name = "PC", Children = [new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId }] }]
+                Tabs = [new Model.Forms.TabSnapshot { Name = localTab, Children = [new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId }] }]
             }, 0);
             return baseFormId;
+        }
+
+        /// <summary>
+        /// Verifies that a publication keeps the placement of an inherited field that is hidden
+        /// at the moment, so it returns once the field is visible again.
+        /// </summary>
+        [Fact]
+        public void PublishKeepsPlacementsOfHiddenFields()
+        {
+            // arrange
+            const string database = nameof(PublishKeepsPlacementsOfHiddenFields);
+            SeedInheritance(database);
+            Guid serialId;
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                serialId = db.Fields.Single(x => x.Name == "Serial").Id;
+            }
+            CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
+            {
+                FormName = "Standard",
+                Tabs = [new Model.Forms.TabSnapshot { Name = "PC", Children =
+                [
+                    new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId },
+                    new Model.Forms.FieldRefSnapshot { FieldId = serialId }
+                ] }]
+            }, 1);
+            void SetModifier(AccessModifier modifier)
+            {
+                using var db = CoreHubFixture.CreateDbContext(database);
+                db.Fields.Single(x => x.Id == serialId).AccessModifier = modifier;
+                db.SaveChanges();
+            }
+            SetModifier(AccessModifier.Private);
+
+            // act
+            var hidden = Retrieve();
+            Update(hidden);
+            var stored = CoreHub.FormManager.GetFormWithStructure(FormId);
+            SetModifier(AccessModifier.Public);
+            var visible = Retrieve();
+
+            // validation
+            Assert.DoesNotContain(hidden.Tabs.SelectMany(x => x.Children).OfType<RestApiFormEditorFieldItem>(), x => x.Label == "Serial");
+            Assert.Equal(new[] { TitleFieldId, serialId },
+                Assert.Single(stored.Tabs).Elements.OrderBy(x => x.Position).OfType<FormFieldRefElement>().Select(x => x.FieldId));
+            Assert.Contains(visible.Tabs.Single(x => x.Name == "PC").Children.OfType<RestApiFormEditorFieldItem>(), x => x.Label == "Serial");
         }
 
         /// <summary>
@@ -501,6 +574,129 @@ namespace KleeneStar.Core.Test.WWW.Api.Forms
             // validation
             Assert.Contains("only occur once", failure.Message);
             Assert.Equal(1, CoreHub.FormManager.GetFormWithStructure(FormId).Version);
+        }
+
+        /// <summary>
+        /// Verifies that a derived tab named like an inherited one extends it instead of opening
+        /// a second tab of the same name.
+        /// </summary>
+        [Fact]
+        public void DerivedTabOfSameNameExtendsInheritedTab()
+        {
+            // arrange
+            SeedInheritance(nameof(DerivedTabOfSameNameExtendsInheritedTab), " hardware ");
+
+            // act
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(FormId, out var inherited);
+            var item = Retrieve();
+
+            // validation
+            var tab = Assert.Single(effective.Tabs);
+            Assert.Equal("Hardware", tab.Name);
+            Assert.Equal(FormId, tab.FormId);
+            Assert.Equal(1, inherited[tab.Id]);
+            var editorTab = Assert.Single(item.Tabs);
+            Assert.IsType<RestApiFormEditorGroupItem>(editorTab.Children.First());
+            Assert.Equal(TitleFieldId.ToString(), Assert.IsType<RestApiFormEditorFieldItem>(editorTab.Children.Last()).Id);
+        }
+
+        /// <summary>
+        /// Verifies that a field a derived class defines under the name of an inherited field
+        /// overrides it: the class lists it once, and the inherited placement shows the
+        /// overriding field once, even where the derived form places it as well.
+        /// </summary>
+        /// <param name="placeLocally">Whether the derived form places the overriding field too.</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FieldOfSameNameOverridesInheritedField(bool placeLocally)
+        {
+            // arrange
+            var database = nameof(FieldOfSameNameOverridesInheritedField) + placeLocally;
+            SeedInheritance(database, "Hardware");
+            var overridingId = Guid.NewGuid();
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Add(new Field { Id = overridingId, ClassId = ClassId, Name = "serial", FieldType = FieldType.Text, State = FieldState.Active });
+                db.SaveChanges();
+            }
+
+            if (placeLocally)
+            {
+                CoreHub.FormManager.SaveFormStructure(FormId, new Model.Forms.FormStructureSnapshot
+                {
+                    FormName = "Standard",
+                    Tabs = [new Model.Forms.TabSnapshot { Name = "Hardware", Children = [
+                        new Model.Forms.FieldRefSnapshot { FieldId = TitleFieldId },
+                        new Model.Forms.FieldRefSnapshot { FieldId = overridingId }] }]
+                }, 1);
+            }
+
+            // act
+            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(ClassId).ToList();
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(FormId);
+            var placed = global::KleeneStar.Core.WebControl.ObjectFieldSheet
+                .Flatten(effective.Tabs.SelectMany(tab => tab.Elements)).Select(x => x.FieldId).ToList();
+
+            // validation
+            Assert.Equal(overridingId, Assert.Single(fields, x => string.Equals(x.Name, "Serial", StringComparison.OrdinalIgnoreCase)).Id);
+            Assert.Single(effective.Tabs);
+            Assert.Equal(1, placed.Count(x => x == overridingId));
+            Assert.Equal(2, placed.Count);
+        }
+
+        /// <summary>
+        /// Verifies that saving an extended inherited tab stores only the extension.
+        /// </summary>
+        [Fact]
+        public void ExtendedInheritedTabStoresOnlyTheExtension()
+        {
+            // arrange
+            var baseFormId = SeedInheritance(nameof(ExtendedInheritedTabStoresOnlyTheExtension), "Hardware");
+            var item = Retrieve();
+            var tab = Assert.Single(item.Tabs);
+            tab.Children = tab.Children.Concat([new RestApiFormEditorFieldItem { Id = PriorityFieldId.ToString(), Label = "Priority", Type = "string" }]).ToList();
+
+            // act
+            Update(item);
+            var reloaded = Retrieve();
+
+            // validation
+            var local = Assert.Single(CoreHub.FormManager.GetFormWithStructure(FormId).Tabs);
+            Assert.Equal("Hardware", local.Name);
+            Assert.Equal(new[] { TitleFieldId, PriorityFieldId },
+                local.Elements.OrderBy(x => x.Position).Cast<FormFieldRefElement>().Select(x => x.FieldId));
+            Assert.Equal(3, Assert.Single(reloaded.Tabs).Children.Count());
+            Assert.Equal(1, CoreHub.FormManager.GetFormWithStructure(baseFormId).Version);
+        }
+
+        /// <summary>
+        /// Verifies that an inherited tab the derived form adds a field to is extended under its
+        /// name, and that removing the addition again leaves no local tab behind.
+        /// </summary>
+        [Fact]
+        public void InheritedTabExtensionRoundTrip()
+        {
+            // arrange
+            SeedInheritance(nameof(InheritedTabExtensionRoundTrip));
+            var item = Retrieve();
+            item.Tabs.First().Children = item.Tabs.First().Children
+                .Concat([new RestApiFormEditorFieldItem { Id = PriorityFieldId.ToString(), Label = "Priority", Type = "string" }]).ToList();
+
+            // act
+            Update(item);
+            var extended = Retrieve();
+            var extendedNames = extended.Tabs.Select(x => x.Name).ToList();
+            var extendedCount = extended.Tabs.First().Children.Count();
+            extended.Tabs.First().Children = extended.Tabs.First().Children.Take(1).ToList();
+            Update(extended);
+            var restored = Retrieve();
+
+            // validation
+            Assert.Equal(new[] { "Hardware", "PC" }, extendedNames);
+            Assert.Equal(2, extendedCount);
+            Assert.Equal(new[] { "Hardware", "PC" }, restored.Tabs.Select(x => x.Name));
+            Assert.Equal("PC", Assert.Single(CoreHub.FormManager.GetFormWithStructure(FormId).Tabs).Name);
         }
 
     }

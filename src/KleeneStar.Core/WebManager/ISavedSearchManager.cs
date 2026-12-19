@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WebManager
     /// <summary>
     /// Defines the contract for managing per-identity saved searches — named, reusable
     /// queries over the object model that back the global "search over all workspaces"
-    /// navigation dropdown (recently used) and the search-page sidebar (starred + all).
+    /// navigation dropdown (recently used) and the search-page sidebar (favorites + all).
     /// </summary>
     /// <remarks>
     /// Implementations should ensure thread-safety if used in a multi-threaded environment.
@@ -57,7 +57,7 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Returns the active saved searches owned by the given identity, ordered with the
-        /// starred ones first and then by name.
+        /// favorite ones first and then by name.
         /// </summary>
         /// <param name="ownerId">The owning identity.</param>
         /// <returns>The owner's saved searches.</returns>
@@ -73,9 +73,18 @@ namespace KleeneStar.Core.WebManager
         IReadOnlyList<SavedSearch> GetRecent(Guid ownerId, int count);
 
         /// <summary>
-        /// Returns the active saved searches other identities shared with the given one - those
-        /// whose grants carry <c>SavedSearchReadPermission</c> for it - ordered by name. The
+        /// Returns the ids of the saved searches of others an identity may see and run: the
+        /// active ones whose view or edit list (<see cref="SavedSearch.SharedWith"/>,
+        /// <see cref="SavedSearch.SharedEditWith"/>) names the account or one of its groups. The
         /// identity's own saved searches are not among them.
+        /// </summary>
+        /// <param name="identityId">The identity the searches are shared with.</param>
+        /// <returns>The ids; empty for nobody.</returns>
+        IReadOnlySet<Guid> GetSharedIds(Guid identityId);
+
+        /// <summary>
+        /// Returns the active saved searches other identities shared with the given one through
+        /// their view or edit list, ordered by name. The identity's own saved searches are not among them.
         /// </summary>
         /// <param name="identityId">The identity the searches are shared with.</param>
         /// <returns>The shared saved searches; empty for nobody.</returns>
@@ -85,10 +94,10 @@ namespace KleeneStar.Core.WebManager
         /// Determines whether an identity may act on a saved search.
         /// </summary>
         /// <remarks>
-        /// The owner may do everything. Anybody else needs a grant on the saved search that
-        /// carries the permission: a saved search nobody shared is private, which is the
-        /// opposite reading of <c>IPermissionManager.IsGranted</c>, where an unadministered
-        /// resource is open. A deleted saved search is refused to everybody.
+        /// The owner may do everything. Anybody else needs a place on its share lists: the edit
+        /// list to change it, either list to see and run it; deleting it and changing its share
+        /// lists stay the owner's. A saved search knows no grants, and one nobody shared is
+        /// private. A deleted saved search is refused to everybody.
         /// </remarks>
         /// <param name="savedSearch">The saved search.</param>
         /// <param name="identityId">The identity acting; <see cref="Guid.Empty"/> is nobody and is refused.</param>
@@ -98,7 +107,7 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Stores the column layout the results table shows a saved search with. Quiet like
-        /// <see cref="SetStarred"/>: it fires on every column the reader moves, hides or resizes,
+        /// <see cref="SetFavorite"/>: it fires on every column the reader moves, hides or resizes,
         /// so it raises <see cref="SavedSearchUpdated"/> but no notification.
         /// </summary>
         /// <param name="savedSearchId">The saved search.</param>
@@ -140,12 +149,12 @@ namespace KleeneStar.Core.WebManager
         SavedSearch RecordUse(Guid savedSearchId);
 
         /// <summary>
-        /// Sets the starred flag of a saved search. This is a quiet mutation — it does not
+        /// Sets the favorite flag of a saved search. This is a quiet mutation — it does not
         /// raise a user-facing notification.
         /// </summary>
         /// <param name="savedSearchId">The id of the saved search.</param>
-        /// <param name="starred">Whether the saved search should be starred.</param>
+        /// <param name="favorite">Whether the saved search should be a favorite.</param>
         /// <returns>The updated saved search, or <see langword="null"/> when unknown.</returns>
-        SavedSearch SetStarred(Guid savedSearchId, bool starred);
+        SavedSearch SetFavorite(Guid savedSearchId, bool favorite);
     }
 }

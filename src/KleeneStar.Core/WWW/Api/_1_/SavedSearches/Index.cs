@@ -27,10 +27,13 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     /// </summary>
     /// <remarks>
     /// A caller sees their own saved searches and those shared with them
-    /// (<see cref="SavedSearchAuthorization"/>); changing and deleting one needs the
-    /// permission its grants carry, and every refusal is a <c>403</c>. The owner stays the
+    /// (<see cref="SavedSearchAuthorization"/>); changing one needs a place on its edit list,
+    /// deleting it is the owner's, and every refusal is a <c>403</c>. The owner stays the
     /// identity that created the saved search - a payload cannot hand it to somebody else, and
-    /// only the owner's star is stored on the row, so another editor cannot move it.
+    /// only the owner's favorite mark is stored on the row, so another editor cannot move it.
+    /// The two share lists of the <i>Share</i> tab (<see cref="SavedSearch.SharedWith"/> to
+    /// view, <see cref="SavedSearch.SharedEditWith"/> to edit) are the owner's alone to change as
+    /// well; another editor's save keeps them.
     /// </remarks>
     [Cache]
     public sealed class Index : RestApiCrud<SavedSearch>
@@ -239,7 +242,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         /// Persists a newly created saved search owned by the calling identity and answers the
         /// address that runs it, which the add dialog follows.
         /// </summary>
-        /// <param name="fieldMap">The form payload (Name, Query, Description, Starred).</param>
+        /// <param name="fieldMap">The form payload (Name, Query, Description, SharedWith, SharedEditWith).</param>
         /// <param name="request">The HTTP request.</param>
         /// <param name="newItem">The created saved search.</param>
         /// <returns>The create result.</returns>
@@ -257,8 +260,9 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Clones an existing saved search into a new one owned by the calling identity. The
-        /// grants of the original are not copied: the copy is private until its owner shares it.
+        /// Copies an existing saved search into a new one owned by the calling identity. The
+        /// share lists of the original are copied only as far as the dialog submits them: otherwise
+        /// the copy is private until its owner shares it.
         /// </summary>
         /// <param name="existingItem">The source saved search.</param>
         /// <param name="fieldMap">The form payload.</param>
@@ -278,8 +282,9 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Updates an existing saved search. The owner, the state and the owner's star are not
-        /// the payload's to change - the star only when the owner is the one saving.
+        /// Updates an existing saved search. The owner, the state, the owner's favorite mark and
+        /// the share lists are not the payload's to change - the favorite mark and the share lists
+        /// only when the owner is the one saving.
         /// </summary>
         /// <param name="existingItem">The currently persisted item.</param>
         /// <param name="payload">The dynamic payload containing updated fields.</param>
@@ -289,7 +294,9 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             var ownerId = existingItem.OwnerId;
             var state = existingItem.State;
-            var starred = existingItem.Starred;
+            var favorite = existingItem.Favorite;
+            var sharedWith = existingItem.SharedWith;
+            var sharedEditWith = existingItem.SharedEditWith;
             var created = existingItem.Created;
             var lastUsed = existingItem.LastUsed;
 
@@ -300,9 +307,15 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             existingItem.Created = created;
             existingItem.LastUsed = lastUsed;
 
-            if (!SavedSearchAuthorization.IsOwner(existingItem, request))
+            if (SavedSearchAuthorization.IsOwner(existingItem, request))
             {
-                existingItem.Starred = starred;
+                (existingItem.SharedWith, existingItem.SharedEditWith) = ShareRecipients.Split(existingItem.SharedWith, existingItem.SharedEditWith, ownerId);
+            }
+            else
+            {
+                existingItem.Favorite = favorite;
+                existingItem.SharedWith = sharedWith;
+                existingItem.SharedEditWith = sharedEditWith;
             }
 
             CoreHub.SavedSearchManager.Update(existingItem);
@@ -339,9 +352,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 return query.Where(x => false);
             }
 
-            var shared = CoreHub.PermissionManager
-                .GetGrantedIds(PermissionScope.SavedSearch, identityId, typeof(SavedSearchReadPermission))
-                .ToList();
+            var shared = CoreHub.SavedSearchManager.GetSharedIds(identityId).ToList();
 
             return query.Where(x => x.State == SavedSearchState.Active && (x.OwnerId == identityId || shared.Contains(x.Id)));
         }
@@ -361,6 +372,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             fieldMap.BindTo(item);
 
             item.OwnerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            (item.SharedWith, item.SharedEditWith) = ShareRecipients.Split(item.SharedWith, item.SharedEditWith, item.OwnerId);
             item.State = SavedSearchState.Active;
             item.LastUsed = now;
             item.Created = now;

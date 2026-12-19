@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
 
@@ -42,24 +43,46 @@ namespace KleeneStar.Core.WebFragment.Landing
         /// <returns>The age phrase.</returns>
         public static string Age(DateTime moment, IRenderControlContext renderContext)
         {
+            return Age(moment, key => I18N.Translate(renderContext, key), Culture(renderContext));
+        }
+
+        /// <summary>
+        /// Returns how long ago something happened, phrased for the supplied request - the
+        /// form a REST endpoint, which has no render context, writes into its cells.
+        /// </summary>
+        /// <param name="moment">The moment being described, in UTC.</param>
+        /// <param name="request">The request used for translating.</param>
+        /// <returns>The age phrase.</returns>
+        public static string Age(DateTime moment, IRequest request)
+        {
+            return Age(moment, key => I18N.Translate(request, key), request?.Culture ?? CultureInfo.CurrentCulture);
+        }
+
+        /// <summary>
+        /// Phrases an age through the supplied translation.
+        /// </summary>
+        private static string Age(DateTime moment, Func<string, string> translate, CultureInfo culture)
+        {
             var elapsed = DateTime.UtcNow - moment;
+
+            string Phrase(string key, double count) => string.Format(culture, translate(key), Math.Max(1, (int)count));
 
             if (elapsed < TimeSpan.FromMinutes(5))
             {
-                return I18N.Translate(renderContext, "kleenestar.core:notification.center.age.now");
+                return translate("kleenestar.core:notification.center.age.now");
             }
 
             if (elapsed < TimeSpan.FromHours(1))
             {
-                return Count(renderContext, "kleenestar.core:notification.center.age.minutes", (int)elapsed.TotalMinutes);
+                return Phrase("kleenestar.core:notification.center.age.minutes", elapsed.TotalMinutes);
             }
 
             if (elapsed < TimeSpan.FromDays(1))
             {
-                return Count(renderContext, "kleenestar.core:notification.center.age.hours", (int)elapsed.TotalHours);
+                return Phrase("kleenestar.core:notification.center.age.hours", elapsed.TotalHours);
             }
 
-            return Count(renderContext, "kleenestar.core:notification.center.age.days", (int)elapsed.TotalDays);
+            return Phrase("kleenestar.core:notification.center.age.days", elapsed.TotalDays);
         }
 
         /// <summary>

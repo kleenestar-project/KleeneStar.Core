@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebInsight;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
@@ -28,8 +29,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     /// it is created when the insight's objects live in exactly one, and refused otherwise.
     /// Every change is a change of the sprint's or the object's workspace and needs the right
     /// to change that workspace's content - an insight grants no rights on what it shows.
+    ///
+    /// <see cref="IncludeSubPathsAttribute"/> is REQUIRED: the control writes sprints at
+    /// <c>{base}/sprints/{id}</c> and items at <c>{base}/items/{id}</c> (assignee and estimate),
+    /// <c>{base}/items/{id}/move</c> and <c>{base}/items/{id}/rank</c>. Without it those sub-paths
+    /// 404 and every change silently reverts on the next load.
     /// </remarks>
     [Title("kleenestar.core:object.view.scrum.backlog.title")]
+    [IncludeSubPaths(true)]
     [Cache]
     public sealed class ScrumBacklog : RestApiScrumBacklog<Sprint, Model.Entities.Object>
     {
@@ -110,7 +117,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         {
             var items = InsightScope.GetObjects(InsightScope.ResolveReadable(request))
                 .Where(x => x.State == WorkspaceState.Active)
-                .OrderBy(x => x.SprintRank)
+                .OrderBy(x => CoreHub.SprintManager.GetPlanning(x).Rank)
                 .ThenBy(x => x.Key)
                 .AsEnumerable();
 
@@ -305,7 +312,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         /// <returns>The update result.</returns>
         protected override IRestApiCrudResultUpdate RankItem(Model.Entities.Object existingItem, RestApiScrumRankPayload payload, IRequest request)
         {
-            var target = payload.SprintId is null ? existingItem.SprintId : ParseSprintId(payload.SprintId);
+            var target = payload.SprintId is null ? CoreHub.SprintManager.GetPlanning(existingItem).SprintId : ParseSprintId(payload.SprintId);
 
             CoreHub.SprintManager.MoveObjectToSprint(existingItem.Id, target, payload.Rank);
 
@@ -323,12 +330,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
         {
             if (payload.Points is not null)
             {
-                CoreHub.SprintManager.SetStoryPoints(existingItem.Id, payload.Points);
+                ObjectEstimate.Set(existingItem, payload.Points, CoreHub.SessionManager.GetCurrentIdentityId(request));
             }
 
-            if (payload.AssigneeId is not null)
+            // the dialog always sends the assignee it shows, so an empty one clears the
+            // assignment; an id that names no active account changes nothing
+            var assigneeId = ScrumAssignee.Resolve(payload.AssigneeId, existingItem.AssigneeId);
+            if (assigneeId != existingItem.AssigneeId)
             {
-                existingItem.AssigneeId = Guid.TryParse(payload.AssigneeId, out var assigneeId) ? assigneeId : null;
+                existingItem.AssigneeId = assigneeId;
                 CoreHub.ObjectManager.Update(existingItem);
             }
 

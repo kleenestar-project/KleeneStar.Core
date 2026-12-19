@@ -160,7 +160,7 @@ namespace KleeneStar.Core.Test.WebRestApi
 
         /// <summary>
         /// Verifies that an insight tab is renamed and colored, that a taken name is refused,
-        /// and that a cloned insight keeps the colors of its tabs.
+        /// and that a copied insight keeps the colors of its tabs.
         /// </summary>
         [Fact]
         public void InsightTabIsRenamedColoredAndCopied()

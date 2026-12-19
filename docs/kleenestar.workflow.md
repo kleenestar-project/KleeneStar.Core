@@ -116,7 +116,7 @@ An integrated audit system logs all relevant actions around workflows: accesses,
 ║   │ │   IWorkflowSateManager      │   │  │   IWorkflowManager               │     ¦  ║
 ║   │ │ Get(IClass,filter):         │   │  │ Get(IClass,filter):              │     ¦  ║
 ║   │ │   IEnumerable<IClass>       │   │  │   IEnumerable<IClass>            │     ¦  ║
-║   │ │ Clone(IClass,IWorkflow):    │   │  │ Clone(IClass,IWorkflow):         │     ¦  ║
+║   │ │ Copy(IClass,IWorkflow):     │   │  │ Copy(IClass,IWorkflow):          │     ¦  ║
 ║   │ │   IWorkflowSateManager      │   │  │   IWorkflowManager               │     ¦  ║
 ║   │ │ Remove(IClass,IWorkflow):   │   │  │ Remove(IClass,IWorkflow):        │     ¦  ║
 ║   │ │   IWorkflowSateManager      │   │  │   IWorkflowManager               │     ¦  ║
@@ -209,7 +209,7 @@ The mockups serve as visual templates for the final UI design. They show how nav
 
 ### Class Management (Page)
 
-The Class Management page forms the central administrative interface for all class types within a workspace and is closely integrated with **KleeneStar**'s Workflow Manager. In addition to structured class maintenance, including functions such as create, edit, clone, archive and delete, it serves as the starting point for assigning and controlling versioned workflows.
+The Class Management page forms the central administrative interface for all class types within a workspace and is closely integrated with **KleeneStar**'s Workflow Manager. In addition to structured class maintenance, including functions such as create, edit, copy, archive and delete, it serves as the starting point for assigning and controlling versioned workflows.
 
 The tabular overview displays important attributes per class such as name, description and status. Additionally, there is direct access to each class’s associated workflows: via the options menu, the Manage Workflows function is available to create, version, activate or archive workflows.
 
@@ -231,7 +231,7 @@ The tabular overview displays important attributes per class such as name, descr
 ║│                      │░│ Problem          | Analysis of recurring errors| ...   ¦  │║
 ║│                      │░│ ChangeRequest    | Request for chang┌──────────────────┴┐ │║
 ║│                      │░│ ServiceRequest   | Standard service │ Edit              │ │║
-║│                      │░│ KnowledgeArticle | Documented knowle│ Clone             │ │║
+║│                      │░│ KnowledgeArticle | Documented knowle│ Copy              │ │║
 ║│                      │<│ Approval         | Approval step    │ Manage Fields     │ │║
 ║│                      │<│ Request          | Inquiry or sub-pr│ Manage Statuses   │ │║
 ║│                      │<│ Task             | Executable activi│ Manage Workflows  │ │║
@@ -276,7 +276,7 @@ Status maintenance is accessed directly from Class Management via the "Manage St
 ║│                      │░│ InProgress   | InProgress | In progress                ¦  │║
 ║│                      │░│ Review       | InProgress | Under review  ┌────────────┴┐ │║
 ║│                      │░│ Done         | Done       | Completed     │ Edit        │ │║
-║│                      │░│                                           │ Clone       │ │║
+║│                      │░│                                           │ Copy        │ │║
 ║│                      │░│                                   ‹ Prev  │ <section>   │ │║
 ║│                      │<│                                           ├─────────────┤ │║
 ║│                      │<│                                           │ Delete      │ │║
@@ -332,22 +332,22 @@ The modal for creating and editing status values in Status Management is used to
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Workflow Management - Clone Status (Modal)
+### Workflow Management - Copy Status (Modal)
 
-The clone modal exclusively serves to duplicate an existing status value within Status Management. It opens when an existing status is to be used as a template for a new entry. The aim is to quickly adopt the properties of an existing status and adjust them, without changing the original.
+The copy modal exclusively serves to duplicate an existing status value within Status Management. It opens when an existing status is to be used as a template for a new entry. The aim is to quickly adopt the properties of an existing status and adjust them, without changing the original.
 
-In the modal, the fields name, category, and description are automatically prefilled with the source status values. The user can adjust these to uniquely name and describe the new status in context. Cloning facilitates reuse of proven status configurations and accelerates model maintenance, especially for similar process phases or parallel workflows.
+In the modal, the fields name, category, and description are automatically prefilled with the source status values. The user can adjust these to uniquely name and describe the new status in context. Copying facilitates reuse of proven status configurations and accelerates model maintenance, especially for similar process phases or parallel workflows.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔StatusCloneModal════════════════════════════════════════════════════════╗─────┘║
+║└─────╔StatusCopyModal═════════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Status                                                         │║     │║
+║│ / Se║│ Copy Status                                                          │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Statu║│                                                                      │║─────┐║
-║│     ║│ You are about to clone the status 'Review'.                          │║     │║
+║│     ║│ You are about to copy the status 'Review'.                           │║     │║
 ║│  - A║│ Please adjust the details for the new status below.                  │║─────┤║
 ║│  - T║│                                                                      │║     │║
 ║│  - I║│     Neuer Name*: [ Review Copy                                     ] │║atus]│║
@@ -365,7 +365,7 @@ In the modal, the fields name, category, and description are automatically prefi
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║     │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                      [Clone] [Cancel]  ║     │║
+║│     ║                                                      [Copy] [Cancel]   ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -442,7 +442,7 @@ Published workflows directly affect the process control of the associated object
 ║│                      │░│ Incident Draft    | v3      | Draft                    ¦  │║
 ║│                      │░│ Escalation Flow   | v1      | Archived    ┌────────────┴┐ │║
 ║│                      │░│                                           │ Edit        │ │║
-║│                      │░│                                   ‹ Prev  │ Clone       │ │║
+║│                      │░│                                   ‹ Prev  │ Copy        │ │║
 ║│                      │░│                                           │ Publish     │ │║
 ║│                      │<│                                           │ Versions    │ │║
 ║│                      │<│                                           │ Permissions │ │║
@@ -505,6 +505,24 @@ The designer **is** the page rather than a block on it, and takes the height the
 ║└────────────────────────────────────────────────────────────────────────────────────┘║
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
+
+##### Draft and publish
+
+The designer uses the draft mode WebExpress's workflow editor brings (`ControlDataWorkflow.DraftServiceFactory`,
+`RestApiWorkflowDraft`). For the administrators of the workflow's class every change goes to the
+workflow's draft (`WorkflowDraft`, one per workflow, shared by everyone editing it), which the objects
+moving through the workflow never see; the footer shows **Publish** and **Discard draft**. A workflow
+managed by its blueprint is not drafted (`WorkflowEditor.MayDraft`), and anyone else is offered no draft.
+
+- `/api/1/workflows/workfloweditordraft?id={workflowId}` (`WorkflowEditorDraft`): GET answers
+  `{ draft, updated, revision }`, PUT stores the states and transitions (catalogs are not stored), DELETE
+  discards it. A save carries the `draftRevision` it was edited on top of; a stale one is answered `409`
+  (checked again inside the store through the row's concurrency token). The draft is held to the statuses
+  the class offers (`RetrieveStateCatalog`), as its publication is.
+- `/api/1/workflows/workfloweditor` (`WorkflowEditor`): GET answers the drafted states (name, colour and
+  symbol refreshed from their statuses) and transitions where a draft exists and the caller may draft;
+  PUT **is** the publication. The version stays the published workflow's, so a publication is refused when
+  someone else published since; it applies the workflow and deletes the draft in the same `SaveChanges`.
 
 #### Workflow Designer - Tabular View (Page)
 
@@ -707,24 +725,24 @@ Within the modal, simple actions can be selected and configured directly, for ex
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Workflow Management - Cloning (Modal)
+### Workflow Management - Copying (Modal)
 
-Cloning a workflow enables quick reuse of proven process models within the same class. Cloning always creates a new workflow definition in the "Draft" state. Published versions remain unaffected. States and transitions, including guards, validators, and post functions, are taken over. System-critical identity characteristics such as the internal version identifier and publication metadata are newly generated. The wizard supports renaming and optional target class selection. Once confirmed, the new draft is integrated into the class’s workflow list. The cloned definition only becomes effective after successful validation and publication.
+Copying a workflow enables quick reuse of proven process models within the same class. Copying always creates a new workflow definition in the "Draft" state. Published versions remain unaffected. States and transitions, including guards, validators, and post functions, are taken over. System-critical identity characteristics such as the internal version identifier and publication metadata are newly generated. The wizard supports renaming and optional target class selection. Once confirmed, the new draft is integrated into the class’s workflow list. The copied definition only becomes effective after successful validation and publication.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║
 ║│ * KleeneStar     Workspace ▼   Insight ▼         [+ AddObject]         [Search]    │║
-║└─────╔WorkflowCloneModa═══════════════════════════════════════════════════════╗─────┘║
+║└─────╔WorkflowCopyModa════════════════════════════════════════════════════════╗─────┘║
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
-║│ / Se║│ Clone Workflow                                                       │║     │║
+║│ / Se║│ Copy Workflow                                                        │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Workf║│                                                                      │║─────┐║
-║│     ║│ You are about to clone the workflow 'Incident Default (v2)'.         │║     │║
+║│     ║│ You are about to copy the workflow 'Incident Default (v2)'.          │║     │║
 ║│  - A║│ Please adjust the details for the new workflow below.                │║flow]│║
 ║│  - D║│                                                                      │║     │║
 ║│  - A║│ Workflow Name*: [ Incident Default (Copy)                          ] │║     │║
-║│  - A║│    Description: [ Draft cloned from v2.                            ] │║-----│║
+║│  - A║│    Description: [ Draft copied from v2.                            ] │║-----│║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
@@ -733,12 +751,12 @@ Cloning a workflow enables quick reuse of proven process models within the same 
 ║│     ║│                                                                      │║     │║
 ║│     ║│                                                                      │║     │║
 ║│     ║│                                                                      │║     │║
-║│     ║│   Note: Cloned workflows start as Draft and must be published to     │║     │║
+║│     ║│   Note: Copied workflows start as Draft and must be published to     │║     │║
 ║│     ║│         become effective.                                            │║     │║
 ║│     ║│                                                                      │║     │║
 ║│     ║└──────────────────────────────────────────────────────────────────────┘║     │║
 ║├─────║                                                                        ║     │║
-║│     ║                                                       [Clone] [Cancel] ║     │║
+║│     ║                                                       [Copy] [Cancel]  ║     │║
 ║└─────║                                                                        ║─────┘║
 ║┌Foote╚════════════════════════════════════════════════════════════════════════╝─────┐║
 ║│ [Documentation]        |        KleeneStar v1.2.3        |      [Report a problem] │║
@@ -798,7 +816,7 @@ The sitemap defines navigation paths and visibility logic for workflow managemen
 |`/workspaces/{workspaceKey}/classes/{classKey}/status`                                                        |Status Management               |List and administration of all statuses of a class.
 |`/workspaces/{workspaceKey}/classes/{classKey}/status/new`                                                    |Status New (Modal)              |Create a new status value.
 |`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/edit`                                        |Status Edit (Modal)             |Edit an existing status value.
-|`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/clone`                                       |Status Clone (Modal)            |Duplicate a status as a template.
+|`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/copy`                                        |Status Copy (Modal)             |Duplicate a status as a template.
 |`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/delete`                                      |Status Delete (Modal)           |Final removal of a non-referenced status.
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow`                                                      |Workflow Management             |Designer, lists, matrix, versions; filter/searchable.
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow?filter={draft|active|archived}`                       |Workflow Management             |Filtered list view by status.
@@ -820,7 +838,7 @@ The sitemap defines navigation paths and visibility logic for workflow managemen
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/versions/{version}`                      |Workflow Version Detail         |Show a specific version incl. states/transitions.
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/archive`                                 |Workflow Archive                |Archive an active version incl. checks.
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/restore`                                 |Workflow Restore                |Restore an archived version (compatible).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/copy`                                    |Workflow Clone                  |Duplicate an existing workflow as draft.
+|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/copy`                                    |Workflow Copy                   |Duplicate an existing workflow as draft.
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/delete`                                  |Workflow Delete                 |Remove a workflow (after archiving).
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow/import`                                               |Class Import                    |Import external workflow definitions (dry run, conflict strategy).
 |`/workspaces/{workspaceKey}/classes/{classKey}/workflow/export`                                               |Class Export                    |Export definitions/versions (selection via parameters).
@@ -844,7 +862,7 @@ Workflow management is performed via the following endpoints:
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}`                                                           |GET         |Returns metadata and state (Draft/Active/Archived) of a workflow definition; optionally with embedded states/transitions via `?include=states,transitions`.
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}`                                                           |PUT         |Updates the draft definition (states, transitions, guards, validators, post functions). The workflow key is immutable. Uses ETag for concurrent changes.
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}`                                                           |DELETE      |Deletes a workflow definition in Draft or Archived state. Active workflows must be archived or replaced first.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/clone`                                                     |POST        |Creates a new workflow draft by cloning an existing definition. Optional scope: rules, permissions, triggers, screen overrides.
+|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/copy`                                                      |POST        |Creates a new workflow draft by copying an existing definition. Optional scope: rules, permissions, triggers, screen overrides.
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/validate`                                                  |POST        |Validates the current draft definition (graph consistency, key uniqueness, reference integrity, screen/field compatibility) and returns a report.
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/publish`                                                   |POST        |Publishes the reviewed draft to the active version. Supports optional status mappings in the request body for incompatible changes. May respond synchronously (200) or asynchronously (202).
 |`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/versions`                                                  |GET         |Lists versions (Active, Archive, Draft history) with diff metadata.
@@ -876,14 +894,16 @@ Workflow management is performed via the following endpoints:
 
 The API communicates the outcome of each request using standardized HTTP status codes. In case of errors, common responses include **400 Bad Request**, which indicates issues such as invalid definitions, incorrect mappings, or missing required attributes. A **401 Unauthorized** response signals missing or invalid authentication credentials, while **403 Forbidden** denotes insufficient permissions, for example when required roles like `workflow_update` or `workflow_publish` are not granted. If a requested workflow, class, or workspace cannot be found, the API returns **404 Not Found**. A **409 Conflict** may occur due to version mismatches (e.g., ETag conflicts), attempts to delete active workflows, or publication actions that interfere with the current state. Additionally, **422 Unprocessable Entity** is used when rule violations, guard conditions, validator failures, or unresolvable status mappings prevent successful processing.
 
-For successful operations, the API returns **201 Created** when new resources are generated via POST requests, such as drafts, clones, or triggers. A **200 OK** response confirms successful execution of GET, PUT, or POST requests, including validation or simulation reports. When an operation is initiated for asynchronous processing, such as publishing workflows in large environments, the API responds with **202 Accepted**. Finally, **204 No Content** is returned when DELETE operations complete successfully or when no response body is required.
+For successful operations, the API returns **201 Created** when new resources are generated via POST requests, such as drafts, copies, or triggers. A **200 OK** response confirms successful execution of GET, PUT, or POST requests, including validation or simulation reports. When an operation is initiated for asynchronous processing, such as publishing workflows in large environments, the API responds with **202 Accepted**. Finally, **204 No Content** is returned when DELETE operations complete successfully or when no response body is required.
 
 ## Transitions on the Object Page
 
 The status card of a detail page (`ObjectPropertyWorkflowCardFragment`) lists the states the person may move the object to. An entry links to `/api/1/transitions/{key}?fieldid=&stateid=`, which runs `IWorkflowManager.ExecuteTransition` and redirects back to the page it was asked from (`ReturnAddress`); a transition with a form opens its dialog instead (`WWW/Issue/{key}/Transition`).
 
 - **The page is not reloaded.** `kleenestar.core.object.refresh.js` takes over the click on a link whose path is the one the page names in the meta tag `kleenestar.object.transition` (`ObjectRefreshFragment`), requests it in the background and follows the redirect, so the answer is the page rendered with the new state. The submit of a transition dialog (recognised by its hidden `TransitionStateId`) ends the same way, with the page fetched again.
-- **Only what changed is replaced.** The script keeps the server markup of the page (taken before the controller builds the controls) and compares it with the new one, region by region (`#wx-breadcrumb`, `#wx-header-notifications`, `#wx-content`). It descends into plain markup and the framing controls (split, section) while only children with an id differ, and replaces an element as a whole where anything else differs or a control owns it; the controller builds the new controls and tears down the old ones. Status badge, status card, updated date and SLA meters change; the selected tab, a comment being written and the scroll position stay.
+- **Only what changed is replaced.** The script keeps the server markup of the page (taken before the controller builds the controls) and compares it with the new one, region by region (`#wx-breadcrumb`, `#wx-content`). It descends into plain markup and the framing controls (split, section) while only children with an id differ, and replaces an element as a whole where anything else differs or a control owns it; the controller builds the new controls and tears down the old ones. Status badge, status card, updated date and SLA meters change; the selected tab, a comment being written and the scroll position stay. The bell in the header is no region of the object: it updates itself (next entry).
+- **The bell updates independently.** After a notification is saved, marked as read or removed, the WebExpress message queue delivers a `UserNotification` change to the owner's connections. The bell requests the localized dropdown from `/api/1/notifications/bell` and the notification table refreshes through its data service. The client also refreshes both controls on the first connection, after a reconnect and when the browser restores a cached page. This covers changes made while the client could not receive messages. Both requests resolve the caller independently. The queue message contains no notification text.
+- **Notification details open in place.** The bell and the notification table open the same WebExpress dialog (`NotificationDetailModalFragment`). Its content comes from `/api/1/notifications/detail?id=`, which loads the entry for its owner and marks it as read on first access: reading the address is opening the entry, so any GET of it (a retry included) marks it. An entry that is gone or belongs to somebody else is answered with status 200 and the same notice, so the dialog shows it without a transport failure. The dialog offers a separate link to the stored local target when one is available; the removal of a record with a page of its own is recorded without target (`CoreHub.AddRemovalNotification`), since that page no longer exists. `/notifications/read?id=&target=` remains for the explicit mark as read command and for older links: it marks the entry and redirects to the target, or to the center without one.
 - **What cannot be laid over is followed.** An answer that is no page of this object (a sign-in, an object that moved, a failed request) is navigated to or the page is reloaded; the transition endpoint itself is never requested twice. The toast arrives over the message queue as before.
 - **The preview pane works the same way.** A master-detail pane is a frame embedding the preview (`WWW/Issue/{key}/Preview`, which carries the same meta tags through `ObjectRefreshFragment`). The script keeps the markup of every preview its frame loads (`DATA_ARRIVED_EVENT`), runs the status entries of the preview's menu in the background (asked on behalf of the preview, so the redirect returns the preview) and lays the new preview over the pane; the hosting overview is not reloaded. The script is therefore included on every page (`IncludeObjectRefreshScript` is unscoped) and stays inert where no object is named.
 - **Changes by others arrive live.** `CommitManager` announces every commit with the object's id on WebExpress's data change channel (`ObjectChangeNotices`, domain named in the meta tag `kleenestar.object.domain`; a batch that touched one object names it). A detail page or preview of that object fetches itself again after the announcements have settled, replaces what changed and flashes the replaced elements (`ks-change-flash`, the warning tint of a changed table row). A change from outside never replaces the element holding the focus (it waits until the focus leaves), the reader's own actions are not flashed, a value just saved in place is not rebuilt by its own announcement, and a replaced tab control keeps the tab it showed.
@@ -906,7 +926,7 @@ Workflow management follows an event-driven architectural principle to communica
 |-----------------------------|--------------------------------------------------------------------------------------------------------------
 |`StatusCreated`              |Emitted when a new status is created within a class.
 |`StatusUpdated`              |Signals changes to an existing status (name, category, description).
-|`StatusCloned`               |Emitted when a status is duplicated from an existing status.
+|`StatusCopied`               |Emitted when a status is duplicated from an existing status.
 |`StatusDeleted`              |Signals the final removal of a status, provided it is no longer referenced.
 |`WorkflowCreated`            |Emitted when a new workflow definition (Draft) is created within a class.
 |`WorkflowUpdated`            |Signals changes to an existing draft definition (states, transitions, guards, validators, post functions).
@@ -916,7 +936,7 @@ Workflow management follows an event-driven architectural principle to communica
 |`WorkflowArchived`           |Marks a previously active workflow version as archived; subsequently read-only.
 |`WorkflowRestored`           |Reports restoration of an archived version as active, if compatible.
 |`WorkflowDeleted`            |Signals final removal of a draft or archived workflow definition after retention and dependency checks.
-|`WorkflowCloned`             |Emitted when a workflow definition is successfully cloned and created as a draft.
+|`WorkflowCopied`             |Emitted when a workflow definition is successfully copied and created as a draft.
 |`WorkflowPermissionsChanged` |Indicates that permission assignments have changed workflow-wide or transition-specific.
 |`WorkflowTriggerAdded`       |Emitted when a time/event-based trigger (e.g., SLA) is created.
 |`WorkflowTriggerRemoved`     |Emitted when a trigger is deleted.
@@ -938,7 +958,7 @@ Events are available both within the application and to connected subsystems and
 **KleeneStar** manages workflow-related permissions context-specifically at the class level. Global groups are bound via profiles to workflow-wide policies or transition-specific rights. This model enables precise control over who may read, design, validate, simulate, publish, archive, or delete workflow definitions and who may execute specific transitions on objects. Assignments can apply workflow-wide or be explicitly stored for individual transitions, optionally with conditions (e.g., segregation of duties, role- or field-value-based expressions). Enforcement is performed server-side in the `WorkflowManager` and consolidated with class, field, and object permissions. All changes are auditable.
 
 - **Assignment logic:** A user inherits the rights of a policy if they belong to a group for which an active profile exists in the context (Workspace → Class → Workflow or Transition). Transition rights can additionally be conditional and are evaluated in the guard check.
-- **Granularity:** Policies distinguish reading/editing workflow definitions, validation/simulation, publication/archive/restore, cloning/import/export, trigger management, as well as execution of individual transitions.
+- **Granularity:** Policies distinguish reading/editing workflow definitions, validation/simulation, publication/archive/restore, copying/import/export, trigger management, as well as execution of individual transitions.
 - **Delegation:** Workflow administrators (e.g., via `workflow_admin_policy`) manage profiles and assignments for workflow-wide and transition-specific rights.
 
 The following table lists fine-grained permissions for workflow management:
@@ -951,7 +971,7 @@ The following table lists fine-grained permissions for workflow management:
 |`workflow_publish`            |Publish a reviewed draft as the active version (incl. mappings).
 |`workflow_archive`            |Archive an active workflow version.
 |`workflow_restore`            |Restore an archived workflow version.
-|`workflow_clone`              |Clone an existing workflow definition as a draft.
+|`workflow_copy`               |Copy an existing workflow definition as a draft.
 |`workflow_delete`             |Permanently delete draft or archived definitions.
 |`workflow_versions_read`      |Read version list, diffs, and history.
 |`workflow_import`             |Import external workflow definitions (incl. dry run).
@@ -961,7 +981,7 @@ The following table lists fine-grained permissions for workflow management:
 |`status_read`                 |Read the status catalog of a class.
 |`status_create`               |Create a status.
 |`status_update`               |Edit a status (name, category, description).
-|`status_clone`                |Clone a status.
+|`status_copy`                 |Copy a status.
 |`status_delete`               |Delete a non-referenced status.
 |`status_usage_read`           |Read the usage proof of a status.
 
@@ -971,7 +991,7 @@ These permissions are bundled into typical roles in policies:
 |----------------------------|-----------------------------------|------------------------------
 |`workflow_admin_policy`     |Full administration.               |all `workflow_*`, `transition_execute`, `status_*`
 |`workflow_publisher_policy` |Release/lifecycle control.         |`workflow_read`, `workflow_validate`, `workflow_publish`, `workflow_archive`, `workflow_restore`, `workflow_versions_read`
-|`workflow_edit_policy`      |Model maintenance without release. |`workflow_read`, `workflow_update`, `workflow_validate`, `workflow_clone`, `workflow_versions_read`
+|`workflow_edit_policy`      |Model maintenance without release. |`workflow_read`, `workflow_update`, `workflow_validate`, `workflow_copy`, `workflow_versions_read`
 |`workflow_view_policy`      |Read-only permissions.             |`workflow_read`, `workflow_versions_read`
 |`workflow_importer_policy`  |Import external definitions.       |`workflow_import`
 |`workflow_exporter_policy`  |Export definitions/versions.       |`workflow_export`
@@ -981,7 +1001,7 @@ These permissions are bundled into typical roles in policies:
 
 The Managed Workflow concept in **KleeneStar** describes a server-side controlled, versioned state model for object-related processes at the class level. States, transitions, and associated control mechanisms such as guards, validators, and post functions form the business logic and are directly linked to fields via a local data model. The life cycle of a workflow definition goes through the phases "Draft", "Active", "Archived", and "Deleted". Versions are traceable, continue per object, and can be reset to defined initial states in case of conflicts.
 
-At its center is the `WorkflowManager`, which acts as the orchestrating and validating instance and enables loose coupling to other components via events. Modeling is supported by visual and tabular UI tools, while a comprehensive REST API provides functions such as administration, versioning, validation, publication, archiving, cloning, as well as import and export.
+At its center is the `WorkflowManager`, which acts as the orchestrating and validating instance and enables loose coupling to other components via events. Modeling is supported by visual and tabular UI tools, while a comprehensive REST API provides functions such as administration, versioning, validation, publication, archiving, copying, as well as import and export.
 
 Important technical foundations are still needed for a stable and scalable implementation: these include a consistent model for transactions and concurrency (incl. idempotency and conflict resolution), a well-thought-out strategy for persistence and migration, clear performance and scaling goals. Further necessary building blocks are rules for API and event versioning, security and compliance requirements (e.g., tenant isolation, encryption, audit integrity), a complete OpenAPI specification, defined trigger and scheduler semantics, extensibility via SDKs with sandbox boundaries, UI/UX guidelines for accessibility and collaboration, as well as operational standards for logging, monitoring, and recovery.
 

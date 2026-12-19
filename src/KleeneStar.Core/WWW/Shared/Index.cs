@@ -8,7 +8,7 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.Shared
 {
     /// <summary>
-    /// "Shared issues" - everything another person has shared with the calling identity,
+    /// "Shared with me" - everything another person has shared with the calling identity,
     /// newest change first. The third of the entry paths the landing page names.
     /// </summary>
     /// <remarks>

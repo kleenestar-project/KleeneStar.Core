@@ -86,7 +86,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars
 
         /// <summary>
         /// Retrieves a result object containing default values and metadata for 
-        /// cloning a item.
+        /// copying a item.
         /// </summary>
         /// <param name="query">
         /// An object containing the query parameters used to filter and select index items. Cannot 
@@ -223,23 +223,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars
         }
 
         /// <summary>
-        /// Creates a new calendar by cloning the supplied existing entry. Copies the
+        /// Creates a new calendar by copying the supplied existing entry. Copies the
         /// class id, time zone, and region from the original, generates a fresh GUID
         /// and icon, then binds the supplied form values on top.
         /// </summary>
         /// <param name="existingItem">
-        /// The calendar to clone from. The clone copies its class, time zone, and region.
+        /// The calendar to copy from. The copy copies its class, time zone, and region.
         /// </param>
         /// <param name="fieldMap">
-        /// The dynamic form payload containing the values for the cloned calendar.
+        /// The dynamic form payload containing the values for the copied calendar.
         /// </param>
         /// <param name="request">
         /// The HTTP request providing additional operational context.
         /// </param>
         /// <param name="newItem">
-        /// When the method returns, contains the newly cloned calendar.
+        /// When the method returns, contains the newly copied calendar.
         /// </param>
-        /// <returns>A result object describing the clone operation.</returns>
+        /// <returns>A result object describing the copy operation.</returns>
         protected override IRestApiCrudResultCreate Clone(Calendar existingItem, RestApiCrudFormData fieldMap, IRequest request, out Calendar newItem)
         {
             var id = Guid.NewGuid();

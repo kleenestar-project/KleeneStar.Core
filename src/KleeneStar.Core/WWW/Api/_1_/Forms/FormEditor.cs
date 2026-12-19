@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -5,6 +6,7 @@ using KleeneStar.Model.Forms;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -22,10 +24,26 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
     /// itself, which carries a generated id - by its label, which is the field's name. The stored
     /// structure holds field <em>references</em> only, so the field type remains defined by the field, while labels, required flags and help text
     /// can be overridden by local form references without changing the underlying field.
+    /// <para>
+    /// The administrators of the class edit the form through a draft (<see cref="FormEditorDraft"/>):
+    /// GET answers the draft where one exists, and PUT <b>is</b> the publication, which applies
+    /// the structure and ends the draft in one transaction. A publication is checked against the
+    /// published version (<see cref="RetrieveVersion"/>), not the one the draft carries.
+    /// </para>
     /// </remarks>
     [Title("Form structure")]
     public sealed class FormEditor : RestApiFormEditor<Model.Entities.Form>
     {
+        /// <summary>
+        /// The options a drafted structure is stored and read with: the node discriminator
+        /// <c>kind</c> need not lead, as in what the editor sends.
+        /// </summary>
+        private static readonly JsonSerializerOptions _draftJson = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            AllowOutOfOrderMetadataProperties = true
+        };
+
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
@@ -57,6 +75,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// collection may be empty if no items are found.
         /// </returns>
         protected override IEnumerable<RestApiFormEditorFieldItem> RetrieveCatalog(string formId, IQueryContext context, IRequest request)
+        {
+            return Catalog(formId);
+        }
+
+        /// <summary>
+        /// Builds the field catalog of a form: the active fields of its class and the classes it
+        /// inherits from, which the QuickAdd picker offers and which give a field node its label.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <returns>The catalog; empty for an unknown form.</returns>
+        internal static IEnumerable<RestApiFormEditorFieldItem> Catalog(string formId)
         {
             var guid = Guid.TryParse(formId, out var g) ? g : Guid.Empty;
             var form = CoreHub.FormManager.GetForm(guid);
@@ -106,6 +135,55 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
         /// </returns>
         protected override RestApiFormEditorItem RetrieveItem(string formId, IQueryContext context, IRequest request)
         {
+            var published = Published(formId);
+
+            // the editor opens on the unpublished draft where one exists - for those who may
+            // draft; anyone else is shown what the masks in use are built from
+            if (published is null || !Guid.TryParse(formId, out var guid) || !MayDraft(guid, request)
+                || CoreHub.FormManager.GetDraft(guid) is not { } draft)
+            {
+                return published;
+            }
+
+            return Refresh(ReadDraft(draft.Content), published, Catalog(formId));
+        }
+
+        /// <summary>
+        /// Answers the published version a publication is checked against. The structure
+        /// <see cref="RetrieveItem"/> answers may be the draft, which carries the version it was
+        /// started from, so a publication is refused when someone else published since.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The current API request.</param>
+        /// <returns>The published version, or <c>null</c> for an unknown form.</returns>
+        protected override int? RetrieveVersion(string formId, IQueryContext context, IRequest request)
+        {
+            return Guid.TryParse(formId, out var guid) ? CoreHub.FormManager.GetForm(guid)?.Version : null;
+        }
+
+        /// <summary>
+        /// Determines whether the caller may draft and publish the form: the administrators of
+        /// its class. The detail page offers the draft mode to them only, and the draft endpoint
+        /// refuses everyone else.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <param name="request">The current request.</param>
+        /// <returns><c>true</c> when the caller may draft the form.</returns>
+        internal static bool MayDraft(Guid formId, IRequest request)
+        {
+            var form = CoreHub.FormManager.GetForm(formId);
+
+            return form is not null && global::KleeneStar.Core.WebRestApi.ContentAuthorization.MayAdminister(form.ClassId, request);
+        }
+
+        /// <summary>
+        /// Projects the published structure of a form, including the tabs it inherits.
+        /// </summary>
+        /// <param name="formId">The id of the form.</param>
+        /// <returns>The published structure, or <c>null</c> for an unknown form.</returns>
+        internal static RestApiFormEditorItem Published(string formId)
+        {
             if (!Guid.TryParse(formId, out var guid))
             {
                 return null;
@@ -113,12 +191,107 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
 
             var form = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid);
 
-            if (form is null)
+            return form is null ? null : Project(form);
+        }
+
+        /// <summary>
+        /// Writes a drafted structure as it is stored.
+        /// </summary>
+        /// <param name="item">The structure as the editor sent it.</param>
+        /// <returns>The JSON.</returns>
+        internal static string WriteDraft(RestApiFormEditorItem item)
+        {
+            return JsonSerializer.Serialize(item, _draftJson);
+        }
+
+        /// <summary>
+        /// Reads a stored drafted structure.
+        /// </summary>
+        /// <param name="content">The JSON.</param>
+        /// <returns>The structure.</returns>
+        internal static RestApiFormEditorItem ReadDraft(string content)
+        {
+            return JsonSerializer.Deserialize<RestApiFormEditorItem>(content ?? "{}", _draftJson) ?? new RestApiFormEditorItem();
+        }
+
+        /// <summary>
+        /// Brings the field nodes of a draft up to date with their fields: the type always, the
+        /// label when it is neither the field's nor the one the published form gives it.
+        /// </summary>
+        /// <remarks>
+        /// The labels of field nodes are locked, so a draft carrying the label of a field renamed
+        /// since would be refused on its next save. Its own nodes are left alone: a group, and a
+        /// field node the editor built with a generated id, which is resolved by its label.
+        /// </remarks>
+        /// <param name="draft">The drafted structure.</param>
+        /// <param name="published">The published structure.</param>
+        /// <param name="catalog">The field catalog of the form.</param>
+        /// <returns>The drafted structure.</returns>
+        internal static RestApiFormEditorItem Refresh(RestApiFormEditorItem draft, RestApiFormEditorItem published, IEnumerable<RestApiFormEditorFieldItem> catalog)
+        {
+            var fields = new Dictionary<string, RestApiFormEditorFieldItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (var field in catalog ?? [])
             {
-                return null;
+                fields.TryAdd(field.Id, field);
             }
 
-            return Project(form);
+            var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var field in FieldNodes(published?.Tabs))
+            {
+                labels.TryAdd(field.Id ?? string.Empty, field.Label);
+            }
+
+            foreach (var node in FieldNodes(draft.Tabs))
+            {
+                if (node.Id is null || !fields.TryGetValue(node.Id, out var field))
+                {
+                    continue;
+                }
+
+                node.Type = field.Type;
+
+                if (node.Label != field.Label && !(labels.TryGetValue(node.Id, out var label) && label == node.Label))
+                {
+                    node.Label = field.Label;
+                }
+            }
+
+            draft.ClassName = published?.ClassName ?? draft.ClassName;
+
+            // the editor never edits the description (the form's dialog does), so a draft shows
+            // the published one: a draft started before the dialog changed it would carry the
+            // old words, and one stored by an earlier version the serialized editor document
+            draft.FormDescription = published is null ? ProseText.ToPlainText(draft.FormDescription) : published.FormDescription;
+
+            return draft;
+        }
+
+        /// <summary>
+        /// Enumerates the field nodes of a structure, groups descended.
+        /// </summary>
+        /// <param name="tabs">The tabs of the structure.</param>
+        /// <returns>The field nodes.</returns>
+        private static IEnumerable<RestApiFormEditorFieldItem> FieldNodes(IEnumerable<RestApiFormEditorTabItem> tabs)
+        {
+            var pending = new Stack<RestApiFormEditorNodeItem>(Enumerable.Reverse((tabs ?? []).Where(t => t is not null).SelectMany(t => t.Children ?? []).ToList()));
+
+            while (pending.Count > 0)
+            {
+                switch (pending.Pop())
+                {
+                    case RestApiFormEditorFieldItem field:
+                        yield return field;
+                        break;
+
+                    case RestApiFormEditorGroupItem group:
+                        foreach (var child in Enumerable.Reverse((group.Children ?? []).ToList()))
+                        {
+                            pending.Push(child);
+                        }
+
+                        break;
+                }
+            }
         }
 
         /// <summary>
@@ -158,30 +331,206 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 throw new UnauthorizedAccessException($"Form '{guid}' may be changed by the administrators of its class only.");
             }
 
-            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid);
-            // validate the complete submitted layout before unchanged inherited tabs are excluded
+            var effective = global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid, out var inherited);
+            // validate the complete submitted layout before the inherited parts are excluded
             _ = ToSnapshot(item, effective);
             var expectedTabs = Project(effective).Tabs.ToDictionary(tab => tab.Id);
-            var inheritedIds = effective.Tabs.Where(tab => tab.FormId != guid)
-                .Select(tab => tab.Id.ToString()).ToHashSet();
-            item.Tabs = (item.Tabs ?? []).Where(tab =>
-            {
-                if (!inheritedIds.Contains(tab.Id) || !expectedTabs.TryGetValue(tab.Id, out var expected))
-                {
-                    return true;
-                }
-
-                var left = ToSnapshot(new RestApiFormEditorItem { Tabs = [expected] }, effective).Tabs[0];
-                var right = ToSnapshot(new RestApiFormEditorItem { Tabs = [tab] }, effective).Tabs[0];
-                return left.Name != right.Name || !SameNodes(left.Children, right.Children);
-            }).ToList();
+            var keptTabs = (item.Tabs ?? []).Where(tab => tab is not null)
+                .Select(tab => tab.Name?.Trim() ?? string.Empty)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            item.Tabs = (item.Tabs ?? [])
+                .Where(tab => tab is not null)
+                .Select(tab => LocalPart(tab, expectedTabs, inherited, effective))
+                .Where(tab => tab is not null)
+                .ToList();
             var snapshot = ToSnapshot(item, effective);
+            RestoreHidden(snapshot, form, keptTabs);
 
-            CoreHub.FormManager.SaveFormStructure(guid, snapshot, item.Version);
+            // a save of the editor publishes: where the form was drafted, the draft ends in the
+            // transaction that applies the structure (the editor itself never deletes it)
+            CoreHub.FormManager.SaveFormStructure(guid, snapshot, item.Version, discardDraft: true);
 
             // the stored structure carries fresh element ids, and the answer is what the editor
             // could resynchronize from; the version it does read is the stored one
             return Project(global::KleeneStar.Core.WebManager.FormInheritance.GetStructure(guid));
+        }
+
+        /// <summary>
+        /// Returns the part of a submitted tab the form itself stores.
+        /// </summary>
+        /// <remarks>
+        /// A tab that base classes contribute to starts with their elements. While these are
+        /// unchanged (and the tab keeps its name), the form stores only the elements after them,
+        /// under the same name, so the tab goes on extending the inherited one; a tab nothing is
+        /// added to is not stored at all. A tab whose inherited part was changed is stored
+        /// whole, and its field references supersede the inherited placements.
+        /// </remarks>
+        /// <param name="tab">The tab as the editor sent it.</param>
+        /// <param name="expectedTabs">The effective tabs as the editor loaded them, by id.</param>
+        /// <param name="inherited">The number of inherited leading elements per effective tab.</param>
+        /// <param name="effective">The effective form.</param>
+        /// <returns>The tab to store, or <c>null</c> when the form adds nothing to it.</returns>
+        private static RestApiFormEditorTabItem LocalPart(RestApiFormEditorTabItem tab, IReadOnlyDictionary<string, RestApiFormEditorTabItem> expectedTabs, IReadOnlyDictionary<Guid, int> inherited, Model.Entities.Form effective)
+        {
+            if (!Guid.TryParse(tab.Id, out var id) || !inherited.TryGetValue(id, out var count)
+                || !expectedTabs.TryGetValue(tab.Id, out var expected))
+            {
+                return tab;
+            }
+
+            var children = (tab.Children ?? []).Where(node => node is not null).ToList();
+            if (children.Count < count)
+            {
+                return tab;
+            }
+
+            var left = ToSnapshot(new RestApiFormEditorItem { Tabs = [new RestApiFormEditorTabItem { Name = expected.Name, Children = expected.Children.Take(count).ToList() }] }, effective).Tabs[0];
+            var right = ToSnapshot(new RestApiFormEditorItem { Tabs = [new RestApiFormEditorTabItem { Name = tab.Name, Children = children.Take(count).ToList() }] }, effective).Tabs[0];
+            if (!string.Equals(left.Name, right.Name, StringComparison.OrdinalIgnoreCase) || !SameNodes(left.Children, right.Children))
+            {
+                return tab;
+            }
+
+            var rest = children.Skip(count).ToList();
+
+            return rest.Count == 0 ? null : new RestApiFormEditorTabItem { Id = tab.Id, Name = expected.Name, Children = rest };
+        }
+
+        /// <summary>
+        /// Puts the stored placements of fields the class cannot see at the moment back into a
+        /// structure about to be published.
+        /// </summary>
+        /// <remarks>
+        /// The effective structure the editor loads leaves out placements of fields that are not
+        /// visible to the class, for example an inherited field its defining class made private.
+        /// The editor cannot send them back, so without this a publication would delete them,
+        /// and making the field visible again would not restore them. A placement returns to its
+        /// tab (by name) and group (by label) at its stored position; its tab is created again only
+        /// when the editor still sent a tab of that name, so a deleted tab takes them along. A
+        /// placement of a field that no longer exists, or that the structure places already, is
+        /// not restored.
+        /// </remarks>
+        /// <param name="snapshot">The structure about to be stored.</param>
+        /// <param name="stored">The stored structure of the form.</param>
+        /// <param name="keptTabs">The names of the tabs the editor sent.</param>
+        internal static void RestoreHidden(FormStructureSnapshot snapshot, Model.Entities.Form stored, ISet<string> keptTabs)
+        {
+            var visible = global::KleeneStar.Core.WebManager.ClassFields.Placements(stored.ClassId);
+            var placed = Placed(snapshot.Tabs.SelectMany(tab => tab.Children)).ToHashSet();
+            bool hidden(FormFieldRefElement element) => !visible.ContainsKey(element.FieldId)
+                && !placed.Contains(element.FieldId)
+                && CoreHub.FieldManager.GetField(element.FieldId) is not null;
+            bool holds(IEnumerable<FormElement> elements) => elements.Any(element => element switch
+            {
+                FormFieldRefElement field => hidden(field),
+                FormGroupElement group => holds(group.Children ?? []),
+                _ => false
+            });
+
+            foreach (var tab in (stored.Tabs ?? []).OrderBy(tab => tab.Position))
+            {
+                var elements = tab.Elements ?? [];
+                if (!holds(elements))
+                {
+                    continue;
+                }
+
+                var name = tab.Name?.Trim() ?? string.Empty;
+                var target = snapshot.Tabs.FirstOrDefault(x => string.Equals(x.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+                if (target is null)
+                {
+                    if (!keptTabs.Contains(name))
+                    {
+                        continue;
+                    }
+
+                    target = new TabSnapshot { Name = name };
+                    snapshot.Tabs.Add(target);
+                }
+
+                Restore(target.Children, elements, hidden, placed);
+            }
+        }
+
+        /// <summary>
+        /// Inserts the hidden field placements of stored elements into snapshot nodes.
+        /// </summary>
+        /// <param name="target">The snapshot nodes receiving the placements.</param>
+        /// <param name="elements">The stored elements on the same level.</param>
+        /// <param name="hidden">Determines whether a stored placement is hidden and to be restored.</param>
+        /// <param name="placed">The fields the structure places, extended by every restored one.</param>
+        /// <returns>The number of nodes inserted into <paramref name="target"/>.</returns>
+        private static int Restore(List<NodeSnapshot> target, IEnumerable<FormElement> elements, Func<FormFieldRefElement, bool> hidden, HashSet<Guid> placed)
+        {
+            var index = 0;
+            var inserted = 0;
+            foreach (var element in elements.OrderBy(x => x.Position))
+            {
+                switch (element)
+                {
+                    case FormFieldRefElement field when hidden(field):
+                        target.Insert(Math.Min(index, target.Count), new FieldRefSnapshot
+                        {
+                            FieldId = field.FieldId,
+                            LabelOverride = field.LabelOverride,
+                            RequiredOverride = field.RequiredOverride,
+                            HelpOverride = field.HelpOverride
+                        });
+                        placed.Add(field.FieldId);
+                        inserted++;
+                        index++;
+                        break;
+
+                    case FormGroupElement group:
+                        var match = target.OfType<GroupSnapshot>().FirstOrDefault(x =>
+                            string.Equals(x.Label?.Trim() ?? string.Empty, group.Label?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+                        if (match is not null)
+                        {
+                            Restore(match.Children, group.Children ?? [], hidden, placed);
+                            index++;
+                        }
+                        else
+                        {
+                            // the group was removed: its hidden placements take its place
+                            var flat = new List<NodeSnapshot>();
+                            var count = Restore(flat, group.Children ?? [], hidden, placed);
+                            target.InsertRange(Math.Min(index, target.Count), flat);
+                            inserted += count;
+                            index += count;
+                        }
+
+                        break;
+
+                    default:
+                        index++;
+                        break;
+                }
+            }
+
+            return inserted;
+        }
+
+        /// <summary>
+        /// Enumerates the fields snapshot nodes place, groups included.
+        /// </summary>
+        /// <param name="nodes">The snapshot nodes.</param>
+        /// <returns>The placed field identifiers.</returns>
+        private static IEnumerable<Guid> Placed(IEnumerable<NodeSnapshot> nodes)
+        {
+            foreach (var node in nodes ?? [])
+            {
+                if (node is FieldRefSnapshot field)
+                {
+                    yield return field.FieldId;
+                }
+                else if (node is GroupSnapshot group)
+                {
+                    foreach (var id in Placed(group.Children))
+                    {
+                        yield return id;
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -227,10 +576,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             // every save; a blank name is not a rename, because the form is addressed by it
             var name = string.IsNullOrWhiteSpace(item.FormName) ? form.Name : item.FormName.Trim();
 
+            // the description is a prose document the editor is shown as its words (see
+            // Project); words that came back unchanged keep the stored document
+            var description = item.FormDescription?.Trim();
+            if (string.Equals(description ?? string.Empty, ProseText.ToPlainText(form.Description)?.Trim() ?? string.Empty, StringComparison.Ordinal))
+            {
+                description = form.Description;
+            }
+
             return new FormStructureSnapshot
             {
                 FormName = name,
-                FormDescription = item.FormDescription?.Trim(),
+                FormDescription = description,
                 Tabs = [.. (item.Tabs ?? []).Where(t => t is not null).Select((t, index) => new TabSnapshot
                 {
                     Name = string.IsNullOrWhiteSpace(t.Name) ? $"Tab {index + 1}" : t.Name.Trim(),
@@ -297,7 +654,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
                 ClassName = form.Class?.Name,
                 FormId = form.Id.ToString(),
                 FormName = form.Name,
-                FormDescription = form.Description,
+                // the description is stored as a prose document, and the editor prints it as
+                // text in its preview: it is shown the words
+                FormDescription = ProseText.ToPlainText(form.Description),
                 Version = form.Version,
                 Tabs = (form.Tabs ?? []).OrderBy(t => t.Position).Select(t => new RestApiFormEditorTabItem()
                 {

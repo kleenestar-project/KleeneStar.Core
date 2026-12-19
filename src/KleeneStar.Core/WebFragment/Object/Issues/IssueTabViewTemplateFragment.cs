@@ -11,7 +11,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// <summary>
     /// Tab template of the issues view inside the workspace tab control: the curated
     /// list of the most recently updated issues with search, personal quickfilters
-    /// (starred, assigned to me, created by me, archived), and pagination. The content
+    /// (favorites, assigned to me, created by me, archived), and pagination. The content
     /// is contributed by the <see cref="IssueTabViewFragment"/> scoped to this template.
     /// </summary>
     [Section<SectionTabViewPrimary>]

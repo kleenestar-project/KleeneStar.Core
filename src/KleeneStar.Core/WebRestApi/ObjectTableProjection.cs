@@ -3,7 +3,9 @@ using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 
 using ObjectEntity = KleeneStar.Model.Entities.Object;
@@ -209,6 +211,85 @@ namespace KleeneStar.Core.WebRestApi
                         return WebControl.FieldValueForm.ToMultipleSelectionInput(data);
                     }
                     return Format(data, fieldType);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reads an object's value for a field column the way a file export writes it: typed
+        /// where a spreadsheet can calculate with it, as reading text otherwise.
+        /// </summary>
+        /// <remarks>
+        /// Numbers become decimals, dates dates and booleans booleans. References, cascades and
+        /// workflow states are written by the names a reader sees rather than by the ids or keys
+        /// they are stored as, prose as plain text, and lists separated by commas. A password is
+        /// never written, an avatar (an inline picture) neither.
+        /// </remarks>
+        /// <param name="object">The object.</param>
+        /// <param name="fieldIds">The field ids the column stands for.</param>
+        /// <param name="fieldType">The field type of the column.</param>
+        /// <returns>The value, or null when the object has none.</returns>
+        public object ExportFieldValue(ObjectEntity @object, IReadOnlySet<Guid> fieldIds, FieldType fieldType)
+        {
+            if (@object is null || !_values.TryGetValue(@object.Id, out var byField))
+            {
+                return null;
+            }
+
+            foreach (var fieldId in fieldIds)
+            {
+                if (!byField.TryGetValue(fieldId, out var data) || string.IsNullOrWhiteSpace(data))
+                {
+                    continue;
+                }
+
+                // the column folds same-named fields whose types may differ; the field of the
+                // object's own class decides how its value is read
+                var field = ResolveClass(@object)?.Fields.FirstOrDefault(x => x.Id == fieldId);
+                var type = field?.FieldType ?? fieldType;
+
+                switch (type)
+                {
+                    case FieldType.Password:
+                    case FieldType.Avatar:
+                        return null;
+
+                    case FieldType.Number:
+                    case FieldType.Rating:
+                    case FieldType.Slider:
+                        return decimal.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+                            ? number
+                            : data;
+
+                    case FieldType.Date:
+                        return FieldValueForm.TryParseDate(data, CultureInfo.InvariantCulture, out var date)
+                            ? date
+                            : data;
+
+                    case FieldType.Boolean:
+                        return FieldValueForm.IsTrue(data);
+
+                    case FieldType.RichText:
+                        return ProseText.IsEmpty(data) ? null : ProseText.ToPlainText(data);
+
+                    case FieldType.CascadingReference:
+                        return ReadFieldValue(@object, new HashSet<Guid> { fieldId }, type);
+
+                    case FieldType.Selection:
+                    case FieldType.Tag:
+                        return string.Join(", ", data.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+                    case FieldType.Reference:
+                    case FieldType.Cascading:
+                    case FieldType.Workflow:
+                        var text = ObjectValueFormat.Format((IRequest)null, field, data);
+
+                        return text == ObjectValueFormat.Empty ? null : text;
+
+                    default:
+                        return data;
                 }
             }
 

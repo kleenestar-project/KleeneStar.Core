@@ -1,6 +1,7 @@
 ﻿using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebSection;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
@@ -14,7 +15,8 @@ namespace KleeneStar.Core.WebFragment.Object
     /// overviews and the per-kind detail pages. It always displays the workspace name, so
     /// the detail pages carry the same workspace-navigation sidebar as their overview: on
     /// the overviews the workspace comes straight from the route, on a detail page it is
-    /// resolved through the addressed object.
+    /// resolved through the addressed object. An abstract workspace carries the badge
+    /// <i>abstract</i> after its name, as in the workspace table.
     /// </summary>
     [Section<SectionSidebarPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Documents._workspacekey_.Index>]
@@ -52,6 +54,11 @@ namespace KleeneStar.Core.WebFragment.Object
         {
             _objectManager = objectManager;
             _workspaceManager = workspaceManager;
+
+            Badge = renderContext => ResolveWorkspace(renderContext)?.Abstract == true
+                ? "kleenestar.core:workspace.abstract.badge"
+                : null;
+            BadgeColor = _ => new PropertyColorBackgroundBadge(TypeColorBackgroundBadge.Secondary);
         }
 
         /// <summary>
@@ -68,18 +75,27 @@ namespace KleeneStar.Core.WebFragment.Object
         /// </returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            // the workspace comes from the route on the overviews and from the addressed
-            // object on the detail pages, so both carry the same workspace header
-            var workspaceKey = renderContext.Request.GetParameter<WorkspaceKeyParameter>();
+            return base.Render(renderContext, visualTree, ResolveWorkspace(renderContext)?.Name);
+        }
+
+        /// <summary>
+        /// Resolves the workspace of the page: from the route on the overviews and from the
+        /// addressed object on the detail pages, so both carry the same workspace header.
+        /// </summary>
+        /// <param name="renderContext">The context in which the control is rendered.</param>
+        /// <returns>The workspace, or null when the page addresses none.</returns>
+        private Model.Entities.Workspace ResolveWorkspace(IRenderControlContext renderContext)
+        {
+            var workspaceKey = renderContext?.Request?.GetParameter<WorkspaceKeyParameter>();
             var workspace = _workspaceManager.GetWorkspaceByKey(workspaceKey?.Value);
 
             if (workspace is null)
             {
-                var objectKey = renderContext.Request.GetParameter<ObjectKeyParameter>();
+                var objectKey = renderContext?.Request?.GetParameter<ObjectKeyParameter>();
                 workspace = _objectManager.GetObjectByKey(objectKey?.Value)?.Workspace;
             }
 
-            return base.Render(renderContext, visualTree, workspace?.Name);
+            return workspace;
         }
     }
 }

@@ -161,6 +161,7 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
 
             var form = new ControlModalForm("approval-policy-form")
             {
+                Icon = _ => policy is null ? new IconPlus() : new IconPen(),
                 Uri = _ => CoreHub.GetUri<Api._1_.ApprovalPolicies._workspacekey_.Index>()?.BindParameters(keyParameter),
                 RedirectUri = _ => CoreHub.GetUri<Index>()?.BindParameters(keyParameter)
             };

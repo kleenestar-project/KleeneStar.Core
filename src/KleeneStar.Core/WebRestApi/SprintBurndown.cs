@@ -1,10 +1,12 @@
 using KleeneStar.Core.WebInsight.Reports;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -21,7 +23,9 @@ namespace KleeneStar.Core.WebRestApi
     /// the reports), so the line can be measured instead: one point per completed item at
     /// the moment it was completed, the remaining points dropping by its story points. An
     /// item done with no recorded change (seeded, or older than the history) is taken as
-    /// completed when it was last changed.
+    /// completed when it was last changed. A sprint without any estimate is measured by its
+    /// items (the overview's <c>unit</c>, <see cref="RestApiScrumEstimate"/>): every completed
+    /// item then drops the line by one.
     /// </remarks>
     public static class SprintBurndown
     {
@@ -30,7 +34,8 @@ namespace KleeneStar.Core.WebRestApi
         /// </summary>
         /// <param name="Key">The key of the item.</param>
         /// <param name="Title">The summary of the item.</param>
-        /// <param name="Points">The story points it burns down.</param>
+        /// <param name="Points">What it burns down: its story points, or one when the sprint is
+        /// measured by its items.</param>
         /// <param name="Completed">The moment it reached its done category, in UTC.</param>
         public sealed record Completion(string Key, string Title, int Points, DateTime Completed);
 
@@ -106,9 +111,10 @@ namespace KleeneStar.Core.WebRestApi
         /// </summary>
         /// <param name="items">The items of the sprint, as read through the object manager.</param>
         /// <param name="isDone">Whether an item counts as done, the way the overview counts it.</param>
+        /// <param name="weight">What an item burns down, in the unit of the sprint.</param>
         /// <param name="now">The present, in UTC.</param>
         /// <returns>The completions.</returns>
-        public static IReadOnlyList<Completion> Completions(IReadOnlyList<ObjectEntity> items, Func<ObjectEntity, bool> isDone, DateTime now)
+        public static IReadOnlyList<Completion> Completions(IReadOnlyList<ObjectEntity> items, Func<ObjectEntity, bool> isDone, Func<ObjectEntity, int> weight, DateTime now)
         {
             var done = (items ?? []).Where(isDone).ToList();
 
@@ -128,7 +134,7 @@ namespace KleeneStar.Core.WebRestApi
                         : null;
                     var completed = resolved ?? item.Updated;
 
-                    return new Completion(item.Key, item.Summary, item.StoryPoints ?? 0, completed > now ? now : completed);
+                    return new Completion(item.Key, item.Summary, weight(item), completed > now ? now : completed);
                 })
             ];
         }
@@ -166,6 +172,11 @@ namespace KleeneStar.Core.WebRestApi
                 return response;
             }
 
+            // the framework decided the unit from the items it was given; the line burns in it
+            var byPoints = string.Equals(overview["unit"]?.GetValue<string>() ?? RestApiScrumEstimate.Points, RestApiScrumEstimate.Points, StringComparison.OrdinalIgnoreCase);
+            var estimates = byPoints ? ObjectEstimate.Of(items) : null;
+            int Weight(ObjectEntity item) => byPoints ? Math.Max(0, estimates.GetValueOrDefault(item.Id) ?? 0) : 1;
+
             var start = DateTime.SpecifyKind(sprint.Start.Value.Date, DateTimeKind.Utc);
             var (actual, points) = Measure
             (
@@ -173,7 +184,7 @@ namespace KleeneStar.Core.WebRestApi
                 overview["daysTotal"]?.GetValue<int>() ?? 0,
                 overview["daysElapsed"]?.GetValue<int>() ?? 0,
                 overview["committedPoints"]?.GetValue<int>() ?? 0,
-                Completions(items, isDone, now),
+                Completions(items, isDone, Weight, now),
                 now
             );
 

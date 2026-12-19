@@ -80,7 +80,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
     internal sealed class Rows : KleeneStarRestApiTable<Model.Entities.Template>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _avatarFormUri;
 
@@ -95,7 +95,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
         public Rows()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Template._templateid_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Template._templateid_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Template._templateid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Template._templateid_.Delete>();
             _avatarFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Template._templateid_.Avatar>();
         }
@@ -302,7 +302,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
             var editUri = _editFormUri?
                 .BindParameters(request)
                 .BindParameters(new TemplateIdParameter(row.Id));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(request)
                 .BindParameters(new TemplateIdParameter(row.Id));
             var avatarUri = _avatarFormUri?
@@ -331,10 +331,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
                 PrimaryAction = new ActionModal("modal-form", avatarUri, TypeModalSize.Default)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionSeparator(request);

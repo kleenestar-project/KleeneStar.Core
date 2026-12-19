@@ -83,7 +83,7 @@ namespace KleeneStar.Core.WebControl
             var start = HierarchyPathPresets.Get(HierarchyPathPresets.Parent).Definition.ToJson();
 
             // the filter of a level is the framework's WQL prompt, completing and checking the
-            // attributes of objects; the editor clones this prototype into every level it draws
+            // attributes of objects; the editor copies this prototype into every level it draws
             var prompt = new ControlDataWqlPrompt()
             {
                 ServiceFactory = _ =>

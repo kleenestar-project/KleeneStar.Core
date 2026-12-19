@@ -10,6 +10,7 @@ using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebIndex.Queries;
+using WebExpress.WebUI.WebControl;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
 namespace KleeneStar.Core.WebFragment.Class
@@ -30,6 +31,12 @@ namespace KleeneStar.Core.WebFragment.Class
     /// validated against. The route still carries the id - it addresses the class - but what
     /// the surface reasons about is the name.
     /// </para>
+    /// <para>
+    /// Above the editor sit a search box and the quickfilter bar, like on the other class
+    /// structure pages. The editor is rendered as <c>wx-kleenestar-relation-editor</c>
+    /// (<c>kleenestar.core.relation.editor.js</c>), which answers the framework's search and
+    /// quickbar binds by reading again with <c>q</c> and <c>f</c>.
+    /// </para>
     /// </remarks>
     [Section<SectionContentPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Relations._classid_.Index>]
@@ -43,6 +50,30 @@ namespace KleeneStar.Core.WebFragment.Class
         {
             Class = renderContext => ResolveClassName(renderContext),
             Sample = renderContext => ResolveSampleKey(renderContext)
+        };
+
+        /// <summary>
+        /// The identifier of the search box the editor follows.
+        /// </summary>
+        public static readonly string SearchId = "id_5C1F0E2B7A9D4E3F8B6A2D1C0E9F7A31";
+
+        /// <summary>
+        /// The scope of the quickfilter bar the editor follows.
+        /// </summary>
+        public static readonly string QuickfilterId = "id_8E4A2C6B1D3F4A5E9C7B0D2E4F6A8C13";
+
+        /// <summary>
+        /// Gets the search box over the relation types.
+        /// </summary>
+        public ControlSearch Search { get; } = new ControlSearch(SearchId);
+
+        /// <summary>
+        /// Gets the quickfilter bar of the relation types.
+        /// </summary>
+        public ControlDataQuickbar Quickfilter { get; } = new ControlDataQuickbar(QuickfilterId)
+        {
+            Scope = _ => QuickfilterId,
+            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.RelationTypes.Quickfilter>()?.ToString())
         };
 
         /// <summary>
@@ -70,9 +101,25 @@ namespace KleeneStar.Core.WebFragment.Class
                 return null;
             }
 
-            return string.IsNullOrEmpty(ResolveClassName(renderContext))
-                ? null
-                : Relations.Render(renderContext, visualTree);
+            if (string.IsNullOrEmpty(ResolveClassName(renderContext)))
+            {
+                return null;
+            }
+
+            var editor = Relations.Render(renderContext, visualTree)?
+                .RemoveClass("wx-webapp-relation-editor")
+                .AddClass("wx-kleenestar-relation-editor");
+            new Binding()
+                .Add(new BindSearch { Source = SearchId })
+                .Add(new BindQuickbar { Scope = QuickfilterId })
+                .ApplyUserAttributes(editor);
+
+            return new HtmlElementTextContentDiv(
+                new ControlPanel(null, Search, Quickfilter)
+                {
+                    Classes = ["ks-searchbar", "mb-3"]
+                }.Render(renderContext, visualTree),
+                editor);
         }
 
         /// <summary>

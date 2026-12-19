@@ -177,7 +177,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Watchers._objectkey_
                 Name = identity.Name ?? string.Empty,
                 Team = string.Empty,
                 Initials = BuildInitials(identity.Name),
-                Color = BuildColor(identity.Id)
+                Color = BuildColor(identity.Id),
+                // the portrait, so the watcher row and every search for a person show the
+                // picture the people card shows; without one the initials stand in
+                Image = WebRestApi.ObjectBoardProjection.AvatarImage(identity)
             };
         }
 

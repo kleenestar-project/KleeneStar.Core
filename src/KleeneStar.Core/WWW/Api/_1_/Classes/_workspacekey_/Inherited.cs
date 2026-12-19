@@ -85,7 +85,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
         /// </returns>
         protected override IQueryable<RestApiSelectionItem> RetrieveItems(IQuery<Model.Entities.Class> query, IQueryContext context, IRequest request)
         {
-            return ClassWorkspaceSelection.Retrieve(query.Where(c => !c.Sealed), context, request);
+            return ClassWorkspaceSelection.Retrieve(query, context, request, inheritance: true);
         }
     }
 }

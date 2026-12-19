@@ -11,6 +11,8 @@ using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebParameter;
 using WebExpress.WebCore.WebRestApi;
+using WebExpress.WebIndex.Queries;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.Test.WebPermission
 {
@@ -263,7 +265,7 @@ namespace KleeneStar.Core.Test.WebPermission
 
             using (CoreHub.SessionManager.BeginIdentity(Guid.Empty))
             {
-                Assert.False(RouteAuthorization.IsGranted("kleenestar.core.www.insights.permission", CreateRequest()));
+                Assert.False(ContentAuthorization.MayAdministerInsightCreation(null));
             }
         }
 
@@ -370,6 +372,262 @@ namespace KleeneStar.Core.Test.WebPermission
             {
                 Assert.Empty(SidebarInsights());
             }
+        }
+
+        /// <summary>
+        /// The sidebar groups the reader's own insights and the favorites of others: an own
+        /// favorite insight is listed once, among the own ones, another's insight that is no favorite not
+        /// at all, and nobody has either group.
+        /// </summary>
+        [Fact]
+        public void TheSidebarGroupsOwnAndFavoriteInsights()
+        {
+            Seed(nameof(TheSidebarGroupsOwnAndFavoriteInsights));
+
+            var own = AddInsight("Own", InsightState.Active);
+            var ownFavorite = AddInsight("Own favorite", InsightState.Active);
+            var favorite = AddInsight("Favorite", InsightState.Active);
+            var other = AddInsight("Other", InsightState.Active);
+
+            own.CreatorId = MemberId;
+            ownFavorite.CreatorId = MemberId;
+            favorite.CreatorId = AdministratorId;
+            other.CreatorId = AdministratorId;
+
+            foreach (var insight in new[] { own, ownFavorite, favorite, other })
+            {
+                CoreHub.InsightManager.Update(insight);
+            }
+
+            Assert.True(CoreHub.InsightManager.SetFavorite(MemberId, ownFavorite.Id, true));
+            Assert.True(CoreHub.InsightManager.SetFavorite(MemberId, favorite.Id, true));
+
+            var groups = typeof(global::KleeneStar.Core.WebFragment.Insight.InsightSidebarFilterFragment)
+                .GetMethod("GetGroups", BindingFlags.Static | BindingFlags.NonPublic);
+
+            Assert.NotNull(groups);
+
+            using (CoreHub.SessionManager.BeginIdentity(MemberId))
+            {
+                var (mine, favorites) = ((IReadOnlyList<Insight>, IReadOnlyList<Insight>))groups!.Invoke(null, [SidebarInsights(), MemberId])!;
+
+                Assert.Equal([own.Id, ownFavorite.Id], mine.Select(x => x.Id));
+                Assert.Equal([favorite.Id], favorites.Select(x => x.Id));
+            }
+
+            using (CoreHub.SessionManager.BeginIdentity(Guid.Empty))
+            {
+                var (mine, favorites) = ((IReadOnlyList<Insight>, IReadOnlyList<Insight>))groups!.Invoke(null, [SidebarInsights(), Guid.Empty])!;
+
+                Assert.Empty(mine);
+                Assert.Empty(favorites);
+            }
+        }
+
+        /// <summary>
+        /// Arranges the sidebar for the open insight: a reader without own or favorite insights
+        /// gets the whole list, an open insight in neither group stands above them unheaded, and
+        /// one in a group is listed there only.
+        /// </summary>
+        [Fact]
+        public void TheSidebarAlwaysLeadsToTheOtherInsights()
+        {
+            Seed(nameof(TheSidebarAlwaysLeadsToTheOtherInsights));
+
+            var own = AddInsight("Own", InsightState.Active);
+            var other = AddInsight("Other", InsightState.Active);
+
+            own.CreatorId = MemberId;
+            CoreHub.InsightManager.Update(own);
+
+            var sections = typeof(global::KleeneStar.Core.WebFragment.Insight.InsightSidebarFilterFragment)
+                .GetMethod("GetSections", BindingFlags.Static | BindingFlags.NonPublic);
+
+            Assert.NotNull(sections);
+
+            IReadOnlyList<(string Id, string Heading, IReadOnlyList<Insight> Insights)> Arrange(Guid identityId, Guid currentId)
+            {
+                using (CoreHub.SessionManager.BeginIdentity(identityId))
+                {
+                    return ((IReadOnlyList<(string, string, IReadOnlyList<Insight>)>)sections!.Invoke(null, [SidebarInsights(), identityId, currentId])!)
+                        .Select(x => (x.Item1, x.Item2, x.Item3))
+                        .ToList();
+                }
+            }
+
+            // nothing of the administrator's own: everything, under one heading
+            var fallback = Assert.Single(Arrange(AdministratorId, own.Id));
+            Assert.Equal("insight-all", fallback.Id);
+            Assert.Equal([other.Id, own.Id], fallback.Insights.Select(x => x.Id));
+
+            // another's insight open: above the own group, without a heading
+            var open = Arrange(MemberId, other.Id);
+            Assert.Equal(["insight-open", "insight-mine", "insight-favorites"], open.Select(x => x.Id));
+            Assert.Null(open[0].Heading);
+            Assert.Equal([other.Id], open[0].Insights.Select(x => x.Id));
+
+            // an own insight open: in its group only
+            var mine = Arrange(MemberId, own.Id);
+            Assert.Equal(["insight-mine", "insight-favorites"], mine.Select(x => x.Id));
+            Assert.Equal([own.Id], mine[0].Insights.Select(x => x.Id));
+        }
+
+        /// <summary>
+        /// A copy drops only the pictures that belong to its source - the uploaded and the
+        /// generated one, named after the source's id - and keeps a shared catalog icon.
+        /// </summary>
+        [Fact]
+        public void ACopyDropsOnlyThePicturesOfItsSource()
+        {
+            var id = Guid.NewGuid();
+            var method = typeof(global::KleeneStar.Core.WWW.Api._1_.Insights.Index)
+                .GetMethod("IsOwnIcon", BindingFlags.Static | BindingFlags.NonPublic);
+
+            Assert.NotNull(method);
+
+            bool IsOwnIcon(ImageIcon icon, Guid insightId) => (bool)method!.Invoke(null, [icon, insightId])!;
+
+            Assert.True(IsOwnIcon(ImageIcon.FromString($"/kleenestar/assets/icons/{id}.svg"), id));
+            Assert.True(IsOwnIcon(ImageIcon.FromString($"/kleenestar/assets/icons/{id.ToString().ToUpperInvariant()}-abc.png"), id));
+            Assert.False(IsOwnIcon(ImageIcon.FromString("/kleenestar/assets/icons/insight-operations.svg"), id));
+            Assert.False(IsOwnIcon(null, id));
+        }
+
+        /// <summary>
+        /// Checks that a denied page cannot disclose the insight through its breadcrumb.
+        /// </summary>
+        [Fact]
+        public void BreadcrumbsRespectInsightReadAccess()
+        {
+            // arrange
+            var database = nameof(BreadcrumbsRespectInsightReadAccess);
+            Seed(database);
+            var visible = AddInsight("Visible", InsightState.Active);
+            var hidden = AddInsight("Restricted", InsightState.Active);
+            Grant(database, hidden.Id.ToString(), "insight_view_policy");
+            using var caller = CoreHub.SessionManager.BeginIdentity(MemberId);
+            var segment = new global::KleeneStar.Core.WebUri.InsightIdUriPathSegmentVariable<InsightIdParameter>
+            {
+                Value = visible.Id.ToString()
+            };
+
+            // act
+            var name = segment.GetDisplayText(null);
+            segment.Value = hidden.Id.ToString();
+            var restrictedName = segment.GetDisplayText(null);
+            var restrictedIcon = segment.GetIcon(null);
+
+            // validation
+            Assert.Equal(visible.Name, name);
+            Assert.Null(restrictedName);
+            Assert.Null(restrictedIcon);
+        }
+
+        /// <summary>
+        /// Verifies that navigation and category choices use the correct visibility and state scopes.
+        /// </summary>
+        [Fact]
+        public void SidebarCategoriesIncludeReadableInactiveInsightsOnlyInTheOverview()
+        {
+            // arrange
+            var database = nameof(SidebarCategoriesIncludeReadableInactiveInsightsOnlyInTheOverview);
+            Seed(database);
+            var shared = new Category { Name = "Support" };
+            var hidden = new Insight { Name = "Restricted", Categories = [new Category { Name = "Private" }] };
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Insights.AddRange(
+                    new Insight { Name = "Zeta", Categories = [shared] },
+                    new Insight { Name = "Alpha", Categories = [shared] },
+                    new Insight { Name = "Archived", State = InsightState.Deleted, Categories = [new Category { Name = "Archive" }] },
+                    hidden);
+                db.SaveChanges();
+            }
+
+            Grant(database, hidden.Id.ToString(), "insight_view_policy");
+            using var caller = CoreHub.SessionManager.BeginIdentity(MemberId);
+
+            // act
+            var listed = SidebarInsights();
+            var categories = InsightCategoryFilter.GetCategories();
+
+            // validation
+            Assert.Equal(["Alpha", "Zeta"], listed.Select(x => x.Name));
+            Assert.Equal(["Archive", "Support"], categories.Select(x => x.Name));
+        }
+
+        /// <summary>
+        /// Ensures a category narrows a search without replacing its text or state criteria.
+        /// </summary>
+        [Fact]
+        public void CategoryFilterPreservesSearchAndState()
+        {
+            // arrange
+            var database = nameof(CategoryFilterPreservesSearchAndState);
+            Seed(database);
+            var finance = new Category { Name = "Finance" };
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Insights.AddRange(
+                    new Insight { Name = "Report A", Categories = [finance] },
+                    new Insight { Name = "Report B" },
+                    new Insight { Name = "Report C", State = InsightState.Deleted, Categories = [finance] },
+                    new Insight { Name = "Budget", Categories = [finance] });
+                db.SaveChanges();
+            }
+
+            var query = new Query<Insight>().Where(x => x.Name.StartsWith("Report") && x.State == InsightState.Active);
+
+            // act
+            var filter = InsightCategoryFilter.Apply(["qf_active", InsightCategoryFilter.ToFilterId(finance.Id)], query);
+            var matches = CoreHub.InsightManager.GetInsights(filter);
+            var reset = InsightCategoryFilter.Apply(["qf_active", "insight-cat-all", "insight-cat-invalid"],
+                new Query<Insight>().Where(x => x.Name.StartsWith("Report") && x.State == InsightState.Active));
+
+            // validation
+            Assert.Equal("Report A", Assert.Single(matches).Name);
+            Assert.Equal(2, CoreHub.InsightManager.GetInsights(reset).Count());
+        }
+
+        /// <summary>
+        /// Checks that the avatar dialog accepts its own icon and refuses a different stored address.
+        /// </summary>
+        [Fact]
+        public void AvatarValidationRejectsForeignAddresses()
+        {
+            // arrange
+            Seed(nameof(AvatarValidationRejectsForeignAddresses));
+            var insight = new Insight { Name = "Ops", Icon = ImageIcon.FromString("/assets/icons/ops.svg") };
+
+            // act
+            var unchanged = Validate(insight, ("Icon", insight.Icon.Uri.ToString()));
+            var removed = Validate(insight, ("Icon", ""));
+            var foreign = Validate(insight, ("Icon", "/assets/icons/other.svg"));
+
+            // validation
+            Assert.True(unchanged.IsValid);
+            Assert.True(removed.IsValid);
+            Assert.False(foreign.IsValid);
+        }
+
+        /// <summary>
+        /// Tests that the grants an insight receives with its first grant name the declared
+        /// insight policies and keep administrators administering and signed-in users using it,
+        /// so a first grant takes nobody's access away.
+        /// </summary>
+        [Fact]
+        public void TheFirstGrantKeepsTheDefaultsOfAnInsight()
+        {
+            static string NameOf<T>() => typeof(T).CustomAttributes
+                .First(x => x.AttributeType == typeof(WebExpress.WebCore.WebAttribute.NameAttribute))
+                .ConstructorArguments[0].Value as string;
+
+            Assert.Equal(InsightPermissionDefaults.AdminPolicy, NameOf<KleeneStar.Core.WebPolicies.InsightAdminPolicy>());
+            Assert.Equal(InsightPermissionDefaults.EditPolicy, NameOf<KleeneStar.Core.WebPolicies.InsightEditPolicy>());
+            Assert.Contains((Group.AdministratorsId, InsightPermissionDefaults.AdminPolicy), InsightPermissionDefaults.Grants);
+            Assert.Contains((Group.AuthenticatedId, InsightPermissionDefaults.EditPolicy), InsightPermissionDefaults.Grants);
+            Assert.DoesNotContain(InsightPermissionDefaults.Grants, x => x.GroupId == Group.AnonymousId);
         }
     }
 }

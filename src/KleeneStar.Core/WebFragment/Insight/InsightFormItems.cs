@@ -5,7 +5,7 @@ using WebExpress.WebUI.WebControl;
 namespace KleeneStar.Core.WebFragment.Insight
 {
     /// <summary>
-    /// Composes the query field the add, edit and clone dialogs of an insight share: the WQL
+    /// Composes the query field the add, edit and copy dialogs of an insight share: the WQL
     /// prompt of the search page, labelled and explained.
     /// </summary>
     /// <remarks>

@@ -184,7 +184,7 @@ The version history of an object is accessed via the actions menu ("…") in the
 ║│[Name]                │░│ INC-00123: VPN connection disrupted  […] │   Status: Open▼│║
 ║│                      │░│                        ┌──────────────┴┐ │ Priority: High │║
 ║│      [Icon]          │░│ Description: Users cann│ Edit          │ │ Assignee: Max  │║
-║│           [ Search ] │░│ Affected CI: vpn-gatewa│ Clone         │ │           Power│║
+║│           [ Search ] │░│ Affected CI: vpn-gatewa│ Copy          │ │           Power│║
 ║│ Issue                │░│ ...                    │ Add Link      │ │  Created: 2025 │║
 ║│ ├─ Incident          │░│                        │ Add Subobject │ │           -01  │║
 ║│ ├─ Problem           │░│ Attachments:           │ Show as...    │ │           -16  │║

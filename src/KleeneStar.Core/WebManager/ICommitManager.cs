@@ -130,6 +130,24 @@ namespace KleeneStar.Core.WebManager
         Commit GetHead(Guid objectId);
 
         /// <summary>
+        /// Returns the revision number of the head of an object's chain, the mark a page keeps
+        /// to ask later what was committed since it was rendered.
+        /// </summary>
+        /// <param name="objectId">The id of the object.</param>
+        /// <returns>The number of the newest commit, or 0 when the object has no history.</returns>
+        int GetHeadNumber(Guid objectId);
+
+        /// <summary>
+        /// Returns the commits of an object written after a revision, oldest first, with their
+        /// authors but without their changes.
+        /// </summary>
+        /// <param name="objectId">The id of the object.</param>
+        /// <param name="number">The revision already known; only newer ones are returned.</param>
+        /// <param name="limit">The most commits to return, the newest ones.</param>
+        /// <returns>The newer commits, oldest first.</returns>
+        IEnumerable<Commit> GetCommitsAfter(Guid objectId, int number, int limit);
+
+        /// <summary>
         /// Returns the complete field state of an object at one revision, reconstructed by
         /// replaying its chain up to that commit.
         /// </summary>

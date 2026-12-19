@@ -188,7 +188,7 @@ namespace KleeneStar.Core.Test.WebRestApi
         /// the dark mode switch - both survive, round after round.
         /// </summary>
         [Fact]
-        public void ConcurrentChangesBothSurvive()
+        public async Task ConcurrentChangesBothSurvive()
         {
             using var acting = Seed(nameof(ConcurrentChangesBothSurvive));
 
@@ -197,10 +197,10 @@ namespace KleeneStar.Core.Test.WebRestApi
                 CoreHub.AppearanceManager.Save(OwnerId, new AppearancePreference());
 
                 using var start = new Barrier(2);
-                var theme = Task.Run(() => { start.SignalAndWait(); CoreHub.AppearanceManager.Update(null, x => x.Theme = "kleenestar.theme.webtheme.springtheme"); });
-                var scheme = Task.Run(() => { start.SignalAndWait(); CoreHub.AppearanceManager.Update(null, x => x.ColorScheme = "dark"); });
+                var theme = Task.Run(() => { start.SignalAndWait(); CoreHub.AppearanceManager.Update(null, x => x.Theme = "kleenestar.theme.webtheme.springtheme"); }, TestContext.Current.CancellationToken);
+                var scheme = Task.Run(() => { start.SignalAndWait(); CoreHub.AppearanceManager.Update(null, x => x.ColorScheme = "dark"); }, TestContext.Current.CancellationToken);
 
-                Task.WaitAll(theme, scheme);
+                await Task.WhenAll(theme, scheme);
 
                 var read = CoreHub.AppearanceManager.Get(OwnerId);
 

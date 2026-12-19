@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebRestApi;
+using System;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 
@@ -32,6 +33,25 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces._workspacekey_
             var key = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
 
             return CoreHub.WorkspaceManager.GetWorkspaceByKey(key)?.Id.ToString();
+        }
+
+        /// <summary>
+        /// Gets the policy the owner holds on the workspace whatever its grants say.
+        /// </summary>
+        protected override string OwnerPolicy => "workspace_admin_policy";
+
+        /// <summary>
+        /// Returns the owner of the workspace: the owner of a personal workspace, else the account that created it.
+        /// </summary>
+        /// <param name="request">The request whose route names the workspace.</param>
+        /// <returns>The owner's account id, or null when nobody owns it.</returns>
+        protected override Guid? ResolveOwner(IRequest request)
+        {
+            var key = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
+
+            var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(key);
+
+            return workspace?.OwnerId ?? workspace?.CreatorId;
         }
 
         /// <summary>

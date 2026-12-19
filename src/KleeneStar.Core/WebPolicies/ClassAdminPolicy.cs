@@ -6,7 +6,7 @@ namespace KleeneStar.Core.WebPolicies
 {
     /// <summary>
     /// Policy providing full administrative control over class definitions,
-    /// including creation, modification, deletion, cloning, import/export,
+    /// including creation, modification, deletion, copying, import/export,
     /// and permission management.
     /// </summary>
     [Name("class_admin_policy")]
@@ -14,7 +14,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<ClassReadPermission>()]
     [Permission<ClassUpdatePermission>()]
     [Permission<ClassDeletePermission>()]
-    [Permission<ClassClonePermission>()]
+    [Permission<ClassCopyPermission>()]
     [Permission<ClassImportPermission>()]
     [Permission<ClassExportPermission>()]
     [Permission<ClassManagePermissionsPermission>()]
@@ -22,7 +22,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<SecurityLevelCreatePermission>()]
     [Permission<SecurityLevelUpdatePermission>()]
     [Permission<SecurityLevelDeletePermission>()]
-    [Permission<SecurityLevelClonePermission>()]
+    [Permission<SecurityLevelCopyPermission>()]
     public sealed class ClassAdminPolicy : IIdentityPolicy
     {
     }

@@ -1,44 +1,45 @@
 using KleeneStar.Core.WebIdentity;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Model;
-using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
-using WebExpress.WebCore.WebRestApi;
-using WebExpress.WebIndex.Queries;
 
 namespace KleeneStar.Core.WWW.Api._1_.Profile
 {
     /// <summary>
-    /// Changes the password of the calling identity, which proves itself by the current one.
+    /// Changes the password of the calling identity, which proves itself by the current one;
+    /// the endpoint of the password dialog on the security page
+    /// (<see cref="WebFragment.Profile.ProfilePasswordModalFragment"/>).
     /// </summary>
     /// <remarks>
-    /// Confined to the caller like the rest of the profile: whatever id the form sends, it is
-    /// the caller's password that changes. The endpoint reads nothing back but the caller's
-    /// id - no field of the account travels to the password form, and no password ever
-    /// travels back. An external account is refused: its password lives with its source.
+    /// The framework's <see cref="RestApiPasswordChange"/> takes
+    /// <c>POST { currentPassword, newPassword, confirmPassword }</c>, makes the checks every
+    /// server needs (the repetition, the minimum length, a lock after five wrong current
+    /// passwords) and answers the dialog; this class says whose password it is and how it is
+    /// checked and stored. It is the caller's, whatever the request names, and an external
+    /// account has none here: its password lives with its source. The store goes through
+    /// <see cref="ICredentialManager.ChangePassword"/>, which checks the current password once
+    /// more in the same step, clears a required change and is audited.
+    ///
+    /// Earlier releases answered the password form at this address as a CRUD endpoint, with
+    /// <c>PUT</c> or <c>PATCH</c> and the fields <c>CurrentPassword</c>, <c>NewPassword</c> and
+    /// <c>ConfirmPassword</c> as JSON or form data. Both methods are kept (<see cref="Update"/>)
+    /// and the framework reads those field names, so such callers keep working; what they get
+    /// back is the answer of the framework (200 on success, a refusal naming the field with
+    /// 400, 403, 422 or 429), and the <c>id</c> they sent is ignored as it always was.
     /// </remarks>
     [Cache]
-    public sealed class Password : RestApiCrud<Identity>
+    public sealed class Password : RestApiPasswordChange
     {
         /// <summary>
-        /// The field that carries the current password.
+        /// Gets the minimum length of a new password, the one of the password rules.
         /// </summary>
-        public const string CurrentField = "CurrentPassword";
-
-        /// <summary>
-        /// The field that carries the new password.
-        /// </summary>
-        public const string NewField = "NewPassword";
-
-        /// <summary>
-        /// The field that repeats the new password.
-        /// </summary>
-        public const string ConfirmField = "ConfirmPassword";
+        protected override int MinimumLength => ICredentialManager.MinimumLength;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -48,141 +49,102 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         }
 
         /// <summary>
-        /// Refuses a create: an account is not created through its profile.
+        /// Processes a password change sent the way earlier releases expected it, with
+        /// <c>PUT</c> or <c>PATCH</c>; it is the change <see cref="RestApiPasswordChange.ChangePassword"/>
+        /// makes for <c>POST</c>.
         /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.POST)]
-        public override IResponse Create(IRequest request)
+        /// <param name="request">The request carrying the passwords.</param>
+        /// <returns>The response with the <see cref="RestApiPasswordChangeResult"/>.</returns>
+        [Method(RequestMethod.PUT)]
+        [Method(RequestMethod.PATCH)]
+        public IResponse Update(IRequest request)
         {
-            return new ResponseForbidden();
+            return ChangePassword(request);
         }
 
         /// <summary>
-        /// Refuses a delete: a password is replaced, never removed, through the profile.
+        /// Names the caller's account when its password is this installation's.
         /// </summary>
-        /// <param name="request">The incoming request.</param>
-        /// <returns>The HTTP response.</returns>
-        [Method(RequestMethod.DELETE)]
-        public override IResponse Delete(IRequest request)
+        /// <param name="request">The request.</param>
+        /// <returns>The id of the account, or <see langword="null"/> for nobody and for an external account.</returns>
+        protected override string GetAccount(IRequest request)
         {
-            return new ResponseForbidden();
+            var account = CurrentAccount(request);
+
+            return account is null || !CoreHub.AuthenticationSourceManager.ManagesPassword(account)
+                ? null
+                : account.Id.ToString();
         }
 
         /// <summary>
-        /// Creates a new instance of an object that implements the IQueryContext interface.
+        /// Checks the current password through the account's source.
         /// </summary>
-        /// <returns>An IQueryContext instance.</returns>
-        protected override IQueryContext CreateContext()
+        /// <param name="request">The request.</param>
+        /// <param name="account">The id of the account.</param>
+        /// <param name="password">The password entered as the current one.</param>
+        /// <returns>True when it is the account's password.</returns>
+        protected override bool VerifyPassword(IRequest request, string account, string password)
         {
-            return ModelHub.CreateDbContext();
+            var identity = CurrentAccount(request);
+
+            return identity is not null
+                && identity.Id.ToString() == account
+                && IdentityPassword.IsUsable(identity.PasswordHash)
+                && CoreHub.AuthenticationSourceManager.Resolve(identity).VerifyPassword(identity, password ?? string.Empty);
         }
 
         /// <summary>
-        /// Retrieves the caller - as an empty record carrying only its id, whatever the query
-        /// names.
+        /// Applies the password rules of the installation (length bounds, no password that is
+        /// the account's own name).
         /// </summary>
-        protected override IEnumerable<Identity> Retrieve(IQuery<Identity> query, IQueryContext context, IRequest request)
+        /// <param name="request">The request.</param>
+        /// <param name="account">The id of the account.</param>
+        /// <param name="password">The new password.</param>
+        /// <returns>The translated rules it breaks.</returns>
+        protected override IEnumerable<string> ValidatePassword(IRequest request, string account, string password)
+        {
+            return CoreHub.CredentialManager.ValidatePassword(CurrentAccount(request), password)
+                .Select(x => I18N.Translate(request, x));
+        }
+
+        /// <summary>
+        /// Stores the new password and tells the caller so; the toast is shown on the page the
+        /// dialog reloads.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <param name="account">The id of the account.</param>
+        /// <param name="currentPassword">The confirmed current password.</param>
+        /// <param name="newPassword">The new password.</param>
+        /// <returns>True when the password was changed.</returns>
+        protected override bool StorePassword(IRequest request, string account, string currentPassword, string newPassword)
+        {
+            if (!Guid.TryParse(account, out var identityId))
+            {
+                return false;
+            }
+
+            // a change made in between (another tab, an administrator) makes the current
+            // password wrong again; the manager checks it in the same step as the change
+            var result = CoreHub.CredentialManager.ChangePassword(identityId, currentPassword, newPassword);
+
+            if (result.Succeeded)
+            {
+                CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:profile.security.password.changed");
+            }
+
+            return result.Succeeded;
+        }
+
+        /// <summary>
+        /// Reads the stored account of the caller.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The account, or <see langword="null"/> for nobody.</returns>
+        private static Model.Entities.Identity CurrentAccount(IRequest request)
         {
             var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
 
-            return identityId == Guid.Empty ? [] : [new Identity(identityId)];
-        }
-
-        /// <summary>
-        /// Validates the three password fields.
-        /// </summary>
-        /// <remarks>
-        /// Every rule is checked here, including the current password, so the form marks the
-        /// field that is wrong instead of answering one sentence for all of them. The change
-        /// itself checks again - this is the answer to the form, that is the guard.
-        /// </remarks>
-        protected override IRestApiValidationResult Validate(Identity existingItem, RestApiCrudFormData payload, IRequest request)
-        {
-            var result = base.Validate(existingItem, payload, request);
-            var account = existingItem is null ? null : CoreHub.IdentityManager.GetIdentity(existingItem.Id);
-
-            if (account is null)
-            {
-                result.Add(I18N.Translate(request, "kleenestar.core:password.validation.signedout"), CurrentField);
-
-                return result;
-            }
-
-            if (!CoreHub.AuthenticationSourceManager.ManagesPassword(account))
-            {
-                result.Add(I18N.Translate(request, "kleenestar.core:password.validation.external"), CurrentField);
-
-                return result;
-            }
-
-            var current = Read(payload, CurrentField);
-            var next = Read(payload, NewField);
-            var confirm = Read(payload, ConfirmField);
-
-            if (!IdentityPassword.IsUsable(account.PasswordHash)
-                || !CoreHub.AuthenticationSourceManager.Resolve(account).VerifyPassword(account, current ?? string.Empty))
-            {
-                result.Add(I18N.Translate(request, "kleenestar.core:password.validation.current"), CurrentField);
-            }
-
-            foreach (var error in CoreHub.CredentialManager.ValidatePassword(account, next))
-            {
-                result.Add(I18N.Translate(request, error), NewField);
-            }
-
-            if (!string.Equals(next, confirm, StringComparison.Ordinal))
-            {
-                result.Add(I18N.Translate(request, "kleenestar.core:password.validation.mismatch"), ConfirmField);
-            }
-
-            return result;
-        }
-
-        /// <summary>
-        /// Changes the password.
-        /// </summary>
-        protected override IRestApiCrudResultUpdate Update(Identity existingItem, RestApiCrudFormData payload, IRequest request)
-        {
-            var result = CoreHub.CredentialManager.ChangePassword
-            (
-                existingItem.Id,
-                Read(payload, CurrentField),
-                Read(payload, NewField)
-            );
-
-            if (!result.Succeeded)
-            {
-                // validation passed a moment ago, so this is a race with another change; the
-                // form reports a failed request rather than a success that did not happen
-                throw new InvalidOperationException($"The password was not changed: {result.Outcome}.");
-            }
-
-            return new RestApiCrudResultUpdate
-            {
-                Message = I18N.Translate(request, "kleenestar.core:profile.security.password.changed")
-            };
-        }
-
-        /// <summary>
-        /// Reads a field out of the submitted payload, whichever spelling it arrived in.
-        /// </summary>
-        /// <param name="payload">The submitted form data.</param>
-        /// <param name="field">The name of the field.</param>
-        /// <returns>The value, or <see langword="null"/>.</returns>
-        internal static string Read(RestApiCrudFormData payload, string field)
-        {
-            if (payload is null)
-            {
-                return null;
-            }
-
-            if (payload.TryGetValue(field.ToLowerInvariant(), out var lower))
-            {
-                return lower?.ToString();
-            }
-
-            return payload.TryGetValue(field, out var exact) ? exact?.ToString() : null;
+            return identityId == Guid.Empty ? null : CoreHub.IdentityManager.GetIdentity(identityId);
         }
     }
 }

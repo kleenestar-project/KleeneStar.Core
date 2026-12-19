@@ -103,7 +103,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         /// its content controls when the client instantiates it for this view.
         /// </summary>
         /// <remarks>
-        /// A tab template renders once on the server and is cloned into a pane per view,
+        /// A tab template renders once on the server and is copied into a pane per view,
         /// so a control inside it cannot know at render time which view it ends up
         /// serving. The issue table needs to know, because the column layout it shows is
         /// stored per view; it therefore declares a template binding for

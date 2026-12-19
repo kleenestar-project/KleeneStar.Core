@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
     /// <summary>
     /// REST selection of the <see cref="Calendar"/> entries that belong to the class
     /// addressed by the URL <c>classid</c> segment. Powers the calendar dropdown on
-    /// the SLA Add/Edit/Clone forms.
+    /// the SLA Add/Edit/Copy forms.
     /// </summary>
     /// <remarks>
     /// The <c>{classid}</c> URL segment is contributed by the parent <c>_classid_</c>

@@ -237,7 +237,7 @@ namespace KleeneStar.Core.WebManager
 
             if (stored is not null && !IdentitySource.AreEqual(stored.AuthenticationSource, identityEntity.AuthenticationSource))
             {
-                ModelHub.SetPasswordHash(identityEntity.Id, null, null);
+                ModelHub.SetPasswordHash(identityEntity.Id, null, null, changeRequired: false);
                 ModelHub.SetExternalSubject(identityEntity.Id, null);
             }
 

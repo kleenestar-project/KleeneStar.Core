@@ -1,12 +1,15 @@
 ﻿using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebHierarchy;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Net;
 using KleeneStar.Core.WebRestApi;
+using WebExpress.WebApp.WebArrange;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -28,7 +31,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
     public sealed class Table : KleeneStarRestApiTable<Workspace>
     {
         private readonly IUri _editFormUri;
-        private readonly IUri _cloneFormUri;
+        private readonly IUri _copyFormUri;
         private readonly IUri _permissionsFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _favoriteUri;
@@ -39,7 +42,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         public Table()
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Edit>();
-            _cloneFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Clone>();
+            _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Copy>();
             _permissionsFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Permissions>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Delete>();
             _favoriteUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Workspaces._workspacekey_.Favorite>();
@@ -115,7 +118,24 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = "sealed",
                 Label = "Sealed",
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
+            };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "abstract",
+                Label = "Abstract",
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
+            };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "personal",
+                Label = "Personal",
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
             };
 
             yield return new RestApiTableColumn()
@@ -160,43 +180,132 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Workspace> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
             return CoreHub.WorkspaceManager.GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(query), context)
-                .Select(x => new RestApiTableRow
-                {
-                    Id = x.Id.ToString(),
-                    Cells =
-                    [
-                        new RestApiTableCell() {
-                             Content = x.Key
-                        },
-                        new() {
-                            Content = x.Name
-                        },
-                        new() {
-                            Content = string.Join(";", x.Categories)
-                        },
-                        new() {
-                            Content = ProseText.ToPlainText(x.Description)
-                        },
-                        new() {
-                            Content = x.State.ToString()
-                        },
-                        new() {
-                            Content = x.Inherited?.Name
-                        },
-                        new() {
-                            Content = x.Sealed.ToString()
-                        },
-                        new() {
-                            Content = x.AccessModifier.ToString()
-                        },
-                        new() {
-                            Content = x.Tenants != null ? string.Join(";", x.Tenants.Select(t => t.Name)) : string.Empty
-                        }
-                    ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
-                    Uri = GetUri(x, request)?.ToString(),
-                    Image = x.Icon?.Uri?.ToString()
-                });
+                .Select(x => CreateRow(x, columns, context, request));
+        }
+
+        /// <summary>
+        /// Declares the arrangement the quickbar offers, named, iconed and identified like the
+        /// preset of the object tables: the inheritance tree, each workspace under the one it
+        /// inherits from. The flat list is the chip's own entry for none (<i>Flat</i>); the
+        /// preset <c>hp_flat</c> is not offered, because <c>kleenestar.css</c> hides that entry
+        /// only in a starrable chip, which this one is not, and the list would name it twice.
+        /// </summary>
+        /// <param name="definitions">The definitions to add to.</param>
+        protected override void ConfigureArrange(ArrangeDefinitions<Workspace> definitions)
+        {
+            var inheritance = HierarchyPathPresets.Get(HierarchyPathPresets.Inheritance);
+
+            definitions.HierarchyBy(inheritance.Id, x => x.InheritedId, inheritance.Label, inheritance.Icon);
+        }
+
+        /// <summary>
+        /// Returns the workspaces the caller may read, unfiltered; the arrangement applies the
+        /// query of the request to them and loads from them the ancestors a filter hides, so
+        /// a workspace the caller may not read never appears, not even as the context of a
+        /// derived one.
+        /// </summary>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The readable workspaces.</returns>
+        protected override IQueryable<Workspace> RetrieveSource(IQueryContext context, IRequest request)
+        {
+            return CoreHub.WorkspaceManager
+                .GetWorkspaces(global::KleeneStar.Core.WebPermission.ContentVisibility.Restrict(new Query<Workspace>()), context)
+                .AsQueryable();
+        }
+
+        /// <summary>
+        /// Builds the key cell of a workspace: the key, and a badge for an abstract workspace,
+        /// because in the inheritance tree an abstract base stands among the workspaces as the
+        /// context of those derived from it, and one for the personal workspace of an account,
+        /// which is named after its owner and does not otherwise stand out from a shared one.
+        /// </summary>
+        /// <param name="workspace">The workspace.</param>
+        /// <param name="request">The request, for the language of the badges.</param>
+        /// <returns>The cell.</returns>
+        private static RestApiTableCell KeyCell(Workspace workspace, IRequest request)
+        {
+            var badges = new List<string>();
+
+            if (workspace.Abstract)
+            {
+                badges.Add("kleenestar.core:workspace.abstract.badge");
+            }
+
+            if (workspace.Personal)
+            {
+                badges.Add("kleenestar.core:workspace.personal.badge");
+            }
+
+            if (badges.Count == 0)
+            {
+                return new RestApiTableCell { Content = workspace.Key };
+            }
+
+            var key = WebUtility.HtmlEncode(workspace.Key);
+            var markup = string.Concat(badges.Select(x =>
+                $"<span class=\"badge rounded-pill text-bg-secondary ms-2\">{WebUtility.HtmlEncode(I18N.Translate(request, x))}</span>"));
+
+            return new RestApiTableCell
+            {
+                Content = key + markup,
+                Html = true
+            };
+        }
+
+        /// <summary>
+        /// Builds the row of a workspace, with its cells in the order of the columns.
+        /// </summary>
+        /// <param name="item">The workspace.</param>
+        /// <param name="columns">The columns of the table.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The row.</returns>
+        protected override RestApiTableRow CreateRow(Workspace item, IEnumerable<RestApiTableColumn> columns, IQueryContext context, IRequest request)
+        {
+            var x = item;
+
+            return new RestApiTableRow
+            {
+                Id = x.Id.ToString(),
+                Cells =
+                [
+                    KeyCell(x, request),
+                    new() {
+                        Content = x.Name
+                    },
+                    new() {
+                        Content = string.Join(";", x.Categories)
+                    },
+                    new() {
+                        Content = ProseText.ToPlainText(x.Description)
+                    },
+                    new() {
+                        Content = x.State.ToString()
+                    },
+                    new() {
+                        Content = x.Inherited?.Name
+                    },
+                    new() {
+                                Content = x.Sealed.ToString()
+                    },
+                    new() {
+                        Content = x.Abstract.ToString()
+                    },
+                    new() {
+                        Content = x.Personal.ToString()
+                    },
+                    new() {
+                        Content = x.AccessModifier.ToString()
+                    },
+                    new() {
+                        Content = x.Tenants != null ? string.Join(";", x.Tenants.Select(t => t.Name)) : string.Empty
+                    }
+                ],
+                Options = GetOptions(x, request).Select(o => o.ToJson()),
+                Uri = GetUri(x, request)?.ToString(),
+                Image = x.Icon?.Uri?.ToString()
+            };
         }
 
         /// <summary>
@@ -275,7 +384,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 }
             }
 
-            return query;
+            return WorkspaceListFilter.Apply(query, filters);
         }
 
         /// <summary>
@@ -291,7 +400,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
         {
             var editUri = _editFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
-            var cloneUri = _cloneFormUri?
+            var copyUri = _copyFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
             var permissionsUri = _permissionsFormUri?
                 .BindParameters(new WorkspaceKeyParameter(row.Key));
@@ -315,10 +424,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
             };
 
-            yield return new RestApiOptionClone(request)
+            yield return new RestApiOptionCopy(request)
             {
-                Icon = new IconClone(),
-                PrimaryAction = new ActionModal("modal-form", cloneUri, TypeModalSize.ExtraLarge)
+                Icon = new IconCopy(),
+                PrimaryAction = new ActionModal("modal-form", copyUri, TypeModalSize.ExtraLarge)
             };
 
             yield return new RestApiOptionCustom(request)

@@ -1,4 +1,5 @@
-﻿using WebExpress.WebApp.WebSection;
+﻿using KleeneStar.Core.WebRestApi;
+using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
@@ -9,7 +10,7 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.Insight
 {
     /// <summary>
-    /// Represents a sidebar item link fragment that displays the 'All' quick filter option in the insight sidebar.
+    /// Lists the category filters of the insight overview and provides their reset action.
     /// </summary>
     [Section<SectionSidebarPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Insights.Index>]
@@ -26,33 +27,48 @@ namespace KleeneStar.Core.WebFragment.Insight
         public InsightQuickFilterAllFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Text = _ => "kleenestar.core:insight.quickfilter.all.label";
-            Uri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Insights.Index>();
         }
 
         /// <summary>
-        /// Renders the control as an HTML node.
+        /// Renders the reset action and a mutually exclusive link for each category in use.
         /// </summary>
-        /// <param name="renderContext">
-        /// The context in which the control is rendered.
-        /// </param>
-        /// <param name="visualTree">
-        /// The visual tree representing the control's structure.
-        /// </param>
-        /// <returns>
-        /// An HTML node representing the rendered control.
-        /// </returns>
+        /// <param name="renderContext">The context of the overview request.</param>
+        /// <param name="visualTree">The visual tree of the overview.</param>
+        /// <returns>The category actions, or null when the fragment is unavailable.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            Active = _ => TypeActive.Active;
-
-            PrimaryAction = _ => new ActionFilterReset()
+            if (!FragmentContext.Check(renderContext?.Request))
             {
-                Exclusive = true,
-                Group = "category"
-            };
+                return null;
+            }
 
-            return base.Render(renderContext, visualTree);
+            var all = new ControlSidebarItemLink("insight-cat-all")
+            {
+                Text = _ => "kleenestar.core:insight.quickfilter.all.label",
+                PrimaryAction = _ => new ActionFilterReset()
+                {
+                    Exclusive = true,
+                    Group = InsightCategoryFilter.Group
+                }
+            };
+            var nodes = new HtmlList(all.Render(renderContext, visualTree));
+
+            foreach (var category in InsightCategoryFilter.GetCategories())
+            {
+                var link = new ControlSidebarItemLink(InsightCategoryFilter.ToFilterId(category.Id))
+                {
+                    Text = _ => category.Name,
+                    PrimaryAction = _ => new ActionFilter()
+                    {
+                        Exclusive = true,
+                        Group = InsightCategoryFilter.Group
+                    }
+                };
+
+                nodes.Add(link.Render(renderContext, visualTree));
+            }
+
+            return nodes;
         }
     }
 }

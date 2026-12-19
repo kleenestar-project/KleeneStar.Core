@@ -63,9 +63,7 @@ namespace KleeneStar.Core.WebManager
         public void SaveOverride(FieldOverride item)
         {
             ArgumentNullException.ThrowIfNull(item);
-            var field = GetField(item.FieldId) ?? throw new InvalidOperationException("The field does not exist.");
-            var chain = WebRestApi.ClassStructureScope.Resolve(item.ClassId, CoreHub.ClassManager.GetClass);
-            if (field.ClassId == item.ClassId || !chain.ContainsKey(field.ClassId))
+            if (!ClassFields.All(item.ClassId).Any(x => x.Id == item.FieldId && x.ClassId != item.ClassId))
             {
                 throw new InvalidOperationException("The field is not inherited by this class.");
             }

@@ -25,7 +25,7 @@ namespace KleeneStar.Core.WebPermission
     /// <c>WWW</c>): the class administration areas and the workspace's own dialogs
     /// <em>administer</em> (<see cref="ClassUpdatePermission"/> /
     /// <see cref="WorkspaceUpdatePermission"/> - only the workspace administrators, and a grant
-    /// on that very class); an object's page reads it, and its edit, delete, clone, draft and
+    /// on that very class); an object's page reads it, and its edit, delete, copy, draft and
     /// classification dialogs change it; any other page naming a workspace reads its content.</item>
     /// </list>
     /// A page naming no resource - the settings, the profile, the search, the start page - is on
@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebPermission
         /// </summary>
         private static readonly HashSet<string> ObjectWritePages = new(StringComparer.OrdinalIgnoreCase)
         {
-            "edit", "delete", "clone", "draft", "securitylevel", "transfer"
+            "edit", "delete", "copy", "draft", "securitylevel", "transfer"
         };
 
         /// <summary>
@@ -62,7 +62,7 @@ namespace KleeneStar.Core.WebPermission
         /// </summary>
         private static readonly HashSet<string> WorkspaceAdministrationPages = new(StringComparer.OrdinalIgnoreCase)
         {
-            "edit", "delete", "clone", "avatar", "permissions"
+            "edit", "delete", "copy", "avatar", "permissions"
         };
 
         /// <summary>
@@ -93,10 +93,19 @@ namespace KleeneStar.Core.WebPermission
             if (AdministrationAreas.Contains(area))
             {
                 var @class = ResolveClass(request);
+                var permission = string.Equals(area, "class", StringComparison.OrdinalIgnoreCase)
+                    ? page.ToLowerInvariant() switch
+                    {
+                        "permission" => typeof(ClassManagePermissionsPermission),
+                        "copy" => typeof(ClassCopyPermission),
+                        "delete" => typeof(ClassDeletePermission),
+                        _ => typeof(ClassUpdatePermission)
+                    }
+                    : typeof(ClassUpdatePermission);
 
                 return @class is not null
-                    ? (typeof(ClassUpdatePermission), PageAuthorization.ChainOf(@class))
-                    : (typeof(ClassUpdatePermission), PageAuthorization.ChainOf(ResolveWorkspace(request)));
+                    ? (permission, PageAuthorization.ChainOf(@class))
+                    : (permission, PageAuthorization.ChainOf(ResolveWorkspace(request)));
             }
 
             var @object = ResolveObject(request);
@@ -124,7 +133,11 @@ namespace KleeneStar.Core.WebPermission
                 && (string.Equals(area, "workspaces", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(area, "documents", StringComparison.OrdinalIgnoreCase)))
             {
-                return (typeof(WorkspaceUpdatePermission), PageAuthorization.ChainOf(workspace));
+                var permission = string.Equals(page, "permissions", StringComparison.OrdinalIgnoreCase)
+                    ? typeof(WorkspaceManageProfilesPermission)
+                    : typeof(WorkspaceUpdatePermission);
+
+                return (permission, PageAuthorization.ChainOf(workspace));
             }
 
             return string.Equals(page, "organize", StringComparison.OrdinalIgnoreCase)
@@ -147,6 +160,12 @@ namespace KleeneStar.Core.WebPermission
                 return IsSignedIn(request);
             }
 
+            // the personal workspace is created for the account asking for it
+            if (string.Equals(pageId, Prefix + "workspaces.personal", StringComparison.OrdinalIgnoreCase))
+            {
+                return IsSignedIn(request);
+            }
+
             // notifications belong to an account and insights to the signed-in callers of the
             // installation (they are on no workspace chain); an insight's own grants decide beyond
             var area = AreaOf(pageId);
@@ -162,7 +181,7 @@ namespace KleeneStar.Core.WebPermission
                 return MayOpenInsightPage(pageId, request);
             }
 
-            // a saved search belongs to its owner and is shared through its own grants; it is on
+            // a saved search belongs to its owner and is shared through its share lists; it is on
             // no workspace chain either
             if (string.Equals(area, "savedsearches", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(area, "savedsearch", StringComparison.OrdinalIgnoreCase))
@@ -202,35 +221,32 @@ namespace KleeneStar.Core.WebPermission
         /// <returns><see langword="true"/> when the page may render.</returns>
         private static bool MayOpenInsightPage(string pageId, IRequest request)
         {
-            // the overview's own dialogs name no insight: creating one asks the installation-wide
-            // creation grant, administering that grant is the installation administrators' job
+            // the overview's own dialog names no insight: creating one asks the installation-wide
+            // creation grant (who holds it is set on the application settings page)
             if (string.Equals(pageId, Prefix + "insights.add", StringComparison.OrdinalIgnoreCase))
             {
                 return WebRestApi.ContentAuthorization.MayCreateInsight(request);
             }
 
-            if (string.Equals(pageId, Prefix + "insights.permission", StringComparison.OrdinalIgnoreCase))
-            {
-                return WebRestApi.ContentAuthorization.MayAdministerInsightCreation(request);
-            }
-
             var id = Parse(request.GetParameter<InsightIdParameter>()?.Value);
             var permission = pageId[(pageId.LastIndexOf('.') + 1)..].ToLowerInvariant() switch
             {
-                "edit" => typeof(InsightUpdatePermission),
+                "edit" or "avatar" => typeof(InsightUpdatePermission),
                 "delete" => typeof(InsightDeletePermission),
-                "clone" => typeof(InsightClonePermission),
+                "copy" => typeof(InsightCopyPermission),
                 "permission" => typeof(InsightManageProfilesPermission),
                 _ => typeof(InsightReadPermission)
             };
 
-            return WebRestApi.ContentAuthorization.MayUseInsight(id, request, permission);
+            return (permission != typeof(InsightCopyPermission) || WebRestApi.ContentAuthorization.MayCreateInsight(request))
+                && WebRestApi.ContentAuthorization.MayUseInsight(id, request, permission);
         }
 
         /// <summary>
         /// Decides a saved-search dialog: signed in, and - for a dialog naming a saved search -
         /// the saved-search permission the dialog needs, which the owner always holds and anybody
-        /// else only through a grant on it.
+        /// else only through its share lists (view to run, edit to change; deleting and sharing are
+        /// the owner's).
         /// </summary>
         /// <param name="pageId">The page id.</param>
         /// <param name="request">The request.</param>
@@ -249,16 +265,25 @@ namespace KleeneStar.Core.WebPermission
                 return true;
             }
 
-            var permission = pageId[(pageId.LastIndexOf('.') + 1)..].ToLowerInvariant() switch
+            var page = pageId[(pageId.LastIndexOf('.') + 1)..].ToLowerInvariant();
+            var savedSearch = CoreHub.SavedSearchManager.GetSavedSearch(savedSearchId);
+
+            // the share lists are the owner's alone to change
+            if (page == "share")
+            {
+                return savedSearch?.State == global::KleeneStar.Model.Entities.SavedSearchState.Active
+                    && WebRestApi.SavedSearchAuthorization.IsOwner(savedSearch, request);
+            }
+
+            var permission = page switch
             {
                 "edit" => typeof(SavedSearchUpdatePermission),
                 "delete" => typeof(SavedSearchDeletePermission),
-                "permission" => typeof(SavedSearchManageProfilesPermission),
                 _ => typeof(SavedSearchReadPermission)
             };
 
             return CoreHub.SavedSearchManager.IsGranted(
-                CoreHub.SavedSearchManager.GetSavedSearch(savedSearchId),
+                savedSearch,
                 CoreHub.SessionManager.GetCurrentIdentityId(request),
                 permission);
         }

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -193,7 +194,8 @@ namespace KleeneStar.Core.WebRestApi
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.description"),
                 Name = nameof(ObjectEntity.Description),
                 Template = ObjectTableColumnTemplate.Input("text"),
-                Read = (o, _) => o.Description
+                Read = (o, _) => o.Description,
+                Export = (o, _) => ProseText.IsEmpty(o.Description) ? null : ProseText.ToPlainText(o.Description)
             };
 
             yield return new ObjectTableColumn
@@ -205,8 +207,13 @@ namespace KleeneStar.Core.WebRestApi
             };
 
             // the assignee travels as the identity id, because that is what the object
-            // stores; the combo maps it to the display name on both sides
-            var identities = ResolveIdentityItems();
+            // stores; the avatar cell maps it to the person, portrait and name, on both sides
+            var people = CoreHub.IdentityManager.GetIdentities(new Query<Identity>()).ToList();
+            var identities = ResolveIdentityItems(people);
+
+            // an export names the person rather than the id; a deactivated account keeps its name
+            var names = people.ToDictionary(x => x.Id, x => x.Name);
+            string Name(Guid? id) => id is Guid key && names.TryGetValue(key, out var name) ? name : null;
 
             yield return new ObjectTableColumn
             {
@@ -214,16 +221,18 @@ namespace KleeneStar.Core.WebRestApi
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.assignee"),
                 Name = nameof(ObjectEntity.AssigneeId),
                 DefaultVisible = true,
-                Template = ObjectTableColumnTemplate.Combo(identities, editable: true),
-                Read = (o, _) => o.AssigneeId?.ToString()
+                Template = ObjectTableColumnTemplate.Avatar(identities, editable: true),
+                Read = (o, _) => o.AssigneeId?.ToString(),
+                Export = (o, _) => Name(o.AssigneeId)
             };
 
             yield return new ObjectTableColumn
             {
                 Id = "creator",
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.creator"),
-                Template = ObjectTableColumnTemplate.Combo(identities, editable: false),
-                Read = (o, _) => o.CreatorId?.ToString()
+                Template = ObjectTableColumnTemplate.Avatar(identities, editable: false),
+                Read = (o, _) => o.CreatorId?.ToString(),
+                Export = (o, _) => Name(o.CreatorId)
             };
 
             yield return new ObjectTableColumn
@@ -231,7 +240,8 @@ namespace KleeneStar.Core.WebRestApi
                 Id = "created",
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.created"),
                 Template = ObjectTableColumnTemplate.ReadOnly("text"),
-                Read = (o, _) => o.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                Read = (o, _) => o.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                Export = (o, _) => o.Created
             };
 
             yield return new ObjectTableColumn
@@ -240,7 +250,8 @@ namespace KleeneStar.Core.WebRestApi
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.updated"),
                 DefaultVisible = true,
                 Template = ObjectTableColumnTemplate.ReadOnly("text"),
-                Read = (o, _) => o.Updated.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                Read = (o, _) => o.Updated.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                Export = (o, _) => o.Updated
             };
 
             // read-only: the classification is what decides who sees the row at all, so it is
@@ -258,14 +269,8 @@ namespace KleeneStar.Core.WebRestApi
                     : null
             };
 
-            yield return new ObjectTableColumn
-            {
-                Id = "storypoints",
-                Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.storypoints"),
-                Name = nameof(ObjectEntity.StoryPoints),
-                Template = ObjectTableColumnTemplate.Input("numeric"),
-                Read = (o, _) => o.StoryPoints?.ToString(CultureInfo.InvariantCulture)
-            };
+            // the estimate is no system column: a class that estimates declares an estimate
+            // field, which is offered as a field column like every other field
         }
 
         /// <summary>
@@ -301,7 +306,8 @@ namespace KleeneStar.Core.WebRestApi
                     FieldIds = fieldIds,
                     FieldType = fieldType,
                     Template = BuildFieldTemplate(fieldType, entries.Select(x => x.Context), entries.Select(x => x.Field)),
-                    Read = (o, ctx) => ctx.ReadFieldValue(o, fieldIds, fieldType)
+                    Read = (o, ctx) => ctx.ReadFieldValue(o, fieldIds, fieldType),
+                    Export = (o, ctx) => ctx.ExportFieldValue(o, fieldIds, fieldType)
                 };
             }
         }
@@ -456,9 +462,6 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Returns the active identities as selectable items, keyed by their id.
-        /// </summary>
-        /// <summary>
         /// Reads the names of the security levels, by id, so a row can name the level it
         /// carries without a query per row.
         /// </summary>
@@ -474,23 +477,26 @@ namespace KleeneStar.Core.WebRestApi
                 .ToDictionary(x => x.Id, x => x.Name);
         }
 
-        private static IReadOnlyList<RestApiTableColumnTemplateItem> ResolveIdentityItems()
+        /// <summary>
+        /// Returns the active identities as selectable items, keyed by their id.
+        /// </summary>
+        /// <param name="identities">Every identity of the installation.</param>
+        /// <returns>The items, led by an empty one.</returns>
+        private static IReadOnlyList<RestApiTableColumnTemplateItem> ResolveIdentityItems(IEnumerable<Identity> identities)
         {
-            var query = new Query<Identity>();
-
             var items = new List<RestApiTableColumnTemplateItem>
             {
                 new() { Id = string.Empty, Text = string.Empty }
             };
 
-            items.AddRange(CoreHub.IdentityManager
-                .GetIdentities(query)
+            items.AddRange(identities
                 .Where(x => x.State == IdentityState.Active)
                 .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(x => new RestApiTableColumnTemplateItem
+                .Select(x => new ObjectTableColumnTemplate.PersonItem
                 {
                     Id = x.Id.ToString(),
-                    Text = x.Name
+                    Text = x.Name,
+                    Image = ObjectBoardProjection.AvatarImage(x)
                 }));
 
             return items;

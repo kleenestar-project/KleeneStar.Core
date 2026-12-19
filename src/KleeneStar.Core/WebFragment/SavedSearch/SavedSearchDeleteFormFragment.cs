@@ -12,8 +12,8 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
 {
     /// <summary>
     /// Represents the delete confirmation form fragment for a saved search, opened from the
-    /// "…" menu beside the search while it runs. Offered to the owner and to members of a group
-    /// granted the admin policy; the endpoint asks the same question.
+    /// "…" menu beside the search while it runs. Offered to the owner alone; the endpoint asks
+    /// the same question.
     /// </summary>
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Delete>]

@@ -14,7 +14,7 @@ namespace KleeneStar.Core.WebPolicies
     [Permission<WorkspaceDeletePermission>()]
     [Permission<WorkspaceArchivePermission>()]
     [Permission<WorkspaceRestorePermission>()]
-    [Permission<WorkspaceClonePermission>()]
+    [Permission<WorkspaceCopyPermission>()]
     [Permission<WorkspaceManageProfilesPermission>()]
     [Permission<WorkspaceReadContentPermission>()]
     [Permission<WorkspaceWriteContentPermission>()]

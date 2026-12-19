@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WebManager
     /// <summary>
     /// Runs recursive operations on a subtree - archive (always with the contents), restore
     /// (exactly what an archive run archived), delete (children before parents), dissolve (the
-    /// children to the parent, then the emptied object) and clone (the object alone or with
+    /// children to the parent, then the emptied object) and copy (the object alone or with
     /// its contents) - object by object through the object manager, as resumable operation runs
     /// (<c>kleenestar.hierarchy.md</c>, recursive operations).
     /// </summary>
@@ -21,9 +21,8 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="kind">The kind (<see cref="ObjectOperationKinds"/>).</param>
         /// <param name="rootId">The object the operation starts from.</param>
-        /// <param name="mode">The option of the kind (clone: root, contents).</param>
+        /// <param name="mode">The option of the kind (copy: root, contents).</param>
         /// <param name="mayWrite">Whether the caller may change an object.</param>
-        /// same-named counterpart of the root); ignored by the other kinds.</param>
         /// <returns>The plan.</returns>
         ObjectOperationPlan Plan(string kind, Guid rootId, string mode, Func<Model.Entities.Object, bool> mayWrite);
 
@@ -40,6 +39,20 @@ namespace KleeneStar.Core.WebManager
         /// <param name="mayWrite">Whether that identity may change an object.</param>
         /// <returns>The run, or the refusal.</returns>
         ObjectOperationStart Start(string kind, Guid rootId, string mode, string key, Guid identityId, Func<Model.Entities.Object, bool> mayWrite);
+
+        /// <summary>
+        /// Starts a copy with options: the mode, a rename of every object the run copies and,
+        /// for the copy wizard, a copy of the root made already, below which the run copies the
+        /// contents (the root itself is then not copied again). Judged and processed like
+        /// <see cref="Start"/>.
+        /// </summary>
+        /// <param name="rootId">The original.</param>
+        /// <param name="options">The options.</param>
+        /// <param name="key">The idempotency key, or <see langword="null"/> for a new one.</param>
+        /// <param name="identityId">The identity on whose behalf the run acts.</param>
+        /// <param name="mayWrite">Whether that identity may change an object.</param>
+        /// <returns>The run, or the refusal.</returns>
+        ObjectOperationStart StartCopy(Guid rootId, CopyOptions options, string key, Guid identityId, Func<Model.Entities.Object, bool> mayWrite);
 
         /// <summary>
         /// Returns a run by id or by key.
@@ -80,6 +93,16 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The run, or the refusal.</returns>
         ObjectOperationStart StartTransfer(Guid rootId, TransferOptions options, string key, Guid identityId, Func<Model.Entities.Object, bool> mayWrite, Func<Guid, bool> mayCreateIn);
     }
+
+    /// <summary>
+    /// The options of a copy.
+    /// </summary>
+    /// <param name="Mode">The mode: <c>root</c> (the object alone) or <c>contents</c> (the default).</param>
+    /// <param name="Rename">The rename of every object the run copies, or <see langword="null"/>
+    /// to keep the names.</param>
+    /// <param name="RootCopyId">A copy of the root made already (the copy wizard's): the run copies
+    /// the contents below it instead of copying the root, and the mode is <c>contents</c>.</param>
+    public sealed record CopyOptions(string Mode, ObjectRename Rename = null, Guid? RootCopyId = null);
 
     /// <summary>
     /// The target and mapping of a transfer.

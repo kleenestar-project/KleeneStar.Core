@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.HierarchyPath;
+using KleeneStar.Core.WebHierarchy;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -19,14 +20,15 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
 {
     /// <summary>
-    /// Lists the hierarchy paths the caller defined for a view - the master side of the dialog
+    /// Lists the hierarchy paths the caller may change for a view - the master side of the dialog
     /// managing them.
     /// </summary>
     /// <remarks>
-    /// Only the caller's own paths are listed, because only they can be changed or removed; a
-    /// path somebody else shared is offered in the chip and nowhere else. Each entry hands its
-    /// edit form to the dialog's master-detail composite, and its menu offers to remove it
-    /// through the confirmation dialog. The view and its context travel as <c>view</c> and
+    /// Listed are the caller's own paths, then those shared with them for editing; a path shared
+    /// for viewing only is offered in the chip and nowhere else. Each entry hands its edit form
+    /// to the dialog's master-detail composite. The menu of an own path offers to order it and to
+    /// remove it through the confirmation dialog; a path somebody else owns carries no menu,
+    /// because ordering and removing stay with its owner. The view and its context travel as <c>view</c> and
     /// <c>context</c>, like everywhere else in the dialog.
     /// </remarks>
     [Title("kleenestar.core:hierarchypath.manage.list")]
@@ -56,7 +58,8 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
         protected override WqlQueryMode QueryMode => WqlQueryMode.Translatable;
 
         /// <summary>
-        /// Returns the caller's paths of the view, ordered as the chip offers them.
+        /// Returns the paths of the view the caller may change, their own first, each group
+        /// ordered as the chip offers them.
         /// </summary>
         /// <param name="query">The query criteria, carrying the search.</param>
         /// <param name="context">The query context.</param>
@@ -81,19 +84,23 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
             term = string.IsNullOrWhiteSpace(term) || term == "null" ? null : term.Trim();
 
             var paths = CoreHub.HierarchyPathManager.GetVisibleHierarchyPaths(view, contextKey, identityId)
-                .Where(x => x.OwnerId == identityId)
+                .Where(x => HierarchyPathSupport.IsEditableBy(x, identityId))
                 .Where(x => term is null || (x.Name ?? string.Empty).Contains(term, StringComparison.CurrentCultureIgnoreCase))
+                .OrderBy(x => x.OwnerId == identityId ? 0 : 1)
                 .ToList();
+            var own = paths.Where(x => x.OwnerId == identityId).ToList();
 
             return [.. paths
-                .Select((x, index) => new RestApiListItem
+                .Select(x => new RestApiListItem
                 {
                     Id = x.OptionId,
                     // the name is what its author typed, so it is not a translation key
                     Text = x.Name,
                     // a path shared with somebody shows it, as the chip of the others does
-                    Icon = x.SharedWith?.Count > 0 ? new IconUsers().Class : new IconRoute().Class,
-                    Options = Options(x, index > 0, index < paths.Count - 1, request),
+                    Icon = x.SharedWith?.Count > 0 || x.SharedEditWith?.Count > 0 ? new IconUsers().Class : new IconRoute().Class,
+                    Options = x.OwnerId == identityId
+                        ? Options(x, own.IndexOf(x) > 0, own.IndexOf(x) < own.Count - 1, request)
+                        : [],
                     // the selection is handed to the composite, which keeps it and the highlight
                     PrimaryAction = new ActionMasterDetail(HierarchyPathManageFragment.MasterDetailId)
                     {

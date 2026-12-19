@@ -35,7 +35,7 @@ namespace KleeneStar.Core.WebFragment.Object
     /// not part of the record's content, and it is set in its own dialog behind the
     /// <em>security level</em> entry of the overflow menu; the notice
     /// <see cref="ObjectFormLayout.CreateSecurityLevelNotice"/> writes for the creation
-    /// wizard and the clone form has nothing to say on an edit, because an edit never
+    /// wizard and the copy form has nothing to say on an edit, because an edit never
     /// changes the level - the record the caller opened stays where it is.
     /// </para>
     /// </remarks>

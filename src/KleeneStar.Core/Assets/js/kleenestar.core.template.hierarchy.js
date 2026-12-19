@@ -53,6 +53,8 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
      */
     constructor(element) {
         super(element);
+        // a structure editor, not a value: its inputs are not tinted as changed fields
+        element.setAttribute("data-wx-changed", "off");
 
         const id = element.getAttribute("id");
         const name = element.getAttribute("name") || "Nodes";
@@ -1033,6 +1035,7 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
         this._selection(field, {
             placeholder: this._t("assignee.placeholder", "Unassigned"),
             sticky: false,
+            people: true,
             options: this._assignees.map((x) => ({
                 id: String(x.id),
                 label: x.name,
@@ -1136,11 +1139,15 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
      * posts nothing; its value is reported through onChange: the chosen id or null, or with
      * multiple the array of the chosen ids.
      * @param {HTMLElement} container - The element the selection is appended to.
-     * @param {object} config - placeholder, sticky, multiple, options, value, onChange.
+     * @param {object} config - placeholder, sticky, multiple, people, options, value, onChange;
+     * people draws the pictures of the options round, as the framework's selection of people.
      * @returns {webexpress.webui.InputSelectionCtrl} The selection.
      */
     _selection(container, config) {
         const host = document.createElement("div");
+        if (config.people) {
+            host.classList.add("wx-avatar-selection");
+        }
         host.setAttribute("placeholder", config.placeholder || "");
         if (config.sticky) {
             host.dataset.stickySelection = "true";

@@ -484,6 +484,35 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// The projections the organize dialog pages with: the ids of a query, the distinct
+        /// parents of its objects, and the number of children per parent - each without
+        /// loading the objects and each within the query's workspace.
+        /// </summary>
+        [Fact]
+        public void Projections_AnswerIdsParentsAndChildCounts()
+        {
+            Seed(nameof(Projections_AnswerIdsParentsAndChildCounts));
+
+            var workspace = new WebExpress.WebIndex.Queries.Query<ObjectEntity>()
+                .WhereEquals(x => x.WorkspaceId, WorkspaceId);
+
+            var ids = CoreHub.ObjectManager.GetObjectIds(workspace);
+            Assert.Equal([RootId, MidId, LeafId, LooseId, BugId], ids.OrderBy(Order));
+
+            var parents = CoreHub.ObjectManager.GetParentIds(workspace);
+            Assert.Equal([RootId, MidId], parents.OrderBy(Order));
+
+            var children = CoreHub.ObjectManager.CountChildren(new WebExpress.WebIndex.Queries.Query<ObjectEntity>()
+                .WhereEquals(x => x.WorkspaceId, WorkspaceId)
+                .Where(x => x.ParentId != null && new[] { RootId, LooseId }.Contains(x.ParentId.Value)));
+            Assert.Equal(1, children[RootId]);
+            Assert.False(children.ContainsKey(LooseId));
+            Assert.False(children.ContainsKey(MidId));
+
+            static int Order(Guid id) => Array.IndexOf(new[] { RootId, MidId, LeafId, LooseId, BugId }, id);
+        }
+
+        /// <summary>
         /// Runs an action with a different depth limit and restores the previous settings.
         /// </summary>
         /// <param name="maxDepth">The limit to apply.</param>

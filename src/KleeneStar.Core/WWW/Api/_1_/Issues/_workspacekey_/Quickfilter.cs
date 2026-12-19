@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
 {
     /// <summary>
     /// Quickfilter endpoint of the issue overview. Offers the personal scopes as
-    /// toggleable chips: starred issues, issues assigned to the caller, issues created
+    /// toggleable chips: favorite issues, issues assigned to the caller, issues created
     /// by the caller, and the archived history. The <see cref="Table"/> endpoint
     /// translates the selected ids back into filters.
     /// </summary>
@@ -38,8 +38,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         /// </summary>
         public const string IdPrefix = "qf_";
 
-        /// <summary>Quickfilter id of the starred-issues chip.</summary>
-        public const string StarredId = IdPrefix + "starred";
+        /// <summary>Quickfilter id of the favorite-issues chip.</summary>
+        public const string FavoritesId = IdPrefix + "favorites";
 
         /// <summary>Quickfilter id of the assigned-to-me chip.</summary>
         public const string MineId = IdPrefix + "mine";
@@ -67,8 +67,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
         {
             yield return new RestApiQuickfilterItem()
             {
-                Id = StarredId,
-                Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.starred")
+                Id = FavoritesId,
+                Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.favorites")
             };
 
             yield return new RestApiQuickfilterItem()

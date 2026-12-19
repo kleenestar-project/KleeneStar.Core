@@ -40,7 +40,7 @@ namespace KleeneStar.Core.WebUri
 
         /// <summary>
         /// Returns a deep copy of this segment, preserving expression, value, hidden
-        /// flag, and target URI. Required by the routing engine when cloning segments
+        /// flag, and target URI. Required by the routing engine when copying segments
         /// between sitemap nodes.
         /// </summary>
         /// <returns>A new, independent segment instance.</returns>

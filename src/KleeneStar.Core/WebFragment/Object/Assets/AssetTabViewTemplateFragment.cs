@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WebFragment.Object.Assets
 {
     /// <summary>
     /// Tab template of the curated asset view inside the workspace asset tab control: the
-    /// most recently updated assets with search, personal quickfilters (starred, assigned
+    /// most recently updated assets with search, personal quickfilters (favorites, assigned
     /// to me, created by me, archived), and pagination. The content is contributed by the
     /// <see cref="AssetTabViewFragment"/> scoped to this template.
     /// </summary>

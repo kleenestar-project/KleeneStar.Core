@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     /// parameter in its address, which the tab control writes into the data service of
     /// this table when it instantiates the template for a view (see the
     /// <see cref="BindTemplate"/> below and <c>Objects/${workspacekey}/Tab</c>): the
-    /// template is rendered once on the server and cloned into a pane per view, so the
+    /// template is rendered once on the server and copied into a pane per view, so the
     /// address cannot carry the view already at render time.
     /// </remarks>
     [Section<SectionViewItemPrimary>]

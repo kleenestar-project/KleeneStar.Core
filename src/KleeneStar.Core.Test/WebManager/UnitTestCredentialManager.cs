@@ -196,6 +196,64 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that a change goes on when checking the current password stores a fresh hash
+        /// of it in between, as the scheme asks for an older hash: the stored hash moved, but it
+        /// still belongs to the confirmed password.
+        /// </summary>
+        [Fact]
+        public void ChangePassword_GoesOnOverAFreshHashOfTheSamePassword()
+        {
+            Seed(nameof(ChangePassword_GoesOnOverAFreshHashOfTheSamePassword));
+
+            var alice = AddInternal("alice");
+            ModelHub.SetPasswordHash(alice.Id, OlderSchemeHash(alice, Secret), DateTime.UtcNow);
+
+            Assert.True(CoreHub.CredentialManager.ChangePassword(alice.Id, Secret, "a new passphrase").Succeeded);
+
+            Assert.Null(CoreHub.CredentialManager.Authenticate("alice", Secret));
+            Assert.Equal(alice.Id, CoreHub.CredentialManager.Authenticate("alice", "a new passphrase")?.Id);
+        }
+
+        /// <summary>
+        /// Verifies that a sign-in which read the account before its password was changed does
+        /// not undo the change by storing a fresh hash of the old password.
+        /// </summary>
+        [Fact]
+        public void SignInRehash_DoesNotUndoAChangeMadeMeanwhile()
+        {
+            Seed(nameof(SignInRehash_DoesNotUndoAChangeMadeMeanwhile));
+
+            var alice = AddInternal("alice");
+            ModelHub.SetPasswordHash(alice.Id, OlderSchemeHash(alice, Secret), DateTime.UtcNow);
+            var readBeforeTheChange = CoreHub.IdentityManager.GetIdentity(alice.Id);
+
+            Assert.True(CoreHub.CredentialManager.ChangePassword(alice.Id, Secret, "a new passphrase").Succeeded);
+
+            // the sign-in verifies against the copy it read and asks for a fresh hash of it
+            Assert.True(new LocalAuthenticationSource().VerifyPassword(readBeforeTheChange, Secret));
+
+            Assert.Null(CoreHub.CredentialManager.Authenticate("alice", Secret));
+            Assert.Equal(alice.Id, CoreHub.CredentialManager.Authenticate("alice", "a new passphrase")?.Id);
+        }
+
+        /// <summary>
+        /// Hashes a password in the scheme's older format, which verifies but asks for a fresh
+        /// hash, as every stored password does after the work factor was raised.
+        /// </summary>
+        /// <param name="identity">The account.</param>
+        /// <param name="password">The password.</param>
+        /// <returns>The hash.</returns>
+        private static string OlderSchemeHash(Identity identity, string password)
+        {
+            var options = Microsoft.Extensions.Options.Options.Create(new Microsoft.AspNetCore.Identity.PasswordHasherOptions
+            {
+                CompatibilityMode = Microsoft.AspNetCore.Identity.PasswordHasherCompatibilityMode.IdentityV2
+            });
+
+            return new Microsoft.AspNetCore.Identity.PasswordHasher<Identity>(options).HashPassword(identity, password);
+        }
+
+        /// <summary>
         /// Verifies that no password is changed, and no reset link issued, for an external account.
         /// </summary>
         [Fact]

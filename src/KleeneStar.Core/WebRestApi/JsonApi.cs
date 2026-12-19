@@ -141,16 +141,17 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// A payload that stars a record or takes its star away, as the star of a data dropdown
+        /// A payload that marks a record as a favorite or removes the mark, as the favorite toggle of a data dropdown
         /// posts it.
         /// </summary>
-        public sealed class StarPayload
+        public sealed class FavoritePayload
         {
             /// <summary>Gets or sets the id of the record.</summary>
             public string Id { get; set; }
 
-            /// <summary>Gets or sets whether the record is starred now.</summary>
-            public bool Starred { get; set; }
+            /// <summary>Gets or sets whether the record is a favorite now.</summary>
+            [System.Text.Json.Serialization.JsonPropertyName("favorite")]
+            public bool Favorite { get; set; }
         }
     }
 }

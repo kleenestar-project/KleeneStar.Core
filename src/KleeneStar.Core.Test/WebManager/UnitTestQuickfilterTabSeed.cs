@@ -99,11 +99,11 @@ namespace KleeneStar.Core.Test.WebManager
         /// none, and that filters of other views or of an overview without tabs are kept.
         /// </summary>
         [Fact]
-        public void SeedAsync_CopiesTheSharedFiltersIntoEveryTab()
+        public async Task SeedAsync_CopiesTheSharedFiltersIntoEveryTab()
         {
             using var db = Seed(nameof(SeedAsync_CopiesTheSharedFiltersIntoEveryTab));
 
-            new QuickfilterTabSeed().SeedAsync(db).GetAwaiter().GetResult();
+            await new QuickfilterTabSeed().SeedAsync(db);
 
             var keys = db.CustomQuickfilters.Select(x => x.ViewKey).ToList().Order(StringComparer.Ordinal).ToList();
 
@@ -133,14 +133,14 @@ namespace KleeneStar.Core.Test.WebManager
         /// Verifies that a second run finds nothing to copy, so the seed is safe on every start.
         /// </summary>
         [Fact]
-        public void SeedAsync_IsSafeToRunAgain()
+        public async Task SeedAsync_IsSafeToRunAgain()
         {
             using var db = Seed(nameof(SeedAsync_IsSafeToRunAgain));
 
-            new QuickfilterTabSeed().SeedAsync(db).GetAwaiter().GetResult();
+            await new QuickfilterTabSeed().SeedAsync(db);
             var count = db.CustomQuickfilters.Count();
 
-            new QuickfilterTabSeed().SeedAsync(db).GetAwaiter().GetResult();
+            await new QuickfilterTabSeed().SeedAsync(db);
 
             Assert.Equal(count, db.CustomQuickfilters.Count());
         }

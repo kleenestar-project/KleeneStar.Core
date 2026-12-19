@@ -13,8 +13,10 @@ using WebExpress.WebUI.WebPage;
 namespace KleeneStar.Core.WebFragment.SavedSearch
 {
     /// <summary>
-    /// Represents the edit form fragment for a saved search (rename, change query,
-    /// star/unstar).
+    /// Represents the edit form fragment for a saved search (rename, change query and
+    /// description). Sharing is a dialog of its own (<see cref="SavedSearchShareFormFragment"/>,
+    /// <i>Share</i> in the "…" menu), and the favorite mark is set by the star of the search
+    /// menu in the header; this form submits neither, so saving keeps both.
     /// </summary>
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Edit>]
@@ -45,27 +47,13 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
         public ControlFormItemInputText Description { get; } = SavedSearchFormItems.BuildDescription();
 
         /// <summary>
-        /// Gets the checkbox control for the starred flag.
-        /// </summary>
-        public ControlFormItemInputCheck Starred { get; } = new()
-        {
-            Name = _ => nameof(Model.Entities.SavedSearch.Starred),
-            Label = _ => "kleenestar.core:search.saved.starred.label",
-            Help = _ => "kleenestar.core:search.saved.starred.help",
-            Layout = _ => TypeLayoutCheck.Switch
-        };
-
-        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
         public SavedSearchEditFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(SavedSearchName);
-            Add(SavedSearchFormItems.BuildQueryPanel(Query));
-            Add(Description);
-            Add(Starred);
+            Add(SavedSearchName, SavedSearchFormItems.BuildQueryPanel(Query), Description);
 
             // The form loads and submits the saved search through the endpoint;
             // opened from the search page running it, the address names the

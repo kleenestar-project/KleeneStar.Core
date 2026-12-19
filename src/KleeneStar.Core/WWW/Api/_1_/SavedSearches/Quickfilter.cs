@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 {
     /// <summary>
     /// Provides the quickfilter options for the saved-search table — currently the
-    /// "starred" chip.
+    /// "favorites" chip.
     /// </summary>
     public sealed class Quickfilter : RestApiQuickfilter<Model.Entities.SavedSearch>
     {
@@ -29,8 +29,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             yield return new RestApiQuickfilterItem()
             {
-                Id = "qf_starred",
-                Name = I18N.Translate(request, "kleenestar.core:search.saved.quickfilter.starred")
+                Id = "qf_favorites",
+                Name = I18N.Translate(request, "kleenestar.core:search.saved.quickfilter.favorites")
             };
         }
     }

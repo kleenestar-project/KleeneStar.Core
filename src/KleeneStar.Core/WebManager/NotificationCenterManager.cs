@@ -3,21 +3,22 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Threading.Tasks;
+using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebCore;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebComponent;
+using WebExpress.WebCore.WebEmail;
 using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebManager
 {
     /// <summary>
-    /// Manages the notification center: the in-app notifications an identity can come back to.
+    /// Delivers notifications to the channels selected by the recipient.
     /// </summary>
     /// <remarks>
-    /// Every notification the application raises through <see cref="CoreHub.AddNotification"/>
-    /// is recorded here as well. The toast that appears at the same time is transient and
-    /// global — it is drained by the first client that polls for it and is gone whether or not
-    /// anybody was looking. The center is what makes those events survive: addressed to an
-    /// identity, kept until read, and listed behind the bell in the header.
+    /// Only entries saved in the notification center trigger an update of the recipient's bell and table.
     /// </remarks>
     public sealed class NotificationCenterManager : INotificationCenterManager
     {
@@ -68,6 +69,23 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The recorded notification, or <see langword="null"/>.</returns>
         public UserNotification Record(string titleKey, string messageKey, string subject = null, string targetUri = null, string subjectIcon = null)
         {
+            return Record(titleKey, messageKey, subject, targetUri, subjectIcon, out _);
+        }
+
+        /// <summary>
+        /// Delivers an event and determines whether the acting session should display a popup.
+        /// </summary>
+        /// <param name="titleKey">The event title key.</param>
+        /// <param name="messageKey">The event message key or literal message.</param>
+        /// <param name="subject">The optional subject of the event.</param>
+        /// <param name="targetUri">The optional destination in the application.</param>
+        /// <param name="subjectIcon">The optional icon of the affected record.</param>
+        /// <param name="popup">Receives the popup choice for the acting session.</param>
+        /// <returns>The stored notification or null when no entry was created.</returns>
+        internal UserNotification Record(string titleKey, string messageKey, string subject, string targetUri,
+            string subjectIcon, out bool popup)
+        {
+            popup = false;
             if (string.IsNullOrWhiteSpace(titleKey) || string.IsNullOrWhiteSpace(messageKey))
             {
                 return null;
@@ -76,6 +94,27 @@ namespace KleeneStar.Core.WebManager
             var ownerId = CoreHub.SessionManager?.GetCurrentIdentityId(null) ?? Guid.Empty;
 
             if (ownerId == Guid.Empty)
+            {
+                return null;
+            }
+
+            NotificationPreferences preferences;
+            try
+            {
+                preferences = NotificationPreferences.Get(ownerId);
+            }
+            catch (Exception exception)
+            {
+                // notification storage unavailable during a business operation
+                _httpServerContext?.Log?.Exception(exception);
+                return null;
+            }
+
+            var topic = NotificationPreferences.Topic(titleKey, messageKey);
+            var inApp = preferences["InApp" + topic];
+            var email = preferences["Email" + topic];
+            popup = inApp && preferences.Popups;
+            if (!inApp && !email)
             {
                 return null;
             }
@@ -98,6 +137,16 @@ namespace KleeneStar.Core.WebManager
                 Created = DateTime.UtcNow
             };
 
+            if (email)
+            {
+                _ = SendEmailAsync(notification, topic);
+            }
+
+            if (!inApp)
+            {
+                return null;
+            }
+
             try
             {
                 ModelHub.Add(notification);
@@ -110,8 +159,56 @@ namespace KleeneStar.Core.WebManager
             }
 
             NotificationRecorded?.Invoke(this, notification);
+            _ = AnnounceAsync(ownerId, DataChangeOperation.Created);
 
             return notification;
+        }
+
+        /// <summary>
+        /// Sends a plain text event summary to the recipient through the configured WebExpress mail service.
+        /// </summary>
+        /// <param name="notification">The addressed notification.</param>
+        /// <param name="topic">The topic selected by the recipient.</param>
+        /// <returns>A task that completes after the mail service has attempted delivery.</returns>
+        private async Task SendEmailAsync(UserNotification notification, string topic)
+        {
+            try
+            {
+                var mail = _componentHub?.EmailManager;
+                if (!NotificationPreferences.EmailAvailable(mail))
+                {
+                    return;
+                }
+
+                var account = CoreHub.IdentityManager.GetIdentity(notification.OwnerId);
+                if (account?.State != IdentityState.Active || string.IsNullOrWhiteSpace(account.Email))
+                {
+                    return;
+                }
+
+                var culture = UiLanguage.FromCode(account.Language) is { } language
+                    ? CultureInfo.GetCultureInfo(language.Code)
+                    : WebEx.CurrentRequest?.Culture ?? _httpServerContext?.Culture ?? CultureInfo.CurrentCulture;
+                var label = I18N.Translate(culture, "kleenestar.core:profile.notifications.topic." + topic.ToLowerInvariant());
+                var title = I18N.Translate(culture, notification.TitleKey);
+                var message = I18N.Translate(culture, notification.MessageKey);
+                var body = string.IsNullOrWhiteSpace(notification.Subject)
+                    ? message
+                    : $"{message}\n\n{notification.Subject}";
+
+                await mail.SendAsync(CoreHub.ApplicationContext?.ApplicationId ?? "kleenestar.core", new EmailMessage
+                {
+                    DeliveryId = $"kleenestar-notification-{notification.Id:N}",
+                    To = [account.Email.Trim()],
+                    Subject = $"KleeneStar · {label}",
+                    TextBody = $"{title}\n\n{body}"
+                });
+            }
+            catch (Exception exception)
+            {
+                // independent delivery failure after the original action
+                _httpServerContext?.Log?.Exception(exception);
+            }
         }
 
         /// <summary>
@@ -142,6 +239,26 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Opens a notification of the calling identity and announces the first read to its owner.
+        /// </summary>
+        /// <param name="request">The request identifying the reader.</param>
+        /// <param name="notificationId">The id of the notification.</param>
+        /// <returns>The notification or <see langword="null"/> if it is unavailable to the reader.</returns>
+        public UserNotification Open(IRequest request, Guid notificationId)
+        {
+            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var notification = ModelHub.OpenUserNotification(notificationId, ownerId, out var changed);
+
+            if (changed)
+            {
+                NotificationsChanged?.Invoke(this, ownerId);
+                _ = AnnounceAsync(ownerId, DataChangeOperation.Updated);
+            }
+
+            return notification;
+        }
+
+        /// <summary>
         /// Marks a single notification of the calling identity as seen.
         /// </summary>
         /// <param name="request">The current HTTP request.</param>
@@ -149,10 +266,7 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The current instance for method chaining.</returns>
         public INotificationCenterManager MarkRead(IRequest request, Guid notificationId)
         {
-            var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
-
-            ModelHub.MarkUserNotificationRead(notificationId, ownerId);
-            NotificationsChanged?.Invoke(this, ownerId);
+            Open(request, notificationId);
 
             return this;
         }
@@ -169,6 +283,7 @@ namespace KleeneStar.Core.WebManager
             if (ModelHub.MarkAllUserNotificationsRead(ownerId) > 0)
             {
                 NotificationsChanged?.Invoke(this, ownerId);
+                _ = AnnounceAsync(ownerId, DataChangeOperation.Updated);
             }
 
             return this;
@@ -184,8 +299,11 @@ namespace KleeneStar.Core.WebManager
         {
             var ownerId = CoreHub.SessionManager.GetCurrentIdentityId(request);
 
-            ModelHub.RemoveUserNotification(notificationId, ownerId);
-            NotificationsChanged?.Invoke(this, ownerId);
+            if (ModelHub.RemoveUserNotification(notificationId, ownerId))
+            {
+                NotificationsChanged?.Invoke(this, ownerId);
+                _ = AnnounceAsync(ownerId, DataChangeOperation.Deleted);
+            }
 
             return this;
         }
@@ -202,13 +320,64 @@ namespace KleeneStar.Core.WebManager
             if (ModelHub.RemoveUserNotifications(ownerId) > 0)
             {
                 NotificationsChanged?.Invoke(this, ownerId);
+                _ = AnnounceAsync(ownerId, DataChangeOperation.Deleted);
             }
 
             return this;
         }
 
         /// <summary>
-        /// Release of unmanaged resources reserved during use.
+        /// Announces a committed change to the owner's bell and notification table.
+        /// </summary>
+        /// <param name="ownerId">The identity that owns the affected notifications.</param>
+        /// <param name="operation">The operation that changed the notification center.</param>
+        /// <returns>A task that completes after the queue has attempted delivery.</returns>
+        private async Task AnnounceAsync(Guid ownerId, DataChangeOperation operation)
+        {
+            try
+            {
+                var queue = _componentHub?.GetComponentManager<MessageQueueManager>();
+                var applicationId = CoreHub.ApplicationContext?.ApplicationId;
+
+                if (queue is null || ownerId == Guid.Empty || string.IsNullOrEmpty(applicationId))
+                {
+                    return;
+                }
+
+                var domain = DataChangedNotifier.DomainName(typeof(UserNotification));
+                var address = new NotificationAddress(applicationId, ownerId);
+
+                await queue.SendAsync(address, new DataChangedMessage(domain, operation));
+            }
+            catch (Exception exception)
+            {
+                // delivery failures after a successful database write
+                _httpServerContext?.Log?.Exception(exception);
+            }
+        }
+
+        /// <summary>
+        /// Targets the owner's connections in the application that serves the notification center.
+        /// </summary>
+        /// <param name="applicationId">The application that serves the bell.</param>
+        /// <param name="ownerId">The identity that owns the notifications.</param>
+        private sealed class NotificationAddress(string applicationId, Guid ownerId) : IAddress
+        {
+            /// <summary>
+            /// Checks the authenticated socket identity before sending a change signal without content.
+            /// </summary>
+            /// <param name="session">The client session to check.</param>
+            /// <returns>True when the change applies to the connected client.</returns>
+            public bool Matches(IClientSession session)
+            {
+                return Guid.TryParse(session?.IdentityId, out var identityId)
+                    && identityId == ownerId
+                    && string.Equals(session.ApplicationContext?.ApplicationId, applicationId, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>
+        /// Releases the resources held by the manager.
         /// </summary>
         public void Dispose()
         {
