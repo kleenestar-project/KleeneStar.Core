@@ -51,16 +51,17 @@ namespace KleeneStar.Core.WebRestApi
             var values = path switch
             {
                 "key" or "parent.key" => Objects(request, kind, typed, true),
-                "summary" or "parent.summary" => Objects(request, kind, typed, false),
-                "class.name" => Classes(request, kind).Select(x => x.Name),
+                // a record compares as the text it marks (WqlText), the name or a parent's summary
+                "summary" or "parent.summary" or "parent" => Objects(request, kind, typed, false),
+                "class.name" or "class" => Classes(request, kind).Select(x => x.Name),
                 "workspace.key" => Workspaces(request).Select(x => x.Key),
-                "workspace.name" => Workspaces(request).Select(x => x.Name),
-                "securitylevel.name" => SecurityLevels(request, kind),
-                "creator.name" or "assignee.name" or "updater.name" => Accounts(),
+                "workspace.name" or "workspace" => Workspaces(request).Select(x => x.Name),
+                "securitylevel.name" or "securitylevel" => SecurityLevels(request, kind),
+                "creator.name" or "assignee.name" or "updater.name" or "creator" or "assignee" or "updater" => Accounts(),
                 _ => Fields(request, kind, typed, path)
             };
 
-            var contained = path.EndsWith("summary") || IsReference(request, kind, path);
+            var contained = path.EndsWith("summary") || path == "parent" || IsReference(request, kind, path);
 
             return values
                 .Where(x => !string.IsNullOrWhiteSpace(x))

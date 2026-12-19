@@ -50,7 +50,7 @@ namespace KleeneStar.Core.WebQuickfilter
     /// the view forms of their classes show.
     /// </para>
     /// </remarks>
-    public static class ObjectFieldAttributes
+    public static partial class ObjectFieldAttributes
     {
         /// <summary>
         /// The words of WQL a field must not be named like, since a statement would read them
@@ -160,22 +160,27 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <returns>The attributes.</returns>
         public static IEnumerable<IWqlAttribute<ObjectEntity>> Of(IEnumerable<Field> fields)
         {
+            // a path into a reference names the fields of the same set
+            var catalog = new List<IWqlAttribute<ObjectEntity>>();
+
             foreach (var group in (fields ?? []).Where(IsQueryable).GroupBy(x => NameOf(x.Name), StringComparer.OrdinalIgnoreCase))
             {
                 var ids = group.Select(x => x.Id).Distinct().ToArray();
                 var kinds = group.Select(x => KindOf(x.FieldType).Value).Distinct().ToList();
                 var references = group.Where(x => x.FieldType == FieldType.Reference).Select(x => x.Id).Distinct().ToArray();
 
-                yield return (kinds.Count == 1 ? kinds[0] : ValueKind.Text) switch
+                catalog.Add((kinds.Count == 1 ? kinds[0] : ValueKind.Text) switch
                 {
                     ValueKind.Number => new FieldAttribute<double?>(group.Key, Reader(nameof(Number), ids), Plain(ToNumber), ids),
                     ValueKind.Date => new FieldAttribute<DateTime?>(group.Key, Reader(nameof(Date), ids), Plain(ToDate), ids),
                     ValueKind.Boolean => new FieldAttribute<bool?>(group.Key, Reader(nameof(Boolean), ids), Plain(ToBoolean), ids),
-                    _ when references.Length > 0 => new FieldAttribute<string>(group.Key, Reader(nameof(ReferenceText), ids, references),
-                        rows => TextOf(rows, [.. references]), ids),
+                    _ when references.Length > 0 => new ReferenceAttribute(new FieldAttribute<string>(group.Key, Reader(nameof(ReferenceText), ids, references),
+                        rows => TextOf(rows, [.. references]), ids), references, catalog),
                     _ => new FieldAttribute<string>(group.Key, Reader(nameof(Text), ids), Plain(ToText), ids)
-                };
+                });
             }
+
+            return catalog;
         }
 
         /// <summary>
@@ -187,6 +192,7 @@ namespace KleeneStar.Core.WebQuickfilter
         {
             return attribute is IFieldAttribute;
         }
+
 
         /// <summary>
         /// Reads the text of a field of an object, where a statement cannot be resolved ahead.
@@ -486,8 +492,34 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <param name="fieldIds">The fields of the name.</param>
         private sealed class FieldAttribute<TValue>(string name, Func<ParameterExpression, Expression> reader,
             Func<IReadOnlyList<Value>, Func<Value, IEnumerable<TValue>>> convert, Guid[] fieldIds)
-            : IWqlResolvedAttribute<ObjectEntity>, IFieldAttribute
+            : IWqlResolvedAttribute<ObjectEntity>, IFieldAttribute, IObjectValues
         {
+            /// <summary>
+            /// Returns the values objects hold for the fields, each as the values it compares
+            /// as (a reference to several objects as several).
+            /// </summary>
+            /// <param name="objectIds">The objects.</param>
+            /// <returns>The values by object; an object without a value is absent.</returns>
+            public IReadOnlyDictionary<Guid, IReadOnlyList<object>> ValuesOf(IReadOnlyCollection<Guid> objectIds)
+            {
+                var ids = fieldIds.ToList();
+                var objects = objectIds.Distinct().ToList();
+
+                if (objects.Count == 0)
+                {
+                    return new Dictionary<Guid, IReadOnlyList<object>>();
+                }
+
+                var rows = CoreHub.ValueManager
+                    .GetValues(new Query<Value>().Where(x => ids.Contains(x.FieldId) && objects.Contains(x.ObjectId) && x.Data != null && x.Data != ""))
+                    .GroupBy(x => x.ObjectId)
+                    .Select(x => x.First())
+                    .ToList();
+                var values = convert(rows);
+
+                return rows.ToDictionary(x => x.ObjectId, x => (IReadOnlyList<object>)[.. values(x).Where(v => v is not null).Cast<object>()]);
+            }
+
             private static readonly MethodInfo ContainsMethod = typeof(Enumerable).GetMethods()
                 .First(x => x.Name == nameof(Enumerable.Contains) && x.GetParameters().Length == 2)
                 .MakeGenericMethod(typeof(Guid));
