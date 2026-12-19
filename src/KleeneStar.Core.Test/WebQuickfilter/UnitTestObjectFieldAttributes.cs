@@ -176,6 +176,17 @@ namespace KleeneStar.Core.Test.WebQuickfilter
         [InlineData("Location in (\"Shelf 2\", \"Cellar\")", "RF-2 RF-3")]
         [InlineData("Location is null", "RF-4 RF-T1 RF-T2")]
         [InlineData("Location = \"Shelf 1\" and key != \"RF-3\"", "RF-1")]
+        [InlineData("Location.Summary = \"Shelf 2\"", "RF-2 RF-3")]
+        [InlineData("location.key = \"RF-T1\"", "RF-1 RF-3")]
+        [InlineData("Location.Room = \"North\"", "RF-1 RF-3")]
+        [InlineData("Location.Room != \"North\"", "RF-2 RF-3 RF-4 RF-T1 RF-T2")]
+        [InlineData("Location.Description ~ \"metal\"", "RF-1 RF-3")]
+        [InlineData("Location.Workspace = \"References\"", "RF-1 RF-2 RF-3")]
+        [InlineData("Location.Workspace.Key = \"RF\"", "RF-1 RF-2 RF-3")]
+        [InlineData("Location.Next = \"Shelf 2\"", "RF-1 RF-3")]
+        [InlineData("Location.Next.Room = \"South\"", "RF-1 RF-3")]
+        [InlineData("Location.Next.Next.Room is null", "RF-1 RF-2 RF-3 RF-4 RF-T1 RF-T2")]
+        [InlineData("Location.Created is not null", "RF-1 RF-2 RF-3")]
         public void Reference(string wql, string expected)
         {
             // arrange
@@ -183,7 +194,7 @@ namespace KleeneStar.Core.Test.WebQuickfilter
             SeedReferences(connection);
             var parser = new WqlParser<ObjectEntity>();
 
-            foreach (var attribute in ObjectFieldAttributes.Of([ReferenceField()]))
+            foreach (var attribute in ObjectFieldAttributes.Of(ReferenceFields()))
             {
                 parser.RegisterAttribute(attribute);
             }
@@ -204,6 +215,62 @@ namespace KleeneStar.Core.Test.WebQuickfilter
         }
 
         /// <summary>
+        /// Tests that a path naming no member of the objects a reference names, or one into
+        /// a field that is no reference, cannot be named in a statement.
+        /// </summary>
+        /// <param name="wql">The statement.</param>
+        [Theory]
+        [InlineData("Location.Missing = 1")]
+        [InlineData("Location.Room.Summary = \"x\"")]
+        [InlineData("Room.Summary = \"x\"")]
+        [InlineData("Location.Next.Missing = 1")]
+        public void ReferencePathRefused(string wql)
+        {
+            // arrange
+            var parser = new WqlParser<ObjectEntity>();
+
+            foreach (var attribute in ObjectFieldAttributes.Of(ReferenceFields()))
+            {
+                parser.RegisterAttribute(attribute);
+            }
+
+            // act
+            var statement = parser.Parse(wql);
+
+            // validation
+            Assert.True(statement.HasErrors);
+        }
+
+        /// <summary>
+        /// Tests the names a path into a reference continues with, and the name a statement
+        /// keeps for a path.
+        /// </summary>
+        [Fact]
+        public void ReferencePathMembers()
+        {
+            // arrange
+            var parser = new WqlParser<ObjectEntity>();
+
+            foreach (var attribute in ObjectFieldAttributes.Of(ReferenceFields()))
+            {
+                parser.RegisterAttribute(attribute);
+            }
+
+            // act
+            var location = Assert.IsAssignableFrom<IWqlPathAttribute<ObjectEntity>>(parser.FindAttribute("location"));
+            var next = Assert.IsAssignableFrom<IWqlPathAttribute<ObjectEntity>>(parser.FindAttribute("Location.next"));
+            var room = Assert.IsAssignableFrom<IWqlPathAttribute<ObjectEntity>>(parser.FindAttribute("Location.Room"));
+
+            // validation
+            Assert.Contains("Summary", location.Members);
+            Assert.Contains("Room", location.Members);
+            Assert.Contains("Next", next.Members);
+            Assert.Empty(room.Members);
+            Assert.Equal("Location.Next.Room", parser.FindAttribute("location.NEXT.room")?.Name);
+            Assert.Equal("Location.Workspace.Name", parser.FindAttribute("Location.workspace.name")?.Name);
+        }
+
+        /// <summary>
         /// Tests that an ordering by a reference reads the summaries per object.
         /// </summary>
         [Fact]
@@ -214,7 +281,7 @@ namespace KleeneStar.Core.Test.WebQuickfilter
             SeedReferences(connection);
             var parser = new WqlParser<ObjectEntity>();
 
-            foreach (var attribute in ObjectFieldAttributes.Of([ReferenceField()]))
+            foreach (var attribute in ObjectFieldAttributes.Of(ReferenceFields()))
             {
                 parser.RegisterAttribute(attribute);
             }
@@ -230,6 +297,33 @@ namespace KleeneStar.Core.Test.WebQuickfilter
 
             // validation
             Assert.Equal(["RF-2", "RF-3", "RF-1"], keys);
+        }
+
+        /// <summary>
+        /// Tests that a reference of the object to a record compares as the text the record
+        /// marks (a workspace as its name), in the store, without a path into it.
+        /// </summary>
+        /// <param name="wql">The statement.</param>
+        /// <param name="expected">The keys of the matches, or empty.</param>
+        [Theory]
+        [InlineData("Workspace = \"Field attributes\"", "FA-1 FA-2 FA-3 FA-4")]
+        [InlineData("Workspace ~ \"field\"", "FA-1 FA-2 FA-3 FA-4")]
+        [InlineData("Workspace ~ \"inventory\"", "")]
+        [InlineData("Workspace.Key = \"FA\" order by Workspace", "FA-1 FA-2 FA-3 FA-4")]
+        public void ReferenceAsText(string wql, string expected)
+        {
+            // arrange
+            var connection = $"{nameof(UnitTestObjectFieldAttributes)}.{nameof(ReferenceAsText)}";
+            Seed(connection);
+            var statement = new WqlParser<ObjectEntity>().Parse(wql);
+            using var db = CoreHubFixture.CreateDbContext(connection);
+
+            // act
+            var keys = statement.ToQuery(WqlQueryMode.Translatable).Apply(db.Objects).Select(x => x.Key).ToList().Order();
+
+            // validation
+            Assert.False(statement.HasErrors, statement.Error?.Message);
+            Assert.Equal(expected.Split(' ', StringSplitOptions.RemoveEmptyEntries), keys);
         }
 
         /// <summary>
@@ -268,18 +362,28 @@ namespace KleeneStar.Core.Test.WebQuickfilter
         private static readonly Guid ShelfOneId = Guid.Parse("5A0C1E2F-0B6D-4E21-9C41-7D2B8F3A1E24");
         private static readonly Guid ShelfTwoId = Guid.Parse("5A0C1E2F-0B6D-4E21-9C41-7D2B8F3A1E25");
 
+        private static readonly Guid RoomFieldId = Guid.Parse("5A0C1E2F-0B6D-4E21-9C41-7D2B8F3A1E26");
+        private static readonly Guid NextFieldId = Guid.Parse("5A0C1E2F-0B6D-4E21-9C41-7D2B8F3A1E27");
+
         /// <summary>
-        /// Returns the reference field of the reference tests.
+        /// Returns the fields of the reference tests: the reference <c>Location</c>, the text
+        /// <c>Room</c> and the reference <c>Next</c>.
         /// </summary>
-        /// <returns>The field.</returns>
-        private static Field ReferenceField()
+        /// <returns>The fields.</returns>
+        private static List<Field> ReferenceFields()
         {
-            return new Field { Id = ReferenceFieldId, ClassId = ReferenceClassId, Name = "Location", FieldType = FieldType.Reference };
+            return
+            [
+                new Field { Id = ReferenceFieldId, ClassId = ReferenceClassId, Name = "Location", FieldType = FieldType.Reference },
+                new Field { Id = RoomFieldId, ClassId = ReferenceClassId, Name = "Room", FieldType = FieldType.Text },
+                new Field { Id = NextFieldId, ClassId = ReferenceClassId, Name = "Next", FieldType = FieldType.Reference }
+            ];
         }
 
         /// <summary>
         /// Seeds two target objects and objects referencing one, both, none or an object that
-        /// does not exist.
+        /// does not exist. The first target is in the room North, has a description and names
+        /// the second as its next; the second is in the room South.
         /// </summary>
         /// <param name="connection">The in-memory database name.</param>
         private static void SeedReferences(string connection)
@@ -295,7 +399,7 @@ namespace KleeneStar.Core.Test.WebQuickfilter
 
             db.Workspaces.Add(new Workspace { Id = ReferenceWorkspaceId, Key = "RF", Name = "References" });
             db.Classes.Add(new Class { Id = ReferenceClassId, Name = "Item", WorkspaceId = ReferenceWorkspaceId });
-            db.Fields.Add(ReferenceField());
+            db.Fields.AddRange(ReferenceFields());
 
             var rows = new (Guid Id, string Key, string Summary, string Reference)[]
             {
@@ -309,13 +413,26 @@ namespace KleeneStar.Core.Test.WebQuickfilter
 
             foreach (var (id, key, summary, reference) in rows)
             {
-                db.Objects.Add(new ObjectEntity { Id = id, Key = key, Summary = summary, WorkspaceId = ReferenceWorkspaceId, ClassId = ReferenceClassId });
+                db.Objects.Add(new ObjectEntity
+                {
+                    Id = id,
+                    Key = key,
+                    Summary = summary,
+                    Description = id == ShelfOneId ? Prose("Metal shelf") : null,
+                    WorkspaceId = ReferenceWorkspaceId,
+                    ClassId = ReferenceClassId,
+                    Created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                });
 
                 if (reference is not null)
                 {
                     db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = id, FieldId = ReferenceFieldId, Data = reference });
                 }
             }
+
+            db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = ShelfOneId, FieldId = RoomFieldId, Data = "North" });
+            db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = ShelfTwoId, FieldId = RoomFieldId, Data = "South" });
+            db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = ShelfOneId, FieldId = NextFieldId, Data = ShelfTwoId.ToString() });
 
             db.SaveChanges();
         }
