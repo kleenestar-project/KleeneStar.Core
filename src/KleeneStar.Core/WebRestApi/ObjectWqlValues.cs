@@ -15,7 +15,8 @@ namespace KleeneStar.Core.WebRestApi
     /// <summary>
     /// Suggests the values an attribute of an object query is compared with, read from the
     /// database: keys and summaries of objects, names of classes, workspaces, security levels
-    /// and accounts, and the values of the fields the view forms of the classes show.
+    /// and accounts, and the values of the fields the view forms of the classes show (of a
+    /// reference the summaries of the objects it names).
     /// </summary>
     /// <remarks>
     /// Only the attribute paths listed here answer, so no other column of a record (an
@@ -59,15 +60,32 @@ namespace KleeneStar.Core.WebRestApi
                 _ => Fields(request, kind, typed, path)
             };
 
+            var contained = path.EndsWith("summary") || IsReference(request, kind, path);
+
             return values
                 .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Where(x => path.EndsWith("summary")
+                .Where(x => contained
                     ? x.Contains(typed, StringComparison.OrdinalIgnoreCase)
                     : x.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)
                 .Take(Limit)
                 .ToList();
+        }
+
+        /// <summary>
+        /// Returns whether an attribute names a reference field of the prompt, whose values are
+        /// summaries and searched as such.
+        /// </summary>
+        /// <param name="request">The request of the prompt, or null.</param>
+        /// <param name="kind">The object kind, or null for every kind.</param>
+        /// <param name="attribute">The attribute, in lower case.</param>
+        /// <returns>True for a reference field.</returns>
+        private static bool IsReference(IRequest request, string kind, string attribute)
+        {
+            return !attribute.Contains('.') && ViewFields(request, kind)
+                .Any(x => x.FieldType == FieldType.Reference
+                    && string.Equals(ObjectFieldAttributes.NameOf(x.Name), attribute, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -169,6 +187,7 @@ namespace KleeneStar.Core.WebRestApi
                 .ToList();
             var values = new List<string>();
             var stored = new List<Guid>();
+            var references = new List<Guid>();
 
             foreach (var field in fields)
             {
@@ -186,6 +205,9 @@ namespace KleeneStar.Core.WebRestApi
                     case FieldType.User:
                         values.AddRange(Accounts());
                         break;
+                    case FieldType.Reference:
+                        references.Add(field.Id);
+                        break;
                     default:
                         if (field.Options is { Count: > 0 })
                         {
@@ -200,7 +222,56 @@ namespace KleeneStar.Core.WebRestApi
                 }
             }
 
-            return stored.Count == 0 ? values : values.Concat(Stored(request, kind, typed, stored));
+            return values
+                .Concat(stored.Count == 0 ? [] : Stored(request, kind, typed, stored))
+                .Concat(references.Count == 0 ? [] : Referenced(request, kind, typed, references));
+        }
+
+        /// <summary>
+        /// Returns the summaries of the objects the references of the readable objects of the
+        /// prompt's scope name, as a reference compares as them; only of targets the reader
+        /// may read, narrowed in the database by what has been typed.
+        /// </summary>
+        /// <param name="request">The request of the prompt, or null.</param>
+        /// <param name="kind">The object kind, or null for every kind.</param>
+        /// <param name="typed">What has been typed of the value so far.</param>
+        /// <param name="fieldIds">The reference fields.</param>
+        /// <returns>The summaries.</returns>
+        private static IEnumerable<string> Referenced(IRequest request, string kind, string typed, List<Guid> fieldIds)
+        {
+            var candidates = CoreHub.ValueManager
+                .GetValues(new Query<Value>().Where(x => fieldIds.Contains(x.FieldId) && x.Data != null && x.Data != "").WithTake(Limit * 50))
+                .ToList();
+            var objectIds = candidates.Select(x => x.ObjectId).Distinct().ToList();
+            var workspaceIds = Workspaces(request).Select(x => x.Id).ToList();
+            var readable = CoreHub.ObjectManager
+                .GetObjects(new Query<ObjectEntity>().Where(x => objectIds.Contains(x.Id) && workspaceIds.Contains(x.WorkspaceId)))
+                .Where(x => kind is null || x.Kind == kind)
+                .Select(x => x.Id)
+                .ToHashSet();
+            var targets = candidates
+                .Where(x => readable.Contains(x.ObjectId))
+                .SelectMany(x => ObjectFieldAttributes.ReferencedIds(x.Data) ?? [])
+                .Distinct()
+                .ToList();
+
+            if (targets.Count == 0)
+            {
+                return [];
+            }
+
+            var lower = typed.ToLowerInvariant();
+            IQuery<ObjectEntity> query = new Query<ObjectEntity>().Where(x => targets.Contains(x.Id));
+
+            if (lower.Length > 0)
+            {
+                query = query.Where(x => x.Summary.ToLower().Contains(lower));
+            }
+
+            return CoreHub.ObjectManager
+                .GetObjects(ContentVisibility.Restrict(query).WithTake(Limit * 5))
+                .Select(x => x.Summary)
+                .ToList();
         }
 
         /// <summary>

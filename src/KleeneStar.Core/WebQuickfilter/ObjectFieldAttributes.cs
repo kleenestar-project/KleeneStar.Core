@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -29,7 +30,9 @@ namespace KleeneStar.Core.WebQuickfilter
     /// object or a keyword of WQL carries is left out, as is a field whose values cannot be
     /// compared (attachments, passwords, avatars, cascading references). Numbers, dates and
     /// truth values compare as such, every other field as its text, an editor document as its
-    /// words.
+    /// words. A reference compares as the summaries of the objects it names
+    /// (<c>StorageLocation = "Shelf 1"</c>), only of those the reader may read; a reference to
+    /// several objects meets a condition when one of them does.
     /// </para>
     /// <para>
     /// The values live in rows of their own, which neither a query of the store nor the object
@@ -161,13 +164,16 @@ namespace KleeneStar.Core.WebQuickfilter
             {
                 var ids = group.Select(x => x.Id).Distinct().ToArray();
                 var kinds = group.Select(x => KindOf(x.FieldType).Value).Distinct().ToList();
+                var references = group.Where(x => x.FieldType == FieldType.Reference).Select(x => x.Id).Distinct().ToArray();
 
                 yield return (kinds.Count == 1 ? kinds[0] : ValueKind.Text) switch
                 {
-                    ValueKind.Number => new FieldAttribute<double?>(group.Key, nameof(Number), ToNumber, ids),
-                    ValueKind.Date => new FieldAttribute<DateTime?>(group.Key, nameof(Date), ToDate, ids),
-                    ValueKind.Boolean => new FieldAttribute<bool?>(group.Key, nameof(Boolean), ToBoolean, ids),
-                    _ => new FieldAttribute<string>(group.Key, nameof(Text), ToText, ids)
+                    ValueKind.Number => new FieldAttribute<double?>(group.Key, Reader(nameof(Number), ids), Plain(ToNumber), ids),
+                    ValueKind.Date => new FieldAttribute<DateTime?>(group.Key, Reader(nameof(Date), ids), Plain(ToDate), ids),
+                    ValueKind.Boolean => new FieldAttribute<bool?>(group.Key, Reader(nameof(Boolean), ids), Plain(ToBoolean), ids),
+                    _ when references.Length > 0 => new FieldAttribute<string>(group.Key, Reader(nameof(ReferenceText), ids, references),
+                        rows => TextOf(rows, [.. references]), ids),
+                    _ => new FieldAttribute<string>(group.Key, Reader(nameof(Text), ids), Plain(ToText), ids)
                 };
             }
         }
@@ -190,7 +196,30 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <returns>The text, or null when the object holds none.</returns>
         public static string Text(ObjectEntity item, Guid[] fieldIds)
         {
-            return ToText(Read(item, fieldIds));
+            return ToText(Read(item, fieldIds)?.Data);
+        }
+
+        /// <summary>
+        /// Reads the text of a field of an object whose fields of the name include references,
+        /// where a statement cannot be resolved ahead: a reference as the summaries of the
+        /// objects it names that the reader may read, every other field as its text.
+        /// </summary>
+        /// <param name="item">The object.</param>
+        /// <param name="fieldIds">The fields of the attribute.</param>
+        /// <param name="referenceIds">The fields of the attribute that are references.</param>
+        /// <returns>The text, or null when the object holds none.</returns>
+        public static string ReferenceText(ObjectEntity item, Guid[] fieldIds, Guid[] referenceIds)
+        {
+            var value = Read(item, fieldIds);
+
+            if (value is null)
+            {
+                return null;
+            }
+
+            var texts = TextOf([value], [.. referenceIds ?? []])(value).Where(x => x is not null).ToList();
+
+            return texts.Count == 0 ? null : string.Join(", ", texts);
         }
 
         /// <summary>
@@ -201,7 +230,7 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <returns>The number, or null when the object holds none.</returns>
         public static double? Number(ObjectEntity item, Guid[] fieldIds)
         {
-            return ToNumber(Read(item, fieldIds));
+            return ToNumber(Read(item, fieldIds)?.Data);
         }
 
         /// <summary>
@@ -213,7 +242,7 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <returns>The point in time, or null when the object holds none.</returns>
         public static DateTime? Date(ObjectEntity item, Guid[] fieldIds)
         {
-            return ToDate(Read(item, fieldIds));
+            return ToDate(Read(item, fieldIds)?.Data);
         }
 
         /// <summary>
@@ -225,7 +254,7 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <returns>The truth value, or null when the object holds none.</returns>
         public static bool? Boolean(ObjectEntity item, Guid[] fieldIds)
         {
-            return ToBoolean(Read(item, fieldIds));
+            return ToBoolean(Read(item, fieldIds)?.Data);
         }
 
         /// <summary>
@@ -270,6 +299,102 @@ namespace KleeneStar.Core.WebQuickfilter
         }
 
         /// <summary>
+        /// Splits a stored reference into the ids of the objects it names.
+        /// </summary>
+        /// <param name="data">The stored value.</param>
+        /// <returns>The ids, or null when the value is no reference (a legacy text).</returns>
+        public static IReadOnlyList<Guid> ReferencedIds(string data)
+        {
+            var parts = (data ?? "").Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var ids = new List<Guid>(parts.Length);
+
+            foreach (var part in parts)
+            {
+                if (!Guid.TryParse(part, out var id))
+                {
+                    return null;
+                }
+
+                ids.Add(id);
+            }
+
+            return ids;
+        }
+
+        /// <summary>
+        /// Returns the summaries of the objects the reader may read, read at once.
+        /// </summary>
+        /// <param name="ids">The ids of the objects.</param>
+        /// <returns>The summaries by id; an object without summary is left out.</returns>
+        public static IReadOnlyDictionary<Guid, string> Summaries(IEnumerable<Guid> ids)
+        {
+            var wanted = (ids ?? []).Distinct().ToList();
+
+            if (wanted.Count == 0)
+            {
+                return new Dictionary<Guid, string>();
+            }
+
+            return CoreHub.ObjectManager
+                .GetObjects(ContentVisibility.Restrict(new Query<ObjectEntity>().Where(x => wanted.Contains(x.Id))))
+                .Where(x => !string.IsNullOrWhiteSpace(x.Summary))
+                .ToDictionary(x => x.Id, x => x.Summary);
+        }
+
+        /// <summary>
+        /// Returns the conversion of a stored value into the one value it compares as.
+        /// </summary>
+        /// <typeparam name="TValue">The type the values compare as.</typeparam>
+        /// <param name="convert">The conversion of a stored value.</param>
+        /// <returns>The conversion of the rows of a statement.</returns>
+        private static Func<IReadOnlyList<Value>, Func<Value, IEnumerable<TValue>>> Plain<TValue>(Func<string, TValue> convert)
+        {
+            return _ => value => [convert(value.Data)];
+        }
+
+        /// <summary>
+        /// Returns the conversion of the stored values of fields that include references into
+        /// the texts they compare as; the summaries of every object the rows name are read
+        /// at once.
+        /// </summary>
+        /// <param name="rows">The stored values the conversion will see.</param>
+        /// <param name="referenceIds">The fields that are references.</param>
+        /// <returns>The conversion: a reference to the summaries of the readable objects it
+        /// names (none when it names no readable one), a legacy text and every other field to
+        /// its text.</returns>
+        private static Func<Value, IEnumerable<string>> TextOf(IReadOnlyList<Value> rows, HashSet<Guid> referenceIds)
+        {
+            var targets = rows
+                .Where(x => referenceIds.Contains(x.FieldId))
+                .SelectMany(x => ReferencedIds(x.Data) ?? [])
+                .ToList();
+            var summaries = Summaries(targets);
+
+            return value =>
+            {
+                var ids = referenceIds.Contains(value.FieldId) ? ReferencedIds(value.Data) : null;
+
+                return ids is null
+                    ? [ToText(value.Data)]
+                    : [.. ids.Where(summaries.ContainsKey).Select(x => summaries[x])];
+            };
+        }
+
+        /// <summary>
+        /// Returns the builder of the call of a reader of <see cref="ObjectFieldAttributes"/>
+        /// that reads the value of an object.
+        /// </summary>
+        /// <param name="reader">The name of the reader.</param>
+        /// <param name="arguments">The arguments after the object.</param>
+        /// <returns>The builder of the call.</returns>
+        private static Func<ParameterExpression, Expression> Reader(string reader, params Guid[][] arguments)
+        {
+            var method = typeof(ObjectFieldAttributes).GetMethod(reader);
+
+            return item => Expression.Call(method, [item, .. arguments.Select(x => Expression.Constant(x))]);
+        }
+
+        /// <summary>
         /// Returns the kind a field type compares as, or null for a type whose values do not
         /// compare.
         /// </summary>
@@ -304,7 +429,7 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <param name="item">The object.</param>
         /// <param name="fieldIds">The fields.</param>
         /// <returns>The stored value, or null.</returns>
-        private static string Read(ObjectEntity item, Guid[] fieldIds)
+        private static Value Read(ObjectEntity item, Guid[] fieldIds)
         {
             if (item is null || fieldIds is null)
             {
@@ -313,11 +438,11 @@ namespace KleeneStar.Core.WebQuickfilter
 
             foreach (var fieldId in fieldIds)
             {
-                var data = CoreHub.ValueManager.GetValue(item.Id, fieldId)?.Data;
+                var value = CoreHub.ValueManager.GetValue(item.Id, fieldId);
 
-                if (!string.IsNullOrWhiteSpace(data))
+                if (!string.IsNullOrWhiteSpace(value?.Data))
                 {
-                    return data;
+                    return value;
                 }
             }
 
@@ -354,18 +479,18 @@ namespace KleeneStar.Core.WebQuickfilter
         /// </summary>
         /// <typeparam name="TValue">The type the values compare as.</typeparam>
         /// <param name="name">The name a statement writes.</param>
-        /// <param name="reader">The name of the method of <see cref="ObjectFieldAttributes"/>
-        /// that reads the value of an object.</param>
-        /// <param name="convert">The conversion of a stored value.</param>
+        /// <param name="reader">The builder of the call that reads the value of an object.</param>
+        /// <param name="convert">The conversion of the stored values a condition is evaluated
+        /// against: given every row, it answers the values one row compares as (a reference
+        /// to several objects compares as several).</param>
         /// <param name="fieldIds">The fields of the name.</param>
-        private sealed class FieldAttribute<TValue>(string name, string reader, Func<string, TValue> convert, Guid[] fieldIds)
+        private sealed class FieldAttribute<TValue>(string name, Func<ParameterExpression, Expression> reader,
+            Func<IReadOnlyList<Value>, Func<Value, IEnumerable<TValue>>> convert, Guid[] fieldIds)
             : IWqlResolvedAttribute<ObjectEntity>, IFieldAttribute
         {
             private static readonly MethodInfo ContainsMethod = typeof(Enumerable).GetMethods()
                 .First(x => x.Name == nameof(Enumerable.Contains) && x.GetParameters().Length == 2)
                 .MakeGenericMethod(typeof(Guid));
-
-            private readonly MethodInfo _reader = typeof(ObjectFieldAttributes).GetMethod(reader);
 
             /// <summary>
             /// Returns the name a statement writes.
@@ -384,13 +509,15 @@ namespace KleeneStar.Core.WebQuickfilter
             /// <returns>The call of the reader.</returns>
             public Expression ToExpression(ParameterExpression item)
             {
-                return Expression.Call(_reader, item, Expression.Constant(fieldIds));
+                return reader(item);
             }
 
             /// <summary>
             /// Evaluates a condition against the stored values of the fields and answers the
             /// membership in the objects that meet it. An object without a value meets the
-            /// condition as the value none does.
+            /// condition as the value none does, as does a value that compares as nothing (a
+            /// reference to no readable object); one that compares as several values meets it
+            /// when one of them does.
             /// </summary>
             /// <param name="item">The parameter of the object.</param>
             /// <param name="condition">The condition as a test of the value.</param>
@@ -413,10 +540,21 @@ namespace KleeneStar.Core.WebQuickfilter
 
                 var ids = fieldIds.ToList();
                 var none = Meets(default);
-                var set = CoreHub.ValueManager
+                var rows = CoreHub.ValueManager
                     .GetValues(new Query<Value>().Where(x => ids.Contains(x.FieldId) && x.Data != null && x.Data != ""))
+                    .ToList();
+                var values = convert(rows);
+
+                bool MeetsAny(Value row)
+                {
+                    var compared = values(row).ToList();
+
+                    return compared.Count == 0 ? none : compared.Any(Meets);
+                }
+
+                var set = rows
                     .GroupBy(x => x.ObjectId)
-                    .Where(x => Meets(convert(x.First().Data)) != none)
+                    .Where(x => MeetsAny(x.First()) != none)
                     .Select(x => x.Key)
                     .ToHashSet();
 
