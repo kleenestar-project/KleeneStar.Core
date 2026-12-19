@@ -623,8 +623,8 @@ namespace KleeneStar.Core.Test.WebPermission
                 .First(x => x.AttributeType == typeof(WebExpress.WebCore.WebAttribute.NameAttribute))
                 .ConstructorArguments[0].Value as string;
 
-            Assert.Equal(NameOf<KleeneStar.Core.WebPolicies.InsightAdminPolicy>(), InsightPermissionDefaults.AdminPolicy);
-            Assert.Equal(NameOf<KleeneStar.Core.WebPolicies.InsightEditPolicy>(), InsightPermissionDefaults.EditPolicy);
+            Assert.Equal(InsightPermissionDefaults.AdminPolicy, NameOf<KleeneStar.Core.WebPolicies.InsightAdminPolicy>());
+            Assert.Equal(InsightPermissionDefaults.EditPolicy, NameOf<KleeneStar.Core.WebPolicies.InsightEditPolicy>());
             Assert.Contains((Group.AdministratorsId, InsightPermissionDefaults.AdminPolicy), InsightPermissionDefaults.Grants);
             Assert.Contains((Group.AuthenticatedId, InsightPermissionDefaults.EditPolicy), InsightPermissionDefaults.Grants);
             Assert.DoesNotContain(InsightPermissionDefaults.Grants, x => x.GroupId == Group.AnonymousId);
