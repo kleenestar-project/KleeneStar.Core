@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
@@ -159,19 +160,12 @@ namespace KleeneStar.Core.WebHierarchy
         /// <returns>The identifiers used to evaluate a path share.</returns>
         public static IReadOnlySet<Guid> Principals(Guid identityId)
         {
-            var principals = PermissionManager.GroupsOf(identityId).ToHashSet();
-
-            if (principals.Contains(Group.AuthenticatedId))
-            {
-                principals.Add(identityId);
-            }
-
-            return principals;
+            return ShareRecipients.Principals(identityId);
         }
 
         /// <summary>
         /// Returns whether a stored path is offered to an identity: to its owner, and to the
-        /// accounts and groups it is shared with.
+        /// accounts and groups it is shared with for viewing or editing.
         /// </summary>
         /// <param name="path">The path.</param>
         /// <param name="identityId">The identity, <see cref="Guid.Empty"/> for nobody.</param>
@@ -189,7 +183,26 @@ namespace KleeneStar.Core.WebHierarchy
                 return true;
             }
 
-            return (path.SharedWith ?? []).Any(x => principals?.Contains(x) == true);
+            return ShareRecipients.MayView(path.SharedWith, path.SharedEditWith, principals);
+        }
+
+        /// <summary>
+        /// Returns whether an identity may change a stored path's name and levels: its owner, and
+        /// the accounts and groups it is shared with for editing. Deleting and ordering it and
+        /// changing its share lists stay the owner's.
+        /// </summary>
+        /// <param name="path">The path.</param>
+        /// <param name="identityId">The identity, <see cref="Guid.Empty"/> for nobody.</param>
+        /// <returns>Whether the path may be changed.</returns>
+        public static bool IsEditableBy(HierarchyPath path, Guid identityId)
+        {
+            if (path is null || identityId == Guid.Empty)
+            {
+                return false;
+            }
+
+            return path.OwnerId == identityId
+                || ShareRecipients.MayEdit(path.SharedEditWith, Principals(identityId));
         }
 
         /// <summary>
@@ -232,29 +245,7 @@ namespace KleeneStar.Core.WebHierarchy
         /// <returns>The recipients, in the order submitted.</returns>
         public static List<Guid> Recipients(IEnumerable<Guid> ids, Guid ownerId)
         {
-            var result = new List<Guid>();
-
-            foreach (var id in ids ?? [])
-            {
-                if (id == Guid.Empty || id == ownerId || result.Contains(id))
-                {
-                    continue;
-                }
-
-                if (id == Group.AnonymousId)
-                {
-                    continue;
-                }
-
-                if (id == Group.AuthenticatedId
-                    || CoreHub.GroupManager?.GetGroup(id) is not null
-                    || CoreHub.IdentityManager?.GetIdentity(id) is not null)
-                {
-                    result.Add(id);
-                }
-            }
-
-            return result;
+            return ShareRecipients.Recipients(ids, ownerId);
         }
 
         /// <summary>
@@ -537,7 +528,8 @@ namespace KleeneStar.Core.WebHierarchy
                 name = path.Name,
                 levels = HierarchyPathDefinition.Parse(path.Levels).ToJson(),
                 // the multi-select reads its value as the ids joined the way it submits them
-                sharedWith = string.Join(";", path.SharedWith ?? [])
+                sharedWith = string.Join(";", path.SharedWith ?? []),
+                sharedEditWith = string.Join(";", path.SharedEditWith ?? [])
             };
         }
     }

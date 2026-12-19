@@ -26,7 +26,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
 
     /// <summary>
     /// REST table over the saved searches the calling identity may see - their own and those
-    /// shared with them. Each row runs its query, and the row options edit, share or delete it
+    /// shared with them. Each row runs its query, and the row options edit or delete it
     /// as far as the caller may.
     /// Supports the <c>q</c> substring search (by name) and a <c>qf_favorites</c> quickfilter.
     /// </summary>
@@ -36,7 +36,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
     {
         private readonly IUri _editFormUri;
         private readonly IUri _deleteFormUri;
-        private readonly IUri _permissionFormUri;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -45,7 +44,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             _editFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Edit>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Delete>();
-            _permissionFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Permission>();
         }
 
         /// <summary>
@@ -103,9 +101,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 return [];
             }
 
-            var shared = CoreHub.PermissionManager
-                .GetGrantedIds(PermissionScope.SavedSearch, identityId, typeof(SavedSearchReadPermission))
-                .ToList();
+            var shared = CoreHub.SavedSearchManager.GetSharedIds(identityId).ToList();
 
             query = query
                 .Where(x => x.State == SavedSearchState.Active && (x.OwnerId == identityId || shared.Contains(x.Id)));
@@ -169,7 +165,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         }
 
         /// <summary>
-        /// Builds the per-row option menu (run / edit / permissions / delete), offering only
+        /// Builds the per-row option menu (run / edit / delete), offering only
         /// what the caller may do with the row.
         /// </summary>
         /// <param name="row">The saved search.</param>
@@ -179,7 +175,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
         {
             var editUri = _editFormUri?.BindParameters(new SavedSearchIdParameter(row.Id));
             var deleteUri = _deleteFormUri?.BindParameters(new SavedSearchIdParameter(row.Id));
-            var permissionUri = _permissionFormUri?.BindParameters(new SavedSearchIdParameter(row.Id));
 
             yield return new RestApiOptionHeader(request)
             {
@@ -199,18 +194,6 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 {
                     Icon = new IconPen(),
                     PrimaryAction = new ActionModal("modal-form", editUri, TypeModalSize.ExtraLarge)
-                };
-            }
-
-            if (SavedSearchAuthorization.MayAdminister(row, request))
-            {
-                yield return new RestApiOptionCustom(request)
-                {
-                    // a payload string is not a control: nothing on the client resolves a key in
-                    // it, so the label is translated here like the built-in options translate theirs
-                    Text = I18N.Translate(request, "kleenestar.core:search.saved.permission.label"),
-                    Icon = new IconUserShield(),
-                    PrimaryAction = new ActionModal("modal-form", permissionUri, TypeModalSize.ExtraLarge)
                 };
             }
 

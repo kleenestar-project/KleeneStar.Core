@@ -200,7 +200,6 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.True(CoreHub.SavedSearchManager.IsGranted(item, OwnerId, typeof(SavedSearchReadPermission)));
             Assert.True(CoreHub.SavedSearchManager.IsGranted(item, OwnerId, typeof(SavedSearchUpdatePermission)));
             Assert.True(CoreHub.SavedSearchManager.IsGranted(item, OwnerId, typeof(SavedSearchDeletePermission)));
-            Assert.True(CoreHub.SavedSearchManager.IsGranted(item, OwnerId, typeof(SavedSearchManageProfilesPermission)));
         }
 
         /// <summary>
@@ -241,14 +240,14 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
-        /// Verifies that a grant whose policy carries no saved-search permission shares nothing:
-        /// the search stays out of the other identity's shared list, and the owner never finds
-        /// their own search there.
+        /// Verifies that a saved search knows no grants: a permission assignment left over on the
+        /// former <c>savedsearch</c> scope shares nothing - sharing is the view and edit lists
+        /// alone - and the owner never finds their own search among the shared ones.
         /// </summary>
         [Fact]
-        public void GetSharedWith_IgnoresGrantsThatCarryNothing()
+        public void GetSharedWith_IgnoresGrants()
         {
-            Seed(nameof(GetSharedWith_IgnoresGrantsThatCarryNothing));
+            Seed(nameof(GetSharedWith_IgnoresGrants));
 
             var item = New("Granted", favorite: false, lastUsedHoursAgo: 1);
             CoreHub.SavedSearchManager.Add(item);
@@ -256,7 +255,7 @@ namespace KleeneStar.Core.Test.WebManager
             // written directly: Assign refuses a policy the fixture's empty registry does not know
             ModelHub.Add(new PermissionAssignment(Guid.NewGuid())
             {
-                Scope = PermissionScope.SavedSearch,
+                Scope = "savedsearch",
                 ScopeId = item.Id.ToString(),
                 GroupId = Group.AuthenticatedId,
                 Policy = "savedsearch_view_policy",
@@ -264,7 +263,158 @@ namespace KleeneStar.Core.Test.WebManager
             });
 
             Assert.Empty(CoreHub.SavedSearchManager.GetSharedWith(OwnerId));
-            Assert.DoesNotContain(item.Id, CoreHub.PermissionManager.GetGrantedIds(PermissionScope.SavedSearch, Guid.Empty, typeof(SavedSearchReadPermission)));
+            Assert.Empty(CoreHub.SavedSearchManager.GetSharedWith(OtherOwnerId));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(item, OtherOwnerId, typeof(SavedSearchReadPermission)));
+        }
+        /// <summary>
+        /// Verifies that the share list of the dialog's Share tab lets the named account see and
+        /// run the saved search - and nothing more: changing and deleting it still need a grant,
+        /// and an account not on the list sees nothing.
+        /// </summary>
+        [Fact]
+        public void SharedWith_GrantsReadingToTheListedAccountOnly()
+        {
+            Seed(nameof(SharedWith_GrantsReadingToTheListedAccountOnly));
+
+            var strangerId = Guid.NewGuid();
+
+            using (var db = CoreHubFixture.CreateDbContext(nameof(SharedWith_GrantsReadingToTheListedAccountOnly)))
+            {
+                db.Identities.Add(new Identity { Id = OtherOwnerId, Name = "Colleague", Email = "colleague@kleenestar.test", PasswordHash = "$seed$v1$test", State = IdentityState.Active });
+                db.Identities.Add(new Identity { Id = strangerId, Name = "Stranger", Email = "stranger@kleenestar.test", PasswordHash = "$seed$v1$test", State = IdentityState.Active });
+                db.SaveChanges();
+            }
+
+            var item = New("Shared", favorite: false, lastUsedHoursAgo: 1);
+            item.SharedWith = [OtherOwnerId];
+            CoreHub.SavedSearchManager.Add(item);
+
+            var stored = CoreHub.SavedSearchManager.GetSavedSearch(item.Id);
+
+            Assert.Equal([OtherOwnerId], stored.SharedWith);
+            Assert.Contains(item.Id, CoreHub.SavedSearchManager.GetSharedIds(OtherOwnerId));
+            Assert.Contains(CoreHub.SavedSearchManager.GetSharedWith(OtherOwnerId), x => x.Id == item.Id);
+            Assert.True(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchReadPermission)));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchUpdatePermission)));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchDeletePermission)));
+
+            Assert.DoesNotContain(item.Id, CoreHub.SavedSearchManager.GetSharedIds(strangerId));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(stored, strangerId, typeof(SavedSearchReadPermission)));
+
+            // the owner's own search is never among what is shared with them
+            Assert.DoesNotContain(item.Id, CoreHub.SavedSearchManager.GetSharedIds(OwnerId));
+        }
+
+        /// <summary>
+        /// Verifies that the recipients a dialog submits are cleaned: the owner, the anonymous
+        /// group, unknown ids and duplicates are dropped, the signed-in group is kept.
+        /// </summary>
+        [Fact]
+        public void ShareRecipients_KeepsKnownRecipientsOnly()
+        {
+            Seed(nameof(ShareRecipients_KeepsKnownRecipientsOnly));
+
+            var recipients = ShareRecipients.Recipients(
+                [OwnerId, Group.AnonymousId, Guid.NewGuid(), Group.AuthenticatedId, Group.AuthenticatedId, Guid.Empty],
+                OwnerId);
+
+            Assert.Equal([Group.AuthenticatedId], recipients);
+        }
+        /// <summary>
+        /// Verifies that a saved search shared with a group reaches its active members only, for
+        /// reading alone; once the group is disabled the share ends. The signed-in group shares
+        /// with every active account.
+        /// </summary>
+        [Fact]
+        public void SharedWith_Group_ReachesItsMembers()
+        {
+            const string database = nameof(SharedWith_Group_ReachesItsMembers);
+            Seed(database);
+
+            var teamId = Guid.NewGuid();
+            var outsiderId = Guid.NewGuid();
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                var member = new Identity { Id = OtherOwnerId, Name = "Member", Email = "member@kleenestar.test", PasswordHash = "$seed$v1$test", State = IdentityState.Active };
+                db.Identities.Add(member);
+                db.Identities.Add(new Identity { Id = outsiderId, Name = "Outsider", Email = "outsider@kleenestar.test", PasswordHash = "$seed$v1$test", State = IdentityState.Active });
+                db.Groups.Add(new Group
+                {
+                    Id = teamId,
+                    Name = "Search Team",
+                    State = GroupState.Active,
+                    GroupMemberships = [new IdentityGroupMembership { Identity = member }]
+                });
+                db.SaveChanges();
+            }
+
+            var team = New("Team search", favorite: false, lastUsedHoursAgo: 1);
+            team.SharedWith = ShareRecipients.Recipients([teamId], OwnerId);
+            CoreHub.SavedSearchManager.Add(team);
+
+            var everyone = New("Everyone search", favorite: false, lastUsedHoursAgo: 1);
+            everyone.SharedWith = [Group.AuthenticatedId];
+            CoreHub.SavedSearchManager.Add(everyone);
+
+            var stored = CoreHub.SavedSearchManager.GetSavedSearch(team.Id);
+
+            Assert.Equal([teamId], stored.SharedWith);
+            Assert.Contains(team.Id, CoreHub.SavedSearchManager.GetSharedIds(OtherOwnerId));
+            Assert.True(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchReadPermission)));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchUpdatePermission)));
+            Assert.DoesNotContain(team.Id, CoreHub.SavedSearchManager.GetSharedIds(outsiderId));
+
+            Assert.Contains(everyone.Id, CoreHub.SavedSearchManager.GetSharedIds(outsiderId));
+            Assert.Contains(everyone.Id, CoreHub.SavedSearchManager.GetSharedIds(OtherOwnerId));
+            Assert.DoesNotContain(everyone.Id, CoreHub.SavedSearchManager.GetSharedIds(Guid.Empty));
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Groups.Single(x => x.Id == teamId).State = GroupState.Disabled;
+                db.SaveChanges();
+            }
+
+            Assert.DoesNotContain(team.Id, CoreHub.SavedSearchManager.GetSharedIds(OtherOwnerId));
+        }
+
+        /// <summary>
+        /// Verifies that the edit list lets its recipient change the saved search and - since
+        /// editing includes viewing - see and run it, but not delete it or share it further;
+        /// the view list alone lets nobody change it.
+        /// </summary>
+        [Fact]
+        public void SharedEditWith_GrantsChangingAndViewing()
+        {
+            const string database = nameof(SharedEditWith_GrantsChangingAndViewing);
+            Seed(database);
+
+            var viewerId = Guid.NewGuid();
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Identities.Add(new Identity { Id = OtherOwnerId, Name = "Editor", Email = "editor@kleenestar.test", PasswordHash = "$seed$v1$test", State = IdentityState.Active });
+                db.Identities.Add(new Identity { Id = viewerId, Name = "Viewer", Email = "viewer@kleenestar.test", PasswordHash = "$seed$v1$test", State = IdentityState.Active });
+                db.SaveChanges();
+            }
+
+            var item = New("Edited together", favorite: false, lastUsedHoursAgo: 1);
+            (item.SharedWith, item.SharedEditWith) = ShareRecipients.Split([viewerId, OtherOwnerId], [OtherOwnerId], OwnerId);
+            CoreHub.SavedSearchManager.Add(item);
+
+            var stored = CoreHub.SavedSearchManager.GetSavedSearch(item.Id);
+
+            // an editor is kept out of the view list: editing includes viewing
+            Assert.Equal([viewerId], stored.SharedWith);
+            Assert.Equal([OtherOwnerId], stored.SharedEditWith);
+
+            Assert.Contains(item.Id, CoreHub.SavedSearchManager.GetSharedIds(OtherOwnerId));
+            Assert.True(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchReadPermission)));
+            Assert.True(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchUpdatePermission)));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(stored, OtherOwnerId, typeof(SavedSearchDeletePermission)));
+
+            Assert.True(CoreHub.SavedSearchManager.IsGranted(stored, viewerId, typeof(SavedSearchReadPermission)));
+            Assert.False(CoreHub.SavedSearchManager.IsGranted(stored, viewerId, typeof(SavedSearchUpdatePermission)));
         }
     }
 }

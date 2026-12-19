@@ -8,24 +8,20 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.SavedSearch._savedsearchid_
 {
     /// <summary>
-    /// Represents the dialog in which a saved search is shared: which group may run, change or
-    /// administer it.
+    /// Modal host page for the "share saved search" form: whom it is shared with to view and
+    /// to edit (<see cref="WebFragment.SavedSearch.SavedSearchShareFormFragment"/>). Opened from
+    /// the "…" menu beside the search; only the owner may open it
+    /// (<see cref="WebPermission.RouteAuthorization"/>).
     /// </summary>
-    /// <remarks>
-    /// The page carries no content of its own; the surface is contributed by
-    /// <see cref="WebFragment.SavedSearch.SavedSearchPermissionFragment"/>. Who may open it is
-    /// decided by <c>RouteAuthorization</c> - the owner, or a group granted the admin policy.
-    /// </remarks>
-    [WebIcon<IconUserShield>]
-    [Title("kleenestar.core:search.saved.permission.title")]
+    [WebIcon<IconShareNodes>]
+    [Title("kleenestar.core:search.saved.share.title")]
     [Scope<IScopeGeneral>]
-    [Cache]
-    public sealed class Permission : IPage<VisualTreeWebApp>, IScope
+    public sealed class Share : IPage<VisualTreeWebApp>, IScope
     {
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
-        public Permission()
+        public Share()
         {
         }
 

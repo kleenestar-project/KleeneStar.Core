@@ -16,15 +16,20 @@ using WebExpress.WebIndex.Wql;
 namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
 {
     /// <summary>
-    /// Serves whom a hierarchy path can be shared with: the accounts with their avatars, then
-    /// the groups, each under a heading.
+    /// Serves whom a hierarchy path or a saved search can be shared with: the groups, then the
+    /// accounts with their avatars, each under a heading.
     /// </summary>
     /// <remarks>
+    /// The groups come first: they are few, the group of signed-in accounts heads them, and the
+    /// selection shows only its first entries (<c>WebControl/ShareSelection</c>), so behind a
+    /// long list of accounts they were cut off. An account is found by typing its name.
+    /// <para>
     /// The value the dialog submits is the id list the path stores, so the recipients are a
     /// selection over both tables rather than a grant. The built-in group of signed-in accounts
     /// is among the groups and stands for everyone; the anonymous group is not offered, because a
     /// path is a setting of signed-in users. The caller is left out, since the owner needs no
     /// share. Nobody signed in shares nothing and is offered nobody.
+    /// </para>
     /// </remarks>
     [Title("kleenestar.core:hierarchypath.share.label")]
     [Cache]
@@ -66,8 +71,8 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
         }
 
         /// <summary>
-        /// Returns the active accounts and the groups matching the typed term, each ordered by
-        /// name and listed under a heading of its own, so a group and an account sharing a name
+        /// Returns the active groups and the accounts matching the typed term, each ordered by
+        /// name (the signed-in group first) and listed under a heading of its own, so a group and an account sharing a name
         /// are told apart. An account shows its avatar, a group the group icon.
         /// </summary>
         /// <param name="query">The query parameters.</param>
@@ -120,7 +125,7 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                     Group = groupHeading
                 });
 
-            return [.. identities, .. groups];
+            return [.. groups, .. identities];
         }
 
         /// <summary>

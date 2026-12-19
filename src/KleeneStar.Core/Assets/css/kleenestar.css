@@ -4197,3 +4197,39 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
         margin-top: 1rem;
     }
 }
+
+/* saved searches in the sidebar of the search page: the star of an own search, as the search menu
+   in the header draws it (webexpress.webapp.css, .wx-dropdown-favorite) - shown on hover and focus,
+   kept in the warning colour for a favorite (kleenestar.core.search.saved.js) */
+.wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0;
+    padding: 0 0.25rem;
+    margin-left: auto;
+}
+
+.wx-sidebar .ks-sidebar-favorite-row:hover > .ks-sidebar-favorite,
+.wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite:focus-visible {
+    opacity: 0.65;
+}
+
+.wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite:hover {
+    opacity: 1;
+}
+
+.wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite.active {
+    opacity: 1;
+    color: var(--bs-warning);
+}
+
+.wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite i {
+    margin-right: 0;
+}
+
+/* folded to the rail the sidebar shows the initials only */
+.wx-sidebar .wx-sidebar-rail > .ks-sidebar-favorite {
+    display: none;
+}

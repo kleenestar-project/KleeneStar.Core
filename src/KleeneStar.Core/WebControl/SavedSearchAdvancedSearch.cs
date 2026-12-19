@@ -15,7 +15,8 @@ namespace KleeneStar.Core.WebControl
     /// <summary>
     /// The advanced search of the global search page, extended by what makes a search
     /// something to keep: it opens on the query of the saved search the page runs, and it
-    /// carries the buttons that save the query on screen and share the saved search.
+    /// carries the buttons that save the query on screen and manage the saved search (sharing is
+    /// the <i>Share</i> tab of its dialog).
     /// </summary>
     /// <remarks>
     /// The expression to open with is <see cref="ControlAdvancedSearch.Wql"/>
@@ -87,7 +88,7 @@ namespace KleeneStar.Core.WebControl
         /// <summary>
         /// Builds what the caller is offered beside the search: the save button (a new saved
         /// search, or the one the page runs when they may change it) and a "…" menu for the rest -
-        /// saving as a new search beside the running one, its permission dialog and deleting it.
+        /// saving as a new search beside the running one, sharing it and deleting it.
         /// The menu is left out when it would hold nothing.
         /// </summary>
         /// <param name="renderContext">The render context.</param>
@@ -139,16 +140,17 @@ namespace KleeneStar.Core.WebControl
                 });
             }
 
-            if (running is not null && SavedSearchAuthorization.MayAdminister(running, request))
+            // the recipients are the owner's to choose, in a dialog of their own
+            if (running is not null && SavedSearchAuthorization.IsOwner(running, request))
             {
-                var permissionUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Permission>()?
+                var shareUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.SavedSearch._savedsearchid_.Share>()?
                     .BindParameters(new SavedSearchIdParameter(running.Id));
 
-                more.Add(new ControlDropdownItemLink("savedsearch-permission")
+                more.Add(new ControlDropdownItemLink("savedsearch-share")
                 {
-                    Text = _ => "kleenestar.core:search.saved.permission.label",
-                    Icon = _ => new IconUserShield(),
-                    PrimaryAction = _ => new ActionModal("modal-form", permissionUri, TypeModalSize.ExtraLarge)
+                    Text = _ => "kleenestar.core:search.saved.share.label",
+                    Icon = _ => new IconShareNodes(),
+                    PrimaryAction = _ => new ActionModal("modal-form", shareUri, TypeModalSize.Large)
                 });
             }
 

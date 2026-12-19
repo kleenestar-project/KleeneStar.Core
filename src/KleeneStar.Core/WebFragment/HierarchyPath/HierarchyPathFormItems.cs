@@ -43,26 +43,21 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
         }
 
         /// <summary>
-        /// Creates the choice of the accounts and groups the path is shared with.
+        /// Creates the field of the accounts and groups who find the path in their chip.
         /// </summary>
-        /// <remarks>
-        /// The value is the id list the path stores. The group of signed-in accounts stands for
-        /// everyone; nobody chosen keeps the path to its owner.
-        /// </remarks>
         /// <returns>The field.</returns>
-        public static ControlDataFormItemInputSelection BuildShare()
+        public static ControlDataFormItemInputSelection BuildShareView()
         {
-            return new ControlDataFormItemInputSelection()
-            {
-                Name = _ => "sharedWith",
-                // the framework's selection of people draws the avatars of the accounts round
-                Classes = ["wx-avatar-selection"],
-                Label = _ => "kleenestar.core:hierarchypath.share.label",
-                Placeholder = _ => "kleenestar.core:hierarchypath.share.placeholder",
-                Help = _ => "kleenestar.core:hierarchypath.share.help",
-                MultiSelect = _ => true,
-                ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.HierarchyPaths.Principals>()?.ToString())
-            };
+            return ShareSelection.BuildView("sharedWith", "kleenestar.core:hierarchypath.share.view.help");
+        }
+
+        /// <summary>
+        /// Creates the field of the accounts and groups who may also change the path.
+        /// </summary>
+        /// <returns>The field.</returns>
+        public static ControlDataFormItemInputSelection BuildShareEdit()
+        {
+            return ShareSelection.BuildEdit("sharedEditWith", "kleenestar.core:hierarchypath.share.edit.help");
         }
 
         /// <summary>
@@ -70,9 +65,10 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
         /// </summary>
         /// <param name="name">The name field.</param>
         /// <param name="levels">The levels editor.</param>
-        /// <param name="share">The choice of recipients.</param>
+        /// <param name="shareView">The recipients who may view the path.</param>
+        /// <param name="shareEdit">The recipients who may also change it.</param>
         /// <returns>The tab group.</returns>
-        public static ControlFormItemGroupTab BuildTabs(ControlFormItemInputText name, HierarchyPathInput levels, ControlDataFormItemInputSelection share)
+        public static ControlFormItemGroupTab BuildTabs(ControlFormItemInputText name, HierarchyPathInput levels, ControlDataFormItemInputSelection shareView, ControlDataFormItemInputSelection shareEdit)
         {
             var general = new ControlFormItemGroupTabView("hierarchypath-general")
             {
@@ -90,7 +86,7 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
             {
                 Title = _ => "kleenestar.core:hierarchypath.tab.share"
             };
-            sharing.Add(share);
+            sharing.Add(shareView, shareEdit);
 
             // the id lets the tab group remember the open tab, so it stays open when a new
             // path, once saved, reopens in its edit form

@@ -32,9 +32,14 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
         public HierarchyPathInput Levels { get; } = HierarchyPathFormItems.BuildLevels();
 
         /// <summary>
-        /// Gets the choice of the accounts and groups the path is shared with.
+        /// Gets the choice of the accounts and groups the path is shared with for viewing.
         /// </summary>
-        public ControlDataFormItemInputSelection Share { get; } = HierarchyPathFormItems.BuildShare();
+        public ControlDataFormItemInputSelection ShareView { get; } = HierarchyPathFormItems.BuildShareView();
+
+        /// <summary>
+        /// Gets the choice of the accounts and groups the path is shared with for editing.
+        /// </summary>
+        public ControlDataFormItemInputSelection ShareEdit { get; } = HierarchyPathFormItems.BuildShareEdit();
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -43,7 +48,7 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
         public HierarchyPathEditFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(HierarchyPathFormItems.BuildTabs(PathName, Levels, Share));
+            Add(HierarchyPathFormItems.BuildTabs(PathName, Levels, ShareView, ShareEdit));
 
             ServiceFactory = renderContext => DataServiceDescriptor.FormData(HierarchyPathService.Resolve(renderContext));
 

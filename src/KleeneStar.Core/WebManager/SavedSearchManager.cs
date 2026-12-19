@@ -97,29 +97,65 @@ namespace KleeneStar.Core.WebManager
                 .Take(Math.Max(0, count))];
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Returns the ids of the saved searches of others an identity may see and run: the
+        /// active ones whose view or edit list names the account or one of its groups.
+        /// </summary>
+        /// <remarks>
+        /// The share lists are JSON columns, so it is matched in memory over the active saved
+        /// searches that carry one; there are few of them per installation.
+        /// </remarks>
+        /// <param name="identityId">The identity the searches are shared with.</param>
+        /// <returns>The ids; empty for nobody.</returns>
+        public IReadOnlySet<Guid> GetSharedIds(Guid identityId)
+        {
+            var ids = new HashSet<Guid>();
+
+            if (identityId == Guid.Empty)
+            {
+                return ids;
+            }
+
+            var principals = ShareRecipients.Principals(identityId);
+
+            ids.UnionWith(ModelHub.GetSavedSearches(new Query<SavedSearch>().Where(x => x.State == SavedSearchState.Active && x.OwnerId != identityId))
+                .Where(x => ShareRecipients.MayView(x.SharedWith, x.SharedEditWith, principals))
+                .Select(x => x.Id));
+
+            return ids;
+        }
+
+        /// <summary>
+        /// Returns the active saved searches other identities shared with the given one through
+        /// their view or edit list, ordered by name. The identity's own saved searches are not among them.
+        /// </summary>
+        /// <param name="identityId">The identity the searches are shared with.</param>
+        /// <returns>The shared saved searches; empty for nobody.</returns>
         public IReadOnlyList<SavedSearch> GetSharedWith(Guid identityId)
         {
-            if (identityId == Guid.Empty || CoreHub.PermissionManager is null)
+            var ids = GetSharedIds(identityId).ToList();
+
+            if (ids.Count == 0)
             {
                 return [];
             }
-
-            var shared = CoreHub.PermissionManager.GetGrantedIds(PermissionScope.SavedSearch, identityId, typeof(SavedSearchReadPermission));
-
-            if (shared.Count == 0)
-            {
-                return [];
-            }
-
-            var ids = shared.ToList();
 
             return [.. ModelHub.GetSavedSearches(new Query<SavedSearch>().Where(x => ids.Contains(x.Id)))
                 .Where(x => x.OwnerId != identityId && x.State == SavedSearchState.Active)
                 .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)];
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Determines whether an identity may act on a saved search: the owner may do
+        /// everything, anybody else needs a place on its share lists - the edit list to change
+        /// it, either list to see and run it. Deleting it and changing its share lists stay with
+        /// the owner; a saved search knows no grants. A deleted saved search is refused to
+        /// everybody.
+        /// </summary>
+        /// <param name="savedSearch">The saved search.</param>
+        /// <param name="identityId">The identity acting; <see cref="Guid.Empty"/> is nobody and is refused.</param>
+        /// <param name="permission">The saved-search permission the action needs.</param>
+        /// <returns><see langword="true"/> when the action may proceed.</returns>
         public bool IsGranted(SavedSearch savedSearch, Guid identityId, Type permission)
         {
             if (savedSearch is null || identityId == Guid.Empty || savedSearch.State != SavedSearchState.Active)
@@ -132,9 +168,17 @@ namespace KleeneStar.Core.WebManager
                 return true;
             }
 
-            return CoreHub.PermissionManager?
-                .GetGrantedIds(PermissionScope.SavedSearch, identityId, permission)
-                .Contains(savedSearch.Id) == true;
+            var principals = ShareRecipients.Principals(identityId);
+
+            // the view list carries reading, the edit list changing and therefore reading too;
+            // nothing else is shared
+            if (permission == typeof(SavedSearchReadPermission))
+            {
+                return ShareRecipients.MayView(savedSearch.SharedWith, savedSearch.SharedEditWith, principals);
+            }
+
+            return permission == typeof(SavedSearchUpdatePermission)
+                && ShareRecipients.MayEdit(savedSearch.SharedEditWith, principals);
         }
 
         /// <inheritdoc/>

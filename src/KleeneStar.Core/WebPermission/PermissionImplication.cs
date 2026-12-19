@@ -165,8 +165,7 @@ namespace KleeneStar.Core.WebPermission
             typeof(IdentityUpdatePermission),
             typeof(SavedSearchReadPermission),
             typeof(SavedSearchUpdatePermission),
-            typeof(SavedSearchDeletePermission),
-            typeof(SavedSearchManageProfilesPermission)
+            typeof(SavedSearchDeletePermission)
         ];
 
         /// <summary>

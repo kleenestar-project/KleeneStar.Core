@@ -230,8 +230,8 @@ namespace KleeneStar.Core.Test.WebFragment
         }
 
         /// <summary>
-        /// Verifies that <see cref="SavedSearchEditFormFragment"/> registers
-        /// the four saved-search-edit controls and binds the
+        /// Verifies that <see cref="SavedSearchEditFormFragment"/> holds name, query and
+        /// description - sharing is a dialog of its own - and binds the
         /// <c>…/Api/_1_/SavedSearches/Index</c> endpoint.
         /// </summary>
         [Fact]
@@ -243,8 +243,50 @@ namespace KleeneStar.Core.Test.WebFragment
 
             AssertEditFragmentShape(
                 frag,
-                expectedControls: 4,
+                expectedControls: 3,
                 expectedDataServiceEndpoint: typeof(KleeneStar.Core.WWW.Api._1_.SavedSearches.Index));
+        }
+
+        /// <summary>
+        /// Verifies that <see cref="SavedSearchShareFormFragment"/> holds the two share
+        /// fields alone and binds the <c>…/Api/_1_/SavedSearches/Index</c> endpoint.
+        /// </summary>
+        [Fact]
+        public void SavedSearch_ShareFragment_HasExpectedShape()
+        {
+            CoreHubFixture.Initialize(nameof(SavedSearch_ShareFragment_HasExpectedShape));
+
+            var frag = new SavedSearchShareFormFragment(null!);
+
+            AssertEditFragmentShape(
+                frag,
+                expectedControls: 2,
+                expectedDataServiceEndpoint: typeof(KleeneStar.Core.WWW.Api._1_.SavedSearches.Index));
+        }
+
+        /// <summary>
+        /// Verifies that the add and the share dialog of a saved search offer the two share
+        /// fields (view, edit), the edit dialog neither them nor the favorite switch, which the
+        /// star of the search menu in the header sets.
+        /// </summary>
+        [Fact]
+        public void SavedSearch_Forms_ShareAndNoFavorite()
+        {
+            CoreHubFixture.Initialize(nameof(SavedSearch_Forms_ShareAndNoFavorite));
+
+            var share = new SavedSearchShareFormFragment(null!);
+            var add = new SavedSearchAddFormFragment(null!);
+
+            Assert.Null(typeof(SavedSearchEditFormFragment).GetProperty("Favorite"));
+            Assert.Null(typeof(SavedSearchAddFormFragment).GetProperty("Favorite"));
+            Assert.Null(typeof(SavedSearchEditFormFragment).GetProperty("ShareView"));
+            Assert.Null(typeof(SavedSearchEditFormFragment).GetProperty("ShareEdit"));
+            Assert.Equal(nameof(Model.Entities.SavedSearch.SharedWith), share.ShareView.Name(null));
+            Assert.Equal(nameof(Model.Entities.SavedSearch.SharedEditWith), share.ShareEdit.Name(null));
+            Assert.Equal(nameof(Model.Entities.SavedSearch.SharedWith), add.ShareView.Name(null));
+            Assert.Equal(nameof(Model.Entities.SavedSearch.SharedEditWith), add.ShareEdit.Name(null));
+            Assert.True(share.ShareView.MultiSelect(null));
+            Assert.True(share.ShareEdit.MultiSelect(null));
         }
 
         /// <summary>

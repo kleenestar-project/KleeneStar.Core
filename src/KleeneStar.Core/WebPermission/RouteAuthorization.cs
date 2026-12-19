@@ -181,7 +181,7 @@ namespace KleeneStar.Core.WebPermission
                 return MayOpenInsightPage(pageId, request);
             }
 
-            // a saved search belongs to its owner and is shared through its own grants; it is on
+            // a saved search belongs to its owner and is shared through its share lists; it is on
             // no workspace chain either
             if (string.Equals(area, "savedsearches", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(area, "savedsearch", StringComparison.OrdinalIgnoreCase))
@@ -245,7 +245,8 @@ namespace KleeneStar.Core.WebPermission
         /// <summary>
         /// Decides a saved-search dialog: signed in, and - for a dialog naming a saved search -
         /// the saved-search permission the dialog needs, which the owner always holds and anybody
-        /// else only through a grant on it.
+        /// else only through its share lists (view to run, edit to change; deleting and sharing are
+        /// the owner's).
         /// </summary>
         /// <param name="pageId">The page id.</param>
         /// <param name="request">The request.</param>
@@ -264,16 +265,25 @@ namespace KleeneStar.Core.WebPermission
                 return true;
             }
 
-            var permission = pageId[(pageId.LastIndexOf('.') + 1)..].ToLowerInvariant() switch
+            var page = pageId[(pageId.LastIndexOf('.') + 1)..].ToLowerInvariant();
+            var savedSearch = CoreHub.SavedSearchManager.GetSavedSearch(savedSearchId);
+
+            // the share lists are the owner's alone to change
+            if (page == "share")
+            {
+                return savedSearch?.State == global::KleeneStar.Model.Entities.SavedSearchState.Active
+                    && WebRestApi.SavedSearchAuthorization.IsOwner(savedSearch, request);
+            }
+
+            var permission = page switch
             {
                 "edit" => typeof(SavedSearchUpdatePermission),
                 "delete" => typeof(SavedSearchDeletePermission),
-                "permission" => typeof(SavedSearchManageProfilesPermission),
                 _ => typeof(SavedSearchReadPermission)
             };
 
             return CoreHub.SavedSearchManager.IsGranted(
-                CoreHub.SavedSearchManager.GetSavedSearch(savedSearchId),
+                savedSearch,
                 CoreHub.SessionManager.GetCurrentIdentityId(request),
                 permission);
         }

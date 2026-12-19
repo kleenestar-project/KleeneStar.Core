@@ -43,15 +43,14 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
         public ControlFormItemInputText Description { get; } = SavedSearchFormItems.BuildDescription();
 
         /// <summary>
-        /// Gets the checkbox control for the favorite flag.
+        /// Gets the choice of the accounts and groups the saved search is shared with for viewing.
         /// </summary>
-        public ControlFormItemInputCheck Favorite { get; } = new()
-        {
-            Name = _ => nameof(Model.Entities.SavedSearch.Favorite),
-            Label = _ => "kleenestar.core:search.saved.favorite.label",
-            Help = _ => "kleenestar.core:search.saved.favorite.help",
-            Layout = _ => TypeLayoutCheck.Switch
-        };
+        public ControlDataFormItemInputSelection ShareView { get; } = SavedSearchFormItems.BuildShareView();
+
+        /// <summary>
+        /// Gets the choice of the accounts and groups the saved search is shared with for editing.
+        /// </summary>
+        public ControlDataFormItemInputSelection ShareEdit { get; } = SavedSearchFormItems.BuildShareEdit();
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -60,10 +59,7 @@ namespace KleeneStar.Core.WebFragment.SavedSearch
         public SavedSearchAddFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Add(SavedSearchName);
-            Add(SavedSearchFormItems.BuildQueryPanel(Query));
-            Add(Description);
-            Add(Favorite);
+            Add(SavedSearchFormItems.BuildTabs("savedsearch-add", SavedSearchName, SavedSearchFormItems.BuildQueryPanel(Query), Description, ShareView, ShareEdit));
 
             // opened from the search page, the dialog names the expression on screen, which
             // the endpoint answers as the query the new saved search starts with
