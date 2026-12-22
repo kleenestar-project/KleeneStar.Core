@@ -10,7 +10,7 @@ webexpress.webui.EditorAddOns.register("ks-children", {
     icon: "sitemap",
     type: "block",
     category: kleenestar.core.EditorAddons.category,
-    renderer: () => `<div class="ks-addon-children wx-kleenestar-addon-children"><span class="ks-addon-quiet">${kleenestar.core.EditorAddons.esc(kleenestar.core.EditorAddons.t("loading"))}</span></div>`
+    build: () => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-children wx-kleenestar-addon-children" }, kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
 /**
@@ -48,9 +48,7 @@ kleenestar.core.ChildrenAddonCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
 
-            this._element.innerHTML = "<ul class=\"ks-addon-rows\">"
-                + items.map((item) => `<li class="ks-addon-row">${addons.icon(item)}<a href="${addons.esc(item.uri)}" class="ks-addon-row-title">${addons.esc(item.summary)}</a></li>`).join("")
-                + "</ul>";
+            this._element.replaceChildren(addons.rows(items));
         } catch {
             addons.quiet(this._element, addons.t("error"));
         }

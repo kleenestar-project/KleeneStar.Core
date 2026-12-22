@@ -6,7 +6,6 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
@@ -942,7 +941,8 @@ namespace KleeneStar.Core.WebRestApi
                 // data-card-id and a master-detail resolves from there
                 Id = entity.Id.ToString(),
                 Label = string.IsNullOrWhiteSpace(entity.Summary) ? entity.Key : entity.Summary,
-                Html = $"<strong>{WebUtility.HtmlEncode(entity.Key)}</strong><br/>{WebUtility.HtmlEncode(entity.Summary)}",
+                Key = entity.Key,
+                Text = entity.Summary,
                 ColumnId = columnId,
                 SwimlaneId = swimlaneId,
                 AssigneeId = assignee?.Id.ToString(),

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPermission;
@@ -115,7 +116,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Comments._objectkey_
 
             // a comment is somebody's word, so it is not written when nobody can be named for
             // it - the alternative is to sign it with an account that did not write it
-            if (objectId == Guid.Empty || authorId == Guid.Empty || string.IsNullOrWhiteSpace(payload.Body)
+            if (objectId == Guid.Empty || authorId == Guid.Empty || ProseText.IsEmpty(payload.Body)
                 || !MayCommentOn(objectId, request))
             {
                 return null;
@@ -158,7 +159,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Comments._objectkey_
         /// comment does not exist or the body is empty.</returns>
         protected override RestApiCommentItem UpdateComment(string commentId, RestApiCommentPayload payload, IQueryContext context, IRequest request)
         {
-            if (!Guid.TryParse(commentId, out var id) || payload is null || string.IsNullOrWhiteSpace(payload.Body))
+            if (!Guid.TryParse(commentId, out var id) || payload is null || ProseText.IsEmpty(payload.Body))
             {
                 return null;
             }

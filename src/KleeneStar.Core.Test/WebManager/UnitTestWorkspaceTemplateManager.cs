@@ -361,7 +361,10 @@ namespace KleeneStar.Core.Test.WebManager
             // view drops a data: image, and an absolute one would break when the host moves
             foreach (var body in new[] { created.Home.Description, created.OpeningPost.Description })
             {
-                var src = System.Text.RegularExpressions.Regex.Match(body, "<img src=\"([^\"]+)\"").Groups[1].Value;
+                // stored as the editor's document
+                Assert.True(WebExpress.WebUI.WebEditor.EditorState.IsState(body));
+
+                var src = Assert.Single(KleeneStar.Core.WebControl.ProseText.Images(body));
 
                 Assert.StartsWith("/", src);
                 Assert.Contains("/api/1/workspaces/banner?workspace=" + WorkspaceId, src, StringComparison.OrdinalIgnoreCase);
@@ -372,9 +375,11 @@ namespace KleeneStar.Core.Test.WebManager
             // the page says what the workspace holds, so a class name has to appear in it
             Assert.Contains("Ticket", created.Home.Description);
 
-            // and what the template says about working in it, escaped like every other text
-            Assert.Contains("<p>Requests arrive here and leave answered.</p>", created.Home.Description);
-            Assert.Contains("<h2>How we work</h2><ol><li>Triage first.</li><li>Then &lt;fix&gt;.</li></ol>", created.Home.Description);
+            // and what the template says about working in it, a tag in it being text
+            var text = KleeneStar.Core.WebControl.ProseText.ToPlainText(created.Home.Description);
+            Assert.Contains("Requests arrive here and leave answered.", text);
+            Assert.Contains("How we work", text);
+            Assert.Contains("Then <fix>.", text);
             Assert.Null(created.Home.ParentId);
 
             // the home page is the workspace's dedicated document, named by the workspace
@@ -401,8 +406,9 @@ namespace KleeneStar.Core.Test.WebManager
 
             var created = CoreHub.WorkspaceTemplateManager.Apply("test.probe", WorkspaceId, AuthorId);
 
-            Assert.Contains("Where the service desk works.", created.Home.Description);
-            Assert.DoesNotContain("\"version\"", created.Home.Description);
+            var text = KleeneStar.Core.WebControl.ProseText.ToPlainText(created.Home.Description);
+            Assert.Contains("Where the service desk works.", text);
+            Assert.DoesNotContain("\"version\"", text);
         }
 
         /// <summary>

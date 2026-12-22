@@ -3,7 +3,7 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
+using System.Xml.Linq;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
@@ -35,6 +35,8 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
     [Cache]
     public sealed class Principals : RestApiSelection<Group>
     {
+        private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
+
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
@@ -144,15 +146,25 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                 return portrait;
             }
 
-            var initials = WebUtility.HtmlEncode(ObjectBoardProjection.Initials(identity.Name));
-            var color = WebUtility.HtmlEncode(CoreHub.AccentColor(identity.Id));
-            var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
-                + $"<circle cx='16' cy='16' r='16' fill='{color}'/>"
-                + "<text x='16' y='16' dy='.35em' text-anchor='middle' font-family='sans-serif' font-size='13' font-weight='600' fill='#fff'>"
-                + initials
-                + "</text></svg>";
+            var svg = new XElement(Svg + "svg",
+                new XAttribute("viewBox", "0 0 32 32"),
+                new XElement(Svg + "circle",
+                    new XAttribute("cx", 16),
+                    new XAttribute("cy", 16),
+                    new XAttribute("r", 16),
+                    new XAttribute("fill", CoreHub.AccentColor(identity.Id))),
+                new XElement(Svg + "text",
+                    new XAttribute("x", 16),
+                    new XAttribute("y", 16),
+                    new XAttribute("dy", ".35em"),
+                    new XAttribute("text-anchor", "middle"),
+                    new XAttribute("font-family", "sans-serif"),
+                    new XAttribute("font-size", 13),
+                    new XAttribute("font-weight", 600),
+                    new XAttribute("fill", "#fff"),
+                    ObjectBoardProjection.Initials(identity.Name)));
 
-            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg);
+            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg.ToString(SaveOptions.DisableFormatting));
         }
     }
 }

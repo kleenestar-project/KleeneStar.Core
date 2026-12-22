@@ -131,7 +131,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
             {
                 Id = "class",
                 Label = I18N.Translate(request, "kleenestar.core:template.table.column.class"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Names()
             };
 
             yield return new RestApiTableColumn()
@@ -146,7 +147,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
             {
                 Id = "state",
                 Label = I18N.Translate(request, "kleenestar.core:template.table.column.state"),
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<TemplateState>(request, x => x.Text(), x => x.Color())
             };
         }
 
@@ -188,9 +190,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
             // a template serves the class it is bound to and its further classes; the cell names
             // them all, the owning class first
             var classIds = CoreHub.TemplateManager.GetClassIds(templates);
-            string ClassNames(Model.Entities.Template template) => string.Join(", ", classIds[template.Id]
-                .Select(id => id == template.ClassId ? template.Class?.Name : CoreHub.ClassManager.GetClass(id)?.Name)
-                .Where(name => !string.IsNullOrWhiteSpace(name)));
+            IEnumerable<RestApiTableCellChip> Classes(Model.Entities.Template template) => classIds[template.Id]
+                .Select(id => TableTemplates.Class(id == template.ClassId ? template.Class : CoreHub.ClassManager.GetClass(id)))
+                .Where(chip => !string.IsNullOrWhiteSpace(chip.Text));
 
             var rows = templates.Select(x => new RestApiTableRow
                 {
@@ -204,7 +206,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates._workspacekey_
                             Content = ProseText.ToPlainText(x.Description)
                         },
                         new() {
-                            Content = ClassNames(x)
+                            Content = Classes(x).ToArray()
                         },
                         new() {
                             Content = TemplateCategories.Normalize(x.Category)

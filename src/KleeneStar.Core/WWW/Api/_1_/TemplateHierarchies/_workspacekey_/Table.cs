@@ -62,7 +62,7 @@ namespace KleeneStar.Core.WWW.Api._1_.TemplateHierarchies._workspacekey_
             yield return new RestApiTableColumn { Id = "root", Label = I18N.Translate(request, "kleenestar.core:template.hierarchy.table.column.root"), Visible = true };
             yield return new RestApiTableColumn { Id = "nodes", Label = I18N.Translate(request, "kleenestar.core:template.hierarchy.table.column.nodes"), Visible = true };
             yield return new RestApiTableColumn { Id = "category", Label = I18N.Translate(request, "kleenestar.core:template.table.column.category"), Visible = true, Template = new RestApiTableColumnTemplateTag() };
-            yield return new RestApiTableColumn { Id = "state", Label = I18N.Translate(request, "kleenestar.core:template.table.column.state"), Visible = false };
+            yield return new RestApiTableColumn { Id = "state", Label = I18N.Translate(request, "kleenestar.core:template.table.column.state"), Visible = false, Template = TableTemplates.Values<TemplateState>(request, x => x.Text(), x => x.Color()) };
         }
 
         /// <summary>

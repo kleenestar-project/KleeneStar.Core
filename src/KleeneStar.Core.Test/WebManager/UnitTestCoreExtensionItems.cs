@@ -29,7 +29,7 @@ namespace KleeneStar.Core.Test.WebManager
                 .Where(x => x != typeof(OpenIdConnectAuthenticationSource))
                 .ToList();
 
-            Assert.Equal(31, items.Count);
+            Assert.Equal(32, items.Count);
             Assert.All(items, x =>
             {
                 Assert.True(x.IsPublic && x.IsSealed, $"{x.FullName} must be public sealed, or no manager finds it.");

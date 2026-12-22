@@ -1,6 +1,6 @@
 using KleeneStar.Core.WebRestApi;
 using System;
-using System.Net;
+using System.Xml.Linq;
 using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebControl
@@ -27,6 +27,8 @@ namespace KleeneStar.Core.WebControl
     /// </remarks>
     public static class InitialsAvatar
     {
+        private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
+
         /// <summary>
         /// Returns the address of the picture of a record, or of its initials where it carries
         /// none or only its generated mark.
@@ -54,17 +56,26 @@ namespace KleeneStar.Core.WebControl
         public static string Of(Guid id, string name)
         {
             var initials = ObjectBoardProjection.Initials(name);
-            var text = WebUtility.HtmlEncode(string.IsNullOrEmpty(initials) ? "?" : initials);
-            var color = ObjectBoardProjection.AvatarColor(id);
+            var svg = new XElement(Svg + "svg",
+                new XAttribute("width", 150),
+                new XAttribute("height", 150),
+                new XAttribute("viewBox", "0 0 150 150"),
+                new XElement(Svg + "rect",
+                    new XAttribute("width", 150),
+                    new XAttribute("height", 150),
+                    new XAttribute("fill", ObjectBoardProjection.AvatarColor(id))),
+                new XElement(Svg + "text",
+                    new XAttribute("x", 75),
+                    new XAttribute("y", 75),
+                    new XAttribute("dy", ".35em"),
+                    new XAttribute("text-anchor", "middle"),
+                    new XAttribute("fill", "#ffffff"),
+                    new XAttribute("font-family", "Segoe UI, Helvetica, Arial, sans-serif"),
+                    new XAttribute("font-size", 64),
+                    new XAttribute("font-weight", 600),
+                    string.IsNullOrEmpty(initials) ? "?" : initials));
 
-            var svg =
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"150\" height=\"150\" viewBox=\"0 0 150 150\">" +
-                $"<rect width=\"150\" height=\"150\" fill=\"{color}\"/>" +
-                "<text x=\"75\" y=\"75\" dy=\".35em\" text-anchor=\"middle\" fill=\"#ffffff\" " +
-                "font-family=\"Segoe UI, Helvetica, Arial, sans-serif\" font-size=\"64\" font-weight=\"600\">" +
-                $"{text}</text></svg>";
-
-            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg);
+            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg.ToString(SaveOptions.DisableFormatting));
         }
     }
 }

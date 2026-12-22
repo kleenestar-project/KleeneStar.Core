@@ -74,7 +74,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses._classid_
             {
                 Id = "category",
                 Label = "Category",
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateChip("secondary")
+                {
+                    Items = [.. CoreHub.StatusManager.GetStatusCategories(new Query<StatusCategory>()).Select(x => new RestApiTableColumnTemplateItem
+                    {
+                        Id = x.Name,
+                        Text = x.Name,
+                        Color = x.Color
+                    })]
+                }
             };
 
             yield return new RestApiTableColumn()
@@ -88,14 +97,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses._classid_
             {
                 Id = "state",
                 Label = "State",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<StatusState>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "definingclass",
                 Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
-                Visible = true
+                Visible = true,
+                Template = ClassStructureScope.DefiningClassTemplate()
             };
         }
 
@@ -151,7 +162,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses._classid_
                         new() {
                             Content = x.State.ToString()
                         },
-                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
+                        new() { Content = definingClasses[x.ClassId].Name }
                     ],
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()

@@ -338,29 +338,22 @@ namespace KleeneStar.Core.Test.WebRestApi
             // validation
             Assert.Equal(2, rows.Count);
             var definingClass = inherited.Cells.Last();
-            Assert.True(definingClass.Html);
-            var badge = Assert.IsType<string>(definingClass.Content);
-            Assert.Contains("class=\"badge ", badge);
-            Assert.Contains(">Hardware</span>", badge);
+            Assert.False(definingClass.Html);
+            Assert.Equal("Hardware", definingClass.Content);
             var option = Assert.Single(inherited.Options);
             Assert.Equal("edit", option["command"]);
             var action = Assert.IsType<Dictionary<string, object>>(option["primaryAction"]);
             Assert.Equal("modal", action["action"]);
             Assert.Equal($"/field-override?fieldid={inherited.Id}", action["uri"]);
             var inheritedName = inherited.Cells.First();
-            Assert.True(inheritedName.Html);
-            var inheritedButton = Assert.IsType<string>(inheritedName.Content);
-            Assert.Contains(">Serial</button>", inheritedButton);
-            Assert.Contains("type=\"button\"", inheritedButton);
-            Assert.Contains($"data-wx-primary-uri=\"{action["uri"]}\"", inheritedButton);
-            Assert.Contains("data-wx-primary-action=\"modal\"", inheritedButton);
-            Assert.DoesNotContain("href=", inheritedButton);
+            Assert.False(inheritedName.Html);
+            Assert.Equal("Serial", inheritedName.Content);
+            Assert.Equal("modal", inheritedName.PrimaryAction["action"]);
+            Assert.Equal(action["uri"], inheritedName.PrimaryAction["uri"]);
+            Assert.Null(inheritedName.Uri);
             var localName = Assert.Single(localRows).Cells.First();
-            Assert.True(localName.Html);
-            var localButton = Assert.IsType<string>(localName.Content);
-            Assert.Contains("data-wx-primary-uri=\"/field-edit\"", localButton);
-            Assert.Contains(">Memory &amp; DIMM</button>", localButton);
-            Assert.DoesNotContain("href=", localButton);
+            Assert.Equal("Memory & DIMM", localName.Content);
+            Assert.Equal("/field-edit", localName.PrimaryAction["uri"]);
             Assert.Equal(4, ancestors.Count);
         }
 

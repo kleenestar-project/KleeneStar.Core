@@ -121,7 +121,7 @@ namespace KleeneStar.Core.WebFragment.Object
 
             smartEdit.Add(input);
 
-            smartEdit.Initialize(args => args.SetValue(input, new ControlFormInputValueString(@object.Description)));
+            smartEdit.Initialize(args => args.SetValue(input, new ControlFormInputValueString(ProseText.ToDocument(@object.Description))));
 
             return smartEdit;
         }

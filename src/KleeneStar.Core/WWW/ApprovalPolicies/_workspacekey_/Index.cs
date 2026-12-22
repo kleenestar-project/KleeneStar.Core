@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebApproval;
 using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebParameter;
@@ -101,12 +102,22 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
                 return;
             }
 
-            var table = new ControlTable() { Striped = _ => TypeStripedTable.Row }
-                .AddColumn(Translate("kleenestar.core:approval.policy.name"))
-                .AddColumn(Translate("kleenestar.core:approval.policy.class"))
-                .AddColumn(Translate("kleenestar.core:approval.policy.steps"))
-                .AddColumn(Translate("kleenestar.core:approval.policy.state"))
-                .AddColumn("");
+            var states = new ControlTableTemplateChip
+            {
+                Items = _ =>
+                [
+                    new("active", "kleenestar.core:approval.policy.state.active", "success"),
+                    new("disabled", "kleenestar.core:approval.policy.state.disabled", "danger")
+                ]
+            };
+            var table = new ControlTable() { Striped = _ => TypeStripedTable.Row }.AddColumns
+            (
+                TableTemplates.PageColumn(Translate("kleenestar.core:approval.policy.name")),
+                TableTemplates.PageColumn(Translate("kleenestar.core:approval.policy.class"), new ControlTableTemplateChip { Color = _ => "secondary" }),
+                TableTemplates.PageColumn(Translate("kleenestar.core:approval.policy.steps")),
+                TableTemplates.PageColumn(Translate("kleenestar.core:approval.policy.state"), states),
+                TableTemplates.PageColumn(string.Empty)
+            );
 
             foreach (var policy in policies)
             {
@@ -115,7 +126,7 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
                 var name = policy.Name;
                 var @class = CoreHub.ClassManager.GetClass(policy.ClassId)?.Name ?? "-";
                 var steps = string.Join(" → ", ApprovalSteps.Parse(policy.Steps).Select(x => x.Name));
-                var state = Translate(policy.State == ApprovalPolicyState.Active ? "kleenestar.core:approval.policy.state.active" : "kleenestar.core:approval.policy.state.disabled");
+                var state = policy.State == ApprovalPolicyState.Active ? "active" : "disabled";
                 var deleteLabel = Translate("webexpress.webapp:delete.label");
 
                 table.AddRow

@@ -22,5 +22,5 @@ webexpress.webui.EditorAddOns.register("ks-callout", {
         },
         { name: "title", label: kleenestar.core.EditorAddons.t("callout.title"), type: "text", default: "" }
     ],
-    content: `<p>${kleenestar.core.EditorAddons.esc(kleenestar.core.EditorAddons.t("callout.content"))}</p>`
+    build: () => kleenestar.core.EditorAddons.el("p", null, kleenestar.core.EditorAddons.t("callout.content"))
 });

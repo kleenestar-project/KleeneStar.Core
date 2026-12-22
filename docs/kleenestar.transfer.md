@@ -88,6 +88,9 @@ an unreferenced content-hashed image file, but cannot change a previously used p
 
 - unknown table or column: left out (note); a column the file lacks: stays empty (a required
   text becomes `""`, a column with a database default takes it);
+- a property renamed since is read from its former name (`Renamed` in the catalog), a single value
+  that became a list as a list of one: `AutomationRule.ClassId` → `ClassIds`, so a rule of an
+  older file keeps its class instead of acting on all of them;
 - a value that cannot be read (unknown enum member, malformed date): stays empty (note); numbers,
   booleans and enum members are also accepted as text, numbers as enum values;
 - a newer `formatVersion` is noted, not refused; a manifest of another `format` is refused;

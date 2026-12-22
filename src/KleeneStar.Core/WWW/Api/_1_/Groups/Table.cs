@@ -68,7 +68,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Groups
             {
                 Id = "state",
                 Label = I18N.Translate(request, "kleenestar.core:setting.group.state.label"),
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<GroupState>
+                (
+                    request,
+                    x => x == GroupState.Active ? "kleenestar.core:state.active.label" : "kleenestar.core:state.disabled.label",
+                    x => x == GroupState.Active ? "success" : "danger"
+                )
             };
         }
 

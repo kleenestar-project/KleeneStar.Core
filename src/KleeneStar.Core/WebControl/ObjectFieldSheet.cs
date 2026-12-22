@@ -593,7 +593,7 @@ namespace KleeneStar.Core.WebControl
                     }
 
                 case FieldType.RichText:
-                    return new HtmlElementTextContentDiv(new HtmlRaw(ProseText.ToSafeHtml(data)))
+                    return new HtmlElementTextContentDiv(ProseText.ToNodes(data))
                     {
                         Class = "ks-field-prose"
                     };

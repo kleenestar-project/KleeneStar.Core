@@ -68,28 +68,32 @@ namespace KleeneStar.Core.WWW.Api._1_.Audit
             {
                 Id = "reference",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.reference"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateCode()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "timestamp",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.timestamp"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Moments(request, seconds: true)
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "origin",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.origin"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Values<AuditOrigin>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "category",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.category"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Values<AuditCategory>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
@@ -110,28 +114,32 @@ namespace KleeneStar.Core.WWW.Api._1_.Audit
             {
                 Id = "actor",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.actor"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateAvatar()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "outcome",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.outcome"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Values<AuditOutcome>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "severity",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.severity"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Values<AuditSeverity>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "deltas",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.deltas"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateNumeric()
             };
 
             yield return new RestApiTableColumn()
@@ -140,14 +148,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Audit
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.agent"),
                 // the agent only says something for the events a machine caused, so it stays
                 // available for inspection without occupying a column by default
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCode()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "client",
                 Label = I18N.Translate(request, "kleenestar.core:audit.column.client"),
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCode()
             };
         }
 
@@ -169,14 +179,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Audit
                     Cells =
                     [
                         new RestApiTableCell() { Content = x.Reference },
-                        new() { Content = x.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
-                        new() { Content = I18N.Translate(request, x.Origin.Text()) },
-                        new() { Content = I18N.Translate(request, x.Category.Text()) },
+                        new() { Content = TableTemplates.Moment(x.Timestamp) },
+                        new() { Content = x.Origin.ToString() },
+                        new() { Content = x.Category.ToString() },
                         new() { Content = I18N.Translate(request, x.Action.Text()) },
                         new() { Content = Target(x, request) },
-                        new() { Content = Actor(x, request) },
-                        new() { Content = I18N.Translate(request, x.Outcome.Text()) },
-                        new() { Content = I18N.Translate(request, x.Severity.Text()) },
+                        new() { Content = TableTemplates.Person(x.Actor, Actor(x, request)) },
+                        new() { Content = x.Outcome.ToString() },
+                        new() { Content = x.Severity.ToString() },
                         new() { Content = (x.Deltas?.Count ?? 0).ToString(CultureInfo.InvariantCulture) },
                         new() { Content = x.Agent },
                         new() { Content = x.ClientAddress }

@@ -1,6 +1,5 @@
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebIdentity;
-using System.Net;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebSection;
@@ -57,15 +56,10 @@ namespace KleeneStar.Core.WebFragment.Landing
                 return null;
             }
 
-            var greeting = new ControlHtml("landing-welcome-text")
-            {
-                Html = _ => Greeting(renderContext)
-            };
-
             var login = new ControlDataLogin("landing-welcome-login")
                 .DataService<global::KleeneStar.Core.WWW.Api._1_.Session>();
 
-            var text = new HtmlElementTextContentDiv(greeting.Render(renderContext, visualTree))
+            var text = new HtmlElementTextContentDiv(Greeting(renderContext))
             {
                 Class = "ks-welcome-text"
             };
@@ -87,23 +81,26 @@ namespace KleeneStar.Core.WebFragment.Landing
         /// the installation.
         /// </summary>
         /// <param name="renderContext">The context in which the control is rendered.</param>
-        /// <returns>The markup.</returns>
-        private static string Greeting(IRenderControlContext renderContext)
+        /// <returns>The greeting.</returns>
+        private static IHtmlNode Greeting(IRenderControlContext renderContext)
         {
             var branding = CoreHub.BrandingManager?.GetBranding();
             var written = branding?.WelcomeText;
 
             if (!ProseText.IsEmpty(written))
             {
-                return ProseText.ToSafeHtml(written);
+                return new HtmlList(ProseText.ToNodes(written));
             }
 
             var title = string.IsNullOrWhiteSpace(branding?.Title)
                 ? I18N.Translate(renderContext, "kleenestar.core:app.name")
                 : branding.Title;
 
-            return $"<h2>{WebUtility.HtmlEncode(I18N.Translate(renderContext.Request, "kleenestar.core:landing.welcome.title", title))}</h2>"
-                + $"<p>{WebUtility.HtmlEncode(I18N.Translate(renderContext, "kleenestar.core:landing.welcome.text"))}</p>";
+            return new HtmlList
+            (
+                new HtmlElementSectionH2(new HtmlText(I18N.Translate(renderContext.Request, "kleenestar.core:landing.welcome.title", title))),
+                new HtmlElementTextContentP(new HtmlText(I18N.Translate(renderContext, "kleenestar.core:landing.welcome.text")))
+            );
         }
     }
 }

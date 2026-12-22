@@ -73,8 +73,9 @@ namespace KleeneStar.Core.Test.WebRestApi
             // validation
             Assert.Equal(3, cells.Count);
             Assert.Equal("BUG-1", cells[0].Content);
-            Assert.True(cells[1].Html);
-            Assert.StartsWith("Created<span", Assert.IsType<string>(cells[1].Content));
+            var title = Assert.IsType<RestApiTableCellChips>(cells[1].Content);
+            Assert.Equal("Created", title.Text);
+            Assert.Single(title.Chips);
             Assert.Equal("Message", cells[2].Content);
         }
     }

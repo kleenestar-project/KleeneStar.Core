@@ -65,21 +65,24 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             {
                 Id = "email",
                 Label = I18N.Translate(request, "kleenestar.core:setting.identity.email.label"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateEmail()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "state",
                 Label = I18N.Translate(request, "kleenestar.core:setting.identity.state.label"),
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<IdentityState>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "source",
                 Label = I18N.Translate(request, "kleenestar.core:setting.identity.source.label"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Names()
             };
         }
 

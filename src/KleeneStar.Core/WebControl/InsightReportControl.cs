@@ -1,7 +1,7 @@
 using KleeneStar.Core.WebInsight.Reports;
 using System;
-using System.Net;
-using System.Text;
+using System.Collections.Generic;
+using System.Linq;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
@@ -55,65 +55,58 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The HTML node.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            string T(string key) => WebUtility.HtmlEncode(I18N.Translate(renderContext, key));
-            string A(string value) => WebUtility.HtmlEncode(value ?? string.Empty);
+            string T(string key) => I18N.Translate(renderContext, key);
+            var export = ExportUri?.Invoke(renderContext);
 
-            var html = new StringBuilder();
+            var toolbar = HtmlNodes.Div("ks-insight-reports-toolbar",
+                Picker(T("kleenestar.core:insight.report.picker.report"), null, "ks-insight-reports-report", null,
+                    InsightReports.Keys.Select(x => (x, T(InsightReports.TitleKey(x))))),
+                Picker(T("kleenestar.core:insight.report.picker.range"), "ks-insight-reports-period", "ks-insight-reports-range", "90",
+                    new[] { "30", "90", "180", "365" }.Select(x => (x, T($"kleenestar.core:insight.report.range.{x}")))),
+                Picker(T("kleenestar.core:insight.report.picker.interval"), "ks-insight-reports-period", "ks-insight-reports-interval", "week",
+                    new[] { "day", "week", "month" }.Select(x => (x, T($"kleenestar.core:insight.report.interval.{x}")))),
+                Picker(T("kleenestar.core:insight.report.picker.sprints"), "ks-insight-reports-sprints", "ks-insight-reports-sprintcount", "8",
+                    new[] { "4", "8", "12", "24" }.Select(x => (x, x))).With("hidden"),
+                HtmlNodes.Span("ks-insight-reports-downloads",
+                    HtmlNodes.Link("ks-insight-reports-csv", null, HtmlNodes.Text(T("kleenestar.core:insight.report.download.report"))).With("download"),
+                    string.IsNullOrEmpty(export)
+                        ? null
+                        : HtmlNodes.Link("ks-insight-reports-export", export, HtmlNodes.Text(T("kleenestar.core:insight.report.download.objects"))).With("download")));
 
-            html.Append($"<div class=\"ks-insight-reports wx-kleenestar-insightreports\" data-uri=\"{A(Uri?.Invoke(renderContext))}\" data-storage=\"{A(StorageKey?.Invoke(renderContext))}\">");
-            html.Append("<div class=\"ks-insight-reports-toolbar\">");
+            return HtmlNodes.Div("ks-insight-reports wx-kleenestar-insightreports",
+                    toolbar,
+                    HtmlNodes.Paragraph("ks-insight-reports-description"),
+                    HtmlNodes.Div("ks-insight-reports-stage",
+                        HtmlNodes.Div("ks-insight-reports-chart"),
+                        HtmlNodes.Div("ks-insight-reports-empty", HtmlNodes.Text(T("kleenestar.core:insight.report.empty"))).With("hidden"),
+                        HtmlNodes.Div("ks-insight-reports-error", HtmlNodes.Text(T("kleenestar.core:insight.report.error"))).With("hidden")),
+                    HtmlNodes.Paragraph("ks-insight-reports-notice").With("hidden"),
+                    new HtmlElementTextContentDl() { Class = "ks-insight-reports-summary" })
+                .With("data-uri", Uri?.Invoke(renderContext))
+                .With("data-storage", StorageKey?.Invoke(renderContext));
+        }
 
-            html.Append($"<label class=\"ks-insight-reports-field\"><span>{T("kleenestar.core:insight.report.picker.report")}</span><select class=\"ks-insight-reports-report\">");
-            foreach (var key in InsightReports.Keys)
+        /// <summary>
+        /// Returns a labelled choice of the toolbar.
+        /// </summary>
+        /// <param name="label">The label.</param>
+        /// <param name="css">Further classes of the field, or null.</param>
+        /// <param name="selectCss">The class the script finds the choice by.</param>
+        /// <param name="selected">The value chosen at first, or null for the first one.</param>
+        /// <param name="options">The values with their texts.</param>
+        /// <returns>The field.</returns>
+        private static HtmlElement Picker(string label, string css, string selectCss, string selected, IEnumerable<(string Value, string Text)> options)
+        {
+            var select = new HtmlElementFieldSelect([.. options.Select(x => new HtmlElementFormOption(HtmlNodes.Text(x.Text))
             {
-                html.Append($"<option value=\"{A(key)}\">{T(InsightReports.TitleKey(key))}</option>");
-            }
-            html.Append("</select></label>");
-
-            html.Append($"<label class=\"ks-insight-reports-field ks-insight-reports-period\"><span>{T("kleenestar.core:insight.report.picker.range")}</span><select class=\"ks-insight-reports-range\">");
-            foreach (var (days, key) in new[] { (30, "30"), (90, "90"), (180, "180"), (365, "365") })
+                Value = x.Value,
+                Selected = x.Value == selected
+            })])
             {
-                var selected = days == 90 ? " selected" : string.Empty;
-                html.Append($"<option value=\"{days}\"{selected}>{T($"kleenestar.core:insight.report.range.{key}")}</option>");
-            }
-            html.Append("</select></label>");
+                Class = selectCss
+            };
 
-            html.Append($"<label class=\"ks-insight-reports-field ks-insight-reports-period\"><span>{T("kleenestar.core:insight.report.picker.interval")}</span><select class=\"ks-insight-reports-interval\">");
-            foreach (var key in new[] { "day", "week", "month" })
-            {
-                var selected = key == "week" ? " selected" : string.Empty;
-                html.Append($"<option value=\"{key}\"{selected}>{T($"kleenestar.core:insight.report.interval.{key}")}</option>");
-            }
-            html.Append("</select></label>");
-
-            html.Append($"<label class=\"ks-insight-reports-field ks-insight-reports-sprints\" hidden><span>{T("kleenestar.core:insight.report.picker.sprints")}</span><select class=\"ks-insight-reports-sprintcount\">");
-            foreach (var count in new[] { 4, 8, 12, 24 })
-            {
-                var selected = count == 8 ? " selected" : string.Empty;
-                html.Append($"<option value=\"{count}\"{selected}>{count}</option>");
-            }
-            html.Append("</select></label>");
-
-            html.Append("<span class=\"ks-insight-reports-downloads\">");
-            html.Append($"<a class=\"ks-insight-reports-csv\" download>{T("kleenestar.core:insight.report.download.report")}</a>");
-
-            if (ExportUri?.Invoke(renderContext) is { Length: > 0 } export)
-            {
-                html.Append($"<a class=\"ks-insight-reports-export\" href=\"{A(export)}\" download>{T("kleenestar.core:insight.report.download.objects")}</a>");
-            }
-
-            html.Append("</span>");
-            html.Append("</div>");
-            html.Append("<p class=\"ks-insight-reports-description\"></p>");
-            html.Append("<div class=\"ks-insight-reports-stage\"><div class=\"ks-insight-reports-chart\"></div>");
-            html.Append($"<div class=\"ks-insight-reports-empty\" hidden>{T("kleenestar.core:insight.report.empty")}</div>");
-            html.Append($"<div class=\"ks-insight-reports-error\" hidden>{T("kleenestar.core:insight.report.error")}</div>");
-            html.Append("</div>");
-            html.Append("<p class=\"ks-insight-reports-notice\" hidden></p>");
-            html.Append("<dl class=\"ks-insight-reports-summary\"></dl>");
-            html.Append("</div>");
-
-            return new HtmlRaw(html.ToString());
+            return HtmlNodes.Label(Css.Concatenate("ks-insight-reports-field", css), HtmlNodes.Span(null, HtmlNodes.Text(label)), select);
         }
     }
 }

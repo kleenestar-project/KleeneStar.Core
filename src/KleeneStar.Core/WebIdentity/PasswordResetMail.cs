@@ -1,7 +1,8 @@
+using WebExpress.WebCore.WebHtml;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Globalization;
-using System.Net;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebEmail;
 
@@ -152,10 +153,13 @@ namespace KleeneStar.Core.WebIdentity
                 To = [account.Email.Trim()],
                 Subject = I18N.Translate(culture, "kleenestar.core:setting.identity.password.mail.subject"),
                 TextBody = $"{greeting}\n\n{intro}\n\n{link}\n\n{ignore}\n",
-                HtmlBody = $"<p>{WebUtility.HtmlEncode(greeting)}</p>"
-                    + $"<p>{WebUtility.HtmlEncode(intro)}</p>"
-                    + $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">{WebUtility.HtmlEncode(link)}</a></p>"
-                    + $"<p>{WebUtility.HtmlEncode(ignore)}</p>"
+                HtmlBody = new HtmlList
+                (
+                    HtmlNodes.Paragraph(null, HtmlNodes.Text(greeting)),
+                    HtmlNodes.Paragraph(null, HtmlNodes.Text(intro)),
+                    HtmlNodes.Paragraph(null, HtmlNodes.Link(null, link, HtmlNodes.Text(link))),
+                    HtmlNodes.Paragraph(null, HtmlNodes.Text(ignore))
+                ).ToString().Trim()
             };
         }
 

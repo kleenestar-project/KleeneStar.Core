@@ -76,7 +76,8 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
             {
                 Id = "uri",
                 Label = I18N.Translate(request, "kleenestar.core:setting.navigatorlink.uri.label"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateLink()
             };
 
             yield return new RestApiTableColumn()
@@ -92,7 +93,8 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
                 Label = I18N.Translate(request, "kleenestar.core:setting.navigatorlink.ordinal.label"),
                 // the order is already conveyed by the row order, so the raw value stays available
                 // for inspection but does not occupy a column by default
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateNumeric()
             };
 
             yield return new RestApiTableColumn()
@@ -103,10 +105,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
                 // the state is rendered as a chip whose caption and color come from the same
                 // selection endpoint the form uses, so both stay in step; the cell therefore
                 // carries the id of the state rather than its translated name
-                Template = new RestApiTableColumnTemplateRestSelection(false)
-                {
-                    Uri = CoreHub.GetUri<State>()
-                }
+                Template = TableTemplates.Values<NavigatorLinkState>(request, x => x.Text(), x => x.Color())
             };
         }
 
@@ -151,7 +150,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
                             Content = x.Ordinal.ToString()
                         },
                         new() {
-                            Content = x.State.Id().ToString()
+                            Content = x.State.ToString()
                         }
                     ],
                     Options = GetOptions(x, request).Select(o => o.ToJson()),

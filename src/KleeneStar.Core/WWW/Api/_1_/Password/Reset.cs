@@ -1,7 +1,8 @@
+using WebExpress.WebCore.WebHtml;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using System;
 using System.Collections.Generic;
-using System.Net;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -144,7 +145,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Password
 
             return new RestApiCrudResultCreate
             {
-                Message = $"<p>{WebUtility.HtmlEncode(done)}</p><a href=\"{WebUtility.HtmlEncode(home)}\">{WebUtility.HtmlEncode(signIn)}</a>"
+                Message = new HtmlList
+                (
+                    HtmlNodes.Paragraph(null, HtmlNodes.Text(done)),
+                    HtmlNodes.Link(null, home, HtmlNodes.Text(signIn))
+                ).ToString()
             };
         }
 

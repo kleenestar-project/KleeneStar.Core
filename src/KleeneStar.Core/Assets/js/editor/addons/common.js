@@ -75,12 +75,45 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
-     * Escapes a value for markup.
-     * @param {any} value - The value.
-     * @returns {string} The escaped text.
+     * Builds an element. The children are nodes or texts; nothing is read as markup.
+     * @param {string} tag - The name of the element.
+     * @param {object} attributes - The attributes; null and undefined are left out.
+     * @param {...(Node|string|null)} children - The children, null for none.
+     * @returns {HTMLElement} The element.
      */
-    esc(value) {
-        return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    el(tag, attributes, ...children) {
+        const element = document.createElement(tag);
+
+        Object.entries(attributes || {}).forEach(([name, value]) => {
+            if (value !== null && value !== undefined) {
+                element.setAttribute(name, String(value));
+            }
+        });
+
+        children.filter((x) => x !== null && x !== undefined)
+            .forEach((x) => element.appendChild(x instanceof Node ? x : document.createTextNode(String(x))));
+
+        return element;
+    }
+
+    /**
+     * Builds the note an add-on shows while it loads or when it has nothing to show.
+     * @param {string} text - The message.
+     * @returns {HTMLElement} The note.
+     */
+    note(text) {
+        return this.el("span", { class: "ks-addon-quiet" }, text);
+    }
+
+    /**
+     * Builds the list of the given objects, each a row with its icon and its title as a link.
+     * @param {Array<object>} items - The objects.
+     * @returns {HTMLElement} The list.
+     */
+    rows(items) {
+        return this.el("ul", { class: "ks-addon-rows" }, ...items.map((item) => this.el("li", { class: "ks-addon-row" },
+            this.icon(item),
+            this.el("a", { href: item.uri, class: "ks-addon-row-title" }, item.summary))));
     }
 
     /**
@@ -141,25 +174,25 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
-     * Builds the markup of a state chip.
+     * Builds a state chip.
      * @param {object|null} state - The state of an object ({ label, tone }).
-     * @returns {string} The chip, or an empty string.
+     * @returns {HTMLElement|null} The chip, or null without a state.
      */
     chip(state) {
         return state && state.label
-            ? `<span class="ks-co-chip ks-co-tone-${this.esc(state.tone || "secondary")}">${this.esc(state.label)}</span>`
-            : "";
+            ? this.el("span", { class: "ks-co-chip ks-co-tone-" + (state.tone || "secondary") }, state.label)
+            : null;
     }
 
     /**
-     * Builds the markup of the icon of an object.
+     * Builds the icon of an object.
      * @param {object} item - The object.
-     * @returns {string} The icon.
+     * @returns {HTMLElement} The icon.
      */
     icon(item) {
         return item.icon
-            ? `<img class="ks-addon-icon" src="${this.esc(item.icon)}" alt="">`
-            : `<i class="ks-addon-icon ${this.esc(webexpress.webui.IconSet.resolve("file"))}"></i>`;
+            ? this.el("img", { class: "ks-addon-icon", src: item.icon, alt: "" })
+            : this.el("i", { class: "ks-addon-icon " + webexpress.webui.IconSet.resolve("file") });
     }
 
     /**
@@ -233,14 +266,14 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
-     * Renders the filter settings onto the rendered element, so the controller finds them.
-     * @param {object} data - The escaped properties.
-     * @returns {string} The data attributes.
+     * Returns the filter settings as attributes of the rendered element, where the controller
+     * finds them.
+     * @param {object} data - The properties.
+     * @returns {object} The data attributes.
      */
     filterAttributes(data) {
-        return ["workspace", "class", "kind", "state", "mine", "wql"]
-            .map((name) => `data-${name}="${data[name] ?? ""}"`)
-            .join(" ");
+        return Object.fromEntries(["workspace", "class", "kind", "state", "mine", "wql"]
+            .map((name) => ["data-" + name, data[name] ?? ""]));
     }
 
     /**
@@ -249,6 +282,6 @@ kleenestar.core.EditorAddons = new class {
      * @param {string} text - The message.
      */
     quiet(element, text) {
-        element.innerHTML = `<span class="ks-addon-quiet">${this.esc(text)}</span>`;
+        element.replaceChildren(this.note(text));
     }
 };

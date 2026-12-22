@@ -18,7 +18,7 @@ namespace KleeneStar.Core.Test.WebManager
         private static readonly Guid AuthorId = Guid.Parse("A1B2C3D4-0004-4004-8004-000000000004");
 
         private const string PublishedSummary = "published title";
-        private const string PublishedBody = "<p>published body</p>";
+        private const string PublishedBody = "published body";
 
         /// <summary>
         /// Seeds one published document and the identity that edits it.
@@ -81,7 +81,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Save_LeavesPublishedTextUntouched_ButIsWhatEditingLoads));
 
-            var draft = CoreHub.ObjectDraftManager.Save(ObjectId, "work in progress", "<p>draft body</p>", AuthorId);
+            var draft = CoreHub.ObjectDraftManager.Save(ObjectId, "work in progress", "draft body", AuthorId);
 
             Assert.NotNull(draft);
             Assert.Equal(AuthorId, draft.UpdaterId);
@@ -92,7 +92,7 @@ namespace KleeneStar.Core.Test.WebManager
 
             var (summary, description, isDraft, updated) = CoreHub.ObjectDraftManager.GetEffective(ObjectId);
             Assert.Equal("work in progress", summary);
-            Assert.Equal("<p>draft body</p>", description);
+            Assert.Equal("draft body", description);
             Assert.True(isDraft);
             Assert.NotNull(updated);
         }
@@ -106,8 +106,8 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Save_Twice_KeepsOneDraft));
 
-            var first = CoreHub.ObjectDraftManager.Save(ObjectId, "one", "<p>one</p>", AuthorId);
-            var second = CoreHub.ObjectDraftManager.Save(ObjectId, "two", "<p>two</p>", Guid.Empty);
+            var first = CoreHub.ObjectDraftManager.Save(ObjectId, "one", "one", AuthorId);
+            var second = CoreHub.ObjectDraftManager.Save(ObjectId, "two", "two", Guid.Empty);
 
             Assert.Equal(first.Id, second.Id);
             Assert.Equal("two", CoreHub.ObjectDraftManager.GetDraft(ObjectId).Summary);
@@ -125,12 +125,12 @@ namespace KleeneStar.Core.Test.WebManager
 
             var before = CoreHub.CommitManager.GetHistory(ObjectId).Count();
 
-            CoreHub.ObjectDraftManager.Save(ObjectId, "final title", "<p>final body</p>", AuthorId);
+            CoreHub.ObjectDraftManager.Save(ObjectId, "final title", "final body", AuthorId);
             CoreHub.ObjectDraftManager.Publish(ObjectId, null, null, AuthorId);
 
             var published = CoreHub.ObjectManager.GetObject(ObjectId);
             Assert.Equal("final title", published.Summary);
-            Assert.Equal("<p>final body</p>", published.Description);
+            Assert.Equal("final body", published.Description);
 
             Assert.False(CoreHub.ObjectDraftManager.HasDraft(ObjectId));
             Assert.Equal(before + 1, CoreHub.CommitManager.GetHistory(ObjectId).Count());
@@ -146,12 +146,12 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Publish_PrefersSubmittedTextOverDraft));
 
-            CoreHub.ObjectDraftManager.Save(ObjectId, "autosaved", "<p>autosaved</p>", AuthorId);
-            CoreHub.ObjectDraftManager.Publish(ObjectId, "typed since", "<p>typed since</p>", AuthorId);
+            CoreHub.ObjectDraftManager.Save(ObjectId, "autosaved", "autosaved", AuthorId);
+            CoreHub.ObjectDraftManager.Publish(ObjectId, "typed since", "typed since", AuthorId);
 
             var published = CoreHub.ObjectManager.GetObject(ObjectId);
             Assert.Equal("typed since", published.Summary);
-            Assert.Equal("<p>typed since</p>", published.Description);
+            Assert.Equal("typed since", published.Description);
             Assert.False(CoreHub.ObjectDraftManager.HasDraft(ObjectId));
         }
 
@@ -164,11 +164,11 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Publish_WithoutDraft_StillPublishes));
 
-            CoreHub.ObjectDraftManager.Publish(ObjectId, "straight through", "<p>straight through</p>", AuthorId);
+            CoreHub.ObjectDraftManager.Publish(ObjectId, "straight through", "straight through", AuthorId);
 
             var published = CoreHub.ObjectManager.GetObject(ObjectId);
             Assert.Equal("straight through", published.Summary);
-            Assert.Equal("<p>straight through</p>", published.Description);
+            Assert.Equal("straight through", published.Description);
         }
 
         /// <summary>
@@ -179,7 +179,7 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(Discard_DropsDraft_AndKeepsPublishedText));
 
-            CoreHub.ObjectDraftManager.Save(ObjectId, "abandoned", "<p>abandoned</p>", AuthorId);
+            CoreHub.ObjectDraftManager.Save(ObjectId, "abandoned", "abandoned", AuthorId);
 
             Assert.True(CoreHub.ObjectDraftManager.Discard(ObjectId));
             Assert.False(CoreHub.ObjectDraftManager.Discard(ObjectId));
@@ -202,12 +202,12 @@ namespace KleeneStar.Core.Test.WebManager
         {
             Seed(nameof(GetEffective_PartialDraft_FallsBackToPublished));
 
-            CoreHub.ObjectDraftManager.Save(ObjectId, null, "<p>body only</p>", AuthorId);
+            CoreHub.ObjectDraftManager.Save(ObjectId, null, "body only", AuthorId);
 
             var (summary, description, isDraft, _) = CoreHub.ObjectDraftManager.GetEffective(ObjectId);
 
             Assert.Equal(PublishedSummary, summary);
-            Assert.Equal("<p>body only</p>", description);
+            Assert.Equal("body only", description);
             Assert.True(isDraft);
         }
 

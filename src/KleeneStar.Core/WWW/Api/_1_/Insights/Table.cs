@@ -78,7 +78,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             {
                 Id = "query",
                 Label = "Query",
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateCode()
             };
 
             yield return new RestApiTableColumn()
@@ -94,7 +95,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 Label = "State",
                 // an insight set to deleted is listed here only - the header menu and the
                 // insight page leave it out - so the overview says which ones are in use
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Values<InsightState>(request, x => x.Text(), x => x.Color())
             };
         }
 
@@ -237,7 +239,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 ["name"] = row.Name,
                 ["query"] = row.Query,
                 ["description"] = ProseText.ToPlainText(row.Description),
-                ["state"] = I18N.Translate(request, row.State.Text()) ?? row.State.ToString()
+                ["state"] = row.State.ToString()
             };
 
             return [.. order.Select(id => new RestApiTableCell() { Content = cells.GetValueOrDefault(id) })];

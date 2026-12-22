@@ -86,14 +86,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
             {
                 Id = "workspaces",
                 Label = I18N.Translate(request, "kleenestar.core:setting.tenant.column.assigned.workspace"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Names()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "state",
                 Label = "State",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<TenantState>(request, x => x.Text(), x => x.Color())
             };
         }
 
@@ -134,11 +136,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
                     [
                         .. order.Select(id => new RestApiTableCell
                         {
-                            Content = id switch
+                            Content = (object)id switch
                             {
                                 "name" => x.Name,
                                 "description" => ProseText.ToPlainText(x.Description),
-                                "workspaces" => string.Join(", ", x.Workspaces.Select(w => w.Name)),
+                                "workspaces" => x.Workspaces.Select(w => w.Name).ToArray(),
                                 "state" => x.State.ToString(),
                                 _ => null
                             }

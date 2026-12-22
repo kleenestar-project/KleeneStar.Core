@@ -12,7 +12,7 @@ webexpress.webui.EditorAddOns.register("ks-object", {
     type: "inline",
     category: kleenestar.core.EditorAddons.category,
     properties: [{ name: "key", label: kleenestar.core.EditorAddons.t("object.key"), type: "text", default: "" }],
-    renderer: (data) => `<span class="ks-addon-object wx-kleenestar-addon-object" data-key="${data.key || ""}">${data.key || "?"}</span>`
+    build: (data) => kleenestar.core.EditorAddons.el("span", { class: "ks-addon-object wx-kleenestar-addon-object", "data-key": data.key || "" }, data.key || "?")
 });
 
 /**
@@ -50,7 +50,12 @@ kleenestar.core.ObjectAddonCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
 
-            this._element.innerHTML = `${addons.icon(item)}<a href="${addons.esc(item.uri)}" class="ks-addon-object-link"><span class="ks-addon-key">${addons.esc(item.key)}</span> ${addons.esc(item.summary)}</a>${addons.chip(item.state)}`;
+            this._element.replaceChildren(...[
+                addons.icon(item),
+                addons.el("a", { href: item.uri, class: "ks-addon-object-link" },
+                    addons.el("span", { class: "ks-addon-key" }, item.key), " ", item.summary),
+                addons.chip(item.state)
+            ].filter(Boolean));
         } catch {
             this._element.title = addons.t("error");
         }

@@ -193,8 +193,9 @@ namespace KleeneStar.Core.WebRestApi
                 Id = "description",
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.description"),
                 Name = nameof(ObjectEntity.Description),
-                Template = ObjectTableColumnTemplate.Input("text"),
-                Read = (o, _) => o.Description,
+                // the description is an editor document: a line of text cannot edit it
+                Template = ObjectTableColumnTemplate.ReadOnly("text"),
+                Read = (o, _) => ProseText.IsEmpty(o.Description) ? null : ProseText.ToPlainText(o.Description),
                 Export = (o, _) => ProseText.IsEmpty(o.Description) ? null : ProseText.ToPlainText(o.Description)
             };
 
@@ -239,8 +240,8 @@ namespace KleeneStar.Core.WebRestApi
             {
                 Id = "created",
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.created"),
-                Template = ObjectTableColumnTemplate.ReadOnly("text"),
-                Read = (o, _) => o.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                Template = ObjectTableColumnTemplate.Moment(request),
+                Read = (o, _) => TableTemplates.Moment(o.Created),
                 Export = (o, _) => o.Created
             };
 
@@ -249,8 +250,8 @@ namespace KleeneStar.Core.WebRestApi
                 Id = "updated",
                 Label = I18N.Translate(request, "kleenestar.core:object.kind.issues.column.updated"),
                 DefaultVisible = true,
-                Template = ObjectTableColumnTemplate.ReadOnly("text"),
-                Read = (o, _) => o.Updated.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                Template = ObjectTableColumnTemplate.Moment(request),
+                Read = (o, _) => TableTemplates.Moment(o.Updated),
                 Export = (o, _) => o.Updated
             };
 
@@ -263,7 +264,7 @@ namespace KleeneStar.Core.WebRestApi
             {
                 Id = "securitylevel",
                 Label = I18N.Translate(request, "kleenestar.core:securitylevel.object.label"),
-                Template = ObjectTableColumnTemplate.ReadOnly("text"),
+                Template = ObjectTableColumnTemplate.Chip([]),
                 Read = (o, _) => o.SecurityLevelId.HasValue && securityLevels.TryGetValue(o.SecurityLevelId.Value, out var name)
                     ? name
                     : null
@@ -363,7 +364,7 @@ namespace KleeneStar.Core.WebRestApi
                     // functions; writing the status straight into the value row would
                     // bypass all of them, so the column shows the status read-only and
                     // leaves the change to the workflow control on the object page
-                    return ObjectTableColumnTemplate.Combo(BuildStatusItems(contexts), editable: false);
+                    return ObjectTableColumnTemplate.Chip(BuildStatusItems(contexts));
 
                 case FieldType.User:
                     // a user field holds a person as it was written, not an identity id
@@ -455,7 +456,8 @@ namespace KleeneStar.Core.WebRestApi
                     .Select(g => new RestApiTableColumnTemplateItem
                     {
                         Id = g.Key,
-                        Text = g.Key
+                        Text = g.Key,
+                        Color = g.First().Category?.Color
                     })
                     .OrderBy(x => x.Text, StringComparer.OrdinalIgnoreCase)
             ];

@@ -100,7 +100,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes._workspacekey_
             {
                 Id = "state",
                 Label = "State",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<ClassState>(request, x => x.Text(), x => x.Color())
             };
         }
 

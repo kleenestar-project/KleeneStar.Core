@@ -1,3 +1,5 @@
+using WebExpress.WebCore.WebHtml;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebUri;
@@ -6,7 +8,6 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Net;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -150,7 +151,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
 
             return new RestApiCrudResultCreate
             {
-                Message = Describe(request, link, newItem) + DescribeMail(request, mailed, account)
+                Message = new HtmlList([.. Describe(request, link, newItem), .. DescribeMail(request, mailed, account)]).ToString()
             };
         }
 
@@ -158,20 +159,24 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         /// Composes what the dialog shows: the link, ready to copy, and when it stops working.
         /// </summary>
         /// <remarks>
-        /// The form shows the message as markup, so everything in it is encoded - the link is
-        /// built from the request's own address, which a client can say anything about.
+        /// The form shows the message as markup. It is composed of elements, which encode what they
+        /// hold: the link is built from the request's own address, which a client can say anything
+        /// about.
         /// </remarks>
         /// <param name="request">The request.</param>
         /// <param name="link">The link carrying the secret.</param>
         /// <param name="reset">The stored link.</param>
-        /// <returns>The markup.</returns>
-        private static string Describe(IRequest request, string link, PasswordReset reset)
+        /// <returns>The content.</returns>
+        private static IEnumerable<IHtmlNode> Describe(IRequest request, string link, PasswordReset reset)
         {
             var expires = reset.Expires.ToLocalTime().ToString("g", request?.Culture ?? CultureInfo.CurrentCulture);
             var intro = I18N.Translate(request, "kleenestar.core:setting.identity.password.issued", expires);
 
-            return $"<p>{WebUtility.HtmlEncode(intro)}</p>"
-                + $"<input type=\"text\" class=\"form-control\" readonly=\"readonly\" onfocus=\"this.select()\" value=\"{WebUtility.HtmlEncode(link)}\"/>";
+            return
+            [
+                HtmlNodes.Paragraph(null, HtmlNodes.Text(intro)),
+                HtmlNodes.Input("form-control", "text").With("readonly", "readonly").With("onfocus", "this.select()").With("value", link)
+            ];
         }
 
         /// <summary>
@@ -181,8 +186,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         /// <param name="request">The request.</param>
         /// <param name="outcome">What happened to the message.</param>
         /// <param name="account">The account the link was issued for.</param>
-        /// <returns>The markup.</returns>
-        private static string DescribeMail(IRequest request, WebIdentity.PasswordResetMailOutcome outcome, Identity account)
+        /// <returns>The content.</returns>
+        private static IEnumerable<IHtmlNode> DescribeMail(IRequest request, WebIdentity.PasswordResetMailOutcome outcome, Identity account)
         {
             var key = outcome switch
             {
@@ -193,8 +198,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             };
 
             return key is null
-                ? string.Empty
-                : $"<p class=\"mt-2\">{WebUtility.HtmlEncode(I18N.Translate(request, key, account?.Email?.Trim()))}</p>";
+                ? []
+                : [HtmlNodes.Paragraph("mt-2", HtmlNodes.Text(I18N.Translate(request, key, account?.Email?.Trim())))];
         }
 
         /// <summary>

@@ -17,7 +17,8 @@ webexpress.webui.EditorAddOns.register("ks-news", {
         { name: "workspace", label: kleenestar.core.EditorAddons.t("filter.workspace"), type: "text", default: "" },
         { name: "count", label: kleenestar.core.EditorAddons.t("news.count"), type: "number", default: 3 }
     ],
-    renderer: (data) => `<div class="ks-addon-news wx-kleenestar-addon-news" data-workspace="${data.workspace || ""}" data-count="${data.count || 3}"><span class="ks-addon-quiet">${kleenestar.core.EditorAddons.esc(kleenestar.core.EditorAddons.t("loading"))}</span></div>`
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-news wx-kleenestar-addon-news", "data-workspace": data.workspace || "", "data-count": data.count || 3 },
+        kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
 /**

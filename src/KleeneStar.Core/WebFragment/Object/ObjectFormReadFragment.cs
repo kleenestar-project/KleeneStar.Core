@@ -413,11 +413,11 @@ namespace KleeneStar.Core.WebFragment.Object
 
             if (prose)
             {
-                // rich text is markup, not a line: it is handed to the client to lay out the
+                // rich text is a document, not a line: it is handed to the client to lay out the
                 // way the prose reading view hands over a document body
                 box.Add(new ControlContent("object-form-prose-" + id)
                 {
-                    Content = _ => data,
+                    Content = _ => ProseText.ToDocument(data),
                     Format = _ => TypeFormatContent.RichText,
                     Classes = ["ks-prose-content"]
                 });

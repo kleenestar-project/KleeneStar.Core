@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -149,6 +150,8 @@ namespace KleeneStar.Core.WebManager
         {
             ArgumentNullException.ThrowIfNull(comment);
 
+            comment.Content = ProseText.ForStorage(comment.Content);
+
             ModelHub.Add(comment);
             CommentAdded?.Invoke(this, comment);
             TryAddNotification("kleenestar.core:notification.title.created", "kleenestar.core:notification.comment.created", CoreHub.ObjectManager.GetObject(comment.ObjectId));
@@ -166,6 +169,8 @@ namespace KleeneStar.Core.WebManager
         public ICommentManager Update(Comment comment)
         {
             ArgumentNullException.ThrowIfNull(comment);
+
+            comment.Content = ProseText.ForStorage(comment.Content);
 
             // bump to "Edited" so the badge shows even if the caller forgot to set it
             if (comment.State == CommentState.Active)

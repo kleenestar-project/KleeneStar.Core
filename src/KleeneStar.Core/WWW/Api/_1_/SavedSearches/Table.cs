@@ -73,14 +73,20 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             {
                 Id = "query",
                 Label = I18N.Translate(request, "kleenestar.core:search.saved.column.query"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateCode()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "favorite",
                 Label = I18N.Translate(request, "kleenestar.core:search.saved.column.favorite"),
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck
+                {
+                    Icon = "star",
+                    Label = I18N.Translate(request, "kleenestar.core:search.saved.column.favorite")
+                }
             };
         }
 

@@ -11,7 +11,8 @@ webexpress.webui.EditorAddOns.register("ks-list", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [...kleenestar.core.EditorAddons.filterProperties(), { name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 10 }],
-    renderer: (data) => `<div class="ks-addon-list wx-kleenestar-addon-list" ${kleenestar.core.EditorAddons.filterAttributes(data)} data-max="${data.max || 10}"><span class="ks-addon-quiet">${kleenestar.core.EditorAddons.esc(kleenestar.core.EditorAddons.t("loading"))}</span></div>`
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-list wx-kleenestar-addon-list", ...kleenestar.core.EditorAddons.filterAttributes(data), "data-max": data.max || 10 },
+        kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
 /**
@@ -44,19 +45,19 @@ kleenestar.core.ListAddonCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
 
-            const rows = items.map((item) => "<li class=\"ks-addon-row\">"
-                + addons.icon(item)
-                + `<a href="${addons.esc(item.uri)}" class="ks-addon-row-title"><span class="ks-addon-key">${addons.esc(item.key)}</span> ${addons.esc(item.summary)}</a>`
-                + `<span class="ks-addon-row-meta">${addons.esc([item.workspace, addons.date(item.updated)].filter(Boolean).join(" · "))}</span>`
-                + addons.chip(item.state)
-                + "</li>").join("");
+            const rows = items.map((item) => addons.el("li", { class: "ks-addon-row" },
+                addons.icon(item),
+                addons.el("a", { href: item.uri, class: "ks-addon-row-title" },
+                    addons.el("span", { class: "ks-addon-key" }, item.key), " ", item.summary),
+                addons.el("span", { class: "ks-addon-row-meta" }, [item.workspace, addons.date(item.updated)].filter(Boolean).join(" · ")),
+                addons.chip(item.state)));
 
             const rest = (data.total || 0) - items.length;
             const more = rest > 0
-                ? `<div class="ks-addon-quiet">${addons.esc(addons.t("more").replace("{0}", (data.truncated ? "≥ " : "") + rest))}</div>`
-                : "";
+                ? [addons.el("div", { class: "ks-addon-quiet" }, addons.t("more").replace("{0}", (data.truncated ? "≥ " : "") + rest))]
+                : [];
 
-            this._element.innerHTML = `<ul class="ks-addon-rows">${rows}</ul>${more}`;
+            this._element.replaceChildren(addons.el("ul", { class: "ks-addon-rows" }, ...rows), ...more);
         } catch (error) {
             addons.quiet(this._element, error && error.reason ? error.reason : addons.t("error"));
         }

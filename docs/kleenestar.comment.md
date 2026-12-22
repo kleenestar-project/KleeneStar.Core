@@ -50,9 +50,11 @@ Comment management follows a default lifecycle with the states active, edited, d
 
 A comment is uniquely bound to an object and to the identity that authored it. Replies are modelled by a self-referencing foreign key on the comment table; the relationship is intentionally restricted to one level deep in the UI (top-level comment plus replies) but the data model itself accepts arbitrarily nested chains.
 
-- Key attributes: id (stable Guid), content (free text / markdown), state, created, updated, deletedAt.
+- Key attributes: id (stable Guid), content (an editor document or plain text, never markup), state, created, updated, deletedAt.
 - Required references: object (cascade delete; removing the object removes its comments), author (restrict delete; identities cannot be hard-deleted while they still own comments).
 - Optional reference: parentComment (self-FK, restrict delete; reply threads are dismantled via soft delete).
+
+The body of a comment is never markup. The composer and the inline editor send the document of the prose editor, a reply, the portal, an automation and a workflow send plain text. `CommentManager` stores a text containing `<` or `&` as a document (`ProseText.ForStorage`), and the thread shows anything that is no document as text, so a typed tag is read and never run. Comments earlier versions stored as markup are converted once at start by `StoredMarkupSeed`, and after the import of a workspace.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -241,7 +243,7 @@ The endpoint maps the persisted `Comment` entity to the `RestApiCommentItem` / `
 |-------------------------|---------------------------|------------------------------------------------------------
 |`Id`                     |`Id`                       |Guid serialised as string.
 |`Author.Name`            |`Author`                   |Resolved via FK include; empty string when no author is set.
-|`Content`                |`Body`                     |Empty when `State == Deleted`.
+|`Content`                |`Body`                     |An editor document or plain text; empty when `State == Deleted`.
 |`Created`                |`When`                     |ISO-8601 round-trip string in UTC.
 |`State`                  |`Category`                 |The state name (`Active`, `Edited`, `Deleted`, `Hidden`).
 |`Updated` + author       |`Edited`                   |Populated only when `State == Edited`.

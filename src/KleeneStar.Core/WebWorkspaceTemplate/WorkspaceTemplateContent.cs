@@ -5,11 +5,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebUI.WebControl;
-using WebExpress.WebUI.WebEditor;
 
 namespace KleeneStar.Core.WebWorkspaceTemplate
 {
@@ -50,6 +51,8 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
     /// </remarks>
     internal static partial class WorkspaceTemplateContent
     {
+        private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
+
         /// <summary>
         /// Matches the <c>d</c> attribute of the star in the product's mark. The mark is a
         /// coloured square with one glyph on it; only the glyph is wanted here, because the
@@ -105,127 +108,83 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         /// <returns>The body, as rich text.</returns>
         public static string HomeBody(Workspace workspace, IReadOnlyList<Class> classes, CultureInfo culture, WorkspaceTemplateHome home = null)
         {
-            var html = new StringBuilder();
-
-            html.Append(Banner(workspace, Translate(culture, "kleenestar.core:workspace.template.home.banner")));
+            var document = new ProseDocument()
+                .Paragraph(Banner(workspace, Translate(culture, "kleenestar.core:workspace.template.home.banner")));
 
             // order: workspace description, template lead, generic lead only when both are
-            // missing. A description written in the editor is a document, not markup, and is
-            // converted before it is appended
+            // missing
             var described = !ProseText.IsEmpty(workspace?.Description);
 
             if (described)
             {
-                html.Append(DescriptionMarkup(workspace.Description));
+                document.Append(workspace.Description);
             }
 
             if (!string.IsNullOrWhiteSpace(home?.Lead))
             {
-                html.Append("<p>")
-                    .Append(Escape(Translate(culture, home.Lead)))
-                    .Append("</p>");
+                document.Paragraph(Translate(culture, home.Lead));
             }
             else if (!described)
             {
-                html.Append("<p>")
-                    .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.lead", workspace?.Name)))
-                    .Append("</p>");
+                document.Paragraph(Translate(culture, "kleenestar.core:workspace.template.home.lead", workspace?.Name));
             }
 
             var sections = home?.Sections ?? [];
 
             foreach (var section in sections)
             {
-                html.Append(SectionMarkup(section, culture));
+                AddSection(document, section, culture);
             }
 
-            html.Append("<h2>")
-                .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.classes.header")))
-                .Append("</h2>");
+            document.Heading(Translate(culture, "kleenestar.core:workspace.template.home.classes.header"));
 
             if (classes is { Count: > 0 })
             {
-                html.Append("<p>")
-                    .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.classes.intro", classes.Count)))
-                    .Append("</p>");
-
-                html.Append(ClassList(classes, culture));
+                document.Paragraph(Translate(culture, "kleenestar.core:workspace.template.home.classes.intro", classes.Count));
+                AddClasses(document, classes, culture);
             }
             else
             {
-                html.Append("<p>")
-                    .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.classes.empty")))
-                    .Append("</p>");
+                document.Paragraph(Translate(culture, "kleenestar.core:workspace.template.home.classes.empty"));
             }
 
-            // the generic first steps are rendered only when the template declares no sections
+            // the generic first steps are written only when the template declares no sections
             if (sections.Count == 0)
             {
-                html.Append("<h2>")
-                    .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.next.header")))
-                    .Append("</h2>");
-
-                html.Append("<ol>");
-
-                foreach (var step in new[] { "one", "two", "three", "four" })
-                {
-                    html.Append("<li>")
-                        .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.next." + step)))
-                        .Append("</li>");
-                }
-
-                html.Append("</ol>");
+                document.Heading(Translate(culture, "kleenestar.core:workspace.template.home.next.header"));
+                document.List(true, new[] { "one", "two", "three", "four" }
+                    .Select(x => new[] { ProseDocument.Text(Translate(culture, "kleenestar.core:workspace.template.home.next." + x)) }));
             }
 
-            html.Append("<p><em>")
-                .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.home.footer")))
-                .Append("</em></p>");
-
-            return html.ToString();
+            return document
+                .Paragraph(ProseDocument.Text(Translate(culture, "kleenestar.core:workspace.template.home.footer"), "italic"))
+                .ToString();
         }
 
         /// <summary>
-        /// Renders one section a template declared for its home page.
+        /// Adds one section a template declared for its home page.
         /// </summary>
-        /// <param name="section">The section.</param>
+        /// <param name="document">The page.</param>
+        /// <param name="section">The section; one without content adds nothing.</param>
         /// <param name="culture">The language the section is written in.</param>
-        /// <returns>The section markup, or an empty string for a section without content.</returns>
-        private static string SectionMarkup(WorkspaceTemplateHomeSection section, CultureInfo culture)
+        private static void AddSection(ProseDocument document, WorkspaceTemplateHomeSection section, CultureInfo culture)
         {
-            if (section is null)
+            if (!string.IsNullOrWhiteSpace(section?.Heading))
             {
-                return string.Empty;
+                document.Heading(Translate(culture, section.Heading));
             }
 
-            var html = new StringBuilder();
-
-            if (!string.IsNullOrWhiteSpace(section.Heading))
+            if (!string.IsNullOrWhiteSpace(section?.Text))
             {
-                html.Append("<h2>").Append(Escape(Translate(culture, section.Heading))).Append("</h2>");
+                document.Paragraph(Translate(culture, section.Text));
             }
 
-            if (!string.IsNullOrWhiteSpace(section.Text))
-            {
-                html.Append("<p>").Append(Escape(Translate(culture, section.Text))).Append("</p>");
-            }
-
-            var items = (section.Items ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            var items = (section?.Items ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
 
             if (items.Count > 0)
             {
-                var tag = section.Numbered ? "ol" : "ul";
-
-                html.Append('<').Append(tag).Append('>');
-
-                foreach (var item in items)
-                {
-                    html.Append("<li>").Append(Escape(Translate(culture, item))).Append("</li>");
-                }
-
-                html.Append("</").Append(tag).Append('>');
+                document.List(section.Numbered, items.Select(x => new[] { ProseDocument.Text(Translate(culture, x)) }));
             }
-
-            return html.ToString();
         }
 
         /// <summary>
@@ -239,77 +198,55 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         /// <returns>The body, as rich text.</returns>
         public static string OpeningPostBody(Workspace workspace, IWorkspaceTemplate template, IReadOnlyList<Class> classes, CultureInfo culture)
         {
-            var html = new StringBuilder();
-
-            html.Append(Banner(workspace, Translate(culture, "kleenestar.core:workspace.template.post.banner")));
-
             // the template is named when there is one and left unmentioned when there is not,
             // rather than announced as "no template": a workspace set up by hand is not a
             // workspace missing something
             var templateName = template is null ? null : I18N.Translate(culture, template.Name);
-
-            html.Append("<p>")
-                .Append(Escape(string.IsNullOrWhiteSpace(templateName)
+            var document = new ProseDocument()
+                .Paragraph(Banner(workspace, Translate(culture, "kleenestar.core:workspace.template.post.banner")))
+                .Paragraph(string.IsNullOrWhiteSpace(templateName)
                     ? Translate(culture, "kleenestar.core:workspace.template.post.lead.plain", workspace?.Name)
-                    : Translate(culture, "kleenestar.core:workspace.template.post.lead", workspace?.Name, templateName)))
-                .Append("</p>");
+                    : Translate(culture, "kleenestar.core:workspace.template.post.lead", workspace?.Name, templateName));
 
             if (classes is { Count: > 0 })
             {
-                html.Append("<p>")
-                    .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.post.classes", classes.Count)))
-                    .Append("</p>");
-
-                html.Append(ClassList(classes, culture));
+                document.Paragraph(Translate(culture, "kleenestar.core:workspace.template.post.classes", classes.Count));
+                AddClasses(document, classes, culture);
             }
 
-            html.Append("<p>")
-                .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.post.views")))
-                .Append("</p>");
-
-            html.Append("<p>")
-                .Append(Escape(Translate(culture, "kleenestar.core:workspace.template.post.closing")))
-                .Append("</p>");
-
-            return html.ToString();
+            return document
+                .Paragraph(Translate(culture, "kleenestar.core:workspace.template.post.views"))
+                .Paragraph(Translate(culture, "kleenestar.core:workspace.template.post.closing"))
+                .ToString();
         }
 
         /// <summary>
-        /// Renders the classes as a list, each with what it holds.
+        /// Adds the classes as a list, each with what it holds.
         /// </summary>
         /// <remarks>
         /// A class description is an internationalization key when a template wrote it and free
         /// text when a person did, so it is passed through the translator: a key resolves, and
         /// anything that is not a key is answered unchanged.
         /// </remarks>
+        /// <param name="document">The page.</param>
         /// <param name="classes">The classes to list.</param>
         /// <param name="culture">The language the list is written in.</param>
-        /// <returns>The list markup.</returns>
-        private static string ClassList(IEnumerable<Class> classes, CultureInfo culture)
+        private static void AddClasses(ProseDocument document, IEnumerable<Class> classes, CultureInfo culture)
         {
-            var html = new StringBuilder("<ul>");
-
-            foreach (var @class in classes)
+            document.List(false, classes.Select(x =>
             {
-                html.Append("<li><strong>").Append(Escape(@class.Name)).Append("</strong>");
-
                 // a class described in its dialog carries an editor document; the list wants
                 // its words
-                var description = ProseText.ToPlainText(I18N.Translate(culture, @class.Description));
+                var description = ProseText.ToPlainText(I18N.Translate(culture, x.Description));
 
-                if (!string.IsNullOrWhiteSpace(description))
-                {
-                    html.Append(" — ").Append(Escape(description));
-                }
-
-                html.Append("</li>");
-            }
-
-            return html.Append("</ul>").ToString();
+                return string.IsNullOrWhiteSpace(description)
+                    ? new[] { ProseDocument.Text(x.Name, "bold") }
+                    : [ProseDocument.Text(x.Name, "bold"), ProseDocument.Text(" — " + description)];
+            }));
         }
 
         /// <summary>
-        /// Builds the image paragraph that shows the banner of a workspace.
+        /// Builds the image that shows the banner of a workspace.
         /// </summary>
         /// <remarks>
         /// The address is stored as a path without the server: a page is kept for years, and an
@@ -317,8 +254,8 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         /// </remarks>
         /// <param name="workspace">The workspace the banner stands for.</param>
         /// <param name="caption">The line set under the key.</param>
-        /// <returns>The banner as an image paragraph.</returns>
-        private static string Banner(Workspace workspace, string caption)
+        /// <returns>The banner as an image.</returns>
+        private static JsonNode Banner(Workspace workspace, string caption)
         {
             // without a running host there is no sitemap; the route is then the application's
             // own plus the endpoint's folder, which is what the sitemap would answer
@@ -335,7 +272,7 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
                 + "?" + WWW.Api._1_.Workspaces.Banner.WorkspaceParameter + "=" + (workspace?.Id ?? Guid.Empty)
                 + "&" + WWW.Api._1_.Workspaces.Banner.CaptionParameter + "=" + Uri.EscapeDataString(caption ?? string.Empty);
 
-            return "<p><img src=\"" + Escape(src) + "\" alt=\"" + Escape(caption) + "\"></p>";
+            return ProseDocument.Image(src, caption);;
         }
 
         /// <summary>
@@ -351,38 +288,50 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
             var glyph = Glyph.Value;
             var key = workspace?.Key ?? string.Empty;
 
-            var svg = new StringBuilder();
+            const string fonts = "Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 
-            svg.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 300\" width=\"1200\" height=\"300\">");
-            svg.Append("<rect width=\"1200\" height=\"300\" fill=\"").Append(accent).Append("\"/>");
+            var svg = new XElement(Svg + "svg",
+                new XAttribute("viewBox", "0 0 1200 300"),
+                new XAttribute("width", 1200),
+                new XAttribute("height", 300),
+                new XElement(Svg + "rect", new XAttribute("width", 1200), new XAttribute("height", 300), new XAttribute("fill", accent)));
 
             if (!string.IsNullOrEmpty(glyph))
             {
                 // the same star twice: once oversized and barely there, bleeding off the right
                 // edge the way the product's own headers carry it, and once at reading size as
                 // the mark itself
-                svg.Append("<path transform=\"translate(890,-72) scale(2.6)\" fill=\"#ffffff\" fill-opacity=\"0.13\" d=\"")
-                    .Append(glyph)
-                    .Append("\"/>");
+                svg.Add(new XElement(Svg + "path",
+                    new XAttribute("transform", "translate(890,-72) scale(2.6)"),
+                    new XAttribute("fill", "#ffffff"),
+                    new XAttribute("fill-opacity", "0.13"),
+                    new XAttribute("d", glyph)));
 
-                svg.Append("<path transform=\"translate(72,86) scale(0.85)\" fill=\"#ffffff\" d=\"")
-                    .Append(glyph)
-                    .Append("\"/>");
+                svg.Add(new XElement(Svg + "path",
+                    new XAttribute("transform", "translate(72,86) scale(0.85)"),
+                    new XAttribute("fill", "#ffffff"),
+                    new XAttribute("d", glyph)));
             }
 
-            svg.Append("<text x=\"248\" y=\"146\" fill=\"#ffffff\" font-size=\"62\" font-weight=\"600\" ")
-                .Append("font-family=\"Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif\">")
-                .Append(Escape(key))
-                .Append("</text>");
+            svg.Add(new XElement(Svg + "text",
+                new XAttribute("x", 248),
+                new XAttribute("y", 146),
+                new XAttribute("fill", "#ffffff"),
+                new XAttribute("font-size", 62),
+                new XAttribute("font-weight", 600),
+                new XAttribute("font-family", fonts),
+                key));
 
-            svg.Append("<text x=\"250\" y=\"196\" fill=\"#ffffff\" fill-opacity=\"0.85\" font-size=\"26\" ")
-                .Append("font-family=\"Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif\">")
-                .Append(Escape(caption))
-                .Append("</text>");
+            svg.Add(new XElement(Svg + "text",
+                new XAttribute("x", 250),
+                new XAttribute("y", 196),
+                new XAttribute("fill", "#ffffff"),
+                new XAttribute("fill-opacity", "0.85"),
+                new XAttribute("font-size", 26),
+                new XAttribute("font-family", fonts),
+                caption ?? string.Empty));
 
-            svg.Append("</svg>");
-
-            return svg.ToString();
+            return svg.ToString(SaveOptions.DisableFormatting);
         }
 
         /// <summary>
@@ -432,50 +381,6 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
             return args is null || args.Length == 0
                 ? I18N.Translate(culture, key)
                 : I18N.Translate(culture, key, args);
-        }
-
-        /// <summary>
-        /// Turns a stored description into markup that can stand inside the body.
-        /// </summary>
-        /// <remarks>
-        /// A description written in the prose editor is its versioned document, rendered here
-        /// by the framework's own reader (<see cref="ProseText.ToHtml"/>). A value that is no
-        /// document is either markup an older editor stored, taken as it stands, or a sentence
-        /// a seeder or a script wrote, which is escaped into a paragraph.
-        /// </remarks>
-        /// <param name="value">The stored description. Must not be empty.</param>
-        /// <returns>The markup.</returns>
-        private static string DescriptionMarkup(string value)
-        {
-            if (EditorState.IsState(value))
-            {
-                return ProseText.ToHtml(value);
-            }
-
-            return value.TrimStart().StartsWith('<')
-                ? value
-                : "<p>" + Escape(value) + "</p>";
-        }
-
-        /// <summary>
-        /// Escapes text for use inside markup.
-        /// </summary>
-        /// <remarks>
-        /// The values put into these pages are a workspace name, a key and class descriptions -
-        /// all of them typed by somebody. They are escaped rather than trusted, because the
-        /// result is stored and later handed to a rich-text renderer, which is exactly where an
-        /// unescaped angle bracket stops being a typo.
-        /// </remarks>
-        /// <param name="value">The text to escape.</param>
-        /// <returns>The escaped text.</returns>
-        private static string Escape(string value)
-        {
-            return string.IsNullOrEmpty(value)
-                ? string.Empty
-                : value.Replace("&", "&amp;", StringComparison.Ordinal)
-                    .Replace("<", "&lt;", StringComparison.Ordinal)
-                    .Replace(">", "&gt;", StringComparison.Ordinal)
-                    .Replace("\"", "&quot;", StringComparison.Ordinal);
         }
     }
 }

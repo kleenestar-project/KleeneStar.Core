@@ -51,8 +51,8 @@ the two.
 The signed-out page is the installation's greeting beside the sign-in, and nothing else:
 
 - The greeting is `Branding.WelcomeText`, written with the prose editor on the branding page
-  (*Settings -> Branding*). It is rendered through `ProseText.ToSafeHtml` - the editor's own
-  reader for a document, encoded text for anything else - because the reader is anybody. Without
+  (*Settings -> Branding*). It is composed of elements through `ProseText.ToNodes` - the
+  blocks of a document, a text for anything else - because the reader is anybody. Without
   one, a built-in sentence names the installation.
 - The sign-in is the framework's login control on the session endpoint; a successful sign-in
   reloads the page into the signed-in one.

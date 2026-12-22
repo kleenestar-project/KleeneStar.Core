@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -532,6 +533,8 @@ namespace KleeneStar.Core.WebManager
                 objectEntity.CreatorId ?? Guid.Empty
             );
 
+            objectEntity.Description = ProseText.ForStorage(objectEntity.Description);
+
             ModelHub.Add(objectEntity);
 
             // the derived path index follows every parent write (phase 3)
@@ -590,6 +593,8 @@ namespace KleeneStar.Core.WebManager
                 CommitType.Updated,
                 objectEntity.UpdaterId ?? Guid.Empty
             );
+
+            objectEntity.Description = ProseText.ForStorage(objectEntity.Description);
 
             ModelHub.Update(objectEntity);
 

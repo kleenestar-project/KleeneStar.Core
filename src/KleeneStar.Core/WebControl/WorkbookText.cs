@@ -1,11 +1,9 @@
-using System;
 using System.Globalization;
 using System.Linq;
-using System.Net;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
+using System.Text.Json;
+using System.Text;
+using System;
 using WebExpress.WebUI.WebSpreadsheet;
 
 namespace KleeneStar.Core.WebControl
@@ -18,7 +16,7 @@ namespace KleeneStar.Core.WebControl
     /// The framework recognizes and reads workbook content. This adapter retains the
     /// application's preview limit, draft semantics and renderer conversion policy.
     /// </remarks>
-    public static partial class WorkbookText
+    public static class WorkbookText
     {
         /// <summary>
         /// The longest plain text answered for a workbook. A sheet can hold far more than a
@@ -91,6 +89,40 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
+        /// Writes the words of a node, every block on a line of its own. A table cell ends with a
+        /// blank rather than a break, so a row of a table stays one line.
+        /// </summary>
+        /// <param name="node">The node of the document.</param>
+        /// <param name="text">The text written to.</param>
+        /// <param name="cell">Whether the node stands in a table cell.</param>
+        private static void Write(JsonNode node, StringBuilder text, bool cell)
+        {
+            var type = node?["type"]?.ToString();
+
+            text.Append(type switch
+            {
+                "text" => node["text"]?.ToString(),
+                "atom" => node["attrs"]?["text"]?.ToString(),
+                "br" => cell ? " " : "\n",
+                _ => null
+            });
+
+            foreach (var child in node?["children"] as JsonArray ?? [])
+            {
+                Write(child, text, cell || type is "td" or "th");
+            }
+
+            if (type is "tr" || (!cell && type is "p" or "pre" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6"))
+            {
+                text.Append('\n');
+            }
+            else if (cell)
+            {
+                text.Append(type is "text" or "atom" ? string.Empty : " ");
+            }
+        }
+
+        /// <summary>
         /// Converts a description that is no workbook into one: every block of its text - a
         /// paragraph, a heading, a list item, a line - becomes a row of the first column.
         /// </summary>
@@ -98,9 +130,19 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The workbook JSON.</returns>
         private static string FromProse(string value)
         {
-            // a table cell ends with a blank rather than a break, so a row of a table stays one line
-            var markup = BlockEnds().Replace(ProseText.ToHtml(value) ?? string.Empty, end => end.Groups["cell"].Success ? " " : "\n");
-            var lines = WebUtility.HtmlDecode(Tags().Replace(markup, string.Empty))
+            var text = new StringBuilder();
+
+            try
+            {
+                Write(JsonNode.Parse(ProseText.ToDocument(value))["doc"], text, false);
+            }
+            catch (JsonException)
+            {
+                // a document that does not parse is taken over as the text it is
+                text.Clear().Append(value);
+            }
+
+            var lines = text.ToString()
                 .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .SelectMany(line => line.Chunk(MaxCellText).Select(part => new string(part)))
                 .Take(SpreadsheetAddress.MaxRows)
@@ -179,11 +221,5 @@ namespace KleeneStar.Core.WebControl
                 ? text[..MaxPlainTextLength].TrimEnd() + "…"
                 : text;
         }
-
-        [GeneratedRegex(@"</(?:(?<cell>t[dh])|p|h[1-6]|li|div|blockquote|pre|tr|figcaption)>|<br\s*/?>", RegexOptions.IgnoreCase)]
-        private static partial Regex BlockEnds();
-
-        [GeneratedRegex("<[^>]*>")]
-        private static partial Regex Tags();
     }
 }

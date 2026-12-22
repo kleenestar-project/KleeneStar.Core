@@ -743,7 +743,7 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
             options: classes.map((x) => ({
                 id: String(x.id),
                 label: x.name,
-                content: this._esc(x.name),
+                content: this._option(x.name),
                 image: x.icon || null
             })),
             value: row.class,
@@ -861,7 +861,7 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
             options: this._links.map((x) => ({
                 id: String(x.value),
                 label: x.label,
-                content: this._esc(x.label),
+                content: this._option(x.label),
                 icon: x.icon ? this._iconClass(x.icon) : null
             })),
             value: link.link,
@@ -917,14 +917,14 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
             id: rootTarget,
             label: this._rootName(),
             color: color,
-            content: `<span class="ks-template-child-option-position">${this._esc(this._t("root", "Root"))}</span> ${this._esc(this._rootName())}`
+            content: this._option(["span", "ks-template-child-option-position", this._t("root", "Root")], " ", this._rootName())
         }].concat(this._rows
             .filter((other) => other !== row)
             .map((other) => ({
                 id: other.key,
                 label: `${other.position.textContent} ${this._nameOf(other)}`,
                 color: color,
-                content: `<span class="ks-template-child-option-position">${this._esc(other.position.textContent)}</span> ${this._esc(this._nameOf(other))}`
+                content: this._option(["span", "ks-template-child-option-position", other.position.textContent], " ", this._nameOf(other))
             })));
 
         for (const link of row.links) {
@@ -1039,7 +1039,7 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
             options: this._assignees.map((x) => ({
                 id: String(x.id),
                 label: x.name,
-                content: this._esc(x.name) + (x.position ? ` <small class="ks-template-child-option-meta">${this._esc(x.position)}</small>` : ""),
+                content: this._option(x.name, x.position ? " " : null, x.position ? ["small", "ks-template-child-option-meta", x.position] : null),
                 image: x.avatar || null
             })),
             value: row.assignee,
@@ -1068,17 +1068,20 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
         for (const candidate of offered) {
             const label = candidate.local ? this._t("group.local", "This workspace") : (candidate.workspace || "");
             if (label !== group) {
-                options.push({ type: "header", content: this._esc(label) });
+                options.push({ type: "header", content: this._option(label) });
                 group = label;
             }
 
             const classes = (candidate.classes || []).map((x) => x.name).join(", ");
             const meta = [classes, candidate.category ? String(candidate.category).split(";").join(" · ") : null].filter(Boolean).join(" · ");
 
+            const content = this._option(["span", null, candidate.name], meta ? ["small", "ks-template-child-option-meta", meta] : null);
+            content.className = "ks-template-child-option";
+
             options.push({
                 id: String(candidate.id),
                 label: candidate.name,
-                content: `<span class="ks-template-child-option"><span>${this._esc(candidate.name)}</span>${meta ? `<small class="ks-template-child-option-meta">${this._esc(meta)}</small>` : ""}</span>`,
+                content: content,
                 image: candidate.icon || null
             });
         }
@@ -1394,17 +1397,29 @@ kleenestar.core.TemplateHierarchyCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Escapes a text for markup.
-     * @param {string} text - The text.
-     * @returns {string} The escaped text.
+     * Builds what an option of a selection shows: texts, plain or in an element of a class.
+     * @param {...(string|Array|null)} parts - A text, or [tag, class, text]; null for none.
+     * @returns {HTMLElement} The content.
      */
-    _esc(text) {
-        return String(text ?? "")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#39;");
+    _option(...parts) {
+        const content = document.createElement("span");
+
+        for (const part of parts.filter(Boolean)) {
+            if (typeof part === "string") {
+                content.appendChild(document.createTextNode(part));
+                continue;
+            }
+
+            const [tag, className, text] = part;
+            const element = document.createElement(tag);
+            if (className) {
+                element.className = className;
+            }
+            element.textContent = text;
+            content.appendChild(element);
+        }
+
+        return content;
     }
 
     /**

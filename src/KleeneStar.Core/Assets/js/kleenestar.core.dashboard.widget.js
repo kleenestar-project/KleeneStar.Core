@@ -349,7 +349,10 @@ kleenestar.core.DashboardWidget = new class {
             element.title = label;
             element.setAttribute("aria-label", label);
             element.disabled = !enabled;
-            element.innerHTML = "<i class=\"fas " + icon + "\" aria-hidden=\"true\"></i>";
+            const symbol = document.createElement("i");
+            symbol.className = "fas " + icon;
+            symbol.setAttribute("aria-hidden", "true");
+            element.appendChild(symbol);
             element.addEventListener("click", (e) => {
                 e.preventDefault();
                 e.stopPropagation();

@@ -1,3 +1,5 @@
+using WebExpress.WebUI.WebEditor;
+using System.Text;
 using KleeneStar.Core.WebControl;
 
 namespace KleeneStar.Core.Test.WebControl
@@ -57,24 +59,41 @@ namespace KleeneStar.Core.Test.WebControl
         }
 
         /// <summary>
-        /// Verifies that the markup of a document is answered for the readers that want more
-        /// than the words - the blog feed illustrates a teaser with the pictures it finds in it.
+        /// Verifies that the pictures of a document are answered - the blog feed illustrates a
+        /// teaser with them - and that no other text has any.
         /// </summary>
         [Fact]
-        public void ToHtml_Document_RendersTheMarkup()
+        public void Images_AnswersTheAddresses()
         {
-            Assert.Contains("<img", ProseText.ToHtml(Illustrated));
-            Assert.Contains("/assets/img/banner.svg", ProseText.ToHtml(Illustrated));
+            Assert.Contains(ProseText.Images(Illustrated), x => x.Contains("/assets/img/banner.svg"));
+            Assert.Empty(ProseText.Images("<img src=\"/a.png\">"));
+            Assert.Empty(ProseText.Images(null));
         }
 
         /// <summary>
-        /// Verifies that a description which is no document is answered as it stands, which is
-        /// what a seeded sentence and a legacy html body already are.
+        /// Verifies that a tag somebody typed stays text, stored as well as shown.
         /// </summary>
         [Fact]
-        public void ToHtml_NoDocument_PassesThrough()
+        public void TypedMarkup_StaysText()
         {
-            Assert.Equal("<p>Seeded</p>", ProseText.ToHtml("<p>Seeded</p>"));
+            const string typed = "<img src=x onerror=alert(1)> & <b>bold</b>";
+            var stored = ProseText.ForStorage(typed);
+
+            Assert.True(EditorState.IsState(stored));
+            Assert.Equal(typed, ProseText.ToPlainText(stored));
+            Assert.Equal(stored, ProseText.ForStorage(stored));
+            Assert.Equal(stored, ProseText.ToDocument(typed));
+            Assert.Equal("a sentence", ProseText.ForStorage("a sentence"));
+            Assert.Null(ProseText.ForStorage(null));
+
+            var builder = new StringBuilder();
+            foreach (var node in ProseText.ToNodes(typed))
+            {
+                node.ToString(builder, 0);
+            }
+
+            Assert.DoesNotContain("<img", builder.ToString());
+            Assert.DoesNotContain("<b>", builder.ToString());
         }
 
         /// <summary>
