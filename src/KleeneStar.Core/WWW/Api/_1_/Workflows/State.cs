@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model.Entities;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -49,13 +50,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
                 {
                     Id = WorkflowState.Active.Id(),
                     Text = I18N.Translate(request, WorkflowState.Active.Text()),
-                    Color = WorkflowState.Active.Color()
+                    Color = WorkflowState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(WorkflowState.Active)
                 },
                 new()
                 {
                     Id = WorkflowState.Archived.Id(),
                     Text = I18N.Translate(request, WorkflowState.Archived.Text()),
-                    Color = WorkflowState.Archived.Color()
+                    Color = WorkflowState.Archived.Color(),
+                    Icon = ChoiceIcon.ClassOf(WorkflowState.Archived)
                 }
             };
 

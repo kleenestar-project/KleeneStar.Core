@@ -127,31 +127,34 @@ namespace KleeneStar.Core.WebFragment.Profile
         /// <summary>
         /// Gets the interface languages with translations available in the application.
         /// </summary>
-        public ControlFormItemInputCombo Language { get; } = new()
+        public ControlFormItemInputSelection Language { get; } = new()
         {
             Name = _ => nameof(Model.Entities.Identity.Language),
             Label = _ => "kleenestar.core:profile.account.language.label",
-            Help = _ => "kleenestar.core:profile.account.language.help"
+            Help = _ => "kleenestar.core:profile.account.language.help",
+            StickySelection = _ => true
         };
 
         /// <summary>
         /// Gets the selection control for the time zone.
         /// </summary>
-        public ControlFormItemInputCombo TimeZone { get; } = new()
+        public ControlFormItemInputSelection TimeZone { get; } = new()
         {
             Name = _ => nameof(Model.Entities.Identity.TimeZone),
             Label = _ => "kleenestar.core:profile.account.timezone.label",
-            Help = _ => "kleenestar.core:profile.account.timezone.help"
+            Help = _ => "kleenestar.core:profile.account.timezone.help",
+            StickySelection = _ => true
         };
 
         /// <summary>
         /// Gets the selection control for the date format.
         /// </summary>
-        public ControlFormItemInputCombo DateFormat { get; } = new()
+        public ControlFormItemInputSelection DateFormat { get; } = new()
         {
             Name = _ => nameof(Model.Entities.Identity.DateFormat),
             Label = _ => "kleenestar.core:profile.account.dateformat.label",
-            Help = _ => "kleenestar.core:profile.account.dateformat.help"
+            Help = _ => "kleenestar.core:profile.account.dateformat.help",
+            StickySelection = _ => true
         };
 
         /// <summary>
@@ -173,47 +176,41 @@ namespace KleeneStar.Core.WebFragment.Profile
         public ProfileEditFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            Language.Add(new ControlFormItemInputComboItem
+            Language.Add(new ControlFormItemInputSelectionItem(ProfileRegionalFormats.Automatic)
             {
-                Value = _ => ProfileRegionalFormats.Automatic,
                 Text = _ => "kleenestar.core:profile.account.language.automatic"
             });
             foreach (var language in ProfileRegionalFormats.Languages)
             {
-                Language.Add(new ControlFormItemInputComboItem
+                Language.Add(new ControlFormItemInputSelectionItem(language.Country)
                 {
-                    Value = _ => language.Country,
                     Text = _ => language.Label
                 });
             }
 
-            DateFormat.Add(new ControlFormItemInputComboItem
+            DateFormat.Add(new ControlFormItemInputSelectionItem(ProfileRegionalFormats.Automatic)
             {
-                Value = _ => ProfileRegionalFormats.Automatic,
                 Text = _ => "kleenestar.core:profile.account.dateformat.automatic"
             });
 
-            TimeZone.Add(new ControlFormItemInputComboItem()
+            TimeZone.Add(new ControlFormItemInputSelectionItem(ProfileRegionalFormats.Automatic)
             {
-                Value = _ => ProfileRegionalFormats.Automatic,
                 Text = context => I18N.Translate(context.Request, "kleenestar.core:profile.account.timezone.automatic",
                     ProfileRegionalFormats.DescribeAutomaticTimeZone())
             });
 
             foreach (var (id, label) in ProfileRegionalFormats.TimeZones)
             {
-                TimeZone.Add(new ControlFormItemInputComboItem()
+                TimeZone.Add(new ControlFormItemInputSelectionItem(id)
                 {
-                    Value = _ => id,
                     Text = _ => label
                 });
             }
 
             foreach (var pattern in ProfileRegionalFormats.DatePatterns)
             {
-                DateFormat.Add(new ControlFormItemInputComboItem()
+                DateFormat.Add(new ControlFormItemInputSelectionItem(pattern)
                 {
-                    Value = _ => pattern,
                     Text = context => ProfileRegionalFormats.DescribeDatePattern(pattern, context.Request.Culture)
                 });
             }

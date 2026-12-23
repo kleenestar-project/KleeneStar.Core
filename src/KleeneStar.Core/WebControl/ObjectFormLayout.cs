@@ -381,23 +381,23 @@ namespace KleeneStar.Core.WebControl
                     return ObjectFieldSheet.CreateInlineInput(field);
 
                 case FieldType.Selection:
-                    var combo = new ControlFormItemInputCombo()
+                    var selection = new ControlFormItemInputSelection()
                     {
                         Name = _ => field.Name,
                         Label = _ => field.DisplayName ?? field.Name,
                         Placeholder = _ => field.Placeholder,
                         Help = _ => field.HelpText,
-                        Required = _ => field.Required
+                        Required = _ => field.Required,
+                        StickySelection = _ => field.Required
                     };
                     foreach (var option in field.Options ?? [])
                     {
-                        combo.Add(new ControlFormItemInputComboItem()
+                        selection.Add(new ControlFormItemInputSelectionItem(option)
                         {
-                            Text = _ => option,
-                            Value = _ => option
+                            Text = _ => option
                         });
                     }
-                    return combo;
+                    return selection;
 
                 case FieldType.Priority:
                     // a priority is a short, ordered set that is worth reading at a glance,

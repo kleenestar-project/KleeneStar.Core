@@ -81,6 +81,13 @@ namespace KleeneStar.Core.WebRestApi
                 {
                     objects = objects.Where(x => x.CreatorId == ownerId);
                 }
+
+                if (selected.Contains(ObjectKindQuickfilter.PendingApprovalId))
+                {
+                    var pending = CoreHub.ApprovalManager.GetObjectIds(global::KleeneStar.Core.WebApproval.ApprovalCondition.Pending);
+
+                    objects = objects.Where(x => pending.Contains(x.Id));
+                }
             }
 
             objects = ApplySearch(objects, request);

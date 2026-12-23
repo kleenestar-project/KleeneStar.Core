@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -26,10 +27,21 @@ namespace KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_
         }
 
         /// <summary>
+        /// Handles <c>GET</c>: the load of the form, which has no values of its own.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The empty form.</returns>
+        [Method(RequestMethod.GET)]
+        public IResponse Load(IRequest request)
+        {
+            return JsonApi.Authorize(request, out _) ?? JsonApi.EmptyForm();
+        }
+
+        /// <summary>
         /// Handles <c>POST</c>: removes the policy the body names.
         /// </summary>
         /// <param name="request">The request.</param>
-        /// <returns><c>204</c>, or <c>404</c> for a policy of no workspace the route names.</returns>
+        /// <returns>Where the dialog goes on, the overview, or <c>404</c> for a policy of no workspace the route names.</returns>
         [Method(RequestMethod.POST)]
         public IResponse Remove(IRequest request)
         {
@@ -50,7 +62,11 @@ namespace KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_
 
             CoreHub.ApprovalManager.RemovePolicy(policy.Id);
 
-            return new ResponseNoContent();
+            return JsonApi.Json(new
+            {
+                id = policy.Id,
+                uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Index>()?.BindParameters(new WorkspaceKeyParameter(workspace.Key))?.ToString()
+            });
         }
     }
 }

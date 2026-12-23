@@ -35,6 +35,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
         [Method(RequestMethod.GET)]
         public IResponse Retrieve(IRequest request)
         {
+            // the request form loads with ?mode and has no values of its own
+            if (JsonApi.IsFormLoad(request))
+            {
+                return JsonApi.EmptyForm();
+            }
+
             var @object = CoreHub.ObjectManager.GetObjectByKey(request.GetParameter("object")?.Value ?? string.Empty);
 
             if (@object is null)
@@ -72,11 +78,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
 
             try
             {
-                return JsonApi.Json(ApprovalApi.ToDto(CoreHub.ApprovalManager.Request(@object.Id, policyId, callerId, payload.Reason), callerId));
+                var stored = CoreHub.ApprovalManager.Request(@object.Id, policyId, callerId, payload.Reason);
+
+                return JsonApi.Json(ApprovalApi.ToDto(stored, callerId, ApprovalApi.Next(stored, request)));
             }
             catch (ApprovalRefusedException refusal)
             {
-                return ApprovalApi.Refuse(refusal);
+                return ApprovalApi.Refuse(request, refusal);
             }
         }
     }

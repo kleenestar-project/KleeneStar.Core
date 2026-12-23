@@ -2,6 +2,7 @@ using KleeneStar.Core.WebInsight.Reports;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
@@ -87,7 +88,8 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
-        /// Returns a labelled choice of the toolbar.
+        /// Returns a labelled choice of the toolbar. The script draws the searchable selection in
+        /// the place rendered here, which carries the entries.
         /// </summary>
         /// <param name="label">The label.</param>
         /// <param name="css">Further classes of the field, or null.</param>
@@ -97,16 +99,13 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The field.</returns>
         private static HtmlElement Picker(string label, string css, string selectCss, string selected, IEnumerable<(string Value, string Text)> options)
         {
-            var select = new HtmlElementFieldSelect([.. options.Select(x => new HtmlElementFormOption(HtmlNodes.Text(x.Text))
-            {
-                Value = x.Value,
-                Selected = x.Value == selected
-            })])
-            {
-                Class = selectCss
-            };
+            var choices = options.ToList();
+            var place = HtmlNodes.Div(selectCss)
+                .With("data-label", label)
+                .With("data-value", selected ?? choices.FirstOrDefault().Value)
+                .With("data-choices", JsonSerializer.Serialize(choices.Select(x => new { value = x.Value, text = x.Text })));
 
-            return HtmlNodes.Label(Css.Concatenate("ks-insight-reports-field", css), HtmlNodes.Span(null, HtmlNodes.Text(label)), select);
+            return HtmlNodes.Div(Css.Concatenate("ks-insight-reports-field", css), HtmlNodes.Span(null, HtmlNodes.Text(label)), place);
         }
     }
 }

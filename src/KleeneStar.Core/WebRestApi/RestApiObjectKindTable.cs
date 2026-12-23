@@ -27,7 +27,8 @@ namespace KleeneStar.Core.WebRestApi
     /// <summary>
     /// Project-wide base for the table endpoint of a kind's overview: the workspace's
     /// objects of the <see cref="Kind"/>, filtered by the search term and the personal
-    /// quickfilters (favorites, assigned to me, created by me, archived), sorted, and paged.
+    /// quickfilters (favorites, assigned to me, created by me, archived, pending approvals),
+    /// sorted, and paged.
     /// </summary>
     /// <remarks>
     /// The columns are not fixed. Every field of every class of the kind in the workspace is
@@ -169,6 +170,13 @@ namespace KleeneStar.Core.WebRestApi
             if (selected.Contains(CreatedId))
             {
                 objects = objects.Where(x => x.CreatorId == ownerId);
+            }
+
+            if (selected.Contains(ObjectKindQuickfilter.PendingApprovalId))
+            {
+                var pending = CoreHub.ApprovalManager.GetObjectIds(global::KleeneStar.Core.WebApproval.ApprovalCondition.Pending);
+
+                objects = objects.Where(x => pending.Contains(x.Id));
             }
 
             objects = Search(objects, request);

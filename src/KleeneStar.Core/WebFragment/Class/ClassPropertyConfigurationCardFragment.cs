@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
@@ -64,7 +65,7 @@ namespace KleeneStar.Core.WebFragment.Class
 
             card.Add(new ControlAttribute("class-property-accessmodifier")
             {
-                Icon = _ => new IconLock(),
+                Icon = _ => ChoiceIcon.Modifier(),
                 Key = _ => "kleenestar.core:class.accessmodifier.label",
                 Value = ctx => I18N.Translate(ctx, @class.AccessModifier.Text())
             });

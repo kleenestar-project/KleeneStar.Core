@@ -59,7 +59,8 @@ namespace KleeneStar.Core.WebQuickfilter
         private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
         {
             "and", "or", "not", "order", "by", "asc", "desc", "take", "skip", "in", "is", "between",
-            "null", "true", "false", "like", "contains", "starts", "ends", "with", "empty", WqlWithin.Name
+            "null", "true", "false", "like", "contains", "starts", "ends", "with", "empty", WqlWithin.Name,
+            "approvalPending", "approvalAwaitingMe", "approvalOverdue", "approvalApproved", "approvalRejected", "approvalCancelled"
         };
 
         /// <summary>

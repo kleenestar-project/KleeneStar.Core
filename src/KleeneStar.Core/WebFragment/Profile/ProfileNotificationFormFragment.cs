@@ -23,18 +23,17 @@ namespace KleeneStar.Core.WebFragment.Profile
         public ProfileNotificationFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
-            var mode = new ControlFormItemInputCombo
+            var mode = new ControlFormItemInputSelection
             {
                 Name = _ => NotificationPreferences.Field,
-                Label = _ => "kleenestar.core:profile.notifications.mode"
+                Label = _ => "kleenestar.core:profile.notifications.mode",
+                StickySelection = _ => true
             };
-            mode.Add(new ControlFormItemInputComboItem
+            mode.Add(new ControlFormItemInputSelectionItem(NotificationPreferences.All)
             {
-                Value = _ => NotificationPreferences.All,
                 Text = _ => "kleenestar.core:profile.notifications.all"
-            }, new ControlFormItemInputComboItem
+            }, new ControlFormItemInputSelectionItem(NotificationPreferences.Center)
             {
-                Value = _ => NotificationPreferences.Center,
                 Text = _ => "kleenestar.core:profile.notifications.center"
             });
             Add(mode);

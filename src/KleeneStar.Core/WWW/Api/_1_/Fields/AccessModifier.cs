@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model.Entities;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -71,25 +72,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 {
                     Id = Model.Entities.AccessModifier.Public.Id(),
                     Text = I18N.Translate(request, Model.Entities.AccessModifier.Public.Text()),
-                    Color = Model.Entities.AccessModifier.Public.Color()
+                    Color = Model.Entities.AccessModifier.Public.Color(),
+                    Icon = ChoiceIcon.ClassOf(Model.Entities.AccessModifier.Public)
                 },
                 new()
                 {
                     Id = Model.Entities.AccessModifier.Protected.Id(),
                     Text = I18N.Translate(request, Model.Entities.AccessModifier.Protected.Text()),
-                    Color = Model.Entities.AccessModifier.Protected.Color()
+                    Color = Model.Entities.AccessModifier.Protected.Color(),
+                    Icon = ChoiceIcon.ClassOf(Model.Entities.AccessModifier.Protected)
                 },
                 new()
                 {
                     Id = Model.Entities.AccessModifier.Private.Id(),
                     Text = I18N.Translate(request, Model.Entities.AccessModifier.Private.Text()),
-                    Color = Model.Entities.AccessModifier.Private.Color()
+                    Color = Model.Entities.AccessModifier.Private.Color(),
+                    Icon = ChoiceIcon.ClassOf(Model.Entities.AccessModifier.Private)
                 },
                 new()
                 {
                     Id = Model.Entities.AccessModifier.Internal.Id(),
                     Text = I18N.Translate(request, Model.Entities.AccessModifier.Internal.Text()),
-                    Color = Model.Entities.AccessModifier.Internal.Color()
+                    Color = Model.Entities.AccessModifier.Internal.Color(),
+                    Icon = ChoiceIcon.ClassOf(Model.Entities.AccessModifier.Internal)
                 }
             };
 

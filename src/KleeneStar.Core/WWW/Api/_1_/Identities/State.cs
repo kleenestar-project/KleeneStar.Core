@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model.Entities;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -33,19 +34,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
                 {
                     Id = IdentityState.Active.Id(),
                     Text = I18N.Translate(request, IdentityState.Active.Text()),
-                    Color = IdentityState.Active.Color()
+                    Color = IdentityState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(IdentityState.Active)
                 },
                 new()
                 {
                     Id = IdentityState.Locked.Id(),
                     Text = I18N.Translate(request, IdentityState.Locked.Text()),
-                    Color = IdentityState.Locked.Color()
+                    Color = IdentityState.Locked.Color(),
+                    Icon = ChoiceIcon.ClassOf(IdentityState.Locked)
                 },
                 new()
                 {
                     Id = IdentityState.Disabled.Id(),
                     Text = I18N.Translate(request, IdentityState.Disabled.Text()),
-                    Color = IdentityState.Disabled.Color()
+                    Color = IdentityState.Disabled.Color(),
+                    Icon = ChoiceIcon.ClassOf(IdentityState.Disabled)
                 }
             };
 

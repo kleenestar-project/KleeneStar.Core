@@ -1,4 +1,5 @@
 using WebExpress.WebUI.WebIcon;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
@@ -19,12 +20,34 @@ namespace KleeneStar.Core.Test.WebRestApi
         [Fact]
         public void Values_KnowEveryValueAndItsColor()
         {
-            var template = Assert.IsType<RestApiTableColumnTemplateChip>(TableTemplates.Values<IdentityState>(null, x => x.Text(), x => x.Color()));
+            var template = Assert.IsType<ValueChipTemplate>(TableTemplates.Values<IdentityState>(null, x => x.Text(), x => x.Color()));
             var items = template.Items.ToList();
 
             Assert.Equal(Enum.GetNames<IdentityState>(), items.Select(x => x.Id));
             Assert.Equal(["success", "warning", "danger"], items.Select(x => x.Color));
             Assert.All(items, x => Assert.False(string.IsNullOrWhiteSpace(x.Text)));
+            Assert.All(items, x => Assert.StartsWith("wx-icon-light ", Assert.IsType<ValueChipTemplate.Item>(x).Symbol));
+            Assert.Contains("icon", template.ToJson());
+        }
+
+        /// <summary>
+        /// Verifies that every value of every enumeration of states and access modifiers of the
+        /// model has an icon, so a new state is not shown without one.
+        /// </summary>
+        [Fact]
+        public void EveryStateHasAnIcon()
+        {
+            // act
+            var missing = typeof(IdentityState).Assembly.GetExportedTypes()
+                .Where(x => x.IsEnum && x.Namespace == typeof(IdentityState).Namespace)
+                .Where(x => x.Name.EndsWith("State", StringComparison.Ordinal))
+                .SelectMany(x => Enum.GetNames(x).Where(y => ChoiceIcon.State(y) is null).Select(y => $"{x.Name}.{y}"));
+
+            // validation
+            Assert.Empty(missing);
+            Assert.NotNull(ChoiceIcon.Of(AccessModifier.Private));
+            Assert.NotNull(ChoiceIcon.Of(WorkspaceAccessModifier.Private));
+            Assert.Null(ChoiceIcon.Of(FormType.Create));
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,13 +42,15 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
                 {
                     Id = SecurityLevelState.Active.Id(),
                     Text = I18N.Translate(request, SecurityLevelState.Active.Text()),
-                    Color = SecurityLevelState.Active.Color()
+                    Color = SecurityLevelState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(SecurityLevelState.Active)
                 },
                 new()
                 {
                     Id = SecurityLevelState.Archived.Id(),
                     Text = I18N.Translate(request, SecurityLevelState.Archived.Text()),
-                    Color = SecurityLevelState.Archived.Color()
+                    Color = SecurityLevelState.Archived.Color(),
+                    Icon = ChoiceIcon.ClassOf(SecurityLevelState.Archived)
                 }
             };
 

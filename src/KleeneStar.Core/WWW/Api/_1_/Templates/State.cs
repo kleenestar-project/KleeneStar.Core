@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,13 +27,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
                 {
                     Id = TemplateState.Active.Id(),
                     Text = I18N.Translate(request, TemplateState.Active.Text()),
-                    Color = TemplateState.Active.Color()
+                    Color = TemplateState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(TemplateState.Active)
                 },
                 new()
                 {
                     Id = TemplateState.Archived.Id(),
                     Text = I18N.Translate(request, TemplateState.Archived.Text()),
-                    Color = TemplateState.Archived.Color()
+                    Color = TemplateState.Archived.Color(),
+                    Icon = ChoiceIcon.ClassOf(TemplateState.Archived)
                 }
             };
 

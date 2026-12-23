@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebRestApi;
 using System;
 using System.Xml.Linq;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebControl
@@ -39,11 +40,24 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The address of the picture to show.</returns>
         public static string Resolve(ImageIcon picture, Guid id, string name)
         {
+            return ResolveIcon(picture, id, name).Uri.ToString();
+        }
+
+        /// <summary>
+        /// Returns the picture of a record as an icon, or its initials where it carries none or
+        /// only its generated mark.
+        /// </summary>
+        /// <param name="picture">The picture of the record. May be null.</param>
+        /// <param name="id">The id of the record.</param>
+        /// <param name="name">The display name of the record.</param>
+        /// <returns>The icon to show.</returns>
+        public static ImageIcon ResolveIcon(ImageIcon picture, Guid id, string name)
+        {
             var uri = picture?.Uri?.ToString();
 
             return string.IsNullOrWhiteSpace(uri) || uri.EndsWith($"/{id}.svg", StringComparison.OrdinalIgnoreCase)
-                ? Of(id, name)
-                : uri;
+                ? new ImageIcon(new UriData(Of(id, name)))
+                : picture;
         }
 
         /// <summary>

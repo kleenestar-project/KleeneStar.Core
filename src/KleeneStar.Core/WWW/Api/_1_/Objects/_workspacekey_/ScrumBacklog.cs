@@ -412,6 +412,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 items = items.Where(x => favoriteIds.Contains(x.Id));
             }
 
+            if (selected.Contains(global::KleeneStar.Core.WebRestApi.ObjectKindQuickfilter.PendingApprovalId))
+            {
+                var pending = CoreHub.ApprovalManager.GetObjectIds(global::KleeneStar.Core.WebApproval.ApprovalCondition.Pending);
+
+                items = items.Where(x => pending.Contains(x.Id));
+            }
+
             // the filters the users defined for the tab narrow further, so they combine with the
             // personal scopes and the search
             return CustomQuickfilterSupport.Apply(filters, items, ScrumSprintQuickfilter.TabViewKey(request));

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebApproval;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
@@ -5,6 +6,7 @@ using System;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -63,18 +65,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
         }
 
         /// <summary>
-        /// Turns a refusal of the approval manager into a response the forms show.
+        /// Turns a refusal of the approval manager into a response the forms show, in the
+        /// caller's language.
         /// </summary>
+        /// <param name="request">The request.</param>
         /// <param name="refusal">The refusal.</param>
         /// <returns><c>403</c> for a caller without the right, else <c>400</c>, each with a message.</returns>
-        internal static IResponse Refuse(ApprovalRefusedException refusal)
+        internal static IResponse Refuse(IRequest request, ApprovalRefusedException refusal)
         {
+            var message = ApprovalProblemText.Translate(refusal.Message, key => I18N.Translate(request, key));
+
             if (!refusal.Forbidden)
             {
-                return JsonApi.Refuse(refusal.Message);
+                return JsonApi.Refuse(message);
             }
 
-            return new ResponseForbidden { Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { message = refusal.Message }, JsonApi.JsonOptions)) }
+            return new ResponseForbidden { Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { message }, JsonApi.JsonOptions)) }
                 .AddHeaderContentType("application/json");
         }
 
@@ -83,8 +89,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
         /// </summary>
         /// <param name="approval">The approval.</param>
         /// <param name="callerId">The caller, to tell whether they decide the current step.</param>
+        /// <param name="uri">Where the form that acted goes on, or <see langword="null"/>.</param>
         /// <returns>The DTO.</returns>
-        internal static object ToDto(Approval approval, Guid callerId)
+        internal static object ToDto(Approval approval, Guid callerId, string uri = null)
         {
             var steps = CoreHub.ApprovalManager.StepsOf(approval);
 
@@ -120,8 +127,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
                             reason = d.Reason,
                             decided = d.Decided
                         })
-                })
+                }),
+                uri
             };
+        }
+
+        /// <summary>
+        /// Returns where a form that acted on an approval goes on: the page it was opened from,
+        /// or the approval's own.
+        /// </summary>
+        /// <param name="approval">The approval.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The address, or <see langword="null"/>.</returns>
+        internal static string Next(Approval approval, IRequest request)
+        {
+            return ApprovalView.Back(request, ApprovalView.ApprovalUri<global::KleeneStar.Core.WWW.Approvals._approvalid_.Index>(approval.Id))?.ToString();
         }
 
         /// <summary>

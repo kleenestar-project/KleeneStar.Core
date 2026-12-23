@@ -22,6 +22,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
         }
 
         /// <summary>
+        /// Handles <c>GET</c>: the load of the form, which has no values of its own.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The empty form.</returns>
+        [Method(RequestMethod.GET)]
+        public IResponse Load(IRequest request)
+        {
+            return JsonApi.EmptyForm();
+        }
+
+        /// <summary>
         /// Handles <c>POST</c>: withdraws the approval.
         /// </summary>
         /// <param name="request">The request.</param>
@@ -42,11 +53,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
 
             try
             {
-                return JsonApi.Json(ApprovalApi.ToDto(CoreHub.ApprovalManager.Cancel(approval.Id, callerId, administrator), callerId));
+                var stored = CoreHub.ApprovalManager.Cancel(approval.Id, callerId, administrator);
+
+                return JsonApi.Json(ApprovalApi.ToDto(stored, callerId, ApprovalApi.Next(stored, request)));
             }
             catch (ApprovalRefusedException refusal)
             {
-                return ApprovalApi.Refuse(refusal);
+                return ApprovalApi.Refuse(request, refusal);
             }
         }
     }

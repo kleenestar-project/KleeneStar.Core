@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,13 +49,15 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
                 {
                     Id = NavigatorLinkState.Active.Id(),
                     Text = I18N.Translate(request, NavigatorLinkState.Active.Text()),
-                    Color = NavigatorLinkState.Active.Color()
+                    Color = NavigatorLinkState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(NavigatorLinkState.Active)
                 },
                 new()
                 {
                     Id = NavigatorLinkState.Hidden.Id(),
                     Text = I18N.Translate(request, NavigatorLinkState.Hidden.Text()),
-                    Color = NavigatorLinkState.Hidden.Color()
+                    Color = NavigatorLinkState.Hidden.Color(),
+                    Icon = ChoiceIcon.ClassOf(NavigatorLinkState.Hidden)
                 }
             };
 

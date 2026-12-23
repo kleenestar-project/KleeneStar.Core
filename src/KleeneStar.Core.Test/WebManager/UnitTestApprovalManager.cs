@@ -1,8 +1,17 @@
 using KleeneStar.Core.WebApproval;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebQuickfilter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebWorkflow;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using WebExpress.WebCore.WebHtml;
+using WebExpress.WebIndex.Queries;
+using WebExpress.WebUI.WebControl;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
 namespace KleeneStar.Core.Test.WebManager
@@ -349,6 +358,168 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// A workspace derived from the seeded one, with a class derived from its class.
+        /// </summary>
+        /// <param name="WorkspaceId">The workspace.</param>
+        /// <param name="ClassId">The class.</param>
+        /// <param name="FieldId">The workflow field of the class.</param>
+        /// <param name="States">The states of its workflow by name; it has no rejected state.</param>
+        /// <param name="ObjectId">An object of the class.</param>
+        private sealed record Derived(Guid WorkspaceId, Guid ClassId, Guid FieldId, IReadOnlyDictionary<string, Guid> States, Guid ObjectId);
+
+        /// <summary>
+        /// Seeds the changes and a workspace derived from theirs.
+        /// </summary>
+        /// <param name="database">The per-test in-memory database name.</param>
+        /// <returns>The derived workspace.</returns>
+        private static Derived SeedDerived(string database)
+        {
+            Seed(database);
+            CoreHub.ApprovalManager.Connect();
+
+            var states = new[] { "Draft", "Awaiting approval", "Approved" }.ToDictionary(x => x, _ => Guid.NewGuid());
+            var derived = new Derived(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), states, Guid.NewGuid());
+            var workflowId = Guid.NewGuid();
+
+            using var db = CoreHubFixture.CreateDbContext(database);
+
+            // a private workspace is no base
+            db.Workspaces.Single(x => x.Id == WorkspaceId).AccessModifier = WorkspaceAccessModifier.Public;
+            db.Workspaces.Add(new Workspace { Id = derived.WorkspaceId, Key = "SUB", Name = "Derived", InheritedId = WorkspaceId });
+            db.Classes.Add(new Class { Id = derived.ClassId, Name = "Derived change", WorkspaceId = derived.WorkspaceId, InheritedId = ClassId });
+            db.Statuses.AddRange(states.Select(x => new Status { Id = x.Value, Name = x.Key, ClassId = derived.ClassId, CategoryId = CategoryId, State = StatusState.Active }));
+            db.Workflows.Add(new Workflow
+            {
+                Id = workflowId,
+                Name = "Derived lifecycle",
+                ClassId = derived.ClassId,
+                State = WorkflowState.Active,
+                WorkflowStatuses = [.. states.Select(x => new WorkflowStatus { StatusId = x.Value, IsStart = x.Key == "Draft", IsEnd = x.Key == "Approved" })]
+            });
+            db.Transitions.AddRange
+            (
+                new Transition { Name = "Submit", WorkflowId = workflowId, SourceId = states["Draft"], TargetId = states["Awaiting approval"], State = TransitionState.Active },
+                new Transition { Name = "Approve", WorkflowId = workflowId, SourceId = states["Awaiting approval"], TargetId = states["Approved"], State = TransitionState.Active }
+            );
+            db.Fields.Add(new Field { Id = derived.FieldId, Name = "Status", ClassId = derived.ClassId, FieldType = FieldType.Workflow, WorkflowId = workflowId, State = FieldState.Active });
+            db.Objects.Add(new ObjectEntity(derived.ObjectId) { Key = "SUB-1", Summary = "Inherited", WorkspaceId = derived.WorkspaceId, ClassId = derived.ClassId });
+            db.SaveChanges();
+
+            return derived;
+        }
+
+        /// <summary>
+        /// Adds a policy the derived workspace inherits, with the states of the base workflow.
+        /// </summary>
+        /// <returns>The policy.</returns>
+        private static ApprovalPolicy InheritedPolicy()
+        {
+            return Policy("Manager: any manager", x =>
+            {
+                x.AccessModifier = WorkspaceAccessModifier.Protected;
+                x.RequestStatusId = AwaitingId;
+                x.ApprovedStatusId = ApprovedId;
+                x.RejectedStatusId = RejectedId;
+            });
+        }
+
+        /// <summary>
+        /// A policy reaches the objects of the classes derived from its own.
+        /// </summary>
+        [Fact]
+        public void Policies_AreInheritedByDerivedWorkspaces()
+        {
+            // arrange
+            var derived = SeedDerived(nameof(Policies_AreInheritedByDerivedWorkspaces));
+            var policy = InheritedPolicy();
+
+            // act
+            var policies = CoreHub.ApprovalManager.GetPoliciesFor(CoreHub.ObjectManager.GetObject(derived.ObjectId));
+
+            // validation
+            Assert.Equal(policy.Id, Assert.Single(policies).Id);
+        }
+
+        /// <summary>
+        /// A private policy stays in its workspace and cannot be requested in a derived one.
+        /// </summary>
+        [Fact]
+        public void Policies_PrivateOnesAreNotInherited()
+        {
+            // arrange
+            var derived = SeedDerived(nameof(Policies_PrivateOnesAreNotInherited));
+            var secret = Policy("Manager: any manager");
+
+            // act
+            var policies = CoreHub.ApprovalManager.GetPoliciesFor(CoreHub.ObjectManager.GetObject(derived.ObjectId));
+
+            // validation
+            Assert.Empty(policies);
+            Assert.Throws<ApprovalRefusedException>(() => CoreHub.ApprovalManager.Request(derived.ObjectId, secret.Id, RequesterId, null));
+        }
+
+        /// <summary>
+        /// The workflow of the derived class requests the inherited policy and is moved by it, each
+        /// state found by its name.
+        /// </summary>
+        [Fact]
+        public void Policies_FindTheStatesOfTheDerivedWorkflow()
+        {
+            // arrange
+            var derived = SeedDerived(nameof(Policies_FindTheStatesOfTheDerivedWorkflow));
+            var policy = InheritedPolicy();
+
+            // act
+            CoreHub.WorkflowManager.ExecuteTransition(derived.ObjectId, derived.FieldId, derived.States["Draft"], RequesterId);
+            CoreHub.WorkflowManager.ExecuteTransition(derived.ObjectId, derived.FieldId, derived.States["Awaiting approval"], RequesterId);
+
+            var requested = Assert.Single(CoreHub.ApprovalManager.GetApprovals(derived.ObjectId));
+            var approval = CoreHub.ApprovalManager.Decide(requested.Id, ManagerId, ApprovalVerdict.Approve, null);
+
+            // validation
+            Assert.Equal(policy.Id, requested.PolicyId);
+            Assert.Null(approval.Outcome);
+            Assert.Contains(CoreHub.ValueManager.GetValue(derived.ObjectId, derived.FieldId)?.Data, new[] { derived.States["Approved"].ToString(), "Approved" });
+        }
+
+        /// <summary>
+        /// A decision stands when the derived workflow has no state for it, and says so.
+        /// </summary>
+        [Fact]
+        public void Policies_KeepTheDecisionWithoutAMatchingState()
+        {
+            // arrange
+            var derived = SeedDerived(nameof(Policies_KeepTheDecisionWithoutAMatchingState));
+            var policy = InheritedPolicy();
+            var requested = CoreHub.ApprovalManager.Request(derived.ObjectId, policy.Id, RequesterId, null);
+
+            // act
+            var refused = CoreHub.ApprovalManager.Decide(requested.Id, ManagerId, ApprovalVerdict.Reject, "No.");
+
+            // validation
+            Assert.Equal(ApprovalState.Rejected, refused.State);
+            Assert.Equal("The workflow has no state 'Rejected'.", refused.Outcome);
+        }
+
+        /// <summary>
+        /// A disabled policy of the same name in the derived workspace switches the inherited one off.
+        /// </summary>
+        [Fact]
+        public void Policies_ADisabledOneReplacesTheInherited()
+        {
+            // arrange
+            var derived = SeedDerived(nameof(Policies_ADisabledOneReplacesTheInherited));
+            var policy = InheritedPolicy();
+
+            // act
+            CoreHub.ApprovalManager.AddPolicy(new ApprovalPolicy { Name = policy.Name, WorkspaceId = derived.WorkspaceId, ClassId = derived.ClassId, Steps = policy.Steps, State = ApprovalPolicyState.Disabled });
+
+            // validation
+            Assert.Equal(ApprovalPolicyState.Disabled, Assert.Single(CoreHub.ApprovalManager.GetPoliciesFor(CoreHub.ObjectManager.GetObject(derived.ObjectId))).State);
+            Assert.Equal(2, CoreHub.ApprovalManager.GetReachingPolicies(derived.WorkspaceId).Count);
+        }
+
+        /// <summary>
         /// The templates are valid policies once their groups exist.
         /// </summary>
         [Fact]
@@ -360,6 +531,340 @@ namespace KleeneStar.Core.Test.WebManager
             {
                 Assert.NotEmpty(ApprovalSteps.Parse(template.Steps));
                 Assert.All(ApprovalSteps.Validate(template.Steps), x => Assert.Contains("unknown approver 'group:", x, StringComparison.Ordinal));
+            }
+        }
+
+        /// <summary>
+        /// The step editor reads every part of a step and writes the same policy back; a comment
+        /// and a line that does not read stay as text, in their place.
+        /// </summary>
+        [Fact]
+        public void Blocks_KeepEveryLine()
+        {
+            // arrange
+            Seed(nameof(Blocks_KeepEveryLine));
+
+            var steps = "# who decides\nManager: any manager within 24h\nno colon here\nBoard: 2 of group:CAB, outsider if Summary ~ \"database\" within 72h\nAll: all board.one, board.two";
+
+            // act
+            var written = ApprovalBlocks.ToSteps(ApprovalBlocks.ToTree(steps));
+
+            // validation
+            Assert.Empty(written.Problems);
+            Assert.Equal(steps, written.Text);
+            Assert.Equal(string.Empty, ApprovalBlocks.ToSteps(ApprovalBlocks.ToTree(null)).Text);
+        }
+
+        /// <summary>
+        /// The step editor offers every account with a picture and every group with an icon.
+        /// </summary>
+        [Fact]
+        public void Blocks_OfferApproversWithPicture()
+        {
+            // arrange
+            Seed(nameof(Blocks_OfferApproversWithPicture));
+
+            var input = ApprovalBlocks.Configure(new ControlFormItemInputBlocks("flow"));
+
+            // act
+            var element = Assert.IsAssignableFrom<HtmlElement>(input.Render(new RenderControlFormContext(null, null, null, null), null));
+            var types = JsonNode.Parse(element.GetUserAttribute("data-types")).AsArray();
+
+            // validation
+            foreach (var (key, mark) in new[] { (ApprovalBlocks.GroupApprover, "icon"), (ApprovalBlocks.AccountApprover, "image") })
+            {
+                var options = types.Single(x => (string)x["key"] == key)["fields"][0]["options"].AsArray();
+
+                Assert.NotEmpty(options);
+                Assert.All(options, x => Assert.False(string.IsNullOrEmpty((string)x[mark])));
+            }
+
+            // an account without a picture shows its initials, a data address that arrives unchanged
+            var manager = CoreHub.IdentityManager.GetIdentity(ManagerId);
+            var picture = types.Single(x => (string)x["key"] == ApprovalBlocks.AccountApprover)["fields"][0]["options"].AsArray().Single(x => (string)x["value"] == manager.UserName);
+
+            Assert.Equal(InitialsAvatar.Resolve(manager.Avatar, manager.Id, manager.Name ?? manager.UserName), (string)picture["image"]);
+            Assert.StartsWith("data:image/svg+xml", (string)picture["image"]);
+        }
+
+        /// <summary>
+        /// The step editor of the wizard offers steps at the top and approvers within a step only.
+        /// </summary>
+        [Fact]
+        public void Blocks_LimitTheirLanes()
+        {
+            // arrange
+            Seed(nameof(Blocks_LimitTheirLanes));
+
+            var input = ApprovalBlocks.Configure(new ControlFormItemInputBlocks("flow"));
+
+            // act
+            var element = Assert.IsAssignableFrom<HtmlElement>(input.Render(new RenderControlFormContext(null, null, null, null), null));
+            var step = JsonNode.Parse(element.GetUserAttribute("data-types")).AsArray().Single(x => (string)x["key"] == ApprovalBlocks.Step);
+
+            // validation
+            Assert.Equal("[\"step\",\"text\"]", element.GetUserAttribute("data-accepts"));
+            Assert.Equal(["group", "account"], step["branches"][0]["accepts"].AsArray().Select(x => (string)x));
+        }
+
+        /// <summary>
+        /// The switch of the wizard is read as the boolean it sends and as the text of a posted form.
+        /// </summary>
+        /// <param name="body">The body of the request.</param>
+        /// <param name="expected">The flag.</param>
+        [Theory]
+        [InlineData("{\"name\":\"CAB\",\"allowSelfApproval\":true}", true)]
+        [InlineData("{\"name\":\"CAB\",\"allowSelfApproval\":false}", false)]
+        [InlineData("{\"name\":\"CAB\",\"allowSelfApproval\":\"true\"}", true)]
+        [InlineData("{\"name\":\"CAB\",\"allowSelfApproval\":\"on\"}", true)]
+        [InlineData("{\"name\":\"CAB\",\"allowSelfApproval\":\"\"}", false)]
+        [InlineData("{\"name\":\"CAB\"}", false)]
+        public void Payload_ReadsTheSwitch(string body, bool expected)
+        {
+            // arrange
+            var endpoint = typeof(global::KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_.Index);
+            var type = endpoint.GetNestedType("PolicyPayload", BindingFlags.NonPublic);
+
+            // act
+            var payload = JsonSerializer.Deserialize(body, type, JsonSerializerOptions.Web);
+            var flag = type.GetProperty("AllowSelfApproval").GetValue(payload);
+
+            // validation
+            Assert.Equal(expected, endpoint.GetMethod("IsTrue", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, [flag]));
+        }
+
+        /// <summary>
+        /// The filter of the pending approvals keeps the objects that await a decision, whoever
+        /// has to decide, and lets go of them with the decision.
+        /// </summary>
+        [Fact]
+        public void PendingFilter_FollowsTheDecision()
+        {
+            // arrange
+            const string database = nameof(PendingFilter_FollowsTheDecision);
+            Seed(database);
+
+            var policy = Policy("Manager: any manager");
+            var awaiting = Change(database, "awaits a decision");
+            var plain = Change(database, "without an approval");
+
+            List<Guid> Filtered()
+            {
+                using var db = CoreHubFixture.CreateDbContext(database);
+                var query = new Query<ObjectEntity>().Where(x => x.WorkspaceId == WorkspaceId);
+
+                return [.. ObjectKindQuickfilter.Apply(query, [ObjectKindQuickfilter.PendingApprovalId], null, null).Apply(db.Objects).Select(x => x.Id)];
+            }
+
+            // act and validation
+            Assert.DoesNotContain(plain, Filtered());
+            Assert.DoesNotContain(awaiting, Filtered());
+
+            var approval = CoreHub.ApprovalManager.Request(awaiting, policy.Id, RequesterId, null);
+
+            Assert.Equal([awaiting], Filtered());
+
+            CoreHub.ApprovalManager.Decide(approval.Id, ManagerId, ApprovalVerdict.Approve, null);
+
+            Assert.Empty(Filtered());
+        }
+
+        /// <summary>
+        /// The WQL predicates find the objects by their approvals: pending ones, those awaiting the
+        /// acting account, overdue ones and those whose latest approval ended in a state - of every
+        /// policy or of one.
+        /// </summary>
+        [Fact]
+        public void Wql_FindsObjectsByTheirApprovals()
+        {
+            // arrange
+            const string database = nameof(Wql_FindsObjectsByTheirApprovals);
+            Seed(database);
+
+            var release = Policy("Manager: any manager within 1h", x => x.Name = "Übergabe");
+            var board = Policy("CAB: any group:CAB");
+            var overdue = Change(database, "overdue");
+            var waiting = Change(database, "waits for the board");
+            var approved = Change(database, "approved");
+            var rejected = Change(database, "approved, then rejected");
+            var cancelled = Change(database, "rejected, then withdrawn");
+            var plain = Change(database, "without an approval");
+
+            void Ask(Guid id, ApprovalPolicy policy, int age, ApprovalVerdict? verdict, bool cancel = false)
+            {
+                var approval = CoreHub.ApprovalManager.Request(id, policy.Id, RequesterId, null);
+
+                if (verdict is { } decision)
+                {
+                    CoreHub.ApprovalManager.Decide(approval.Id, policy == board ? BoardOneId : ManagerId, decision, "reason");
+                }
+                else if (cancel)
+                {
+                    CoreHub.ApprovalManager.Cancel(approval.Id, RequesterId, false);
+                }
+
+                using var db = CoreHubFixture.CreateDbContext(database);
+                var stored = db.Approvals.Single(x => x.Id == approval.Id);
+
+                stored.Requested = stored.StepStarted = DateTime.UtcNow.AddHours(-age);
+                db.SaveChanges();
+            }
+
+            Ask(overdue, release, 5, null);
+            Ask(waiting, board, 5, null);
+            Ask(approved, board, 5, ApprovalVerdict.Approve);
+            Ask(rejected, board, 5, ApprovalVerdict.Approve);
+            Ask(rejected, release, 4, ApprovalVerdict.Reject);
+            Ask(cancelled, board, 5, ApprovalVerdict.Reject);
+            Ask(cancelled, board, 4, null, true);
+
+            void Holds(string wql, params Guid[] expected)
+            {
+                Assert.True(WqlFilter.TryValidate<ObjectEntity>(wql, out var error), $"{wql}: {error}");
+
+                using var db = CoreHubFixture.CreateDbContext(database);
+
+                Assert.Equal(expected.Order(), WqlFilter.Apply(wql, db.Objects.Where(x => x.WorkspaceId == WorkspaceId).ToList()).Select(x => x.Id).Order());
+            }
+
+            // act and validation
+            Holds("approvalPending()", overdue, waiting);
+            Holds("approvalPending(\"übergabe\")", overdue);
+            Holds("approvalPending() and Summary ~ \"board\"", waiting);
+            Holds("approvalPending(\"unknown\")");
+            Holds("approvalOverdue()", overdue);
+            Holds("approvalApproved()", approved);
+            Holds($"approvalApproved(\"{board.Name}\")", approved, rejected);
+            Holds("approvalRejected()", rejected, cancelled);
+            Holds("approvalCancelled()", cancelled);
+            Holds("not approvalPending() and not approvalApproved() and not approvalRejected()", plain);
+
+            using (CoreHub.SessionManager.BeginIdentity(BoardOneId))
+            {
+                Holds("approvalAwaitingMe()", waiting);
+            }
+
+            using (CoreHub.SessionManager.BeginIdentity(OutsiderId))
+            {
+                Holds("approvalAwaitingMe()");
+            }
+
+            Holds("approvalAwaitingMe()");
+            Assert.False(WqlFilter.TryValidate<ObjectEntity>("approvalPending(12)", out _));
+            Assert.False(WqlFilter.TryValidate<ObjectEntity>("approvalPending(\"a\", \"b\")", out _));
+        }
+
+        /// <summary>
+        /// The steps of every template pass the step editor unchanged, although the groups they
+        /// name do not exist yet.
+        /// </summary>
+        [Fact]
+        public void Blocks_KeepTheTemplates()
+        {
+            // arrange
+            Seed(nameof(Blocks_KeepTheTemplates));
+
+            // act and validation
+            foreach (var template in ApprovalTemplates.All)
+            {
+                var written = ApprovalBlocks.ToSteps(ApprovalBlocks.ToTree(template.Steps));
+
+                Assert.Empty(written.Problems);
+                Assert.Equal
+                (
+                    ApprovalSteps.Parse(template.Steps).Select(x => (x.Name, x.Mode, x.Quorum, string.Join(",", x.Approvers), x.Condition, x.DueHours)),
+                    ApprovalSteps.Parse(written.Text).Select(x => (x.Name, x.Mode, x.Quorum, string.Join(",", x.Approvers), x.Condition, x.DueHours))
+                );
+            }
+        }
+
+        /// <summary>
+        /// What the editor cannot write is refused, naming the step.
+        /// </summary>
+        /// <param name="tree">The tree.</param>
+        /// <param name="problem">The problem.</param>
+        [Theory]
+        [InlineData("{", "cannot be read")]
+        [InlineData("""[{"type":"group","fields":{"name":"CAB"}}]""", "1: approvers belong into a step.")]
+        [InlineData("""[{"type":"step","fields":{"name":"","mode":"any"},"branches":[{"key":"approvers","blocks":[{"type":"group","fields":{"name":"CAB"}}]}]}]""", "1: the step needs a name.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":"any"},"branches":[]}]""", "1 Board: name the approvers.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":"any"},"branches":[{"key":"approvers","blocks":[{"type":"account","fields":{"name":""}}]}]}]""", "1 Board: choose who approves.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board"},"branches":[{"key":"approvers","blocks":[{"type":"group","fields":{"name":"CAB"}}]}]}]""", "1 Board: choose whether any, all or a number of approvers decide.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":""},"branches":[{"key":"approvers","blocks":[{"type":"group","fields":{"name":"CAB"}}]}]}]""", "1 Board: choose whether any, all or a number of approvers decide.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":"al"},"branches":[{"key":"approvers","blocks":[{"type":"group","fields":{"name":"CAB"}}]}]}]""", "1 Board: choose whether any, all or a number of approvers decide.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":"quorum","quorum":"0"},"branches":[{"key":"approvers","blocks":[{"type":"group","fields":{"name":"CAB"}}]}]}]""", "1 Board: say how many have to approve.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":"any","hours":"soon"},"branches":[{"key":"approvers","blocks":[{"type":"group","fields":{"name":"CAB"}}]}]}]""", "1 Board: a step needs at least an hour.")]
+        [InlineData("""[{"type":"step","fields":{"name":"Board","mode":"any"},"branches":[{"key":"approvers","blocks":[{"type":"step","fields":{"name":"Inner"}}]}]}]""", "1 Board: a step holds approvers only.")]
+        public void Blocks_NameTheStepOfAProblem(string tree, string problem)
+        {
+            // arrange
+            Seed(nameof(Blocks_NameTheStepOfAProblem));
+
+            // act
+            var written = ApprovalBlocks.ToSteps(tree);
+
+            // validation
+            Assert.Contains(written.Problems, x => x.Contains(problem, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// A problem of the written text names the step it came from instead of its line.
+        /// </summary>
+        [Fact]
+        public void Blocks_ExplainTheProblemsOfTheText()
+        {
+            // arrange
+            Seed(nameof(Blocks_ExplainTheProblemsOfTheText));
+
+            // act
+            var written = ApprovalBlocks.ToSteps(ApprovalBlocks.ToTree("Manager: any manager\nBoard: any group:Nobody"));
+
+            // validation
+            Assert.Empty(written.Problems);
+            Assert.StartsWith("2 Board: ", Assert.Single(written.Explain(ApprovalSteps.Validate(written.Text))));
+        }
+
+        /// <summary>
+        /// Every problem the checks report is told through a key, and each key has its sentence
+        /// in both languages.
+        /// </summary>
+        [Fact]
+        public void Problems_AreToldInTheReadersLanguage()
+        {
+            // arrange
+            Seed(nameof(Problems_AreToldInTheReadersLanguage));
+
+            // act
+            var problems = CoreHub.ApprovalManager.Validate(null)
+                .Concat(CoreHub.ApprovalManager.Validate(new ApprovalPolicy { WorkspaceId = WorkspaceId, ClassId = Guid.NewGuid() }))
+                .Concat(CoreHub.ApprovalManager.Validate(new ApprovalPolicy
+                {
+                    Name = "broken",
+                    WorkspaceId = WorkspaceId,
+                    ClassId = ClassId,
+                    RequestStatusId = AwaitingId,
+                    ApprovedStatusId = AwaitingId,
+                    RejectedStatusId = Guid.NewGuid(),
+                    Steps = "no colon here\nBoard: 3 of manager, requester\nManager: any nobody.known\nLegal: any manager if Summary ~~\nNone: 0 of manager\nLate: any manager within 0h"
+                }))
+                .ToList();
+
+            // validation
+            foreach (var problem in problems)
+            {
+                Assert.Contains("kleenestar.core:approval.problem.", ApprovalProblemText.Translate(problem, key => key.EndsWith(".line", StringComparison.Ordinal) ? "{1}" : key));
+            }
+
+            foreach (var language in new[] { "de", "en" })
+            {
+                using var stream = typeof(ApprovalProblemText).Assembly.GetManifestResourceNames()
+                    .Where(x => x.EndsWith($"Internationalization.{language}", StringComparison.OrdinalIgnoreCase))
+                    .Select(typeof(ApprovalProblemText).Assembly.GetManifestResourceStream)
+                    .Single();
+                using var reader = new StreamReader(stream);
+                var texts = reader.ReadToEnd().Split('\n');
+
+                Assert.All(ApprovalProblemText.Keys.Select(x => x.Split(':')[1]), key => Assert.Contains(texts, x => x.StartsWith($"{key}=", StringComparison.Ordinal)));
             }
         }
     }

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
@@ -81,7 +82,7 @@ namespace KleeneStar.Core.WebFragment.Class
 
             card.Add(new ControlAttribute("class-property-state")
             {
-                Icon = _ => new IconTrafficLight(),
+                Icon = _ => ChoiceIcon.Of(@class.State),
                 Key = _ => "kleenestar.core:class.state.label",
                 Value = ctx => I18N.Translate(ctx, @class.State.Text())
             });

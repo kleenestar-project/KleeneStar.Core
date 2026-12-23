@@ -836,34 +836,23 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
      * @returns {HTMLElement} The choice.
      */
     _renderLink(level, entry) {
-        const select = document.createElement("select");
-        select.className = "form-select form-select-sm";
-        select.setAttribute("aria-label", this._t("link.relation", "Relation"));
         const taken = this._takenLinks(level, entry);
-
-        const add = (value, text) => {
-            const option = document.createElement("option");
-            option.value = value;
-            option.textContent = text;
-            option.disabled = taken.has(value.toLowerCase());
-            select.appendChild(option);
-        };
-
-        for (const choice of this._linkChoices()) {
-            add(choice.value, choice.text);
-        }
-
         const type = entry.relationTypes[0] || "";
-        const current = type + "|" + entry.direction;
-        if (type && !Array.from(select.options).some((x) => x.value.toLowerCase() === current.toLowerCase())) {
+        const current = (type + "|" + entry.direction).toLowerCase();
+        const choices = this._linkChoices();
+        if (type && !choices.some((x) => x.value.toLowerCase() === current)) {
             // a relation type removed meanwhile stays visible until it is replaced
-            add(current, type);
+            choices.push({ value: type + "|" + entry.direction, text: type });
         }
-        const selected = Array.from(select.options).find((x) => x.value.toLowerCase() === current.toLowerCase());
-        if (selected) {
-            selected.disabled = false;
-            select.value = selected.value;
+        for (const choice of choices) {
+            choice.disabled = choice.value.toLowerCase() !== current && taken.has(choice.value.toLowerCase());
         }
+
+        const select = kleenestar.core.Choice.create({
+            label: this._t("link.relation", "Relation"),
+            choices,
+            value: choices.find((x) => x.value.toLowerCase() === current)?.value
+        });
 
         select.addEventListener("change", () => {
             const [key, direction] = select.value.split("|");
@@ -905,40 +894,30 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
      * @returns {HTMLElement} The choice.
      */
     _renderGroup(level, entry, info) {
-        const wrap = document.createElement("label");
+        const wrap = document.createElement("div");
         wrap.className = "ks-hierarchypath-inline";
         const caption = document.createElement("span");
         caption.textContent = this._t("group.field", "Group by");
 
-        const select = document.createElement("select");
-        select.className = "form-select form-select-sm";
         const taken = this._takenFields(level, entry, info, false);
 
-        if (!entry.field) {
-            const option = document.createElement("option");
-            option.value = "";
-            option.textContent = this._t("group.nofield", "Choose a column.");
-            option.disabled = true;
-            select.appendChild(option);
-        }
-
-        for (const column of this._groups) {
-            const option = document.createElement("option");
-            option.value = column.id;
-            option.textContent = column.label;
-            option.disabled = taken.has(column.id) && column.id !== entry.field;
-            select.appendChild(option);
-        }
+        const choices = this._groups.map((column) => ({
+            value: column.id,
+            text: column.label,
+            disabled: taken.has(column.id) && column.id !== entry.field
+        }));
 
         if (entry.field && !this._groups.some((x) => x.id === entry.field)) {
             // a column the table no longer offers stays visible until it is replaced
-            const option = document.createElement("option");
-            option.value = entry.field;
-            option.textContent = entry.field;
-            select.appendChild(option);
+            choices.push({ value: entry.field, text: entry.field });
         }
 
-        select.value = entry.field || "";
+        const select = kleenestar.core.Choice.create({
+            label: caption.textContent,
+            placeholder: this._t("group.nofield", "Choose a column."),
+            choices,
+            value: entry.field
+        });
         select.addEventListener("change", () => {
             entry.field = select.value || null;
             this._commit(true);

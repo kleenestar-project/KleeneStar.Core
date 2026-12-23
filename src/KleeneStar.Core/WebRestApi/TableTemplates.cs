@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.Profile;
 using KleeneStar.Model.Entities;
 using System;
@@ -31,15 +32,13 @@ namespace KleeneStar.Core.WebRestApi
         public static IRestApiTableColumnTemplate Values<T>(IRequest request, Func<T, string> text, Func<T, string> color = null)
             where T : struct, Enum
         {
-            return new RestApiTableColumnTemplateChip("secondary")
+            return new ValueChipTemplate(Enum.GetValues<T>().Distinct().Select(x => new ValueChipTemplate.Item
             {
-                Items = [.. Enum.GetValues<T>().Distinct().Select(x => new RestApiTableColumnTemplateItem
-                {
-                    Id = x.ToString(),
-                    Text = text(x) is { } key ? I18N.Translate(request, key) : x.ToString(),
-                    Color = ToChipColor(color?.Invoke(x))
-                })]
-            };
+                Id = x.ToString(),
+                Text = text(x) is { } key ? I18N.Translate(request, key) : x.ToString(),
+                Color = ToChipColor(color?.Invoke(x)),
+                Symbol = ChoiceIcon.ClassOf(x)
+            }));
         }
 
         /// <summary>

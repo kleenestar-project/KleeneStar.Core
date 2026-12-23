@@ -75,7 +75,8 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <summary>
         /// Creates the parser KleeneStar reads stored and submitted WQL with: the parser of the
         /// index manager (registered functions and predicates), else a plain parser; a parser
-        /// over objects knows <c>within</c> in either case, every parser <c>currentUser()</c>
+        /// over objects knows <c>within</c> and the predicates of the approvals
+        /// (<see cref="WqlApproval"/>) in either case, every parser <c>currentUser()</c>
         /// and <c>currentGroups()</c> (<see cref="WqlIdentityFunctions"/>), and a parser over
         /// objects the fields of the classes (<see cref="ObjectFieldAttributes"/>) where the
         /// index manager hands them.
@@ -92,6 +93,11 @@ namespace KleeneStar.Core.WebQuickfilter
                 && !objects.PredicateNames.Contains(Name, StringComparer.OrdinalIgnoreCase))
             {
                 objects.RegisterPredicate(Predicate);
+            }
+
+            if (parser is WqlParser<ObjectEntity> approvals)
+            {
+                WqlApproval.Apply(approvals);
             }
 
             WqlIdentityFunctions.Apply(parser);
