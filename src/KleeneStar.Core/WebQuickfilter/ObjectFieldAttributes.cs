@@ -197,6 +197,42 @@ namespace KleeneStar.Core.WebQuickfilter
 
 
         /// <summary>
+        /// Returns the fields an attribute name stands for.
+        /// </summary>
+        /// <param name="name">The name as a statement writes it, in any casing.</param>
+        /// <returns>The ids of the fields; empty for a name (or a path) that is no field.</returns>
+        public static IReadOnlyList<Guid> FieldsOf(string name)
+        {
+            return All().FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)) is IFieldAttribute attribute
+                ? attribute.FieldIds
+                : [];
+        }
+
+        /// <summary>
+        /// Returns whether an attribute name stands for references to objects.
+        /// </summary>
+        /// <param name="name">The name of the attribute.</param>
+        /// <returns>True if one of its fields is a reference.</returns>
+        public static bool IsReference(string name)
+        {
+            return All().Any(x => x is ReferenceAttribute && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Returns the conversion of stored values, which need not be those the objects hold now,
+        /// into the values the attribute compares as.
+        /// </summary>
+        /// <param name="name">The name of the attribute.</param>
+        /// <param name="rows">The stored values the conversion will see.</param>
+        /// <returns>The conversion; a value that compares as nothing is answered as null.</returns>
+        public static Func<Value, IEnumerable<object>> Comparer(string name, IReadOnlyList<Value> rows)
+        {
+            return All().FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)) is IFieldAttribute attribute
+                ? attribute.Comparer(rows)
+                : _ => [];
+        }
+
+        /// <summary>
         /// Reads the text of a field of an object, where a statement cannot be resolved ahead.
         /// </summary>
         /// <param name="item">The object.</param>
@@ -480,6 +516,17 @@ namespace KleeneStar.Core.WebQuickfilter
         /// </summary>
         private interface IFieldAttribute
         {
+            /// <summary>
+            /// Gets the fields of the name.
+            /// </summary>
+            IReadOnlyList<Guid> FieldIds { get; }
+
+            /// <summary>
+            /// Returns the conversion of stored values into the values they compare as.
+            /// </summary>
+            /// <param name="rows">The stored values the conversion will see.</param>
+            /// <returns>The conversion.</returns>
+            Func<Value, IEnumerable<object>> Comparer(IReadOnlyList<Value> rows);
         }
 
         /// <summary>
@@ -496,6 +543,23 @@ namespace KleeneStar.Core.WebQuickfilter
             Func<IReadOnlyList<Value>, Func<Value, IEnumerable<TValue>>> convert, Guid[] fieldIds)
             : IWqlResolvedAttribute<ObjectEntity>, IFieldAttribute, IObjectValues
         {
+            /// <summary>
+            /// Gets the fields of the name.
+            /// </summary>
+            public IReadOnlyList<Guid> FieldIds => fieldIds;
+
+            /// <summary>
+            /// Returns the conversion of stored values into the values they compare as.
+            /// </summary>
+            /// <param name="rows">The stored values the conversion will see.</param>
+            /// <returns>The conversion.</returns>
+            public Func<Value, IEnumerable<object>> Comparer(IReadOnlyList<Value> rows)
+            {
+                var values = convert(rows);
+
+                return row => values(row).Cast<object>();
+            }
+
             /// <summary>
             /// Returns the values objects hold for the fields, each as the values it compares
             /// as (a reference to several objects as several).

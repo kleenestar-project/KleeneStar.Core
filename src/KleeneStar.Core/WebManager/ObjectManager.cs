@@ -278,25 +278,17 @@ namespace KleeneStar.Core.WebManager
         /// (<see cref="WebPermission.ContentVisibility"/>), lifted by the same unrestricted
         /// scope.
         /// </para>
+        /// <para>
+        /// What a condition or an ordering reaches from an object, such as its parent, counts
+        /// as absent where the caller may not read it
+        /// (<see cref="WebPermission.ObjectReferenceGuard"/>).
+        /// </para>
         /// </remarks>
         /// <param name="query">The query to narrow.</param>
         /// <returns>The narrowed query.</returns>
         private static IQuery<Model.Entities.Object> Restrict(IQuery<Model.Entities.Object> query)
         {
-            query = WebPermission.ContentVisibility.Restrict(query);
-
-            var securityLevelManager = CoreHub.SecurityLevelManager;
-
-            if (securityLevelManager is null)
-            {
-                return query;
-            }
-
-            // the request is not threaded through the manager, and the session manager answers
-            // the current identity without one
-            var identityId = CoreHub.SessionManager?.GetCurrentIdentityId(null) ?? Guid.Empty;
-
-            return securityLevelManager.Restrict(query, identityId);
+            return WebPermission.ObjectReferenceGuard.Restrict(query);
         }
 
         /// <summary>

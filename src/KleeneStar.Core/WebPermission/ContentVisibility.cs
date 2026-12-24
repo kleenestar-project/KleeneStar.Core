@@ -193,6 +193,16 @@ namespace KleeneStar.Core.WebPermission
         }
 
         /// <summary>
+        /// Returns the classes whose objects' history the caller may not read, so a search for
+        /// former values leaves them out.
+        /// </summary>
+        /// <returns>The ids of the classes; empty when nothing narrows.</returns>
+        public static IReadOnlySet<Guid> ClassesWithoutHistory()
+        {
+            return Applies() ? Refused(Kind.Class, typeof(ObjectReadHistoryPermission)) : new HashSet<Guid>();
+        }
+
+        /// <summary>
         /// Forgets every remembered answer. Called when a grant is added or withdrawn.
         /// </summary>
         public static void Invalidate()

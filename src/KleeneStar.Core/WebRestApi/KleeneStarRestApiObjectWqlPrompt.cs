@@ -77,6 +77,17 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Returns the accounts offered after <c>by</c>, the author of a change.
+        /// </summary>
+        /// <param name="prefix">The part typed so far.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The names that begin with the prefix.</returns>
+        protected override IEnumerable<string> GetHistoryAuthorSuggestions(string prefix, IRequest request)
+        {
+            return ObjectWqlValues.Suggest(request, Kind, prefix, "creator");
+        }
+
+        /// <summary>
         /// Returns the values of an argument of a predicate: the keys of the objects the reader
         /// may read, the relation types and the directions of <see cref="WqlRelation"/>.
         /// </summary>

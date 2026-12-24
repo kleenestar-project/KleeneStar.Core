@@ -71,6 +71,10 @@ The narrowing is a **predicate on the query**, not a filter over its result
 does not come back short. It is expressed over the level ids rather than over the groups,
 because the clearance itself lives in a serialized column no store can filter on.
 
+A condition or an ordering must not tell of a hidden object either: `Parent.Key = "X-1"` reads a
+parent the caller may not see as absent (`WebPermission/ObjectReferenceGuard`, by the same
+predicates).
+
 ### Lifting it
 
 Some reads are the system's own rather than a user's, and those must see every record or they

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -258,7 +259,7 @@ namespace KleeneStar.Core.WebQuickfilter
                     (
                         Expression.New(typeof(Projection)),
                         Expression.Bind(typeof(Projection).GetProperty(nameof(Projection.Id)), Expression.Property(item, nameof(ObjectEntity.Id))),
-                        Expression.Bind(typeof(Projection).GetProperty(nameof(Projection.Value)), Expression.Convert(selector.Body, typeof(object)))
+                        Expression.Bind(typeof(Projection).GetProperty(nameof(Projection.Value)), Expression.Convert(ObjectReferenceGuard.Guard(selector.Body), typeof(object)))
                     ),
                     item
                 );
@@ -374,6 +375,21 @@ namespace KleeneStar.Core.WebQuickfilter
             /// Returns the fields of the name that are references.
             /// </summary>
             public Guid[] ReferenceIds { get; } = referenceIds;
+
+            /// <summary>
+            /// Gets the fields of the name, references and others alike.
+            /// </summary>
+            public IReadOnlyList<Guid> FieldIds => ((IFieldAttribute)plain).FieldIds;
+
+            /// <summary>
+            /// Returns the conversion of stored values into the values they compare as.
+            /// </summary>
+            /// <param name="rows">The stored values the conversion will see.</param>
+            /// <returns>The conversion.</returns>
+            public Func<Value, IEnumerable<object>> Comparer(IReadOnlyList<Value> rows)
+            {
+                return ((IFieldAttribute)plain).Comparer(rows);
+            }
 
             /// <summary>
             /// Returns the names a path continues with: the properties of an object and the

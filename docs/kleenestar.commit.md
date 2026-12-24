@@ -164,6 +164,10 @@ An integrated audit system documents all relevant actions around commits: access
 
 The `ICommit` interface derives from `IModel` and defines the contract for a single commit: a unique identifier, the referenced object, the identifier of its predecessor commit, the commit type, the author, the timestamp, the optional message, and the ordered set of changes. The concrete `Commit` class implements `ICommit`. `IChange` describes a single field modification with its field reference, old value, and new value. The `Commits` collection of the `ICommitManager` exposes all managed commits, while the query methods provide object‑scoped access.
 
+### Searching the History
+
+WQL asks the chains of all objects at once: `Assignee was "Max Power"`, `State changed after "2026-01-01"` (`WebQuickfilter/WqlObjectHistory`, described in [search](kleenestar.search.md)). `ModelHub.GetAttributeChanges` reads the changes of one attribute, a class field by `FieldId` or a system property by `Name`, supported by an index on both columns. `Change.Name` is therefore bounded to 400 characters.
+
 ## UI Concepts and Pages
 
 The user interface integrates the version history into the existing object detail view via its actions menu and presents it in a dedicated modal. The presentation follows the established **KleeneStar** design patterns.

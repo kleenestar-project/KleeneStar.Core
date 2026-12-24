@@ -89,6 +89,25 @@ The ad-hoc search has no manager of its own: the results table is fed by the uns
 
 **A compiled condition is a snapshot.** Predicates and conditions on fields hold the ids read when the expression was compiled. `WqlFilter.Compile(wql, out bound)` tells such a condition from one that may be cached; a caller that keeps compiled conditions (the rules and flows of the automation) compiles a bound one anew each time.
 
+**Former values in WQL.** `was`, `was not`, `was in (…)`, `was not in (…)` and `changed` ask the commit chain instead of the current record (`WebQuickfilter/WqlObjectHistory`, see [versioning](kleenestar.commit.md)), narrowed by `after`, `before`, `during (a, b)` and `by`:
+
+```wql
+Assignee was "Max Power" and Assignee != "Max Power"
+Priority was in ("High", "Critical") during ("2026-01-01", "2026-03-31")
+State changed after "2026-01-01" by currentUser()
+```
+
+- **Attributes.** `Summary`, `State`, `Assignee`, `Parent` (also `Parent.Key`), `SecurityLevel` and every class field that can be compared, workflow fields included. Other properties (`Class`, `Workspace`, `Updated`) have no recorded history the search reads and are refused with a message.
+- **Time.** A value is held from the commit that set it to the next one that changed the attribute, so a period finds the objects that held it within, not only those it was set in. The current value counts. Times are UTC. `changed` does not count the creation.
+- **Gaps.** An object without a commit on the attribute has held its current value since its creation, by nobody; what the first commit replaced counts as held from the creation of the object on. A current value the last commit does not name (deleting a security level clears its objects without a commit) counts as held now. None of them meets a condition with `by`.
+- **Names.** References are recorded as ids and compared by the current name: a renamed account is found by its new name, a deleted one no longer (it compares as `null`). `by` compares the current name of the author, for a deleted account the one recorded with the commit.
+- **Rights.** Found are readable objects only, and only those of classes whose history the reader may read (`object_read_history`). A reference to an object the reader may not read, or to one that is gone, compares as `null`, and a change among such references is none. The negations (`was not`, `not X changed`) are the readable objects the condition did not find, and so include those whose history is closed to the reader.
+- **Not searched:** deleted objects, comments and relations.
+
+The condition is bound to a set of object ids when the statement is parsed; `WqlFilter.Compile` reports it as bound and it is never cached.
+
+**Hidden parents.** `Parent.Key`, `Parent` and every other path through the parent read a parent the caller may not read as absent, in conditions and in `order by` (`WebPermission/ObjectReferenceGuard`). `ObjectManager` guards every query, `WqlFilter.Compile` every condition evaluated in memory; a condition that reaches the parent is reported as bound, since it answers for one reader.
+
 **Functions of the acting account.** `currentUser()` is the display name of the acting account and `currentGroups()` the names of its groups (`WebQuickfilter/WqlIdentityFunctions`, the scalar `WqlCurrentUser<T>` and the set function `WqlCurrentGroups<T>`, registered with the index manager as open generic types at start and added by `WqlWithin.CreateParser`, so every parser knows them): `Assignee = currentUser()`, a user field `Owner = currentUser()` (it stores the name), `Team in currentGroups()`, `Team in ("Ops", currentGroups())`, `Team not in currentGroups()`. The account is the one `ISessionManager.GetCurrentIdentityId` answers when the query runs: the caller, or the identity of a `BeginIdentity` scope, so a saved search, an insight or a dashboard widget written with them shows each reader their own records and an automation rule its rule identity's. The groups are read through the stored account like the permissions (`PermissionManager.GroupsOf`): its active groups plus the built-in *Signed-in users* and *Anonymous*. Nobody acting, `currentUser()` is null, which no person equals (`=` finds nothing, `!=` everything), and `currentGroups()` is *Anonymous* alone. The comparison is the one of a written name: `=` on a person is a phrase search, so `currentUser()` also matches a longer name that contains it. `currentGroups()` is a WebIndex set function (`WqlExpressionNodeFilterFunctionSet`): it stands only after `in` and `not in`, alone or within the list, anywhere else the statement is refused (`wql.function_set_misplaced`); the prompt offers it after `in`. A translatable query computes both values when it is built, so the database receives constants.
 
 ```

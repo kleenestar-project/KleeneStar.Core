@@ -376,6 +376,7 @@ namespace KleeneStar.Core
         /// manager (<see cref="WebQuickfilter.WqlWithin.Register"/>,
         /// <see cref="WebQuickfilter.WqlApproval.Register"/>,
         /// <see cref="WebQuickfilter.WqlRelation.Register"/>,
+        /// <see cref="WebQuickfilter.WqlObjectHistory.Register"/>,
         /// <see cref="WebQuickfilter.WqlIdentityFunctions.Register"/>,
         /// <see cref="WebQuickfilter.ObjectFieldAttributes.Register"/>), so the REST endpoints and
         /// the WQL prompts know <c>within("KEY")</c>, <c>approvalPending()</c>, <c>linkedTo("KEY")</c> and their siblings, <c>currentUser()</c>, <c>currentGroups()</c>
@@ -391,6 +392,7 @@ namespace KleeneStar.Core
                 WebQuickfilter.WqlWithin.Register();
                 WebQuickfilter.WqlApproval.Register();
                 WebQuickfilter.WqlRelation.Register();
+                WebQuickfilter.WqlObjectHistory.Register();
                 WebQuickfilter.WqlIdentityFunctions.Register();
                 WebQuickfilter.ObjectFieldAttributes.Register();
             }

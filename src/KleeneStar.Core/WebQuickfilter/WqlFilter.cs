@@ -1,4 +1,5 @@
-﻿using System;
+﻿using KleeneStar.Core.WebPermission;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -46,8 +47,10 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <param name="wql">The expression to compile.</param>
         /// <param name="bound">
         /// Whether the condition holds what was read from the database while it was compiled: the
-        /// ids of a predicate (<c>within</c>, <c>linkedTo</c>, <c>approvalPending</c>) or of the
-        /// objects a field condition selects. Such a condition answers for the moment it was
+        /// ids of a predicate (<c>within</c>, <c>linkedTo</c>, <c>approvalPending</c>), of a
+        /// condition on former values (<c>was</c>, <c>changed</c>) or of the
+        /// objects a field condition selects, or what the reader may read of another object
+        /// (<c>Parent.Key</c>, <see cref="ObjectReferenceGuard"/>). Such a condition answers for the moment it was
         /// compiled at and must not be cached.
         /// </param>
         /// <returns>The condition, or <see langword="null"/> as <see cref="Compile{TIndexItem}(string)"/> answers it.</returns>
@@ -73,12 +76,13 @@ namespace KleeneStar.Core.WebQuickfilter
                     return null;
                 }
 
-                bound = IsBound(statement.Filter);
-
                 var param = Expression.Parameter(typeof(TIndexItem), "x");
                 var body = statement.Filter.ToExpression(param);
 
-                return Expression.Lambda<Func<TIndexItem, bool>>(body, param);
+                // a condition on another object, such as the parent, answers for one reader
+                bound = IsBound(statement.Filter) || ObjectReferenceGuard.Reaches(body);
+
+                return Expression.Lambda<Func<TIndexItem, bool>>(ObjectReferenceGuard.Guard(body), param);
             }
             catch
             {
@@ -103,7 +107,7 @@ namespace KleeneStar.Core.WebQuickfilter
                 null => false,
                 WqlExpressionNodeFilterBinary<TIndexItem> binary => IsBound(binary.LeftFilter) || IsBound(binary.RightFilter),
                 WqlExpressionNodeFilterNot<TIndexItem> not => IsBound(not.NegatedFilter),
-                _ => filter.Condition is WqlExpressionNodeFilterConditionPredicate<TIndexItem>
+                _ => filter.Condition is WqlExpressionNodeFilterConditionPredicate<TIndexItem> or IWqlHistoryCondition<TIndexItem>
                     || filter.Condition?.Attribute?.Registered is IWqlResolvedAttribute<TIndexItem>
             };
         }
