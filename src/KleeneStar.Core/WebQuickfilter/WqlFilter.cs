@@ -2,8 +2,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using WebExpress.WebCore;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebIndex;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebIndex.Wql.Condition;
 
 namespace KleeneStar.Core.WebQuickfilter
 {
@@ -33,6 +36,26 @@ namespace KleeneStar.Core.WebQuickfilter
         public static Expression<Func<TIndexItem, bool>> Compile<TIndexItem>(string wql)
             where TIndexItem : IIndexItem
         {
+            return Compile<TIndexItem>(wql, out _);
+        }
+
+        /// <summary>
+        /// Compiles a WQL expression into a condition and tells whether it may be kept.
+        /// </summary>
+        /// <typeparam name="TIndexItem">The type the expression is written against.</typeparam>
+        /// <param name="wql">The expression to compile.</param>
+        /// <param name="bound">
+        /// Whether the condition holds what was read from the database while it was compiled: the
+        /// ids of a predicate (<c>within</c>, <c>linkedTo</c>, <c>approvalPending</c>) or of the
+        /// objects a field condition selects. Such a condition answers for the moment it was
+        /// compiled at and must not be cached.
+        /// </param>
+        /// <returns>The condition, or <see langword="null"/> as <see cref="Compile{TIndexItem}(string)"/> answers it.</returns>
+        public static Expression<Func<TIndexItem, bool>> Compile<TIndexItem>(string wql, out bool bound)
+            where TIndexItem : IIndexItem
+        {
+            bound = false;
+
             if (string.IsNullOrWhiteSpace(wql))
             {
                 return null;
@@ -44,8 +67,13 @@ namespace KleeneStar.Core.WebQuickfilter
 
                 if (statement is null || statement.HasErrors || statement.Filter is null)
                 {
+                    // a predicate may refuse today what it knows tomorrow, such as a link type
+                    bound = true;
+
                     return null;
                 }
+
+                bound = IsBound(statement.Filter);
 
                 var param = Expression.Parameter(typeof(TIndexItem), "x");
                 var body = statement.Filter.ToExpression(param);
@@ -54,8 +82,30 @@ namespace KleeneStar.Core.WebQuickfilter
             }
             catch
             {
+                // a lookup that failed once may succeed the next time
+                bound = true;
+
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Determines whether a filter holds ids read when it was compiled.
+        /// </summary>
+        /// <typeparam name="TIndexItem">The type the expression is written against.</typeparam>
+        /// <param name="filter">The filter.</param>
+        /// <returns>True if a condition in it is a predicate or resolves an attribute.</returns>
+        private static bool IsBound<TIndexItem>(WqlExpressionNodeFilter<TIndexItem> filter)
+            where TIndexItem : IIndexItem
+        {
+            return filter switch
+            {
+                null => false,
+                WqlExpressionNodeFilterBinary<TIndexItem> binary => IsBound(binary.LeftFilter) || IsBound(binary.RightFilter),
+                WqlExpressionNodeFilterNot<TIndexItem> not => IsBound(not.NegatedFilter),
+                _ => filter.Condition is WqlExpressionNodeFilterConditionPredicate<TIndexItem>
+                    || filter.Condition?.Attribute?.Registered is IWqlResolvedAttribute<TIndexItem>
+            };
         }
 
         /// <summary>
@@ -90,7 +140,8 @@ namespace KleeneStar.Core.WebQuickfilter
 
                 if (statement.HasErrors)
                 {
-                    error = statement.Error?.ToString();
+                    // the parser names its reason by an internationalization key
+                    error = Reason(statement.Error);
                     error = string.IsNullOrWhiteSpace(error) ? "The filter could not be parsed." : error;
 
                     return false;
@@ -118,6 +169,23 @@ namespace KleeneStar.Core.WebQuickfilter
 
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Returns the reason a statement is refused for, in the language of the caller.
+        /// </summary>
+        /// <param name="error">The error of the statement.</param>
+        /// <returns>The text; the key itself without a host.</returns>
+        private static string Reason(WqlExpressionError error)
+        {
+            if (string.IsNullOrWhiteSpace(error?.Message))
+            {
+                return null;
+            }
+
+            return WebEx.CurrentRequest is { } request
+                ? I18N.Translate(request, error.Message, [.. error.Arguments])
+                : I18N.Translate(error.Message, [.. error.Arguments]);
         }
 
         /// <summary>

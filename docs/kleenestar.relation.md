@@ -454,6 +454,26 @@ The object page searches the target in a combo box that opens on focus, walks wi
 
 `validate` returning a message keeps the dialog open, so an incomplete draft — no relation picked, no target chosen, an address that is not `http(s)` — never reaches the server. The framework submit is synchronous and closes the dialog, so a rejection only the server can see (a duplicate that appeared meanwhile, an exhausted cardinality) arrives after the dialog is gone and is reported as a popup notification carrying the server's code.
 
+## Finding Objects by Their Relations
+
+Four WQL predicates over objects (`WebQuickfilter/WqlRelation`) stand wherever WQL is written: advanced search, saved searches, insights, quick filters, hierarchy paths, widgets, rules.
+
+|Predicate                                      |Finds the objects
+|-----------------------------------------------|-------------------------------------------------------------------------------
+|`linkedTo("KEY" [, "type" [, "direction"]])`   |linked with the object of the key
+|`hasLink(["type" [, "direction"]])`            |linked at all; `not hasLink()` finds those without a link
+|`linkedWith(condition [, "type" [, "direction"]])`|linked with an object the condition holds for: `linkedWith(Class.Name = "Server", "blocks")`. The condition may also be written as a text, `linkedWith('Class.Name = "Server"')`, nested at most three levels deep
+|`linkedChain("KEY", "type" [, "direction"])`   |a chain of relations of one type leads to, over any number of steps; an object is visited once, so a circle ends the walk
+
+- **Type** is the key of the `ObjectRelationType` (`blocks`), ignoring case. The labels are not accepted: they are translated and edited, and a stored query must keep its meaning. An unknown type is an error of the statement, not an empty result. `null` or `""` asks for every type (not in `linkedChain`).
+- **Direction** is told of the object that is found: `outgoing` finds sources, `incoming` finds targets, none finds both. `linkedTo("CHG-7", "blocks", "incoming")` is what CHG-7 blocks, `linkedTo("CHG-7", "blocks", "outgoing")` what blocks it. A symmetric type has no direction, so it is ignored for its relations, also where the call names no type: `linkedTo("CHG-7", null, "incoming")` finds what CHG-7 blocks and what is similar to it.
+- **Which relations count.** Active and confirmed ones; obsolete relations and those to an address do not, as in the hierarchy, the progress and the Gantt.
+- **Visibility.** Both ends are read through `ObjectManager`, in a chain at every step. A relation to an object the reader may not read therefore does not count: `hasLink()` would otherwise reveal it.
+
+The relations are read as pairs of ids with their type (`IObjectRelationManager.GetLinks`), without the objects. The type key is compared ignoring case; `ObjectRelationManager` stores it as registered, whatever spelling a request used.
+
+A call is answered once per statement, but not for free: `hasLink()` reads every relation of the type, `linkedChain` asks the database about three times per step. `Load/UnitTestRelationLoad` (opt-in, `KLEENESTAR_LOAD=1`) holds both to budgets on a migrated SQLite file with 20,000 relations and a chain of 1,000 steps. An automation condition asks anew for every event, so a rule on a frequent event should name the type.
+
 ## Impact Analysis
 
 The relation surface answers *what is this connected to*. The question a change raises is a different one — *what does changing this touch* — and it is not answered one hop away: an incident blocks a change, the change blocks a release, and the person closing the incident sees only the first of those three. **Impact analysis** is that question, answered by walking the relation graph transitively.

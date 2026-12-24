@@ -375,9 +375,10 @@ namespace KleeneStar.Core
         /// Registers the WQL predicates, functions and attributes of KleeneStar with the index
         /// manager (<see cref="WebQuickfilter.WqlWithin.Register"/>,
         /// <see cref="WebQuickfilter.WqlApproval.Register"/>,
+        /// <see cref="WebQuickfilter.WqlRelation.Register"/>,
         /// <see cref="WebQuickfilter.WqlIdentityFunctions.Register"/>,
         /// <see cref="WebQuickfilter.ObjectFieldAttributes.Register"/>), so the REST endpoints and
-        /// the WQL prompts know <c>within("KEY")</c>, <c>approvalPending()</c> and its siblings, <c>currentUser()</c>, <c>currentGroups()</c>
+        /// the WQL prompts know <c>within("KEY")</c>, <c>approvalPending()</c>, <c>linkedTo("KEY")</c> and their siblings, <c>currentUser()</c>, <c>currentGroups()</c>
         /// and the fields of the classes. A failure is logged and the start
         /// continues; the KleeneStar surfaces parse through
         /// <see cref="WebQuickfilter.WqlWithin.CreateParser{TIndexItem}"/>, which knows the
@@ -389,6 +390,7 @@ namespace KleeneStar.Core
             {
                 WebQuickfilter.WqlWithin.Register();
                 WebQuickfilter.WqlApproval.Register();
+                WebQuickfilter.WqlRelation.Register();
                 WebQuickfilter.WqlIdentityFunctions.Register();
                 WebQuickfilter.ObjectFieldAttributes.Register();
             }

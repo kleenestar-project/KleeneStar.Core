@@ -2734,3 +2734,9 @@ form.type.default=Default
 form.type.create=Create
 form.type.edit=Edit
 form.type.view=View
+
+wql.relation.arguments=Please write the call as {0}; the type and the direction may be left out.
+wql.relation.type=The link type "{0}" is unknown.
+wql.relation.direction=The direction "{0}" is unknown. Use outgoing or incoming.
+wql.relation.condition=The inner query has to be a condition without order, take or skip.
+wql.relation.depth=Queries written as a text may be nested at most {0} levels deep.

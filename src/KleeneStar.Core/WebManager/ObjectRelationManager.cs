@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using WebExpress.WebApp.WebRelation;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
 using WebExpress.WebIndex.Queries;
@@ -125,6 +126,32 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the ends of the relations between objects, without reading the objects.
+        /// Obsolete relations, relations to an address and one of an object to itself are left
+        /// out. The ends are not narrowed to what the caller may read.
+        /// </summary>
+        /// <param name="typeKey">The key of the relation type, or <see langword="null"/> for every type.</param>
+        /// <param name="objectIds">The ids one end has to be among, or <see langword="null"/> for every relation.</param>
+        /// <returns>The ends, each pair once per type.</returns>
+        public IReadOnlyCollection<ObjectLink> GetLinks(string typeKey = null, IReadOnlyCollection<Guid> objectIds = null)
+        {
+            if (objectIds is null)
+            {
+                return [.. ModelHub.GetObjectRelationEnds(typeKey, null).Select(x => new ObjectLink(x.SourceId, x.TargetId, x.TypeKey)).Distinct()];
+            }
+
+            var result = new HashSet<ObjectLink>();
+
+            // chunked for the same parameter limit as the reads by source
+            foreach (var chunk in objectIds.Distinct().Chunk(500))
+            {
+                result.UnionWith(ModelHub.GetObjectRelationEnds(typeKey, chunk).Select(x => new ObjectLink(x.SourceId, x.TargetId, x.TypeKey)));
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// Returns a single relation by its unique identifier.
         /// </summary>
         /// <param name="id">The id of the relation.</param>
@@ -151,6 +178,7 @@ namespace KleeneStar.Core.WebManager
         {
             ArgumentNullException.ThrowIfNull(relation);
 
+            Normalize(relation);
             ModelHub.Add(relation);
 
             RelationAdded?.Invoke(this, relation);
@@ -165,6 +193,7 @@ namespace KleeneStar.Core.WebManager
         {
             ArgumentNullException.ThrowIfNull(relation);
 
+            Normalize(relation);
             ModelHub.Update(relation);
 
             RelationUpdated?.Invoke(this, relation);
@@ -184,6 +213,29 @@ namespace KleeneStar.Core.WebManager
             RelationRemoved?.Invoke(this, relation);
 
             return this;
+        }
+
+        /// <summary>
+        /// Spells the type and the system of a relation as they are registered. Both are known
+        /// ignoring case, so a request may spell them otherwise, while the store compares them.
+        /// </summary>
+        /// <param name="relation">The relation about to be stored.</param>
+        private static void Normalize(ObjectRelation relation)
+        {
+            var types = ModelHub.GetObjectRelationTypes().ToList();
+
+            // an unknown type stays as it is; whether it is accepted is decided elsewhere
+            if (!types.Any(x => x.Key == relation.TypeKey))
+            {
+                relation.TypeKey = types
+                    .FirstOrDefault(x => string.Equals(x.Key, relation.TypeKey, StringComparison.OrdinalIgnoreCase))
+                    ?.Key ?? relation.TypeKey;
+            }
+
+            if (string.Equals(relation.System, RelationSystem.Object, StringComparison.OrdinalIgnoreCase))
+            {
+                relation.System = RelationSystem.Object;
+            }
         }
 
         /// <summary>

@@ -432,7 +432,7 @@ namespace KleeneStar.Core.WebDashboard
                 {
                     // the parser names its reason by an internationalization key
                     var reason = statement?.Error?.Message;
-                    var text = string.IsNullOrWhiteSpace(reason) ? wql : Translate(reason);
+                    var text = string.IsNullOrWhiteSpace(reason) ? wql : Translate(reason, [.. statement.Error.Arguments]);
                     var position = statement?.Error is { } failure && failure.Position >= 0 && failure.Position < wql.Length
                         ? wql.Substring(failure.Position, Math.Clamp(failure.Length, 1, wql.Length - failure.Position))
                         : null;

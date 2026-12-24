@@ -2735,3 +2735,9 @@ form.type.default=Standard
 form.type.create=Anlegen
 form.type.edit=Bearbeiten
 form.type.view=Ansehen
+
+wql.relation.arguments=Bitte schreiben Sie den Aufruf als {0}; Typ und Richtung können entfallen.
+wql.relation.type=Der Verknüpfungstyp "{0}" ist unbekannt.
+wql.relation.direction=Die Richtung "{0}" ist unbekannt. Verwenden Sie outgoing oder incoming.
+wql.relation.condition=Die innere Abfrage muss eine Bedingung ohne order, take oder skip sein.
+wql.relation.depth=Als Text geschriebene Abfragen dürfen höchstens {0} Ebenen tief verschachtelt sein.

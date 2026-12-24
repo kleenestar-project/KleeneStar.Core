@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebQuickfilter;
 using System.Collections.Generic;
 using System.Linq;
+using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Wql;
@@ -73,6 +74,27 @@ namespace KleeneStar.Core.WebRestApi
             // and the reader's permissions are taken from
             return base.GetSuggestions(prefix, attribute)
                 .Concat(ObjectWqlValues.Suggest(WebEx.CurrentRequest, Kind, prefix, attribute));
+        }
+
+        /// <summary>
+        /// Returns the values of an argument of a predicate: the keys of the objects the reader
+        /// may read, the relation types and the directions of <see cref="WqlRelation"/>.
+        /// </summary>
+        /// <param name="argument">The argument being written.</param>
+        /// <param name="prefix">The part typed so far.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The values that begin with the prefix.</returns>
+        protected override IEnumerable<string> GetArgumentSuggestions(RestApiWqlPromptArgument argument, string prefix, IRequest request)
+        {
+            var isKey = argument.Index == 0 && new[] { WqlWithin.Name, WqlRelation.LinkedTo, WqlRelation.LinkedChain }
+                .Contains(argument.Predicate, System.StringComparer.OrdinalIgnoreCase);
+
+            // a link leads anywhere, so the keys are not narrowed to the workspace and the kind
+            // of the prompt
+            return isKey
+                ? ObjectWqlValues.Suggest(null, null, prefix, "key")
+                : WqlRelation.Suggest(argument.Predicate, argument.Index)
+                    .Where(x => x.StartsWith((prefix ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase));
         }
     }
 }
