@@ -57,30 +57,32 @@
     margin-bottom: 0;
 }
 
-.wx-kleenestar-prose h1,
-.wx-kleenestar-prose h2,
-.wx-kleenestar-prose h3,
-.wx-kleenestar-object-prose h1,
-.wx-kleenestar-object-prose h2,
-.wx-kleenestar-object-prose h3 {
+/* headings look the same wherever a text is read or written: the reading view, the editor's
+   writing surface and its preview */
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) :is(h1, h2, h3, h4, h5, h6) {
     margin: 1.5em 0 0.5em 0;
     font-weight: 600;
     line-height: 1.3;
 }
 
-.wx-kleenestar-prose h1,
-.wx-kleenestar-object-prose h1 {
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) h1 {
     font-size: 1.4rem;
 }
 
-.wx-kleenestar-prose h2,
-.wx-kleenestar-object-prose h2 {
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) h2 {
     font-size: 1.2rem;
 }
 
-.wx-kleenestar-prose h3,
-.wx-kleenestar-object-prose h3 {
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) h3 {
     font-size: 1.05rem;
+}
+
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) :is(h4, h5, h6) {
+    font-size: 1rem;
+}
+
+:is(.wx-editor-content, .wx-editor-form-preview) > :is(h1, h2, h3, h4, h5, h6):first-child {
+    margin-top: 0;
 }
 
 /* a quotation is the one place in the object view where a second vertical line is worth its

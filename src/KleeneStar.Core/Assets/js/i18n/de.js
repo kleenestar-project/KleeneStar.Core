@@ -105,8 +105,6 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "editor.addon.toc.description": "Wird aus den Überschriften der Seite aufgebaut.",
     "editor.addon.toc.none": "Überschriften einfügen, dann erscheinen sie hier.",
     "editor.addon.toc.numbered": "Überschriften automatisch nummerieren",
-    "editor.addon.toc.numbered.no": "Nein",
-    "editor.addon.toc.numbered.yes": "Ja",
     "editor.addon.toc.levels": "Berücksichtigte Ebenen",
     "editor.addon.callout.label": "Hinweis",
     "editor.addon.callout.description": "Ein hervorgehobener Kasten für eine Info, einen Tipp, eine Warnung oder eine Gefahr.",
@@ -239,6 +237,5 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "template.hierarchy.archived.help": "Eine archivierte Vorlage legt kein Objekt an.",
     "template.hierarchy.missing": "Nicht verfügbar",
     "template.hierarchy.missing.help": "Die Vorlage ist für Sie nicht verfügbar."
-
 
 });

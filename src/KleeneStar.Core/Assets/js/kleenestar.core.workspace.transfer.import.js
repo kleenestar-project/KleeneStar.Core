@@ -141,10 +141,10 @@ kleenestar.core.WorkspaceTransferImportCtrl = class extends webexpress.webui.Ctr
         actions.className = "ks-transfer-confirm-actions";
         yes.type = "button";
         yes.className = "btn btn-danger btn-sm";
-        yes.textContent = this._words.confirmButton || "OK";
+        yes.append(webexpress.webui.Icon.create("check", "me-2"), this._words.confirmButton || "OK");
         no.type = "button";
         no.className = "btn btn-outline-secondary btn-sm";
-        no.textContent = this._words.confirmCancel || "Cancel";
+        no.append(webexpress.webui.Icon.create("xmark", "me-2"), this._words.confirmCancel || "Cancel");
 
         yes.addEventListener("click", () => {
             bar.remove();

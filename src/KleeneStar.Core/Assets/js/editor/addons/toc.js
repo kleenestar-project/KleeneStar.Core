@@ -21,8 +21,7 @@
         properties: [
             ...(definition.properties || []),
             {
-                name: "numbered", label: addons.t("toc.numbered"), type: "select", default: "no",
-                options: ["no", "yes"].map((value) => ({ value, label: addons.t("toc.numbered." + value) }))
+                name: "numbered", label: addons.t("toc.numbered"), type: "switch", on: "yes", off: "no", default: "no"
             },
             {
                 name: "levels", label: addons.t("toc.levels"), type: "select", default: "6",

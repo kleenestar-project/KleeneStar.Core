@@ -306,7 +306,7 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
             const question = document.createElement("span");
             question.textContent = this._t("folder.delete.question", "Delete “{0}” with its levels?").replace("{0}", this._folderName(folder, index));
             const yes = this._button("trash", this._t("folder.delete", "Delete"), "btn-danger", () => this._removeFolder(index));
-            const no = this._button(null, this._t("folder.delete.cancel", "Cancel"), "btn-outline-secondary", () => {
+            const no = this._button("xmark", this._t("folder.delete.cancel", "Cancel"), "btn-outline-secondary", () => {
                 this._confirming = null;
                 this._renderFolders();
             });

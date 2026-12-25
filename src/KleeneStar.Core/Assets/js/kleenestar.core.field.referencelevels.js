@@ -64,13 +64,14 @@ kleenestar.core.ReferenceLevelsCtrl = class extends webexpress.webui.Ctrl {
      * Creates a button that belongs to the editor without submitting its form.
      * @param {string} label - The action label.
      * @param {Function} action - The click handler.
+     * @param {string} [icon] - The icon of the action.
      * @returns {HTMLButtonElement} The action button.
      */
-    button(label, action) {
+    button(label, action, icon = "plus") {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "btn btn-sm btn-outline-secondary text-nowrap";
-        button.textContent = label;
+        button.append(webexpress.webui.Icon.create(icon, "me-1"), label);
         button.addEventListener("click", action);
         return button;
     }
@@ -98,7 +99,7 @@ kleenestar.core.ReferenceLevelsCtrl = class extends webexpress.webui.Ctrl {
                     actions.append(this.button(labels.deleteLabel, () => {
                         this.levels.splice(index, 1);
                         this.render();
-                    }));
+                    }, "trash"));
                 }
             }
         });

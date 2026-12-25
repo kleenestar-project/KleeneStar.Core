@@ -105,8 +105,6 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "editor.addon.toc.description": "Built from the headings of the page.",
     "editor.addon.toc.none": "Add headings and they appear here.",
     "editor.addon.toc.numbered": "Number headings automatically",
-    "editor.addon.toc.numbered.no": "No",
-    "editor.addon.toc.numbered.yes": "Yes",
     "editor.addon.toc.levels": "Heading levels",
     "editor.addon.callout.label": "Notice",
     "editor.addon.callout.description": "A highlighted box for a note, a tip, a warning or a danger.",
@@ -239,6 +237,5 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "template.hierarchy.archived.help": "An archived template creates no object.",
     "template.hierarchy.missing": "Not available",
     "template.hierarchy.missing.help": "The template is not available to you."
-
 
 });

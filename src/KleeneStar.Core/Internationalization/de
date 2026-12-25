@@ -2316,6 +2316,7 @@ class.overview.check.permissions.ok={0} Berechtigungen auf Klasse und Arbeitsber
 class.overview.check.portal=Im Kundenportal als Anfrageart angeboten.
 editor.addon.api.title=Objekte der Editor-Add-ons
 editor.links.api.title=Linkziele des Editors
+editor.media.api.title=Medien des Editors
 approval.manage.label=Genehmigungen
 approval.manage.title=Genehmigungsrichtlinien
 approval.manage.description=Eine Richtlinie legt fest, wer die Objekte einer Klasse genehmigt, in welchen Stufen und in welcher Reihenfolge. Eine Stufe entscheidet einer, alle oder eine Anzahl ihrer Genehmiger - Konten oder Mitglieder von Gruppen - und kann nur für Objekte gelten, auf die eine Bedingung zutrifft. Erreicht das Objekt den Antragsstatus, wird die Genehmigung angefordert; das Ergebnis bewegt das Objekt weiter. Jede Entscheidung wird mit Genehmiger, Zeitpunkt und Begründung festgehalten.

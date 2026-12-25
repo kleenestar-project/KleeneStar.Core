@@ -63,6 +63,7 @@ namespace KleeneStar.Core.WWW.Profile
             visualTree.Content.MainPanel.AddPrimary(new ControlButtonLink()
             {
                 Text = _ => "kleenestar.core:profile.tokens.title",
+                Icon = _ => new IconKey(),
                 Uri = _ => CoreHub.GetUri<global::KleeneStar.Core.WWW.Profile.Tokens.Index>(),
                 BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Primary),
                 Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)

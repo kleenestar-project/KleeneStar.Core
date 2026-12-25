@@ -2315,6 +2315,7 @@ class.overview.check.permissions.ok={0} permissions on the class and its workspa
 class.overview.check.portal=Offered as a request type in the customer portal.
 editor.addon.api.title=Objects of the editor add-ons
 editor.links.api.title=Link targets of the editor
+editor.media.api.title=Media of the editor
 approval.manage.label=Approvals
 approval.manage.title=Approval policies
 approval.manage.description=A policy says who approves the objects of a class, in which steps and in which order. A step is decided by one, all or a number of its approvers - accounts or members of groups - and can apply only to the objects a condition matches. Reaching the request state asks for the approval; the outcome moves the object on. Every decision is kept with approver, time and reason.
