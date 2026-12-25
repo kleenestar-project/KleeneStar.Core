@@ -29,7 +29,7 @@ namespace KleeneStar.Core.Test.WebManager
                 .Where(x => x != typeof(OpenIdConnectAuthenticationSource))
                 .ToList();
 
-            Assert.Equal(32, items.Count);
+            Assert.Equal(38, items.Count);
             Assert.All(items, x =>
             {
                 Assert.True(x.IsPublic && x.IsSealed, $"{x.FullName} must be public sealed, or no manager finds it.");
@@ -53,7 +53,7 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.NotNull(CoreHub.InsightViewTypeManager.Get(global::KleeneStar.Core.WebManager.InsightViewTypeManager.Default));
             Assert.Subset(CoreHub.ObjectExportManager.Formats.Select(x => x.Key).ToHashSet(), new HashSet<string> { "pdf", "json", "csv" });
             Assert.Equal(["classstructure", "inheritance", "objecthierarchy", "objectlink"], CoreHub.HierarchyRuleManager.Rules.Select(x => x.Key));
-            Assert.Equal(["kleenestar_objects", "kleenestar_count", "kleenestar_breakdown", "kleenestar_progress", "kleenestar_assigned", "kleenestar_news", "widget_kleenestar_note"], CoreHub.DashboardWidgetManager.Widgets.Select(x => x.Key));
+            Assert.Equal(["kleenestar_objects", "kleenestar_count", "kleenestar_breakdown", "kleenestar_progress", "kleenestar_assigned", "kleenestar_reported", "kleenestar_watched", "kleenestar_approvals", "kleenestar_news", "kleenestar_object", "kleenestar_children", "kleenestar_related", "widget_kleenestar_note"], CoreHub.DashboardWidgetManager.Widgets.Select(x => x.Key));
         }
     }
 }

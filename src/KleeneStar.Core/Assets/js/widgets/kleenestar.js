@@ -95,13 +95,36 @@ kleenestar.core.dashboardLimitSetting = function (fallback, max) {
     };
 };
 
+/**
+ * Returns the settings saying which columns a list of objects shows. The defaults match the
+ * server's (ObjectWidgetColumns).
+ * @returns {object[]} The settings, one checkbox per column.
+ */
+kleenestar.core.dashboardColumnSettings = function () {
+    return [["key", true], ["class", false], ["workspace", false], ["assignee", false],
+        ["creator", false], ["created", false], ["updated", true], ["state", true]]
+        .map(([name, shown]) => ({
+            key: "col_" + name,
+            label: kleenestar.core.dashboardText("setting.column") + ": " + kleenestar.core.dashboardText("column." + name),
+            type: "checkbox",
+            default: shown ? "true" : "false"
+        }));
+};
+
 webexpress.webui.DashboardWidgets.register("kleenestar_objects", {
     title: kleenestar.core.dashboardText("objects.title"),
     description: kleenestar.core.dashboardText("objects.description"),
     icon: "fas fa-list",
     settings: [
         kleenestar.core.dashboardWqlSetting(),
-        kleenestar.core.dashboardLimitSetting(10, 50)
+        kleenestar.core.dashboardLimitSetting(10, 50),
+        {
+            key: "hierarchy",
+            label: kleenestar.core.dashboardText("setting.hierarchy"),
+            type: "checkbox",
+            default: "false"
+        },
+        ...kleenestar.core.dashboardColumnSettings()
     ],
     // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
     queryable: true,
@@ -167,7 +190,8 @@ webexpress.webui.DashboardWidgets.register("kleenestar_assigned", {
     icon: "fas fa-user-check",
     settings: [
         kleenestar.core.dashboardWqlSetting(),
-        kleenestar.core.dashboardLimitSetting(10, 50)
+        kleenestar.core.dashboardLimitSetting(10, 50),
+        ...kleenestar.core.dashboardColumnSettings()
     ],
     // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
     queryable: true,
@@ -190,4 +214,94 @@ webexpress.webui.DashboardWidgets.register("kleenestar_news", {
     // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
     queryable: true,
     render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+/**
+ * Returns the setting naming one object.
+ * @returns {object} The setting.
+ */
+kleenestar.core.dashboardKeySetting = function () {
+    return {
+        key: "key",
+        label: kleenestar.core.dashboardText("setting.key"),
+        type: "text",
+        default: "",
+        placeholder: kleenestar.core.dashboardText("setting.key.placeholder")
+    };
+};
+
+webexpress.webui.DashboardWidgets.register("kleenestar_reported", {
+    title: kleenestar.core.dashboardText("reported.title"),
+    description: kleenestar.core.dashboardText("reported.description"),
+    icon: "fas fa-bullhorn",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        kleenestar.core.dashboardLimitSetting(10, 50),
+        ...kleenestar.core.dashboardColumnSettings()
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_watched", {
+    title: kleenestar.core.dashboardText("watched.title"),
+    description: kleenestar.core.dashboardText("watched.description"),
+    icon: "fas fa-eye",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        kleenestar.core.dashboardLimitSetting(10, 50),
+        ...kleenestar.core.dashboardColumnSettings()
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_approvals", {
+    title: kleenestar.core.dashboardText("approvals.title"),
+    description: kleenestar.core.dashboardText("approvals.description"),
+    icon: "fas fa-stamp",
+    settings: [
+        kleenestar.core.dashboardWqlSetting(),
+        kleenestar.core.dashboardLimitSetting(10, 50),
+        ...kleenestar.core.dashboardColumnSettings()
+    ],
+    // follows the search and the quickbar of the board (IDashboardWidget.FiltersObjects)
+    queryable: true,
+    render: (container, data, query) => kleenestar.core.DashboardWidget.render(container, data, query)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_object", {
+    title: kleenestar.core.dashboardText("object.title"),
+    description: kleenestar.core.dashboardText("object.description"),
+    icon: "fas fa-file-lines",
+    settings: [
+        kleenestar.core.dashboardKeySetting()
+    ],
+    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_children", {
+    title: kleenestar.core.dashboardText("children.title"),
+    description: kleenestar.core.dashboardText("children.description"),
+    icon: "fas fa-sitemap",
+    settings: [
+        kleenestar.core.dashboardKeySetting(),
+        kleenestar.core.dashboardLimitSetting(10, 50),
+        ...kleenestar.core.dashboardColumnSettings()
+    ],
+    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
+});
+
+webexpress.webui.DashboardWidgets.register("kleenestar_related", {
+    title: kleenestar.core.dashboardText("related.title"),
+    description: kleenestar.core.dashboardText("related.description"),
+    icon: "fas fa-link",
+    settings: [
+        kleenestar.core.dashboardKeySetting(),
+        kleenestar.core.dashboardLimitSetting(5, 50),
+        ...kleenestar.core.dashboardColumnSettings()
+    ],
+    render: (container, data) => kleenestar.core.DashboardWidget.render(container, data)
 });

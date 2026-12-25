@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using ObjectEntity = KleeneStar.Model.Entities.Object;
 
 namespace KleeneStar.Core.WebDashboard.Widgets
 {
@@ -15,16 +12,6 @@ namespace KleeneStar.Core.WebDashboard.Widgets
     /// </remarks>
     public sealed class AssignedObjectsWidget : IDashboardWidget
     {
-        /// <summary>
-        /// The objects read in one go while looking for those not done.
-        /// </summary>
-        private const int PageSize = 50;
-
-        /// <summary>
-        /// The most objects looked at for one list.
-        /// </summary>
-        private const int ScanLimit = 500;
-
         /// <summary>
         /// Gets the type id of the widget.
         /// </summary>
@@ -60,32 +47,8 @@ namespace KleeneStar.Core.WebDashboard.Widgets
             }
 
             var identityId = context.IdentityId;
-            var limit = context.Number("limit", 10, 1, 50);
-            var open = new List<ObjectEntity>();
 
-            query = query.Where(x => x.AssigneeId == identityId);
-
-            // the state is no column of the object, so the done ones are left out page by page
-            for (var offset = 0; offset < ScanLimit && open.Count < limit; offset += PageSize)
-            {
-                var page = CoreHub.ObjectManager.GetObjects(query.WithPaging(offset, PageSize)).ToList();
-                var pageStates = new ObjectWidgetStates(page);
-
-                open.AddRange(page.Where(x => !pageStates.IsDone(x)).Take(limit - open.Count));
-
-                if (page.Count < PageSize)
-                {
-                    break;
-                }
-            }
-
-            var states = new ObjectWidgetStates(open);
-
-            return DashboardWidgetData.List
-            (
-                [.. open.Select(x => states.Item(x, context))],
-                context.Translate("kleenestar.core:dashboard.widget.assigned.empty")
-            );
+            return ObjectWidgetLists.Open(context, query.Where(x => x.AssigneeId == identityId), "kleenestar.core:dashboard.widget.assigned.empty");
         }
     }
 }

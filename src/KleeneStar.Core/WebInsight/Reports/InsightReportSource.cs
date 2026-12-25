@@ -90,7 +90,9 @@ namespace KleeneStar.Core.WebInsight.Reports
                     Created = entity.Created,
                     States = InsightReportItem.Normalize(entity.Created, states),
                     StoryPoints = estimates.GetValueOrDefault(entity.Id),
-                    SprintId = CoreHub.SprintManager.GetPlanning(entity).SprintId
+                    SprintId = CoreHub.SprintManager.GetPlanning(entity).SprintId,
+                    AssigneeId = entity.AssigneeId,
+                    ClassId = entity.ClassId
                 });
             }
 

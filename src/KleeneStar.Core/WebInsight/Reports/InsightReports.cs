@@ -17,7 +17,7 @@ namespace KleeneStar.Core.WebInsight.Reports
     /// resolved. The texts come through <c>text</c>, which resolves an i18n key, so this class
     /// stays free of requests and stores.
     /// </remarks>
-    public static class InsightReports
+    public static partial class InsightReports
     {
         /// <summary>The key of the cumulative flow diagram.</summary>
         public const string CumulativeFlow = "cumulativeflow";
@@ -39,7 +39,8 @@ namespace KleeneStar.Core.WebInsight.Reports
         /// </summary>
         public static IReadOnlyList<string> Keys { get; } =
         [
-            CumulativeFlow, Velocity, AverageAge, CreatedVsResolved, ResolutionTime, InsightSlaReport.Key
+            CumulativeFlow, Burndown, Burnup, Velocity, CreatedVsResolved, ResolutionTime, CycleTime, AverageAge,
+            Workload, Distribution, InsightSlaReport.Key
         ];
 
         /// <summary>

@@ -350,7 +350,7 @@ kleenestar.core.DashboardWidget = new class {
             element.setAttribute("aria-label", label);
             element.disabled = !enabled;
             const symbol = document.createElement("i");
-            symbol.className = "fas " + icon;
+            symbol.className = webexpress.webui.IconSet.resolve(icon);
             symbol.setAttribute("aria-hidden", "true");
             element.appendChild(symbol);
             element.addEventListener("click", (e) => {
@@ -365,10 +365,14 @@ kleenestar.core.DashboardWidget = new class {
         range.className = "ks-dw-pager-range";
         range.textContent = number(paging.offset + 1) + "–" + number(last) + " / " + number(paging.total);
 
+        const final = Math.floor((paging.total - 1) / paging.limit) * paging.limit;
+
         pager.append(
-            button(this._t("dashboard.widget.pager.previous"), "fa-chevron-left", Math.max(0, paging.offset - paging.limit), paging.offset > 0),
+            button(this._t("dashboard.widget.pager.first"), "angles-left", 0, paging.offset > 0),
+            button(this._t("dashboard.widget.pager.previous"), "chevron-left", Math.max(0, paging.offset - paging.limit), paging.offset > 0),
             range,
-            button(this._t("dashboard.widget.pager.next"), "fa-chevron-right", paging.offset + paging.limit, last < paging.total)
+            button(this._t("dashboard.widget.pager.next"), "chevron-right", paging.offset + paging.limit, last < paging.total),
+            button(this._t("dashboard.widget.pager.last"), "angles-right", final, last < paging.total)
         );
 
         return pager;
@@ -396,6 +400,11 @@ kleenestar.core.DashboardWidget = new class {
 
         if (items.length === 0) {
             this._empty(container, content);
+            return;
+        }
+
+        if (content.columns) {
+            this._table(container, content, items);
             return;
         }
 
@@ -456,6 +465,78 @@ kleenestar.core.DashboardWidget = new class {
         }
 
         container.appendChild(list);
+    }
+
+    /**
+     * Draws a list as a table: the title and the columns the settings chose.
+     * @param {HTMLElement} container - The card body.
+     * @param {object} content - The answer, with columns and a cell per column in every item.
+     * @param {object[]} items - The entries.
+     */
+    _table(container, content, items) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "ks-dw-table-wrap";
+
+        const table = document.createElement("table");
+        table.className = "ks-dw-table";
+
+        const head = table.createTHead().insertRow();
+        const columns = [{ label: this._t("dashboard.widget.column.title") }, ...content.columns];
+        for (const column of columns) {
+            const cell = document.createElement("th");
+            cell.scope = "col";
+            cell.textContent = column.label || "";
+            head.appendChild(cell);
+        }
+
+        const body = table.createTBody();
+        for (const item of items) {
+            const row = body.insertRow();
+            const first = row.insertCell();
+            first.className = "ks-dw-table-title";
+
+            // the hierarchy: one step of indent per level, the parents there for context muted
+            if (item.depth) {
+                first.style.paddingLeft = (0.5 + item.depth * 1.25) + "rem";
+            }
+            if (item.context) {
+                row.className = "ks-dw-table-context";
+            }
+
+            if (item.icon) {
+                const icon = document.createElement("img");
+                icon.className = "ks-dw-icon";
+                icon.src = item.icon;
+                icon.alt = "";
+                first.appendChild(icon);
+            }
+
+            const title = document.createElement(item.uri ? "a" : "span");
+            title.textContent = item.title || "";
+            if (item.uri) {
+                title.href = item.uri;
+            }
+            first.appendChild(title);
+
+            for (const value of item.cells || []) {
+                const cell = row.insertCell();
+
+                if (value.date) {
+                    cell.textContent = this._date(value.date, "relative");
+                    cell.title = this._date(value.date, "datetime");
+                } else if (value.tone) {
+                    const chip = document.createElement("span");
+                    chip.className = "ks-co-chip ks-co-tone-" + value.tone;
+                    chip.textContent = value.text || "";
+                    cell.appendChild(chip);
+                } else {
+                    cell.textContent = value.text || "";
+                }
+            }
+        }
+
+        wrapper.appendChild(table);
+        container.appendChild(wrapper);
     }
 
     /**

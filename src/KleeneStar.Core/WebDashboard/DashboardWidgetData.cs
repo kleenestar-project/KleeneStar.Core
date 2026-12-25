@@ -56,6 +56,13 @@ namespace KleeneStar.Core.WebDashboard
         public List<DashboardWidgetSegment> Segments { get; set; }
 
         /// <summary>
+        /// Gets or sets the columns of a list drawn as a table, beside the title column;
+        /// null for a plain list.
+        /// </summary>
+        [JsonPropertyName("columns")]
+        public List<DashboardWidgetColumn> Columns { get; set; }
+
+        /// <summary>
         /// Gets or sets the figure of a number, already formatted.
         /// </summary>
         [JsonPropertyName("value")]
@@ -218,6 +225,25 @@ namespace KleeneStar.Core.WebDashboard
         /// </summary>
         [JsonPropertyName("tone")]
         public string Tone { get; set; }
+
+        /// <summary>
+        /// Gets or sets the cells of a table row, in the order of the columns.
+        /// </summary>
+        [JsonPropertyName("cells")]
+        public List<DashboardWidgetCell> Cells { get; set; }
+
+        /// <summary>
+        /// Gets or sets how deep the entry stands in the hierarchy, 0 for a root.
+        /// </summary>
+        [JsonPropertyName("depth")]
+        public int Depth { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the entry only stands for its children - a parent the filter
+        /// did not select, or one listed on another page.
+        /// </summary>
+        [JsonPropertyName("context")]
+        public bool Context { get; set; }
     }
 
     /// <summary>
@@ -297,5 +323,47 @@ namespace KleeneStar.Core.WebDashboard
         /// </summary>
         [JsonPropertyName("uri")]
         public string Uri { get; set; }
+    }
+
+    /// <summary>
+    /// A column of a list drawn as a table.
+    /// </summary>
+    public sealed class DashboardWidgetColumn
+    {
+        /// <summary>
+        /// Gets or sets the key of the column.
+        /// </summary>
+        [JsonPropertyName("key")]
+        public string Key { get; set; }
+
+        /// <summary>
+        /// Gets or sets the translated heading.
+        /// </summary>
+        [JsonPropertyName("label")]
+        public string Label { get; set; }
+    }
+
+    /// <summary>
+    /// A cell of a table row: a text, a moment or a chip.
+    /// </summary>
+    public sealed class DashboardWidgetCell
+    {
+        /// <summary>
+        /// Gets or sets the text of the cell.
+        /// </summary>
+        [JsonPropertyName("text")]
+        public string Text { get; set; }
+
+        /// <summary>
+        /// Gets or sets the moment shown instead of a text, in UTC.
+        /// </summary>
+        [JsonPropertyName("date")]
+        public DateTime? Date { get; set; }
+
+        /// <summary>
+        /// Gets or sets the tone; a cell that names one is drawn as a chip.
+        /// </summary>
+        [JsonPropertyName("tone")]
+        public string Tone { get; set; }
     }
 }

@@ -1,5 +1,3 @@
-using System.Linq;
-
 namespace KleeneStar.Core.WebDashboard.Widgets
 {
     /// <summary>
@@ -10,7 +8,8 @@ namespace KleeneStar.Core.WebDashboard.Widgets
     /// <remarks>
     /// Settings: <c>wql</c>, the expression (blank for every object of the board; without an
     /// <c>order by</c> the objects changed last come first), and <c>limit</c>, the number of
-    /// entries of a page (1 to 50, 10 by default); more objects are paged.
+    /// entries of a page (1 to 50, 10 by default); more objects are paged. <c>hierarchy</c> arranges
+    /// the objects below their parents (off by default).
     /// </remarks>
     public sealed class ObjectListWidget : IDashboardWidget
     {
@@ -43,20 +42,9 @@ namespace KleeneStar.Core.WebDashboard.Widgets
                 return DashboardWidgetData.Failure(error);
             }
 
-            var limit = context.Number("limit", 10, 1, 50);
-            var total = CoreHub.ObjectManager.CountObjects(query);
-            var offset = context.PageOffset(limit, total);
-            var objects = CoreHub.ObjectManager.GetObjects(query.WithPaging(offset, limit)).ToList();
-            var states = new ObjectWidgetStates(objects);
-            var data = DashboardWidgetData.List
-            (
-                [.. objects.Select(x => states.Item(x, context))],
-                context.Translate("kleenestar.core:dashboard.widget.objects.empty")
-            );
-
-            data.Paging = DashboardWidgetPaging.Of(offset, limit, total);
-
-            return data;
+            return context.Flag("hierarchy")
+                ? ObjectWidgetTree.Page(context, query, "kleenestar.core:dashboard.widget.objects.empty")
+                : ObjectWidgetLists.Page(context, query, "kleenestar.core:dashboard.widget.objects.empty");
         }
     }
 }

@@ -12,7 +12,7 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 | `ks-children` *Child pages* | block | The pages directly below the page it stands on, by title. |
 | `ks-related` *Related pages* | block | The pages that belong to the page it stands on, the most relevant first, under the title *Related pages*; how many is a property (default 5, at most 50). |
 | `ks-news` *News* | block | The latest blog posts - of one workspace (key) or of all - exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*. |
-| `ks-toc` *Table of contents* | block | Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. |
+| `ks-toc` *Table of contents* | block | Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. The property *Number headings automatically* numbers the headings of the document and the entries (CSS counters only, the text is not changed); without it the list carries no numbers. *Heading levels* (1 to 6, default 6) limits the entries and the numbers, counted from the highest level used. `toc.js` adds both by replacing the framework's `toc` definition (unregister first: the registry reads the first entry of an id). |
 | `ks-callout` *Notice* | container | A box the author writes into, as info, tip, warning or danger, with an optional title. |
 | `ks-status` *Status label* | inline | A coloured label in the text - *In progress*, *Approved*. |
 

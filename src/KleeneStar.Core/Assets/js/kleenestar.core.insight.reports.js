@@ -179,13 +179,15 @@ kleenestar.core.InsightReportsCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Shows the fields the picked report reads: the velocity chart is cut by sprints, the
-     * others by time.
+     * Shows the fields the picked report reads: the velocity chart is cut by the number of
+     * sprints, the burndown and burnup show one sprint, workload and distribution show the
+     * present; the others are cut by time.
      */
     _arrange() {
         const velocity = this._report.value === "velocity";
+        const timeless = velocity || ["burndown", "burnup", "workload", "distribution"].includes(this._report.value);
 
-        this._element.querySelectorAll(".ks-insight-reports-period").forEach((x) => { x.hidden = velocity; });
+        this._element.querySelectorAll(".ks-insight-reports-period").forEach((x) => { x.hidden = timeless; });
         this._element.querySelectorAll(".ks-insight-reports-sprints").forEach((x) => { x.hidden = !velocity; });
     }
 

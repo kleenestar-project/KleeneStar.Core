@@ -4063,6 +4063,48 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-top: 0.1rem;
 }
 
+.ks-dw-table-wrap {
+    overflow-x: auto;
+}
+
+.ks-dw-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ks-dw-table th {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    color: var(--wx-secondary-color);
+    border-bottom: 2px solid var(--wx-border-color);
+}
+
+.ks-dw-table td {
+    padding: 0.35rem 0.5rem;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--wx-border-color-translucent, var(--wx-border-color));
+}
+
+.ks-dw-table td.ks-dw-table-title {
+    width: 100%;
+    max-width: 0;
+    min-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ks-dw-table-context {
+    opacity: 0.6;
+}
+
+.ks-dw-table-title .ks-dw-icon {
+    margin: 0 0.4rem 0 0;
+    vertical-align: -0.15rem;
+}
+
 .ks-dw-number {
     display: flex;
     flex-direction: column;
@@ -4254,4 +4296,309 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 /* folded to the rail the sidebar shows the initials only */
 .wx-sidebar .wx-sidebar-rail > .ks-sidebar-favorite {
     display: none;
+}
+
+/* -------------------------------------------------------------- heading numbering */
+
+/* a table of contents with the option "number headings" numbers the headings of its document;
+   the numbers are counters only, the text stays untouched. The highest level the document
+   uses leads the number: a text whose first headings are h2 reads 1, 1.1 rather than 0.1 */
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) {
+    counter-reset: ks-h1 ks-h2 ks-h3 ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h1:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h1;
+    counter-reset: ks-h2 ks-h3 ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h2:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h2;
+    counter-reset: ks-h3 ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h3;
+    counter-reset: ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h4;
+    counter-reset: ks-h5 ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h5;
+    counter-reset: ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h6;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h1:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h2:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) "." counter(ks-h6) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *))) h2:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *))) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *))) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) "." counter(ks-h6) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) "." counter(ks-h4) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) " ";
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) "." counter(ks-h6) " ";
+}
+
+/* the entries of the list carry the same numbers; the framework tells their level by the
+   indent alone */
+.wx-document-toc[data-numbered="yes"] ol {
+    counter-reset: ks-t1 ks-t2 ks-t3 ks-t4 ks-t5 ks-t6;
+    list-style: none;
+    padding-left: 0;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 0em"] {
+    counter-increment: ks-t1;
+    counter-reset: ks-t2 ks-t3 ks-t4 ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 1em"] {
+    counter-increment: ks-t2;
+    counter-reset: ks-t3 ks-t4 ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 2em"] {
+    counter-increment: ks-t3;
+    counter-reset: ks-t4 ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 3em"] {
+    counter-increment: ks-t4;
+    counter-reset: ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 4em"] {
+    counter-increment: ks-t5;
+    counter-reset: ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 5em"] {
+    counter-increment: ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 0em"]::before {
+    content: counter(ks-t1) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 1em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 2em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 3em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 4em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 5em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) "." counter(ks-t6) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 1em"]::before {
+    content: counter(ks-t2) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 2em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 3em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) "." counter(ks-t6) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 2em"]::before {
+    content: counter(ks-t3) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 3em"]::before {
+    content: counter(ks-t3) "." counter(ks-t4) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 4em"]::before {
+    content: counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"]::before {
+    content: counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) "." counter(ks-t6) " ";
+}
+
+/* without the numbering option the list carries no numbers: the framework's ordered list
+   would count its entries flat, whatever the headings are */
+:is(.wx-content, .wx-editor-content) .wx-document-toc ol,
+.wx-document-toc ol {
+    list-style: none;
+    padding-left: 0;
+}
+
+/* the levels option counts from the highest level the document uses: deeper entries leave the
+   list, deeper headings carry no number */
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 1em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 2em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 2em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 3em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 3em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 4em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"], li[style*="margin-left: 3em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *)) h2:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *)) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *)) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *)) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *)) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h3:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h3:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h3:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h4:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *), h3:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h4:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *), h3:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h5:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *), h3:not(.ks-addon-news *), h4:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 2em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 3em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *)) h3:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *)) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *)) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *)) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h3:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h3:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h4:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *), h3:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h1:not(.ks-addon-news *)) h4:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h1:not(.ks-addon-news *)) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h1:not(.ks-addon-news *)) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h3:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *), h2:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="4"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="4"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="4"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="4"]):has(h1:not(.ks-addon-news *)) h5:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="4"]):has(h1:not(.ks-addon-news *)) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="4"]):has(h2:not(.ks-addon-news *)):not(:has(h1:not(.ks-addon-news *))) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="5"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content, .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="5"]):has(h1:not(.ks-addon-news *)) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
 }

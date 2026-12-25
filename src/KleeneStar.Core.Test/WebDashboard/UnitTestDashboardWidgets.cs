@@ -437,5 +437,94 @@ namespace KleeneStar.Core.Test.WebDashboard
             Assert.NotEmpty(widgets);
             Assert.All(widgets, widget => Assert.Equal(widget.FiltersObjects, registrations[widget.Key]));
         }
+
+        /// <summary>
+        /// The reference names one object by its key and says so when there is none.
+        /// </summary>
+        [Fact]
+        public void ObjectReference_ShowsTheNamedObject()
+        {
+            // arrange
+            var workspace = Seed(nameof(ObjectReference_ShowsTheNamedObject));
+
+            // act
+            var found = new ObjectReferenceWidget().Load(Board(workspace, new() { ["key"] = "dw-6" }));
+            var unknown = new ObjectReferenceWidget().Load(Board(workspace, new() { ["key"] = "DW-99" }));
+            var unset = new ObjectReferenceWidget().Load(Board(workspace, []));
+
+            // validation
+            var item = Assert.Single(found.Items);
+            Assert.Equal("Welcome to the team", item.Title);
+            Assert.Equal("We start on Monday.", item.Teaser);
+            Assert.NotNull(unknown.Error);
+            Assert.Empty(unset.Items);
+        }
+
+        /// <summary>
+        /// The reader's reports and watched objects are theirs alone.
+        /// </summary>
+        [Fact]
+        public void Reported_AndWatched_ShowNothingToNobody()
+        {
+            // arrange
+            var workspace = Seed(nameof(Reported_AndWatched_ShowNothingToNobody));
+
+            // act
+            var reported = new ReportedObjectsWidget().Load(Board(workspace, []));
+            var watched = new WatchedObjectsWidget().Load(Board(workspace, []));
+            var mine = new WatchedObjectsWidget().Load(Board(workspace, [], identityId: AssigneeId));
+
+            // validation
+            Assert.Empty(reported.Items);
+            Assert.Empty(watched.Items);
+            Assert.Empty(mine.Items);
+        }
+
+        /// <summary>
+        /// A list is a table of the columns the settings choose; key, last change and state
+        /// stand unless switched off.
+        /// </summary>
+        [Fact]
+        public void ObjectList_ShowsTheChosenColumns()
+        {
+            // arrange
+            var workspace = Seed(nameof(ObjectList_ShowsTheChosenColumns));
+
+            // act
+            var standard = new ObjectListWidget().Load(Board(workspace, []));
+            var chosen = new ObjectListWidget().Load(Board(workspace, new() { ["col_class"] = "true", ["col_updated"] = "false" }));
+
+            // validation
+            Assert.Equal(["key", "updated", "state"], standard.Columns.Select(x => x.Key));
+            Assert.Equal(["key", "class", "state"], chosen.Columns.Select(x => x.Key));
+            Assert.Equal(["DW-1", "Bug", null], chosen.Items[0].Cells.Select(x => x.Text));
+        }
+
+        /// <summary>
+        /// With the hierarchy a child stands below its parent; a parent the filter left out
+        /// is shown as context and not counted.
+        /// </summary>
+        [Fact]
+        public void ObjectList_ArrangesByHierarchy()
+        {
+            // arrange
+            var workspace = Seed(nameof(ObjectList_ArrangesByHierarchy));
+
+            using (var db = CoreHubFixture.CreateDbContext(nameof(ObjectList_ArrangesByHierarchy)))
+            {
+                var parent = db.Objects.Single(x => x.Key == "DW-2");
+
+                db.Objects.Single(x => x.Key == "DW-1").ParentId = parent.Id;
+                db.SaveChanges();
+            }
+
+            // act
+            var data = new ObjectListWidget().Load(Board(workspace, new() { ["hierarchy"] = "true", ["wql"] = "Summary ~ \"mail\"" }));
+
+            // validation
+            Assert.Equal(["DW-2", "DW-1", "DW-3"], data.Items.Select(x => x.Meta));
+            Assert.Equal([0, 1, 0], data.Items.Select(x => x.Depth));
+            Assert.Equal([true, false, false], data.Items.Select(x => x.Context));
+        }
     }
 }

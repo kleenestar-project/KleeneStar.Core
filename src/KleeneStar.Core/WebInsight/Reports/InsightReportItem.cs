@@ -58,6 +58,16 @@ namespace KleeneStar.Core.WebInsight.Reports
         public Guid? SprintId { get; init; }
 
         /// <summary>
+        /// Gets the account the object is assigned to now, if any.
+        /// </summary>
+        public Guid? AssigneeId { get; init; }
+
+        /// <summary>
+        /// Gets the class of the object.
+        /// </summary>
+        public Guid ClassId { get; init; }
+
+        /// <summary>
         /// Gets a value indicating whether the object has a state at all - whether its class has
         /// a workflow. The reports count only such objects: an object without a state is never
         /// resolved, and would age forever.

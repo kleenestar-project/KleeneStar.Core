@@ -61,11 +61,23 @@ The answer (`DashboardWidgetData`, camel case, empty members left out) has one o
 |`kleenestar_progress`          |core       |stacked bar by status category, share done; objects without workflow left out |`wql`
 |`kleenestar_assigned`          |core       |open (not done) objects assigned to the reader                 |`wql`, `limit`
 |`kleenestar_news`              |core       |latest blog posts of the workspaces, author, opening lines; paged |`limit` (5, ≤ 20), `teaser`
+|`kleenestar_reported`          |core       |open objects the reader created; paged                         |`wql`, `limit`
+|`kleenestar_watched`           |core       |objects the reader watches; paged                              |`wql`, `limit`
+|`kleenestar_approvals`         |core       |objects whose approval waits for the reader; paged             |`wql`, `limit`
+|`kleenestar_object`            |core       |one object by key, with state and opening (editor `ks-object`) |`key`
+|`kleenestar_children`          |core       |objects directly below an object (`ks-children`); paged        |`key`, `limit`
+|`kleenestar_related`           |core       |related pages of a page (`ks-related`); paged                  |`key`, `limit` (5)
 |`widget_kleenestar_note`       |core       |free text in a tone (client only)                              |`text`, `tone`
 |`kleenestar_poll_running`      |polls      |running polls, next deadline first, whether the reader voted   |`limit` (5), `unvoted`
 |`kleenestar_calendar_upcoming` |calendar   |coming appointments and dated objects, today/tomorrow marked   |`days` (14, ≤ 90), `limit` (8)
 
-**Paging.** A list longer than its `limit` answers `paging` (`offset`, `limit`, `total`) and the client draws one quiet line below it: `‹ 11–20 / 133 ›`. The arrows ask for the neighbouring page with `"offset"` in the body (`DashboardWidgetContext.Offset`, not a setting); `PageOffset` moves a page past the end back to the last one, and the client takes the offset of the answer. The page is kept with the widget on the client until the page is left; changing the settings starts over at the first page. The object list and the news are paged; *My work*, the polls and the calendar show their first entries only.
+**Paging.** A list longer than its `limit` answers `paging` (`offset`, `limit`, `total`) and the client draws one quiet line below it: `‹ 11–20 / 133 ›`. The arrows ask for the neighbouring page with `"offset"` in the body (`DashboardWidgetContext.Offset`, not a setting); `PageOffset` moves a page past the end back to the last one, and the client takes the offset of the answer. The page is kept with the widget on the client until the page is left; changing the settings starts over at the first page. The lists of objects and the news are paged; the polls and the calendar show their first entries only. The pager also jumps to the first and last page.
+
+**Columns.** The lists of objects (objects, *My work*, reported, watched, approvals, children, related) are drawn as a table: the title and the columns the settings choose (`col_key`, `col_class`, `col_workspace`, `col_assignee`, `col_creator`, `col_created`, `col_updated`, `col_state`; key, last change and state unless switched off). The server answers `columns` and, per item, `cells` in the same order (`ObjectWidgetColumns`). The object reference stays a single entry.
+
+**Hierarchy.** The object list can arrange its entries by the object hierarchy (`hierarchy`, off by default, `ObjectWidgetTree`): every object below its parent, siblings in the order of the first selected object of their branch. A parent the filter did not select stands muted above its children; only selected objects are counted and paged, and a page repeats the ancestors of its entries. The tree is built from at most 2,000 objects.
+
+The widgets about a key read through `ObjectManager` in any workspace the reader may open, not only the board's.
 
 The breakdown and the progress count at most 2,000 objects; the state of an object is its workflow field's value, read in bulk per widget (`ObjectWidgetStates`).
 

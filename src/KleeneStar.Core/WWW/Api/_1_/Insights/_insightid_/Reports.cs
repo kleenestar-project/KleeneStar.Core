@@ -103,12 +103,22 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
                     : Json(InsightSlaReport.Build(targets, period, Text, culture));
             }
 
+            static string AssigneeName(Guid id) => CoreHub.IdentityManager.GetIdentity(id) is { } identity
+                ? identity.Name ?? identity.UserName
+                : null;
+            static string ClassName(Guid id) => CoreHub.ClassManager.GetClass(id)?.Name;
+
             var result = report switch
             {
                 InsightReports.CumulativeFlow => InsightReports.BuildCumulativeFlow(items, period, now, InsightReportSource.Categories(), Text, culture),
                 InsightReports.Velocity => InsightReports.BuildVelocity(items, InsightReportSource.Sprints(objects), now, ParseInt(request, "sprints", 8, 1, 50), Text, culture),
                 InsightReports.AverageAge => InsightReports.BuildAverageAge(items, period, now, Text, culture),
                 InsightReports.CreatedVsResolved => InsightReports.BuildCreatedVsResolved(items, period, now, Text, culture),
+                InsightReports.Burndown => InsightReports.BuildBurndown(items, InsightReportSource.Sprints(objects), now, Text, culture),
+                InsightReports.Burnup => InsightReports.BuildBurnup(items, InsightReportSource.Sprints(objects), now, Text, culture),
+                InsightReports.CycleTime => InsightReports.BuildCycleTime(items, period, now, Text, culture),
+                InsightReports.Workload => InsightReports.BuildWorkload(items, now, InsightReportSource.Categories(), AssigneeName, Text, culture),
+                InsightReports.Distribution => InsightReports.BuildDistribution(items, now, InsightReportSource.Categories(), ClassName, Text, culture),
                 _ => InsightReports.BuildResolutionTime(items, period, now, Text, culture)
             };
 
@@ -116,7 +126,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
             // let a report look smaller than the table beside it without a reason
             var untracked = items.Count(x => !x.HasStates);
 
-            if (untracked > 0 && result.Notice is null && report != InsightReports.Velocity)
+            if (untracked > 0 && result.Notice is null && !InsightReports.IsSprintReport(report))
             {
                 result.Notice = string.Format(culture, Text("kleenestar.core:insight.report.untracked"), untracked);
             }
