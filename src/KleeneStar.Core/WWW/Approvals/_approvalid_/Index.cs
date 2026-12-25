@@ -52,6 +52,12 @@ namespace KleeneStar.Core.WWW.Approvals._approvalid_
             if (Resolve(renderContext.Request, out var @object) is not null)
             {
                 renderContext.Request.AddParameter(new Parameter(ObjectKeyParameter.Key, @object.Key, ParameterScope.Url));
+
+                // and the approval filters and policies of the sidebar through the workspace key
+                if (CoreHub.WorkspaceManager.GetWorkspace(@object.WorkspaceId)?.Key is { } key)
+                {
+                    renderContext.Request.AddParameter(new Parameter(WorkspaceKeyParameter.Key, key, ParameterScope.Url));
+                }
             }
 
             Show(renderContext, visualTree, false);
@@ -108,7 +114,24 @@ namespace KleeneStar.Core.WWW.Approvals._approvalid_
             headline.Title = title;
             visualTree.BreadcrumbUri = ApprovalView.Trail(renderContext, @object, request.Uri);
 
-            if (preview)
+            if (!preview)
+            {
+                // the list of approvals is the workspace administration's; others go to the object
+                var list = ApprovalView.Workspace(request) is { } workspace ? ApprovalView.ApprovalsUri(workspace) : null;
+                var back = list ?? objectUri;
+                var backLabel = list is null ? @object.Key : "kleenestar.core:approval.tab.approvals";
+
+                headline.AddPrologue(new ControlButtonLink("approval-back")
+                {
+                    Text = _ => backLabel,
+                    Icon = _ => new IconArrowLeft(),
+                    Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two),
+                    BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Secondary),
+                    Outline = _ => true,
+                    Uri = _ => back
+                });
+            }
+            else
             {
                 var full = ApprovalView.ApprovalUri<Index>(approval.Id);
 

@@ -19,6 +19,8 @@ A SQLite installation backs itself up (`WebMaintenance/DatabaseBackups`):
 - **On demand:** `POST /api/1/maintenance/backups` (installation administrators); `GET` lists them. The endpoint never serves a backup's content - a copy of the whole database is taken from the server's disk, not downloaded through the application.
 - Another database (PostgreSQL, SQL Server) is backed up with its own tools; the endpoint says so.
 
+**In the settings.** *Settings → System → Database settings* shows the connection (secrets of the connection string masked), the applied and pending migrations, the largest tables and, for SQLite, the backup directory, the schedule and the latest backups, with a button that takes one now (`POST /api/1/maintenance/backups`).
+
 ## Restoring
 
 1. Stop the installation.

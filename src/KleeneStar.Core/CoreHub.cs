@@ -42,6 +42,8 @@ namespace KleeneStar.Core
         private static ObjectExportManager _objectExportManagerDetached;
         private static HierarchyRuleManager _hierarchyRuleManager;
         private static HierarchyRuleManager _hierarchyRuleManagerDetached;
+        private static NotificationMailManager _notificationMailManager;
+        private static NotificationMailManager _notificationMailManagerDetached;
         private static DatabaseSeedManager _databaseSeedManager;
         private static FormManager _formManager;
         private static PriorityManager _priorityManager;
@@ -182,6 +184,11 @@ namespace KleeneStar.Core
         /// Gets the file formats a single object is exported in.
         /// </summary>
         public static IObjectExportManager ObjectExportManager => _objectExportManager ?? (_objectExportManager = ComponentHub?.GetComponentManager<ObjectExportManager>()) ?? (_objectExportManagerDetached ??= WebManager.ObjectExportManager.CreateDetached());
+
+        /// <summary>
+        /// Gets the delivery of notifications by mail.
+        /// </summary>
+        public static INotificationMailManager NotificationMailManager => _notificationMailManager ?? (_notificationMailManager = ComponentHub?.GetComponentManager<NotificationMailManager>()) ?? (_notificationMailManagerDetached ??= WebManager.NotificationMailManager.CreateDetached());
 
         /// <summary>
         /// Gets the relationships a hierarchy path can nest by.

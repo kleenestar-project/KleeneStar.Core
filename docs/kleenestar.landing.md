@@ -67,6 +67,19 @@ Only the account administrators may change the branding record (`/api/1/branding
 `AccountAuthorization`): what a visitor reads before signing in must not be writable by that
 visitor.
 
+## Chosen start page
+
+Under *Profile → Start page* (`/profile/start`) a signed-in account chooses what the application
+opens with: the built-in page or an active workspace it may read. With a workspace chosen, the
+address of the landing page redirects to that workspace's document overview, where its home page
+stands; this includes the logo and the *Start* entry of the entry-path sidebar. The entry paths
+themselves (*My work*, *Watched* and so on) stay reachable.
+
+Only the workspace id is stored (`WebManager/StartPagePreference`, in the account's key/value
+preferences). Whether it can still be opened is asked on every call: while the workspace is
+archived, deleted or no longer readable, the built-in page is shown, and the choice applies again
+once it is readable.
+
 ## Head
 
 The greeting follows the time of day and addresses the reader by their first name. The figures below it are the reader's own, like the greeting. The head carries no actions (removed 2026-12-11: *Choose start page* and *New issue* repeated the header's *Insights* and *Create*).

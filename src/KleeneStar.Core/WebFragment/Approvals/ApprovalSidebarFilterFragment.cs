@@ -4,6 +4,7 @@ using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebPage;
@@ -22,6 +23,7 @@ namespace KleeneStar.Core.WebFragment.Approvals
     [Section<SectionSidebarPreferences>]
     [Scope<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Approvals.Index>]
+    [Scope<global::KleeneStar.Core.WWW.Approvals._approvalid_.Index>]
     [Order(100)]
     [Cache]
     public sealed class ApprovalSidebarFilterFragment : FragmentControlSidebarItemLink
@@ -50,6 +52,13 @@ namespace KleeneStar.Core.WebFragment.Approvals
                 return null;
             }
 
+            // the page of one approval has no table: its entries lead to the list, and the script
+            // kleenestar.core.approval.filter.js remembers the choice for it
+            if (ApprovalView.IsApprovalPage(renderContext))
+            {
+                return Links(renderContext, visualTree, ApprovalView.ApprovalsUri(workspace));
+            }
+
             var approvals = request.Uri?.ToString()?.Split('?')[0].TrimEnd('/').EndsWith("/approvals", StringComparison.OrdinalIgnoreCase) == true;
 
             // without a policy the overview has no table to filter
@@ -76,6 +85,38 @@ namespace KleeneStar.Core.WebFragment.Approvals
                     Icon = _ => icon,
                     Color = _ => new PropertyColorText(color),
                     PrimaryAction = _ => new ActionFilter() { Exclusive = true, Group = group }
+                }.Render(renderContext, visualTree));
+            }
+
+            return nodes;
+        }
+
+        /// <summary>
+        /// Renders the approval filters as links to the list.
+        /// </summary>
+        /// <param name="renderContext">The context of the page.</param>
+        /// <param name="visualTree">The visual tree.</param>
+        /// <param name="list">The address of the approvals of the workspace.</param>
+        /// <returns>The links.</returns>
+        private static HtmlList Links(IRenderControlContext renderContext, IVisualTreeControl visualTree, IUri list)
+        {
+            var nodes = new HtmlList();
+
+            nodes.Add(new ControlSidebarItemLink("ks-approval-go-all")
+            {
+                Text = _ => "kleenestar.core:approval.filter.approvals.all",
+                Uri = _ => list
+            }.Render(renderContext, visualTree));
+
+            foreach (var (id, label, icon, color) in ApprovalView.ApprovalFilters)
+            {
+                nodes.Add(new ControlSidebarItemLink($"ks-approval-go-{id}")
+                {
+                    Text = _ => label,
+                    Tooltip = _ => label,
+                    Icon = _ => icon,
+                    Color = _ => new PropertyColorText(color),
+                    Uri = _ => list
                 }.Render(renderContext, visualTree));
             }
 

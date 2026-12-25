@@ -9,7 +9,6 @@ using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebComponent;
-using WebExpress.WebCore.WebEmail;
 using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebManager
@@ -139,7 +138,7 @@ namespace KleeneStar.Core.WebManager
 
             if (email)
             {
-                _ = SendEmailAsync(notification, topic);
+                SendEmail(notification, topic);
             }
 
             if (!inApp)
@@ -165,17 +164,16 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Sends a plain text event summary to the recipient through the configured WebExpress mail service.
+        /// Hands a plain text event summary for the recipient to the mail plugin.
         /// </summary>
         /// <param name="notification">The addressed notification.</param>
         /// <param name="topic">The topic selected by the recipient.</param>
-        /// <returns>A task that completes after the mail service has attempted delivery.</returns>
-        private async Task SendEmailAsync(UserNotification notification, string topic)
+        private void SendEmail(UserNotification notification, string topic)
         {
             try
             {
-                var mail = _componentHub?.EmailManager;
-                if (!NotificationPreferences.EmailAvailable(mail))
+                var mail = CoreHub.NotificationMailManager;
+                if (!mail.IsAvailable)
                 {
                     return;
                 }
@@ -196,13 +194,13 @@ namespace KleeneStar.Core.WebManager
                     ? message
                     : $"{message}\n\n{notification.Subject}";
 
-                await mail.SendAsync(CoreHub.ApplicationContext?.ApplicationId ?? "kleenestar.core", new EmailMessage
-                {
-                    DeliveryId = $"kleenestar-notification-{notification.Id:N}",
-                    To = [account.Email.Trim()],
-                    Subject = $"KleeneStar · {label}",
-                    TextBody = $"{title}\n\n{body}"
-                });
+                mail.Send
+                (
+                    $"kleenestar-notification-{notification.Id:N}",
+                    account.Email.Trim(),
+                    $"KleeneStar · {label}",
+                    $"{title}\n\n{body}"
+                );
             }
             catch (Exception exception)
             {

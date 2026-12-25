@@ -371,6 +371,32 @@ namespace KleeneStar.Core.WebApproval
         }
 
         /// <summary>
+        /// Returns the address of the approvals of a workspace.
+        /// </summary>
+        /// <param name="workspace">The workspace.</param>
+        /// <returns>The address, or <see langword="null"/>.</returns>
+        public static IUri ApprovalsUri(Workspace workspace)
+        {
+            return CoreHub.GetUri<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Approvals.Index>()?
+                .BindParameters(new WorkspaceKeyParameter(workspace.Key));
+        }
+
+        /// <summary>
+        /// Returns whether the page being rendered is the one of a single approval.
+        /// </summary>
+        /// <param name="renderContext">The context of the page.</param>
+        /// <returns><see langword="true"/> on the approval page.</returns>
+        public static bool IsApprovalPage(IRenderControlContext renderContext)
+        {
+            return string.Equals
+            (
+                renderContext?.PageContext?.EndpointId?.ToString(),
+                typeof(global::KleeneStar.Core.WWW.Approvals._approvalid_.Index).FullName,
+                StringComparison.OrdinalIgnoreCase
+            );
+        }
+
+        /// <summary>
         /// Returns the trail to a page about an approval: the workspace, the object, the page.
         /// </summary>
         /// <param name="renderContext">The context of the page.</param>

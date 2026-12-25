@@ -42,6 +42,7 @@ namespace KleeneStar.Core.Test
             ("_insightViewTypeManager", typeof(InsightViewTypeManager)),
             ("_dashboardWidgetManager", typeof(DashboardWidgetManager)),
             ("_objectExportManager", typeof(ObjectExportManager)),
+            ("_notificationMailManager", typeof(NotificationMailManager)),
             ("_hierarchyRuleManager", typeof(HierarchyRuleManager)),
             ("_databaseSeedManager", typeof(DatabaseSeedManager)),
             ("_customQuickfilterManager", typeof(CustomQuickfilterManager)),

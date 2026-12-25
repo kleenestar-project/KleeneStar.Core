@@ -72,3 +72,9 @@ A pending approval under the same policy is not requested twice. The steps are *
 - Every form is a `ControlDataForm` or a wizard opened in a modal; its endpoint answers the load (`?mode`) and returns the `uri` to go on to. Addresses of pages carry no query.
 - **Problems** are checked in English and told in the reader's language by `ApprovalProblemText`; a new problem text needs its pattern there and keys in en and de (`UnitTestApprovalManager`).
 - **REST** `/api/1/approvals` (`GET ?object=KEY`, `POST {object, policy, reason}`), `/api/1/approvals/decide {approval, verdict, reason}`, `/api/1/approvals/cancel {approval}`, `/api/1/approvalpolicies/{workspacekey}[/delete]` (steps as text in `steps` or as the editor's tree in `flow`; on a change, steps and states left out stay), and the views' `/table`, `/list`, `/wql`, `/approvaltable`, `/approvallist`, `/approvalwql`. An approval is reached through its object: whoever cannot read the object gets `404`. JSON and form posts are both accepted.
+
+## The page of one approval
+
+Workspace administrators get a button back to the approvals of the workspace and the sidebar of that list:
+the filters, which open the list filtered, and the policies. Everybody else gets a button back to the object
+and keeps the links to the object kinds, because the list is not theirs to open.

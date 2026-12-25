@@ -21,6 +21,7 @@ namespace KleeneStar.Core.WebFragment.Approvals
     [Scope<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Approvals.Index>]
     [Scope<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Policies._approvalpolicyid_.Index>]
+    [Scope<global::KleeneStar.Core.WWW.Approvals._approvalid_.Index>]
     [Cache]
     public sealed class ApprovalSidebarPoliciesFragment : FragmentControlSidebarItemLink
     {

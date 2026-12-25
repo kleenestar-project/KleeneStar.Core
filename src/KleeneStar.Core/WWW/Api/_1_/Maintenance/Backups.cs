@@ -34,6 +34,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Maintenance
                 return new ResponseForbidden();
             }
 
+            // the button of the database settings page loads its form before it is used
+            if (JsonApi.IsFormLoad(request))
+            {
+                return JsonApi.EmptyForm();
+            }
+
             return JsonApi.Json(new
             {
                 directory = DatabaseBackups.Directory,
@@ -58,7 +64,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Maintenance
             {
                 var backup = DatabaseBackups.Create(DateTime.UtcNow);
 
-                return JsonApi.Json(new { file = backup.File, size = backup.Size, created = backup.Created, integrity = backup.Integrity });
+                return JsonApi.Json(new
+                {
+                    file = backup.File,
+                    size = backup.Size,
+                    created = backup.Created,
+                    integrity = backup.Integrity,
+                    uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.DB>()?.ToString()
+                });
             }
             catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or IOException)
             {

@@ -92,7 +92,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
         {
             var result = base.Validate(existingItem, payload, request);
             if (!payload.Keys.Any(EditableFields.Contains) && !payload.ContainsKey(PhoneNumberField)
-                && !HasNotificationSettings(payload))
+                && !HasNotificationSettings(payload) && !payload.ContainsKey(StartPagePreference.Field))
             {
                 return result.Add(I18N.Translate(request, "kleenestar.core:profile.fields.missing"), null);
             }
@@ -128,6 +128,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
                 if (payload.TryRead<bool>(field).State is RestApiFormFieldState.Invalid or RestApiFormFieldState.Empty)
                 {
                     result.Add(I18N.Translate(request, "kleenestar.core:profile.appearance.unoffered"), field);
+                }
+            }
+
+            if (payload.ContainsKey(StartPagePreference.Field))
+            {
+                var startPage = payload.ReadOptionalGuid(StartPagePreference.Field);
+                if (startPage.State == RestApiFormFieldState.Invalid
+                    || (startPage.Value is Guid workspaceId && workspaceId != StartPagePreference.BuiltIn
+                        && !StartPagePreference.IsEligible(CoreHub.WorkspaceManager.GetWorkspace(workspaceId))))
+                {
+                    result.Add(I18N.Translate(request, "kleenestar.core:profile.appearance.unoffered"), StartPagePreference.Field);
                 }
             }
 
@@ -199,6 +210,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
             if (result.Data is IDictionary<string, object> fields)
             {
                 fields[PhoneNumberField] = InternationalPhone(data);
+                fields[StartPagePreference.Field] = StartPagePreference.Get(data.Id);
                 var preferences = NotificationPreferences.Get(data.Id);
                 fields[NotificationPreferences.Field] = preferences.Popups ? NotificationPreferences.All : NotificationPreferences.Center;
                 foreach (var field in NotificationPreferences.Defaults.Keys)
@@ -376,6 +388,20 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
             if (payload.TryGetGuidReference(nameof(Model.Entities.Identity.DeputyId), out var deputy))
             {
                 editable[nameof(Model.Entities.Identity.DeputyId)] = deputy;
+            }
+
+            if (payload.ContainsKey(StartPagePreference.Field))
+            {
+                if (payload.TryGetGuidReference(StartPagePreference.Field, out var startPage))
+                {
+                    StartPagePreference.Save(existingItem.Id, startPage ?? StartPagePreference.BuiltIn);
+                }
+
+                payload.Remove(StartPagePreference.Field);
+                if (editable.Count == 0 && !HasNotificationSettings(payload))
+                {
+                    return new RestApiCrudResultUpdate();
+                }
             }
 
             if (HasNotificationSettings(payload))

@@ -17,6 +17,7 @@ namespace KleeneStar.Core.WebFragment.Profile
     [Scope<global::KleeneStar.Core.WWW.Profile.Tenant>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Appearance>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Notifications>]
+    [Scope<global::KleeneStar.Core.WWW.Profile.StartPage>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Security>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Sessions.Index>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Tokens.Index>]

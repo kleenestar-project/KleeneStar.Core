@@ -34,7 +34,9 @@ namespace KleeneStar.Core.WWW.Profile
 
             visualTree.Content.MainPanel.AddPrimary(new ControlText()
             {
-                Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.notifications.description"),
+                Text = _ => I18N.Translate(renderContext, CoreHub.NotificationMailManager.IsAvailable
+                    ? "kleenestar.core:profile.notifications.description"
+                    : "kleenestar.core:profile.notifications.description.inapp"),
                 Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two)
             });
 

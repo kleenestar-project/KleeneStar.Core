@@ -13,7 +13,6 @@ namespace KleeneStar.Core.WebFragment.Profile
     /// </summary>
     [Section<SectionContentPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Notifications>]
-    [Cache]
     public sealed class ProfileNotificationFormFragment : FragmentControlDataFormEdit
     {
         /// <summary>
@@ -37,15 +36,20 @@ namespace KleeneStar.Core.WebFragment.Profile
                 Text = _ => "kleenestar.core:profile.notifications.center"
             });
             Add(mode);
-            Add(new ControlFormItemStaticText("notification-email-status")
+
+            // the fragment is not cached: the mail server can be configured while running
+            var email = CoreHub.NotificationMailManager.IsAvailable;
+
+            if (email)
             {
-                Text = context => !NotificationPreferences.EmailAvailable(CoreHub.ComponentHub?.EmailManager)
-                    ? "kleenestar.core:profile.notifications.disabled"
-                    : string.IsNullOrWhiteSpace(CoreHub.IdentityManager.GetCurrentIdentity(context.Request)?.Email)
+                Add(new ControlFormItemStaticText("notification-email-status")
+                {
+                    Text = context => string.IsNullOrWhiteSpace(CoreHub.IdentityManager.GetCurrentIdentity(context.Request)?.Email)
                         ? "kleenestar.core:profile.notifications.noaddress"
                         : "kleenestar.core:profile.notifications.address",
-                Classes = ["small", "text-body-secondary", "mb-2"]
-            });
+                    Classes = ["small", "text-body-secondary", "mb-2"]
+                });
+            }
 
             foreach (var topic in NotificationPreferences.Topics)
             {
@@ -59,7 +63,12 @@ namespace KleeneStar.Core.WebFragment.Profile
                     Classes = ["mb-0"]
                 });
                 row.Add(Channel("InApp" + topic, "kleenestar.core:profile.notifications.inapp"));
-                row.Add(Channel("Email" + topic, "kleenestar.core:profile.notifications.email"));
+
+                if (email)
+                {
+                    row.Add(Channel("Email" + topic, "kleenestar.core:profile.notifications.email"));
+                }
+
                 Add(row);
             }
 

@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebComponent;
-using WebExpress.WebCore.WebEmail;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebUI.WebControl;
@@ -138,9 +137,9 @@ namespace KleeneStar.Core.Test.WebRestApi
             // arrange
             var owner = Seed();
             using var acting = CoreHub.SessionManager.BeginIdentity(owner.Id);
-            var hub = DispatchProxy.Create<IComponentHub, NotificationServices>();
-            var services = (NotificationServices)hub;
-            services.Enabled = enabled;
+            var hub = DispatchProxy.Create<IComponentHub, SilentHub>();
+            var services = new RecordingSender { IsAvailable = enabled };
+            CoreHub.NotificationMailManager.Register(services);
             using var manager = (NotificationCenterManager)Activator.CreateInstance(typeof(NotificationCenterManager),
                 Instance, null, [hub, null], null);
             var endpoint = new ProfileEndpoint();
@@ -167,53 +166,61 @@ namespace KleeneStar.Core.Test.WebRestApi
             if (email && enabled)
             {
                 var sent = Assert.Single(services.Sent);
-                Assert.Equal(owner.Email, Assert.Single(sent.To));
-                Assert.Contains("Request A", sent.TextBody);
-                Assert.DoesNotContain("Request B", sent.TextBody);
-                Assert.DoesNotContain(owner.PasswordHash, sent.TextBody);
+                Assert.Equal(owner.Email, sent.Recipient);
+                Assert.Contains("Request A", sent.Body);
+                Assert.DoesNotContain("Request B", sent.Body);
+                Assert.DoesNotContain(owner.PasswordHash, sent.Body);
             }
             else
             {
                 Assert.Empty(services.Sent);
             }
+
+            CoreHub.NotificationMailManager.Unregister(services);
         }
 
         /// <summary>
-        /// Supplies a recording mail service without contacting a server.
+        /// Stands in for a component hub that answers nothing.
         /// </summary>
-        public class NotificationServices : DispatchProxy
+        public class SilentHub : DispatchProxy
         {
-            public bool Enabled { get; set; }
-            public List<EmailMessage> Sent { get; set; } = [];
-
             /// <summary>
-            /// Handles the component and email operations used during delivery.
+            /// Answers every call with nothing.
             /// </summary>
-            /// <param name="targetMethod">The requested service method.</param>
-            /// <param name="args">The arguments of the service call.</param>
-            /// <returns>The requested service, status or delivery task.</returns>
+            /// <param name="targetMethod">The requested method.</param>
+            /// <param name="args">Its arguments.</param>
+            /// <returns>Null.</returns>
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
-                switch (targetMethod.Name)
-                {
-                    case "get_EmailManager":
-                        var mail = Create<IEmailManager, NotificationServices>();
-                        ((NotificationServices)mail).Sent = Sent;
-                        ((NotificationServices)mail).Enabled = Enabled;
-                        return mail;
-                    case nameof(IEmailManager.GetStatus):
-                        return new EmailStatus
-                        {
-                            Enabled = Enabled,
-                            DefaultProfile = "test",
-                            Profiles = [new EmailProfileInfo { Name = "test", ConfigurationValid = true, ProviderRegistered = true }]
-                        };
-                    case nameof(IEmailManager.SendAsync):
-                        Sent.Add((EmailMessage)args[1]);
-                        return Task.FromResult(EmailSendResult.Accepted);
-                    default:
-                        return null;
-                }
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Records the mails instead of contacting a server.
+        /// </summary>
+        public sealed class RecordingSender : INotificationMailSender
+        {
+            /// <summary>
+            /// Gets or sets whether the server is configured.
+            /// </summary>
+            public bool IsAvailable { get; set; }
+
+            /// <summary>
+            /// Gets the mails taken.
+            /// </summary>
+            public List<(string Recipient, string Body)> Sent { get; } = [];
+
+            /// <summary>
+            /// Records a mail.
+            /// </summary>
+            /// <param name="key">The key of the mail.</param>
+            /// <param name="recipient">The address.</param>
+            /// <param name="subject">The subject.</param>
+            /// <param name="body">The text.</param>
+            public void Send(string key, string recipient, string subject, string body)
+            {
+                Sent.Add((recipient, body));
             }
         }
 
