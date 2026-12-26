@@ -449,6 +449,7 @@ namespace KleeneStar.Core.WebControl
                 Method = _ => RequestMethod.PUT
             };
 
+            CoreHub.AttachEditorMedia([input]);
             smartEdit.Add(input);
 
             if (initial is not null)

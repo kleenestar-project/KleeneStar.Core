@@ -85,6 +85,8 @@ namespace KleeneStar.Core.WebFragment.Object
             Placeholder = _ => "kleenestar.core:object.description.placeholder",
             Format = _ => TypeEditTextFormat.Wysiwyg,
             LinkLibraryUri = CoreHub.EditorLinkLibrary,
+            ImageLibraryUri = CoreHub.EditorMedia,
+            ImageUploadUri = CoreHub.EditorMedia,
             Required = _ => false
         };
 
@@ -154,10 +156,13 @@ namespace KleeneStar.Core.WebFragment.Object
 
             // the stored values choose the inputs: a value the typed control cannot hold is edited
             // as text, a person or option no longer offered stays selectable
+            var inputs = new List<IControlFormItemInput>();
             var structure = @object is not null
-                ? ObjectFormLayout.BuildItems(form, @object.ClassId, values: ObjectFieldSheet.LoadValues(@object.Id)
+                ? ObjectFormLayout.BuildItems(form, @object.ClassId, inputs, values: ObjectFieldSheet.LoadValues(@object.Id)
                     .ToDictionary(x => x.Key, x => x.Value.Data), workspaceId: @object.WorkspaceId).ToList()
                 : [];
+
+            CoreHub.AttachEditorMedia(inputs);
 
             if (structure.Count == 0)
             {

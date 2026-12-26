@@ -13,8 +13,8 @@ kleenestar.core = kleenestar.core || {}
  *
  * One file per add-on beside this one, the way the framework's own add-ons are written
  * (editor/addons/*.js): object.js (ks-object), list.js (ks-list), count.js (ks-count),
- * news.js (ks-news), children.js (ks-children), related.js (ks-related), legacy.js (ks-toc, ks-status) and callout.js
- * (ks-callout).
+ * news.js (ks-news), children.js (ks-children), related.js (ks-related), attachments.js
+ * (ks-attachments), legacy.js (ks-toc, ks-status) and callout.js (ks-callout).
  *
  * The objects are read from /api/1/editor/objects, whose address the page names in
  * <meta name="kleenestar.editor.objects"> (EditorAddonMetaFragment). That endpoint reads through
@@ -40,6 +40,11 @@ kleenestar.core.EditorAddons = new class {
      * The meta element naming the objects endpoint.
      */
     META_NAME = "kleenestar.editor.objects";
+
+    /**
+     * The meta element naming the media endpoint, the pictures of an object.
+     */
+    MEDIA_META_NAME = "kleenestar.editor.media";
 
     /**
      * The meta element naming the blog feed endpoint.
@@ -117,23 +122,25 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
-     * Returns the address of the objects endpoint, or null on a page that names none.
+     * Returns the address of an endpoint, or null on a page that names none.
+     * @param {string} [name] - The meta element naming it; the objects endpoint by default.
      * @returns {string|null} The address.
      */
-    endpoint() {
-        const meta = document.querySelector(`meta[name="${this.META_NAME}"]`);
+    endpoint(name = this.META_NAME) {
+        const meta = document.querySelector(`meta[name="${name}"]`);
         const content = meta ? (meta.getAttribute("content") || "").trim() : "";
 
         return content.length > 0 ? content : null;
     }
 
     /**
-     * Reads objects from the endpoint.
+     * Reads from the objects endpoint, or from another one named by its meta element.
      * @param {object} params - The query parameters; blank ones are left out.
+     * @param {string} [name] - The meta element naming the endpoint.
      * @returns {Promise<object>} The answer ({ items, total, truncated }).
      */
-    async query(params) {
-        const base = this.endpoint();
+    async query(params, name) {
+        const base = this.endpoint(name);
 
         if (!base) {
             throw new Error("no endpoint");

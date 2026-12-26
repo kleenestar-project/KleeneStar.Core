@@ -108,7 +108,9 @@ namespace KleeneStar.Core.WebFragment.Object
                 Placeholder = _ => "kleenestar.core:object.description.placeholder",
                 Required = _ => false,
                 Format = _ => TypeEditTextFormat.Wysiwyg,
-                LinkLibraryUri = CoreHub.EditorLinkLibrary
+                LinkLibraryUri = CoreHub.EditorLinkLibrary,
+                ImageLibraryUri = CoreHub.EditorMedia,
+                ImageUploadUri = CoreHub.EditorMedia
             };
 
             var smartEdit = new ControlSmartEdit("attr-description")

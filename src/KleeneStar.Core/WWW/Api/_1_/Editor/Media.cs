@@ -18,7 +18,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 {
     /// <summary>
     /// The pictures of one object, which the editor's image dialog offers
-    /// (<c>/api/1/editor/media?object={key}</c>). <c>GET</c> lists them, <c>POST</c> attaches
+    /// (<c>/api/1/editor/media?object={key or id}</c>). <c>GET</c> lists them, <c>POST</c> attaches
     /// an uploaded picture to the object; the same address serves as the editor's image library
     /// and as its upload service.
     /// </summary>
@@ -27,7 +27,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// up on its attachment card. A picture is inserted at the address of its preview, which
     /// serves raster images only. An upload never continues the version chain of an existing
     /// file: a pasted picture is always called <c>image.png</c>, and a library that shows one
-    /// entry per name would hide the pictures a document already uses.
+    /// entry per name would hide the pictures a document already uses. The add-on
+    /// <c>ks-attachments</c> reads the same list; a detail page names its object by id.
     /// </remarks>
     [Title("kleenestar.core:editor.media.api.title")]
     public sealed class Media : IRestApi
@@ -217,7 +218,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         {
             var key = request?.GetParameter("object")?.Value;
 
-            return string.IsNullOrWhiteSpace(key) ? null : CoreHub.ObjectManager.GetObjectByKey(key);
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
+            return Guid.TryParse(key, out var id)
+                ? CoreHub.ObjectManager.GetObject(id)
+                : CoreHub.ObjectManager.GetObjectByKey(key);
         }
 
         /// <summary>

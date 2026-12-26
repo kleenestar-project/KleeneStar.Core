@@ -11,7 +11,8 @@ namespace KleeneStar.Core.WebFragment
     /// <summary>
     /// Tells the editor's KleeneStar add-ons (<c>Assets/js/editor/addons/*.js</c>) where to read
     /// what they show: the address of <c>/api/1/editor/objects</c> in
-    /// <c>&lt;meta name="kleenestar.editor.objects"&gt;</c> and that of the news feed
+    /// <c>&lt;meta name="kleenestar.editor.objects"&gt;</c>, that of an object's pictures
+    /// <c>/api/1/editor/media</c> in <c>&lt;meta name="kleenestar.editor.media"&gt;</c> and that of the news feed
     /// <c>/api/1/blogs/feed</c> in <c>&lt;meta name="kleenestar.editor.news"&gt;</c>.
     /// </summary>
     /// <remarks>
@@ -31,6 +32,11 @@ namespace KleeneStar.Core.WebFragment
         /// The name of the meta element carrying the address.
         /// </summary>
         public const string MetaName = "kleenestar.editor.objects";
+
+        /// <summary>
+        /// The name of the meta element carrying the address of the pictures of an object.
+        /// </summary>
+        public const string MediaMetaName = "kleenestar.editor.media";
 
         /// <summary>
         /// The name of the meta element carrying the address of the news feed.
@@ -59,6 +65,13 @@ namespace KleeneStar.Core.WebFragment
             if (!string.IsNullOrEmpty(uri))
             {
                 visualTree?.AddMeta(MetaName, uri);
+            }
+
+            var media = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Media>()?.ToString();
+
+            if (!string.IsNullOrEmpty(media))
+            {
+                visualTree?.AddMeta(MediaMetaName, media);
             }
 
             var news = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Blogs.Feed>()?.ToString();

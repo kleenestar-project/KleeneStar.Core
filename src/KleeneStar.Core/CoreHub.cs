@@ -1,6 +1,8 @@
 ﻿using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebParameter;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -12,6 +14,7 @@ using WebExpress.WebCore.WebComponent;
 using WebExpress.WebCore.WebEndpoint;
 using WebExpress.WebCore.WebParameter;
 using WebExpress.WebCore.WebUri;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebNotification;
 using WebExpress.WebUI.WebPage;
@@ -925,6 +928,42 @@ namespace KleeneStar.Core
             return CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null
                 ? null
                 : CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
+        }
+
+        /// <summary>
+        /// Returns the address of the media of the object the request addresses, for
+        /// <c>ControlFormItemInputText.ImageLibraryUri</c> and <c>ImageUploadUri</c>: the image
+        /// dialog lists the object's pictures, and what is uploaded, pasted or dropped is
+        /// attached to it.
+        /// </summary>
+        /// <remarks>
+        /// Only for editors of an existing object. A copy or create dialog must not name it, its
+        /// uploads would be attached to the object the page shows.
+        /// </remarks>
+        /// <param name="renderContext">The render context carrying the object key.</param>
+        /// <returns>The address, or <see langword="null"/> without an object.</returns>
+        public static IUri EditorMedia(IRenderControlContext renderContext)
+        {
+            var key = renderContext?.Request?.GetParameter<ObjectKeyParameter>()?.Value;
+
+            return string.IsNullOrWhiteSpace(key) || CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null
+                ? null
+                : CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Media>()?
+                    .Add(new UriQuery("object", key));
+        }
+
+        /// <summary>
+        /// Offers the pictures of the addressed object to every rich-text input among the given
+        /// ones (see <see cref="EditorMedia"/>).
+        /// </summary>
+        /// <param name="inputs">The inputs of a dialog that edits an existing object.</param>
+        public static void AttachEditorMedia(IEnumerable<IControlFormItemInput> inputs)
+        {
+            foreach (var input in inputs.OfType<ControlFormItemInputText>())
+            {
+                input.ImageLibraryUri = EditorMedia;
+                input.ImageUploadUri = EditorMedia;
+            }
         }
     }
 }

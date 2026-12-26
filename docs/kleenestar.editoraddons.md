@@ -9,6 +9,7 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 | `ks-object` *Object reference* | inline | An issue, asset or page by its key: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*. |
 | `ks-list` *Object list* | block | A live list of the objects a filter selects - workspace key, class name, object type, open/done, assigned to the reader, an optional WQL condition, a maximum - with state chips and "n more". |
 | `ks-count` *Key figure* | block | The number of objects the same filter selects, as a large figure with a caption. |
+| `ks-attachments` *Attachment carousel* | block | The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`). |
 | `ks-children` *Child pages* | block | The pages directly below the page it stands on, by title. |
 | `ks-related` *Related pages* | block | The pages that belong to the page it stands on, the most relevant first, under the title *Related pages*; how many is a property (default 5, at most 50). |
 | `ks-news` *News* | block | The latest blog posts - of one workspace (key) or of all - exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*. |
