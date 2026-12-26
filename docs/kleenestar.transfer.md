@@ -33,7 +33,8 @@ must reach the same node.
 The page scripts: `kleenestar.core.workspace.transfer.jobs.js` (starts, follows, draws the
 progress panel), `…export.js` (workspace cards, filter, download link), `…import.js` (drop zone;
 nothing runs until *Check* or *Import* is pressed; confirmation before an import that may
-overwrite, naming the workspaces when the same file was checked; report).
+overwrite, naming the workspaces when the same file was checked, its button held down to
+confirm (WebExpress's hold button); report).
 
 ## What is exported
 
