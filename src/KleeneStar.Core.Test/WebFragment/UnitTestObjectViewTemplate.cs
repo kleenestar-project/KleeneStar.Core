@@ -72,6 +72,7 @@ namespace KleeneStar.Core.Test.WebFragment
         [InlineData(ObjectViewType.Assets, typeof(AssetTabViewTemplateFragment))]
         [InlineData(ObjectViewType.Dashboard, typeof(AssetTabDashboardTemplateFragment))]
         [InlineData(ObjectViewType.Kanban, typeof(AssetTabKanbanTemplateFragment))]
+        [InlineData(ObjectViewType.Graph, typeof(AssetTabGraphTemplateFragment))]
         public void ResolveTemplateId_ForAssets_NamesTheAssetTemplate(ObjectViewType type, Type expected)
         {
             Assert.Equal

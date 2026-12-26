@@ -474,6 +474,10 @@ The relations are read as pairs of ids with their type (`IObjectRelationManager.
 
 A call is answered once per statement, but not for free: `hasLink()` reads every relation of the type, `linkedChain` asks the database about three times per step. `Load/UnitTestRelationLoad` (opt-in, `KLEENESTAR_LOAD=1`) holds both to budgets on a migrated SQLite file with 20,000 relations and a chain of 1,000 steps. An automation condition asks anew for every event, so a rule on a frequent event should name the type.
 
+## Graph of an overview
+
+The asset overview offers a *Graph* tab (`ObjectViewType.Graph`, `/api/1/assets/{workspacekey}/graph`, `WebRestApi/ObjectGraphProjection`). It draws the workspace's active assets and every object one step away. An edge is a value of a reference field (labelled with the field), a relation that is not obsolete (labelled with its type) or the step to the parent. Search and quickfilters choose the objects the graph starts from. An object the reader may not see is neither a node nor the end of an edge; the graph holds at most 400 nodes.
+
 ## Impact Analysis
 
 The relation surface answers *what is this connected to*. The question a change raises is a different one — *what does changing this touch* — and it is not answered one hop away: an incident blocks a change, the change blocks a release, and the person closing the incident sees only the first of those three. **Impact analysis** is that question, answered by walking the relation graph transitively.

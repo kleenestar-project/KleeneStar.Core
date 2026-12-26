@@ -36,6 +36,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
             var uri = view.ViewType switch
             {
                 ObjectViewType.Dashboard => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Dashboard>(),
+                ObjectViewType.Graph => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Graph>(),
                 ObjectViewType.Kanban => CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_.Kanban>(),
                 _ => null
             };
@@ -271,6 +272,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
                 ObjectViewType.List => CoreHub.GetUri<List>(),
                 ObjectViewType.Dashboard => CoreHub.GetUri<Dashboard>(),
                 ObjectViewType.Kanban => CoreHub.GetUri<Kanban>(),
+                ObjectViewType.Graph => CoreHub.GetUri<Graph>(),
                 ObjectViewType.Assets => CoreHub.GetUri<Table>(),
                 _ => null
             };

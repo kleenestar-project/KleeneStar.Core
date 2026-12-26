@@ -55,7 +55,8 @@ namespace KleeneStar.Core.WebFragment.Object
                 (ObjectViewType.List, typeof(AssetTabViewTemplateFragment)),
                 (ObjectViewType.Assets, typeof(AssetTabViewTemplateFragment)),
                 (ObjectViewType.Dashboard, typeof(AssetTabDashboardTemplateFragment)),
-                (ObjectViewType.Kanban, typeof(AssetTabKanbanTemplateFragment))
+                (ObjectViewType.Kanban, typeof(AssetTabKanbanTemplateFragment)),
+                (ObjectViewType.Graph, typeof(AssetTabGraphTemplateFragment))
 
                 // the asset overview embeds no scrum, gantt or scheduler templates, so those
                 // view types are absent here on purpose and are neither offered nor
