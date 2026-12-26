@@ -21,7 +21,9 @@ webexpress.webui.EditorAddOns.register("ks-attachments", {
                 ? kleenestar.core.EditorAddons.t("attachments.auto")
                 : webexpress.webui.I18N.translate("webexpress.webui:editor.addon.document.carousel.interval." + value)
         }))
-    }],
+    },
+    // placed like the framework's image carousel: alignment and width are its own properties
+    ...(webexpress.webui.EditorAddOns.get("carousel")?.properties ?? []).filter((prop) => prop.name === "align" || prop.name === "width")],
     build: (data) => kleenestar.core.EditorAddons.el("div", {
         class: "wx-document-carousel wx-kleenestar-addon-attachments",
         "data-interval": data?.interval || "auto"
