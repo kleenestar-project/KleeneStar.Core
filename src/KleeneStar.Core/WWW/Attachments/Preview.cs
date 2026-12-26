@@ -10,8 +10,9 @@ using WebExpress.WebCore.WebResource;
 namespace KleeneStar.Core.WWW.Attachments
 {
     /// <summary>
-    /// Serves the picture of an attachment for display: the preview the attachment card shows in
-    /// place of the file glyph (<c>/attachments/preview?id={guid}</c>).
+    /// Serves an attachment for display (<c>/attachments/preview?id={guid}</c>): the picture the
+    /// attachment card shows in place of the file glyph, and the pictures and PDF files a text
+    /// shows or links to and the file preview opens.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -19,9 +20,9 @@ namespace KleeneStar.Core.WWW.Attachments
     /// and as an attachment. A preview is drawn by the page instead, which needs the type the
     /// payload really has: the server sends <c>nosniff</c>, and imported pictures are stored as
     /// <c>application/octet-stream</c>, which a browser would refuse to draw. The type is
-    /// therefore read from the payload (<see cref="AttachmentImage"/>), and a payload that is
-    /// no raster picture is answered as not found - the resource never serves a document,
-    /// a script or an SVG inline.
+    /// therefore read from the payload (<see cref="AttachmentImage"/>, or the PDF signature),
+    /// and a payload that is neither a raster picture nor a PDF is answered as not found - the
+    /// resource never serves a script, markup or an SVG inline.
     /// </para>
     /// <para>
     /// A file is as visible as the object it hangs on, exactly as for the download. The payload
@@ -46,8 +47,8 @@ namespace KleeneStar.Core.WWW.Attachments
 
         /// <summary>
         /// Processing of the resource. Resolves the attachment by its <c>id</c> query parameter
-        /// and returns its picture, or <see cref="ResponseNotFound"/> when the id is missing or
-        /// invalid, the attachment or its object is not visible, or the payload is no picture.
+        /// and returns its picture or PDF, or <see cref="ResponseNotFound"/> when the id is missing
+        /// or invalid, the attachment or its object is not visible, or the payload is neither.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns>The response.</returns>
@@ -65,7 +66,8 @@ namespace KleeneStar.Core.WWW.Attachments
                 return new ResponseNotFound();
             }
 
-            var contentType = AttachmentImage.ContentType(attachment.Content);
+            var contentType = AttachmentImage.ContentType(attachment.Content)
+                ?? (attachment.Content.AsSpan().StartsWith("%PDF-"u8) ? "application/pdf" : null);
 
             if (contentType is null)
             {

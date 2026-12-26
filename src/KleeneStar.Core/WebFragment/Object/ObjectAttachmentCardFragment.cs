@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermissions;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
@@ -123,7 +124,13 @@ namespace KleeneStar.Core.WebFragment.Object
             };
 
             section.Add(BuildFileView(files));
-            section.Add(BuildUpload(@object, renderContext));
+
+            // the upload is stored while the page answers the post, so whoever may not attach
+            // files gets neither the control nor its handler
+            if (ContentAuthorization.MayWrite(@object, renderContext.Request, typeof(ObjectAttachPermission)))
+            {
+                section.Add(BuildUpload(@object, renderContext));
+            }
 
             return section.Render(renderContext, visualTree);
         }
@@ -192,12 +199,13 @@ namespace KleeneStar.Core.WebFragment.Object
         /// the form is processed.
         /// </summary>
         /// <param name="object">The object the uploaded files are attached to.</param>
-        /// <param name="renderContext">The current render context; used to bind the upload
-        /// URI to the active request's route parameters.</param>
+        /// <param name="renderContext">The current render context.</param>
         /// <returns>The configured upload control.</returns>
         private ControlUpload BuildUpload(Model.Entities.Object @object, IRenderControlContext renderContext)
         {
-            var uploadUri = ResolveUploadUri(renderContext);
+            // the page of the object's own kind: the page of another kind redirects before the
+            // upload is processed, which the browser follows and takes for a success
+            var uploadUri = CoreHub.ObjectKindManager.ResolveDetailUri(@object);
             var objectId = @object.Id;
 
             var upload = new ControlUpload(UploadId)
@@ -261,25 +269,6 @@ namespace KleeneStar.Core.WebFragment.Object
         {
             var uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Attachments._objectkey_.Index>();
 
-            if (uri is null)
-            {
-                return null;
-            }
-
-            return renderContext?.Request is null
-                ? uri
-                : uri.BindParameters(renderContext.Request);
-        }
-
-        /// <summary>
-        /// Resolves the URI the upload control posts to: the object's own page route bound
-        /// to the active request so the object-key segment is preserved.
-        /// </summary>
-        /// <param name="renderContext">The current render context.</param>
-        /// <returns>The bound upload URI, or <c>null</c> when the page is not registered.</returns>
-        private static IUri ResolveUploadUri(IRenderControlContext renderContext)
-        {
-            var uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Index>();
             if (uri is null)
             {
                 return null;

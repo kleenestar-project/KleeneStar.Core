@@ -5,6 +5,7 @@ using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebResource;
+using WebExpress.WebUI.WebPreview;
 
 namespace KleeneStar.Core.WWW.Attachments
 {
@@ -12,7 +13,9 @@ namespace KleeneStar.Core.WWW.Attachments
     /// Streams the binary payload of an object attachment for download. The attachment id is
     /// supplied through the <c>id</c> query parameter (e.g.
     /// <c>/attachments/download?id={guid}</c>). The response carries the attachment's file name
-    /// and content type so the browser saves it under its original name.
+    /// and content type so the browser saves it under its original name. With <c>preview=true</c>
+    /// it answers what WebExpress's file preview dialog shows instead: a workbook for CSV and
+    /// XLSX, the sheets or slides of a DOCX or PPTX, a PDF as it is.
     /// </summary>
     [Scope<IScopeGeneral>]
     public sealed class Download : ResourceBinary
@@ -47,6 +50,12 @@ namespace KleeneStar.Core.WWW.Attachments
             if (attachment is null || CoreHub.ObjectManager.GetObject(attachment.ObjectId) is null)
             {
                 return new ResponseNotFound();
+            }
+
+            // the preview is the file in another shape, so it passes the same checks as the file
+            if (FilePreviewResponse.IsRequested(request))
+            {
+                return FilePreviewResponse.Create(attachment.FileName, attachment.Content);
             }
 
             var data = attachment.Content;

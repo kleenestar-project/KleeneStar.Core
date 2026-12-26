@@ -1,5 +1,8 @@
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebFragment.Object;
+using KleeneStar.Core.WebRestApi;
+using KleeneStar.Model.Entities;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,6 +10,7 @@ using System.Text.Json;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebIndex.Queries;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
@@ -14,8 +18,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 {
     /// <summary>
     /// The link targets the editor's link dialog offers on its <i>From the application</i> page
-    /// (WebExpress's <c>panels/webexpress.webapp.panel.editor.link.js</c>): the objects the
-    /// author may open, so linking an issue or a page is picking it rather than pasting its
+    /// (WebExpress's <c>panels/webexpress.webapp.panel.editor.link.js</c>): the attachments of the edited
+    /// object (<c>?object={key or id}</c>) and the objects the author may open, so linking an issue or a page is picking it rather than pasting its
     /// address.
     /// </summary>
     /// <remarks>
@@ -27,6 +31,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// leads every reader to the object's own page, which asks again. The shape is the one the
     /// framework's library reads: <c>{ items: [{ uri, title, description }] }</c>. Editors
     /// name the endpoint through <see cref="EditorLinkLibrary"/>.
+    /// <para>
+    /// The address of an attachment carries its file name as <c>name</c>: the framework's file
+    /// preview tells what a link holds by it and shows the document when the link is clicked.
+    /// A PDF and a picture point to the preview resource, which serves them in place; every
+    /// other file points to the download.
+    /// </para>
     /// </remarks>
     [Title("kleenestar.core:editor.links.api.title")]
     [Cache]
@@ -64,8 +74,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         {
             var search = request?.GetParameter("q")?.Value?.Trim();
 
-            var items = Candidates(search, request)
-                .Select(Project)
+            var items = Attachments(search, request?.GetParameter("object")?.Value)
+                .Concat(Candidates(search, request).Select(Project))
                 .Where(x => x is not null)
                 .ToArray();
 
@@ -74,6 +84,54 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
                 Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { items }, _jsonOptions))
             }
                 .AddHeaderContentType("application/json");
+        }
+
+        /// <summary>
+        /// Returns the files attached to the edited object, each in its latest version.
+        /// </summary>
+        /// <param name="search">The text typed, or blank.</param>
+        /// <param name="object">The key or id of the edited object, or blank.</param>
+        /// <returns>The link targets; empty without a visible object.</returns>
+        private static IEnumerable<object> Attachments(string search, string @object)
+        {
+            if (string.IsNullOrWhiteSpace(@object))
+            {
+                return [];
+            }
+
+            var entity = Guid.TryParse(@object, out var id)
+                ? CoreHub.ObjectManager.GetObject(id)
+                : CoreHub.ObjectManager.GetObjectByKey(@object);
+
+            if (entity is null)
+            {
+                return [];
+            }
+
+            return AttachmentProjection.GroupVersions(CoreHub.AttachmentManager.GetAttachments(entity.Id))
+                .Select(versions => versions[^1])
+                .Where(x => !string.IsNullOrWhiteSpace(x.FileName)
+                    && (string.IsNullOrWhiteSpace(search) || x.FileName.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                .Select(ProjectAttachment);
+        }
+
+        /// <summary>
+        /// Projects an attachment onto a link target titled with its file name.
+        /// </summary>
+        /// <param name="attachment">The attachment.</param>
+        /// <returns>The target, or <see langword="null"/> where the file has no address.</returns>
+        private static object ProjectAttachment(Attachment attachment)
+        {
+            var shown = attachment.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                ? CoreHub.GetUri<global::KleeneStar.Core.WWW.Attachments.Preview>()?.Add(new UriQuery("id", attachment.Id.ToString()))
+                : AttachmentProjection.ResolvePreviewUri(attachment) ?? AttachmentProjection.ResolveDownloadUri(attachment.Id);
+
+            // the query of an address is taken as it is, so the name is escaped here
+            var uri = Media.LocalPath(shown?.Add(new UriQuery("name", System.Uri.EscapeDataString(attachment.FileName))).ToString());
+
+            return uri is null
+                ? null
+                : new { uri, title = attachment.FileName, description = attachment.Description ?? string.Empty };
         }
 
         /// <summary>

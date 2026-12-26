@@ -202,7 +202,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         /// </summary>
         /// <param name="uri">The address the sitemap resolved.</param>
         /// <returns>The path with its query, or <see langword="null"/>.</returns>
-        private static string LocalPath(string uri)
+        internal static string LocalPath(string uri)
         {
             return System.Uri.TryCreate(uri, UriKind.Absolute, out var absolute) && absolute.Scheme.StartsWith("http", StringComparison.Ordinal)
                 ? absolute.PathAndQuery

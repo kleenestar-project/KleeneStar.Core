@@ -918,6 +918,7 @@ namespace KleeneStar.Core
 
         /// <summary>
         /// Returns the address of the link library, for <c>ControlFormItemInputText.LinkLibraryUri</c>.
+        /// Where the request addresses an object, the library offers its attachments first.
         /// </summary>
         /// <param name="renderContext">The render context.</param>
         /// <returns>The address, or <see langword="null"/> where the sitemap does not know it.</returns>
@@ -925,9 +926,15 @@ namespace KleeneStar.Core
         {
             // without a running host there is no sitemap, and an editor without a library is
             // still an editor
-            return CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null
-                ? null
-                : CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
+            if (CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null)
+            {
+                return null;
+            }
+
+            var links = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
+            var key = renderContext?.Request?.GetParameter<ObjectKeyParameter>()?.Value;
+
+            return string.IsNullOrWhiteSpace(key) ? links : links?.Add(new UriQuery("object", key));
         }
 
         /// <summary>
