@@ -93,6 +93,7 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "editor.addon.filter.mine.me": "Der Leser",
     "editor.addon.filter.wql": "Zusätzliche WQL-Bedingung (optional)",
     "editor.addon.filter.max": "Anzahl Einträge",
+    "editor.addon.attachments.auto": "Automatisch (10 Sekunden)",
     "editor.addon.attachments.label": "Anlagen-Karussell",
     "editor.addon.attachments.description": "Zeigt die Bildanlagen dieses Objekts als Karussell, auch später hinzugefügte.",
     "editor.addon.attachments.none": "Dieses Objekt hat keine Bildanlagen.",

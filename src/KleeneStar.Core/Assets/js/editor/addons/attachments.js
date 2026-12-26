@@ -14,12 +14,17 @@ webexpress.webui.EditorAddOns.register("ks-attachments", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [{
-        name: "interval", label: webexpress.webui.I18N.translate("webexpress.webui:editor.addon.document.carousel.interval"), type: "select", default: "5",
-        options: ["0", "10", "5", "3", "2"].map((value) => ({ value, label: webexpress.webui.I18N.translate("webexpress.webui:editor.addon.document.carousel.interval." + value) }))
+        name: "interval", label: webexpress.webui.I18N.translate("webexpress.webui:editor.addon.document.carousel.interval"), type: "select", default: "auto",
+        options: ["auto", "0", "10", "5", "3", "2"].map((value) => ({
+            value,
+            label: value === "auto"
+                ? kleenestar.core.EditorAddons.t("attachments.auto")
+                : webexpress.webui.I18N.translate("webexpress.webui:editor.addon.document.carousel.interval." + value)
+        }))
     }],
     build: (data) => kleenestar.core.EditorAddons.el("div", {
         class: "wx-document-carousel wx-kleenestar-addon-attachments",
-        "data-interval": data?.interval ?? "5"
+        "data-interval": data?.interval || "auto"
     }, kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
@@ -77,7 +82,10 @@ kleenestar.core.AttachmentsAddonCtrl = class extends webexpress.webui.Ctrl {
         // the pictures were attached one after the other; the slides tell them in that order
         const slides = [...items].reverse().map((item) =>
             addons.el("div", { class: "carousel-item" }, addons.el("img", { src: item.image, alt: item.name })));
-        const carousel = addons.el("div", { class: "carousel", "data-wx-interval": Number(this._element.dataset.interval ?? 5) * 1000 },
+        // "automatic" turns every ten seconds and respects reduced motion, a chosen time does not
+        const pace = this._element.dataset.interval || "auto";
+        const carousel = addons.el("div", { class: "carousel", "data-wx-interval": Number(pace === "auto" ? 10 : pace) * 1000,
+            "data-wx-motion": pace === "auto" ? null : "always" },
             addons.el("div", { class: "carousel-inner" }, ...slides));
 
         if (slides.length > 1) {

@@ -93,6 +93,7 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "editor.addon.filter.mine.me": "The reader",
     "editor.addon.filter.wql": "Additional WQL condition (optional)",
     "editor.addon.filter.max": "Number of entries",
+    "editor.addon.attachments.auto": "Automatic (10 seconds)",
     "editor.addon.attachments.label": "Attachment carousel",
     "editor.addon.attachments.description": "Shows the pictures attached to this object as a carousel, including ones added later.",
     "editor.addon.attachments.none": "This object has no pictures attached.",
