@@ -63,6 +63,9 @@ namespace KleeneStar.Core
             // RecoverAccess), from the same section
             CoreHub.AdministratorSettings = AdministratorSettings.From(applicationContext.PluginContext?.Settings);
 
+            // what the imports of the workspaces may read (Import), from the same section
+            CoreHub.ImportOptions = WebDataImport.ImportOptions.From(applicationContext.PluginContext?.Settings);
+
             // the external sources an administrator configured (Authentication:OpenIdConnect in
             // the same section); a source that cannot be built is logged and skipped, and its
             // accounts cannot sign in until it is fixed

@@ -671,7 +671,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                     ApplyPresetValues(newItem, presets, fieldMap);
 
                     // a new record starts in the entry state of every workflow it has no state of
-                    StartWorkflows(newItem);
+                    global::KleeneStar.Core.WebManager.WorkflowStart.Apply(newItem);
                 }
 
                 if (ResolveHierarchy(fieldMap) is { } hierarchy)
@@ -936,7 +936,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
                 // a copy is a new record of the process: the payload of the wizard carries no
                 // state and the original's is not copied, so it starts in the entry state
-                StartWorkflows(newItem);
+                global::KleeneStar.Core.WebManager.WorkflowStart.Apply(newItem);
             }
 
             if (withChildren)
@@ -1627,7 +1627,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                     run?.TrackObject(created.Id);
 
                     ApplyPresetValues(created, presets, null);
-                    StartWorkflows(created);
+                    global::KleeneStar.Core.WebManager.WorkflowStart.Apply(created);
                 }
 
                 if (asChild)
@@ -1771,51 +1771,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                     Created = DateTime.UtcNow,
                     Updated = DateTime.UtcNow
                 });
-            }
-        }
-
-        /// <summary>
-        /// Places every workflow field of an object that holds no state on the first entry state
-        /// of its workflow (<see cref="WebManager.IWorkflowManager.GetTargetStatuses"/> with no
-        /// current state), stored as the state name like a transition stores it. A field with a
-        /// state (a template preset, an API payload) and a workflow without entry state keep what
-        /// they have.
-        /// </summary>
-        /// <param name="object">The object.</param>
-        private static void StartWorkflows(Model.Entities.Object @object)
-        {
-            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(@object.ClassId)
-                .Where(f => !f.Deprecated && f.State == FieldState.Active && f.FieldType == FieldType.Workflow && f.WorkflowId.HasValue);
-
-            foreach (var field in fields)
-            {
-                var workflow = CoreHub.WorkflowManager.GetWorkflowWithStructure(field.WorkflowId.Value);
-                var entry = workflow is null ? null : CoreHub.WorkflowManager.GetTargetStatuses(workflow, null).FirstOrDefault();
-
-                if (entry is null)
-                {
-                    continue;
-                }
-
-                var existing = CoreHub.ValueManager.GetValue(@object.Id, field.Id);
-
-                if (existing is null)
-                {
-                    CoreHub.ValueManager.Add(new Model.Entities.Value
-                    {
-                        ObjectId = @object.Id,
-                        FieldId = field.Id,
-                        Data = entry.Name,
-                        Created = DateTime.UtcNow,
-                        Updated = DateTime.UtcNow
-                    });
-                }
-                else if (string.IsNullOrWhiteSpace(existing.Data))
-                {
-                    existing.Data = entry.Name;
-                    existing.Updated = DateTime.UtcNow;
-                    CoreHub.ValueManager.Update(existing);
-                }
             }
         }
 

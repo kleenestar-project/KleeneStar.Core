@@ -50,7 +50,10 @@ namespace KleeneStar.Core.WebControl
         /// <returns>True when the value is a JSON object with sheets and no editor document.</returns>
         public static bool IsWorkbook(string value)
         {
-            return SpreadsheetWorkbook.IsWorkbook(value);
+            // the framework finds out by parsing, which throws (and catches) for every editor
+            // document; a workbook names its sheets, so only such a value is worth reading
+            return value?.Contains("\"sheets\"", System.StringComparison.Ordinal) == true
+                && SpreadsheetWorkbook.IsWorkbook(value);
         }
 
         /// <summary>

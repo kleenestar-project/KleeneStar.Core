@@ -143,6 +143,9 @@ namespace KleeneStar.Core.WebManager
             CoreHub.MaintenanceManager.MaintenanceUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
 
             // a workspace that left or entered the installation as a file
+            CoreHub.ImportManager.ImportAdded += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Created, x, AuditSeverity.Notice);
+            CoreHub.ImportManager.ImportUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
+            CoreHub.ImportManager.ImportRemoved += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Deleted, x, AuditSeverity.Notice);
             CoreHub.WorkspaceTransferManager.WorkspaceExported += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Exported, x, AuditSeverity.Notice);
             CoreHub.WorkspaceTransferManager.WorkspaceImported += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Imported, x, AuditSeverity.Notice);
         }

@@ -1,4 +1,4 @@
-using KleeneStar.Core.WebFragment.Workspace;
+﻿using KleeneStar.Core.WebFragment.Workspace;
 using System.Reflection;
 using WebExpress.WebCore.WebAttribute;
 
@@ -12,7 +12,7 @@ namespace KleeneStar.Core.Test.WebFragment
     public class UnitTestWorkspaceSettingItems
     {
         /// <summary>
-        /// Verifies that the core ships seven entries and that each can be discovered and placed.
+        /// Verifies that the core ships eight entries and that each can be discovered and placed.
         /// </summary>
         [Fact]
         public void EveryEntryIsFoundAndPlaced()
@@ -26,7 +26,7 @@ namespace KleeneStar.Core.Test.WebFragment
                 .ToList();
 
             // validation
-            Assert.Equal(7, entries.Count);
+            Assert.Equal(8, entries.Count);
 
             Assert.All(entries, x =>
             {

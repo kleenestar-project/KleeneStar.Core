@@ -43,6 +43,8 @@ namespace KleeneStar.Core
         private static DashboardWidgetManager _dashboardWidgetManagerDetached;
         private static ObjectExportManager _objectExportManager;
         private static ObjectExportManager _objectExportManagerDetached;
+        private static ImportSourceManager _importSourceManager;
+        private static ImportManager _importManager;
         private static HierarchyRuleManager _hierarchyRuleManager;
         private static HierarchyRuleManager _hierarchyRuleManagerDetached;
         private static NotificationMailManager _notificationMailManager;
@@ -128,6 +130,23 @@ namespace KleeneStar.Core
         /// Holds the defaults until the application binds the configured ones.
         /// </summary>
         public static Model.Settings.AdministratorSettings AdministratorSettings { get; internal set; } = new();
+
+        /// <summary>
+        /// Gets what the installation allows the imports of the workspaces
+        /// (<c>Plugins:kleenestar.core:Import</c>). Holds the defaults until the application
+        /// binds the configured ones.
+        /// </summary>
+        public static WebDataImport.ImportOptions ImportOptions { get; set; } = new();
+
+        /// <summary>
+        /// Gets the catalog of the sources the imports read from.
+        /// </summary>
+        public static IImportSourceManager ImportSourceManager => _importSourceManager ??= ComponentHub.GetComponentManager<ImportSourceManager>();
+
+        /// <summary>
+        /// Gets the manager of the imports of the workspaces.
+        /// </summary>
+        public static IImportManager ImportManager => _importManager ??= ComponentHub.GetComponentManager<ImportManager>();
 
         /// <summary>
         /// Gets the workspace manager responsible for managing workspaces within the application.
