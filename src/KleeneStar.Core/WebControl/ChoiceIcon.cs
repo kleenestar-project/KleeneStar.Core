@@ -21,7 +21,7 @@ namespace KleeneStar.Core.WebControl
         {
             return name?.ToLowerInvariant() switch
             {
-                "active" or "enabled" or "approved" or "resolved" or "completed" or "succeeded" or "sent" => new IconCircleCheck(),
+                "active" or "enabled" or "approved" or "resolved" or "completed" or "succeeded" or "sent" or "processed" => new IconCircleCheck(),
                 "disabled" or "inactive" or "waitingonrequester" => new IconCirclePause(),
                 "archived" => new IconArchiveBox(),
                 "locked" or "closed" => new IconLock(),
@@ -35,7 +35,7 @@ namespace KleeneStar.Core.WebControl
                 "open" => new IconCircleDot(),
                 "inprogress" or "running" => new IconCirclePlay(),
                 "failed" => new IconTriangleExclamation(),
-                "skipped" => new IconForward(),
+                "skipped" or "ignored" => new IconForward(),
                 "rolledback" => new IconArrowRotateLeft(),
                 _ => null
             };

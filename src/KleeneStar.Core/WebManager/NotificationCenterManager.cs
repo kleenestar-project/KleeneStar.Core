@@ -198,7 +198,10 @@ namespace KleeneStar.Core.WebManager
                 (
                     $"kleenestar-notification-{notification.Id:N}",
                     account.Email.Trim(),
-                    $"KleeneStar · {label}",
+                    // the key in the subject lets a reply by mail find the object again
+                    string.IsNullOrWhiteSpace(notification.Subject)
+                        ? $"KleeneStar · {label}"
+                        : $"KleeneStar · {label} [{notification.Subject}]",
                     $"{title}\n\n{body}"
                 );
             }

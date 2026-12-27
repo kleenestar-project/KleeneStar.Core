@@ -7,7 +7,7 @@ namespace KleeneStar.Core.WebManager
     /// <summary>
     /// Puts a new object into the entry state of its workflows.
     /// </summary>
-    internal static class WorkflowStart
+    public static class WorkflowStart
     {
         /// <summary>
         /// Places every workflow field of an object that holds no state on the first entry state

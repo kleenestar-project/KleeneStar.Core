@@ -16,7 +16,7 @@ namespace KleeneStar.Core.WebDataImport
     /// What the block editor of the mapping offers, what a new mapping starts with and how a
     /// mapping reads on the page of its import.
     /// </summary>
-    internal static class ImportBlocks
+    public static class ImportBlocks
     {
         private const string Prefix = "kleenestar.core:import.block";
 
@@ -60,11 +60,14 @@ namespace KleeneStar.Core.WebDataImport
         /// <param name="input">The editor.</param>
         /// <param name="targets">The attributes.</param>
         /// <param name="columns">The columns of the source with the text they are offered by.</param>
+        /// <param name="leave">The i18n prefix of the blocks that leave a row out, for a source
+        /// whose rows are called otherwise; <c>null</c> for the import's own.</param>
         public static void Configure
         (
             ControlFormItemInputBlocks input,
             IReadOnlyList<(string Target, string Label, bool Required, string[] Names)> targets,
-            IReadOnlyList<(string Column, string Text)> columns
+            IReadOnlyList<(string Column, string Text)> columns,
+            string leave = null
         )
         {
             var category = "kleenestar.core:import.category.map";
@@ -123,6 +126,17 @@ namespace KleeneStar.Core.WebDataImport
             ControlFormItemInputBlockType Leave(string key, IIcon icon)
             {
                 var type = Type(key, icon, "kleenestar.core:flow.category", $"{Prefix}.message.summary");
+
+                if (leave is not null)
+                {
+                    type = new ControlFormItemInputBlockType(key, $"{leave}.{key}.label")
+                    {
+                        Description = $"{leave}.{key}.description",
+                        Category = type.Category,
+                        Icon = icon,
+                        Summary = type.Summary
+                    };
+                }
 
                 type.Fields.Add(new ControlFormItemInputBlockField("message", $"{Prefix}.message") { Insertions = true });
 
