@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +16,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// <summary>
     /// Provides the suggestions for the global search box in the application header: with no
     /// search term the calling identity's most recently opened objects across every kind
-    /// (newest first); with a search term a full-text search across every object by summary.
+    /// (newest first); with a search term a search across every object by summary and key, an exact key first.
     /// Both are titled by a heading that rides in the same stream, so the user can tell the
     /// offered entries from the found ones.
     /// The per-kind header dropdowns are backed by the kind-specific dropdown endpoints
@@ -68,8 +69,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             // when the user is searching, search across all objects
             if (!string.IsNullOrWhiteSpace(filter) && filter != "null")
             {
-                var matches = CoreHub.ObjectManager?.GetObjects(query, context)
-                    .Select(x => ToItem(x, request)) ?? [];
+                // the object the term names by its key (also a former one) leads the matches
+                var exact = CoreHub.ObjectManager?.GetObjectByKey(filter.Trim());
+                var found = CoreHub.ObjectManager?.GetObjects(query, context) ?? [];
+                var matches = (exact is null ? found : found.Where(x => x.Id != exact.Id).Prepend(exact))
+                    .Select(x => ToItem(x, request));
 
                 return Titled("kleenestar.core:search.header.results", matches, request);
             }
@@ -97,10 +101,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return query;
             }
 
-            return query.WhereContainsIgnoreCase
-            (
-                x => x.Summary, filter
-            );
+            return ObjectTermFilter.Apply(query, filter);
         }
 
         /// <summary>

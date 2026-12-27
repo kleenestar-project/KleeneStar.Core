@@ -275,7 +275,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
-        /// Applies the substring (summary) search filter.
+        /// Applies the substring (summary or key) search filter.
         /// </summary>
         /// <param name="filter">The filter expression.</param>
         /// <param name="query">The query to filter.</param>
@@ -288,7 +288,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return query;
             }
 
-            return query.WhereContainsIgnoreCase(x => x.Summary, filter);
+            return ObjectTermFilter.Apply(query, filter);
         }
 
         /// <summary>

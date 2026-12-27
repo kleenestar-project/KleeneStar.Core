@@ -3,6 +3,7 @@ using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebPage;
 using WebExpress.WebUI.WebIcon;
 
@@ -18,6 +19,11 @@ namespace KleeneStar.Core.WWW.Search
     /// run, see <see cref="SavedSearchRun"/>), the page is titled by that saved search and, for
     /// its owner, stamps it as just used so the navigation dropdown's "recently used" ordering
     /// stays current.
+    /// <para>
+    /// A term (<c>q</c>) that is the key of an object the caller may read does not search: it
+    /// redirects to the page of that object, which is what entering a key in the header search
+    /// box does.
+    /// </para>
     /// </remarks>
     [WebIcon<IconMagnifyingGlass>]
     [Title("kleenestar.core:search.title")]
@@ -48,6 +54,8 @@ namespace KleeneStar.Core.WWW.Search
 
             if (savedSearch is null)
             {
+                OpenByKey(request?.GetParameter(SearchViewSearchFragment.QueryParameter)?.Value);
+
                 return;
             }
 
@@ -59,6 +67,22 @@ namespace KleeneStar.Core.WWW.Search
             if (SavedSearchAuthorization.IsOwner(savedSearch, request))
             {
                 CoreHub.SavedSearchManager.RecordUse(savedSearch.Id);
+            }
+        }
+
+        /// <summary>
+        /// Redirects to the page of the object whose current or former key is the search term.
+        /// The object is read narrowed, so a key the caller may not read stays a plain search.
+        /// </summary>
+        /// <param name="term">The search term, or null.</param>
+        private static void OpenByKey(string term)
+        {
+            var @object = CoreHub.ObjectManager?.GetObjectByKey(term?.Trim());
+            var uri = CoreHub.ObjectKindManager?.ResolveDetailUri(@object);
+
+            if (uri is not null)
+            {
+                throw new RedirectException(uri);
             }
         }
     }

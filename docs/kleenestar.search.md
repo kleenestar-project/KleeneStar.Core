@@ -167,6 +167,10 @@ The `SavedSearch` entity is persisted in the `SavedSearches` table and reference
 
 Search is reached from the application header. The header object dropdown lists the calling identity's recently opened objects and, below a divider, a titled **Search** section whose entry opens the global search page (this replaced the former standalone header search field and the separate saved-search dropdown). The global search page itself hosts the search bar, the cross-workspace results table, the pagination, and the saved-search sidebar.
 
+### Direct Access by Key
+
+The header search box and the search page match a term against summary and key. A term that is exactly the current or former key of a readable object lists that object first in the header suggestions, and submitting it (`/search?q=DEV-1`) redirects to the object's page instead of searching. A saved search that runs (`use`) is never redirected.
+
 ### Global Search Page
 
 The search page renders the WQL search bar in the view header, the cross-workspace results table in the primary section, and the saved searches in the sidebar. Typing in the search bar (or running a saved search) re-queries the unscoped object table and repaginates the results.
