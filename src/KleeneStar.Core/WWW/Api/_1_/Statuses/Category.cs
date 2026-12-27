@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -70,7 +71,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses
                 .Select(x => new RestApiSelectionItem()
                 {
                     Id = x.Id,
-                    Text = x.Name
+                    Text = x.Name,
+                    Icon = ChoiceIcon.ClassOf(ChoiceIcon.Category(x.Name))
                 });
         }
 

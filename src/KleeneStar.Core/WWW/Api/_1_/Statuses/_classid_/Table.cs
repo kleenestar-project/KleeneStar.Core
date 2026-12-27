@@ -75,15 +75,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses._classid_
                 Id = "category",
                 Label = "Category",
                 Visible = true,
-                Template = new RestApiTableColumnTemplateChip("secondary")
+                Template = new ValueChipTemplate(CoreHub.StatusManager.GetStatusCategories(new Query<StatusCategory>()).Select(x => new ValueChipTemplate.Item
                 {
-                    Items = [.. CoreHub.StatusManager.GetStatusCategories(new Query<StatusCategory>()).Select(x => new RestApiTableColumnTemplateItem
-                    {
-                        Id = x.Name,
-                        Text = x.Name,
-                        Color = x.Color
-                    })]
-                }
+                    Id = x.Name,
+                    Text = x.Name,
+                    Color = x.Color,
+                    Symbol = ChoiceIcon.ClassOf(ChoiceIcon.Category(x.Name))
+                }))
             };
 
             yield return new RestApiTableColumn()

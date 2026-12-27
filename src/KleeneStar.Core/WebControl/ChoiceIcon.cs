@@ -1,3 +1,4 @@
+using KleeneStar.Model.Entities;
 using System;
 using WebExpress.WebCore.WebIcon;
 using WebExpress.WebUI.WebIcon;
@@ -6,7 +7,7 @@ namespace KleeneStar.Core.WebControl
 {
     /// <summary>
     /// The icons of the states and of the reach (the access modifier) of everything that is
-    /// administered. Selection fields, wizards, chips and table columns take them from here, so
+    /// administered, of the field types and of the status categories. Selection fields, wizards, chips and table columns take them from here, so
     /// that a value carries the same picture wherever it stands.
     /// </summary>
     public static class ChoiceIcon
@@ -41,6 +42,66 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
+        /// Returns the icon of a field type.
+        /// </summary>
+        /// <param name="type">The field type.</param>
+        /// <returns>The icon, or null when the type is unknown.</returns>
+        public static IIcon Type(FieldType type)
+        {
+            return type switch
+            {
+                FieldType.Text => new IconFont(),
+                FieldType.Number => new IconHashtag(),
+                FieldType.Date => new IconCalendarDay(),
+                FieldType.Boolean => new IconToggleOn(),
+                FieldType.Selection => new IconListUl(),
+                FieldType.Reference => new IconLink(),
+                FieldType.Workflow => new IconDiagramProject(),
+                FieldType.Attachment => new IconPaperClip(),
+                FieldType.User => new IconUser(),
+                FieldType.Tag => new IconTag(),
+                FieldType.Priority => new IconFlag(),
+                FieldType.Multiline => new IconAlignLeft(),
+                FieldType.RichText => new IconParagraph(),
+                FieldType.Password => new IconKey(),
+                FieldType.Color => new IconPalette(),
+                FieldType.Rating => new IconStar(),
+                FieldType.Slider => new IconSliders(),
+                FieldType.Range => new IconLeftRight(),
+                FieldType.Estimate => new IconScaleBalanced(),
+                FieldType.TrafficLight => new IconTrafficLight(),
+                FieldType.DateRange => new IconCalendar(),
+                FieldType.Calendar => new IconCalendarDays(),
+                FieldType.CalendarRange => new IconCalendarWeek(),
+                FieldType.Avatar => new IconCircleUser(),
+                FieldType.Choice => new IconTableColumns(),
+                FieldType.Tile => new IconTableCellsLarge(),
+                FieldType.Move => new IconRightLeft(),
+                FieldType.Cascading => new IconSitemap(),
+                FieldType.Radio => new IconCircleDot(),
+                FieldType.CascadingReference => new IconShareNodes(),
+                _ => null
+            };
+        }
+
+        /// <summary>
+        /// Returns the icon of a status category by its name.
+        /// </summary>
+        /// <param name="name">The name of the category, for example <c>Done</c>; the case is ignored.</param>
+        /// <returns>The icon, or null when the name is no known category.</returns>
+        public static IIcon Category(string name)
+        {
+            return name?.ToLowerInvariant() switch
+            {
+                "todo" => new IconCircle(),
+                "inprogress" => new IconCirclePlay(),
+                "waiting" => new IconHourglassHalf(),
+                "done" => new IconCircleCheck(),
+                _ => null
+            };
+        }
+
+        /// <summary>
         /// Returns the icon of the reach of a workspace, a class, a field, a rule or a policy.
         /// </summary>
         /// <returns>The icon.</returns>
@@ -50,14 +111,19 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
-        /// Returns the icon of a value of an enumeration of states or access modifiers.
+        /// Returns the icon of a value of an enumeration of states, access modifiers or field types.
         /// </summary>
         /// <typeparam name="T">The enumeration.</typeparam>
         /// <param name="value">The value.</param>
-        /// <returns>The icon, or null when the enumeration is neither or the state is unknown.</returns>
+        /// <returns>The icon, or null when the enumeration is none of them or the value is unknown.</returns>
         public static IIcon Of<T>(T value)
             where T : struct, Enum
         {
+            if (value is FieldType fieldType)
+            {
+                return Type(fieldType);
+            }
+
             var type = typeof(T).Name;
 
             if (type.EndsWith("AccessModifier", StringComparison.Ordinal))

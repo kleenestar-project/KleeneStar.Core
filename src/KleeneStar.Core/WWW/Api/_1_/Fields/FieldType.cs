@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model.Entities;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model.Entities;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
@@ -72,7 +73,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 {
                     Id = x.Id(),
                     Text = I18N.Translate(request, x.Text()),
-                    Color = x.Color()
+                    Color = x.Color(),
+                    Icon = ChoiceIcon.ClassOf(x)
                 })
                 .OrderBy(x => x.Text, System.StringComparer.CurrentCulture)
                 .ToList();
