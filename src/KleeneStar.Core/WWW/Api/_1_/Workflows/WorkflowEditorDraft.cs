@@ -137,6 +137,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
 
             return [.. WorkflowEditor.AvailableStatuses(db, classId)
                 .AsNoTracking()
+                .Select(x => new { x.Id, x.Name })
+                // format GUIDs in .NET to match the state picker regardless of database casing
+                .AsEnumerable()
                 .Select(x => new RestApiWorkflowState { Id = x.Id.ToString(), Label = x.Name })];
         }
 

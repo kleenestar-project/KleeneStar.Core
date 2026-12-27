@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 type = Enum.GetValues<Model.Entities.FieldType>().First(value => value.Id() == typeId);
             }
 
-            var controls = new FieldConfigureFormFragment(null);
+            var controls = new FieldConfigureFormFragment(null) { WorkflowClassId = classId };
             var context = new RenderControlFormContext(null, null, request as Request, null);
             var stored = field ?? new Model.Entities.Field();
             var wql = payload.TryGetValue(nameof(Model.Entities.Field.Wql), out var filter) ? Text(filter) : stored.Wql;

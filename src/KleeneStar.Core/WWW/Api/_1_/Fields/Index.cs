@@ -225,6 +225,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 }
             }
 
+            if (payload.TryGetGuid(nameof(Model.Entities.Field.WorkflowId), out var workflowId) && workflowId != Guid.Empty
+                && !MayAssignWorkflow(existingItem, payload, workflowId))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:field.configure.workflow.invalid"),
+                    nameof(Model.Entities.Field.WorkflowId));
+            }
+
             var inheritedType = existingItem?.FieldType ?? Model.Entities.FieldType.Text;
             var proposedField = new Model.Entities.Field { FieldType = inheritedType, ReferenceLevels = existingItem?.ReferenceLevels };
             payload.BindTo(proposedField);
@@ -248,6 +255,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Determines whether a field may refer to a workflow: an active one of the field's class
+        /// or its base classes, or the one the field already holds while it stays in its class.
+        /// </summary>
+        /// <param name="existingItem">The persisted field, or null for a create.</param>
+        /// <param name="payload">The submitted properties, which may name the class.</param>
+        /// <param name="workflowId">The submitted workflow.</param>
+        /// <returns>True when the reference may be stored.</returns>
+        private static bool MayAssignWorkflow(Model.Entities.Field existingItem, RestApiCrudFormData payload, Guid workflowId)
+        {
+            var classId = payload.TryGetGuid(nameof(Model.Entities.Field.ClassId), out var named) && named != Guid.Empty
+                ? named
+                : existingItem?.ClassId ?? Guid.Empty;
+
+            if (existingItem?.WorkflowId == workflowId && existingItem.ClassId == classId)
+            {
+                return true;
+            }
+
+            var workflow = CoreHub.WorkflowManager.GetWorkflow(workflowId);
+
+            return workflow is { State: WorkflowState.Active }
+                && ClassStructureScope.Resolve(classId, CoreHub.ClassManager.GetClass).ContainsKey(workflow.ClassId);
         }
 
         /// <summary>

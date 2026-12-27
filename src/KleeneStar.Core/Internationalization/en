@@ -320,6 +320,7 @@ field.configure.validation.regex.help=Applies to text and string field types. Va
 field.configure.validation.regex.label=Regular expression
 field.configure.validation.regex.placeholder=Enter a regular expression to validate values.
 field.configure.workflow.help=Assign an active workflow that governs or visualizes the lifecycle of objects through this field.
+field.configure.workflow.invalid=Choose an active workflow of this class or of one of its base classes.
 field.configure.workflow.label=Workflow
 field.configure.workflow.placeholder=Select a workflow for this field.
 field.configure.wql.help=Filter the available target objects across workspaces. Leave the filter empty to offer all objects you can read.

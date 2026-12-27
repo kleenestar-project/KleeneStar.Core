@@ -321,6 +321,7 @@ field.configure.validation.regex.help=Gilt für Text- und Zeichenkettenfelder. W
 field.configure.validation.regex.label=Regulärer Ausdruck
 field.configure.validation.regex.placeholder=Geben Sie einen regulären Ausdruck zur Validierung ein.
 field.configure.workflow.help=Weisen Sie einen aktiven Workflow zu, der den Lebenszyklus von Objekten über dieses Feld steuert oder visualisiert.
+field.configure.workflow.invalid=Wählen Sie einen aktiven Workflow dieser Klasse oder einer ihrer Basisklassen.
 field.configure.workflow.label=Workflow
 field.configure.workflow.placeholder=Wählen Sie einen Workflow für dieses Feld.
 field.configure.wql.help=Filtert die verfügbaren Zielobjekte über Arbeitsbereiche hinweg. Bei leerem Filter stehen alle Objekte zur Auswahl, die Sie lesen dürfen.
