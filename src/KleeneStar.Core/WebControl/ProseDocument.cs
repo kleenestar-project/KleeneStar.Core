@@ -136,7 +136,7 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The document.</returns>
         public ProseDocument Append(string description)
         {
-            if (EditorState.IsState(description))
+            if (ProseText.IsDocument(description))
             {
                 foreach (var block in Blocks(JsonNode.Parse(description)["doc"]["children"] as JsonArray).ToList())
                 {

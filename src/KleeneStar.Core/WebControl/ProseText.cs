@@ -24,6 +24,21 @@ namespace KleeneStar.Core.WebControl
     public static class ProseText
     {
         /// <summary>
+        /// Decides whether a value is an editor document.
+        /// </summary>
+        /// <remarks>
+        /// The framework finds out by parsing, which throws (and catches) for every plain
+        /// text; a document is a json object, so only a value opening with a brace is worth
+        /// reading.
+        /// </remarks>
+        /// <param name="value">The stored value, or null.</param>
+        /// <returns>True when the value is a document of the editor.</returns>
+        public static bool IsDocument(string value)
+        {
+            return value.AsSpan().TrimStart().StartsWith("{") && EditorState.IsState(value);
+        }
+
+        /// <summary>
         /// Returns the plain text of a description.
         /// </summary>
         /// <param name="value">The stored description: an editor document or text.</param>
@@ -39,7 +54,7 @@ namespace KleeneStar.Core.WebControl
                 return WorkbookText.ToPlainText(workbook);
             }
 
-            if (string.IsNullOrWhiteSpace(value) || !EditorState.IsState(value))
+            if (string.IsNullOrWhiteSpace(value) || !IsDocument(value))
             {
                 return value;
             }
@@ -67,7 +82,7 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The document, or the value as given when it is blank or a workbook.</returns>
         public static string ToDocument(string value)
         {
-            return string.IsNullOrWhiteSpace(value) || WorkbookText.IsWorkbook(value) || EditorState.IsState(value)
+            return string.IsNullOrWhiteSpace(value) || WorkbookText.IsWorkbook(value) || IsDocument(value)
                 ? value
                 : EditorState.FromText(value);
         }
@@ -119,7 +134,7 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The addresses in document order; none for anything but a document.</returns>
         public static IReadOnlyList<string> Images(string value)
         {
-            if (string.IsNullOrWhiteSpace(value) || WorkbookText.IsWorkbook(value) || !EditorState.IsState(value))
+            if (string.IsNullOrWhiteSpace(value) || WorkbookText.IsWorkbook(value) || !IsDocument(value))
             {
                 return [];
             }
@@ -163,7 +178,7 @@ namespace KleeneStar.Core.WebControl
                 return workbook.IsEmpty;
             }
 
-            if (!EditorState.IsState(value))
+            if (!IsDocument(value))
             {
                 return false;
             }

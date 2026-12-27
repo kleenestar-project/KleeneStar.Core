@@ -182,7 +182,7 @@ namespace KleeneStar.Core.WebReport.Formats
 
                 yield return new PdfBlockElementParagraph(line, bold) { Indent = indent };
 
-                if (!EditorState.IsState(comment.Content))
+                if (!ProseText.IsDocument(comment.Content))
                 {
                     yield return new PdfBlockElementParagraph(comment.Text ?? string.Empty) { Indent = indent };
 
