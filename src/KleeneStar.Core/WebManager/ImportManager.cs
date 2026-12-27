@@ -128,10 +128,14 @@ namespace KleeneStar.Core.WebManager
                 problems.Add(ImportMessage.Problem("time"));
             }
 
-            if (string.IsNullOrWhiteSpace(definition.KeyColumn) || !ReadMap(definition.Mapping).ContainsKey(SummaryTarget))
+            var mapping = ImportMapping.Parse(definition.Mapping);
+
+            if (string.IsNullOrWhiteSpace(definition.KeyColumn) || !mapping.Targets.Contains(SummaryTarget))
             {
                 problems.Add(ImportMessage.Problem("mapping"));
             }
+
+            problems.AddRange(mapping.Problems);
 
             return problems;
         }
@@ -471,19 +475,14 @@ namespace KleeneStar.Core.WebManager
                 throw new ImportException("owner");
             }
 
-            var mapping = ReadMap(definition.Mapping);
+            var mapping = ImportMapping.Parse(definition.Mapping);
             var fields = ClassFields.Active(definition.ClassId);
             var mapped = fields
-                .Where(x => mapping.ContainsKey(FieldTarget + x.Id) && ImportValueConverter.Supports(x))
+                .Where(x => mapping.Targets.Contains(FieldTarget + x.Id) && ImportValueConverter.Supports(x))
                 .ToList();
 
-            if (string.IsNullOrWhiteSpace(definition.KeyColumn) || !mapping.ContainsKey(SummaryTarget))
-            {
-                throw new ImportException("mapping");
-            }
-
             var data = Read(definition);
-            var missing = mapping.Values.Append(definition.KeyColumn)
+            var missing = mapping.Columns.Append(definition.KeyColumn)
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .FirstOrDefault(x => !data.Columns.Contains(x, StringComparer.OrdinalIgnoreCase));
 
@@ -531,7 +530,7 @@ namespace KleeneStar.Core.WebManager
 
                 try
                 {
-                    Take(definition, run, row, key, links, mapping, mapped, fields, owner);
+                    Take(definition, run, row, data.Columns, key, links, mapping, mapped, fields, log, owner);
                 }
                 catch (ImportException ex)
                 {
@@ -557,11 +556,13 @@ namespace KleeneStar.Core.WebManager
             ImportDefinition definition,
             ImportRun run,
             IReadOnlyDictionary<string, string> row,
+            IEnumerable<string> columns,
             string key,
             Dictionary<string, Guid> links,
-            Dictionary<string, string> mapping,
+            ImportMapping mapping,
             List<Field> mapped,
             List<Field> fields,
+            List<ImportMessage> log,
             Guid owner
         )
         {
@@ -599,9 +600,24 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
-            string Cell(string target) => mapping.TryGetValue(target, out var column) ? row.GetValueOrDefault(column)?.Trim() ?? string.Empty : null;
+            var result = mapping.Apply(row, columns, definition.WorkspaceId);
 
-            var summary = Cell(SummaryTarget);
+            if (result.Skipped)
+            {
+                run.Skipped++;
+
+                if (!string.IsNullOrEmpty(result.Message))
+                {
+                    log.Add(ImportMessage.Problem("skipped", run.Read.ToString(), result.Message));
+                }
+
+                return;
+            }
+
+            // an attribute the mapping does not fill for this row stays as it is
+            string Cell(string target) => result.Values.TryGetValue(target, out var value) ? value.Trim() : null;
+
+            var summary = Cell(SummaryTarget) ?? existing?.Summary;
             var description = Cell(DescriptionTarget);
             var assigneeText = Cell(AssigneeTarget);
             Guid? assignee = null;
@@ -617,7 +633,9 @@ namespace KleeneStar.Core.WebManager
             }
 
             // every cell is converted before anything is written: a refused row leaves no trace
-            var values = mapped.ToDictionary(x => x.Id, x => ImportValueConverter.Convert(x, Cell(FieldTarget + x.Id)));
+            var values = mapped
+                .Where(x => result.Values.ContainsKey(FieldTarget + x.Id))
+                .ToDictionary(x => x.Id, x => ImportValueConverter.Convert(x, Cell(FieldTarget + x.Id)));
 
             foreach (var field in fields.Where(x => x.FieldType != FieldType.Workflow))
             {

@@ -20,6 +20,9 @@ namespace KleeneStar.Core.WebDataImport
         /// <summary>Marks a payload that carries the mapping step.</summary>
         public const string MappingPart = "part_mapping";
 
+        /// <summary>The name of the mapping, a tree of blocks.</summary>
+        public const string Mapping = "mapping";
+
         public const string Manual = "manual";
         public const string Daily = "daily";
         public const string Weekly = "weekly";
@@ -36,6 +39,8 @@ namespace KleeneStar.Core.WebDataImport
             {
                 JsonValueKind.String => value.GetString(),
                 JsonValueKind.Null or JsonValueKind.Undefined => null,
+                // the tree of the mapping stays as it is
+                JsonValueKind.Array when value.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.Object) => value.GetRawText(),
                 JsonValueKind.Array => string.Join(";", value.EnumerateArray().Select(Text)),
                 _ => value.GetRawText()
             };
@@ -83,10 +88,7 @@ namespace KleeneStar.Core.WebDataImport
                 data["setting_" + key] = value;
             }
 
-            foreach (var (target, column) in ImportManager.ReadMap(definition.Mapping))
-            {
-                data["map_" + (target.StartsWith(ImportManager.FieldTarget, StringComparison.OrdinalIgnoreCase) ? target[ImportManager.FieldTarget.Length..] : target)] = column;
-            }
+            data[Mapping] = ImportMapping.Normalize(definition.Mapping);
 
             return data;
         }
@@ -124,18 +126,10 @@ namespace KleeneStar.Core.WebDataImport
                 definition.Settings = JsonSerializer.Serialize(settings);
             }
 
-            if (payload.ContainsKey(MappingPart) || payload.ContainsKey("keyColumn"))
+            if (payload.ContainsKey(MappingPart) || payload.ContainsKey(Mapping) || payload.ContainsKey("keyColumn"))
             {
-                var mapping = payload
-                    .Where(x => x.Key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(x.Value))
-                    .ToDictionary
-                    (
-                        x => Guid.TryParse(x.Key[4..], out var field) ? ImportManager.FieldTarget + field : x.Key[4..].ToLowerInvariant(),
-                        x => x.Value
-                    );
-
-                definition.Mapping = JsonSerializer.Serialize(mapping);
-                definition.KeyColumn = Value("keyColumn");
+                definition.Mapping = ImportMapping.Normalize(Value(Mapping) ?? definition.Mapping);
+                definition.KeyColumn = Value("keyColumn") ?? definition.KeyColumn;
             }
 
             var frequency = Value("frequency");

@@ -13,7 +13,7 @@ installation administrator's.
 |Source        |A source type with its settings. Fixed after creation, as is the class
 |Class         |A class of this workspace; an import writes nowhere else
 |Key column    |Identifies a row across runs
-|Mapping       |Column per attribute: summary (required), description, assignee, class fields
+|Mapping       |Steps that fill the attributes: summary (required), description, assignee, class fields
 |Behavior      |Create and update, only create, only update
 |Schedule      |By hand, every *n* minutes (at least 5), daily, weekly; server time
 
@@ -26,9 +26,35 @@ deleting happen in modals. An import's page shows its connection, schedule, mapp
 One wizard (`ImportWizard`) sets an import up and changes it: source (name, class, source type),
 connection, mapping, schedule, time. All steps after the first are rendered by
 `/api/1/imports/{key}/form?part=` from the answers so far: the mapping step reads the source, shows
-an example value per column, preselects columns named like an attribute and tells when the source
-cannot be read; the time step appears for daily and weekly only. Class and source type are fixed
-after creation. An import cannot be saved without a key column and a summary column.
+an example value per column, proposes an assignment for every column named like an attribute and tells
+when the source cannot be read; the time step appears for daily and weekly only. Class and source type are fixed
+after creation. An import cannot be saved without a key column and a step that fills the summary.
+
+## Mapping
+
+The mapping is a tree of blocks, edited with WebExpress's block editor (`ControlFormItemInputBlocks`),
+and stored as that tree in `ImportDefinition.Mapping` (`ImportMapping`). It runs for every row.
+
+|Block        |Does
+|-------------|------------------------------------------------------------------------------------------
+|`assign`     |Takes a column into an attribute, with a fallback for a blank cell
+|`compose`    |Fills an attribute with a text and `{{expressions}}`
+|`translate`  |Translates a column by a table (`source = value`); other values are kept, blanked or refused
+|`let`        |Remembers a computed value
+|`if`         |*If* / *else if* / *else*, with conditions from rules or a free expression
+|`skip`       |Leaves the row out (counted as skipped, the message is logged)
+|`reject`     |Refuses the row (counted as failed)
+
+Expressions are the flow language the automation uses (`KleeneStar.Core/WebExpression`); the row is
+`row.name` or `row["Serial number"]`. An attribute no step fills on the way a row takes is **left as
+it is**; assigning a blank value empties it; a later step wins. A new object lacking a required
+attribute is refused. A mapping stored as an object of target and column (before the blocks) is read
+as one `assign` per entry and written as a tree when the import is saved.
+
+Nothing is silently lost: an expression that reads a column the source lacks (also by a computed
+name) or a cell longer than 65,536 characters refuses the row, as does a composed value of that
+length; `assign` and `translate` take a cell whole. A variable is known after a decision only when
+every way that goes on remembers it.
 
 ## Runs
 
@@ -37,7 +63,7 @@ after creation. An import cannot be saved without a key column and a summary col
 - Rows that disappear from the source leave their objects untouched.
 - A row is converted completely before anything is written; a refused row (missing required value,
   unknown option, person or priority, taken unique value) is reported and leaves no trace.
-- A mapped column the source no longer has stops the run: it would otherwise empty the attribute.
+- A column a step or expression reads that the source no longer has stops the run: it would otherwise empty the attribute.
 - A blank cell of a mapped attribute empties it.
 - New objects get the class's default security level and the entry state of their workflows.
   Workflow states are never imported, nor files, pictures, passwords, calendar, range and

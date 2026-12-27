@@ -66,23 +66,22 @@ namespace KleeneStar.Core.Test.WebManager
         [Fact]
         public void MappingSurvivesTheForm()
         {
-            var field = Guid.NewGuid();
             var definition = new ImportDefinition();
-            var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>
-            (
-                $$"""{ "keyColumn": ["id"], "map_summary": "title", "map_{{field}}": "city", "map_description": "", "state": "disabled" }"""
-            );
+            var tree = ImportMapping.Normalize("""{ "summary": "title" }""");
+            var payload = new Dictionary<string, JsonElement>
+            {
+                ["keyColumn"] = JsonSerializer.SerializeToElement(new[] { "id" }),
+                [ImportForm.Mapping] = JsonSerializer.SerializeToElement(tree),
+                ["state"] = JsonSerializer.SerializeToElement("disabled")
+            };
 
             ImportForm.Apply(definition, ImportForm.Values(payload), new Workspace());
             ImportForm.Apply(definition, new Dictionary<string, string> { ["name"] = "Renamed" }, new Workspace());
 
-            var map = ImportManager.ReadMap(definition.Mapping);
-
             Assert.Equal("id", definition.KeyColumn);
             Assert.False(definition.Enabled);
-            Assert.Equal(2, map.Count);
-            Assert.Equal("city", map[ImportManager.FieldTarget + field]);
-            Assert.Equal("city", ImportForm.Of(definition)["map_" + field]);
+            Assert.Equal(tree, definition.Mapping);
+            Assert.Equal(tree, ImportForm.Of(definition)[ImportForm.Mapping]);
         }
     }
 }

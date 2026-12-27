@@ -1,4 +1,4 @@
-using WebExpress.WebCore.WebIcon;
+﻿using WebExpress.WebCore.WebIcon;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebDataImport;
 using KleeneStar.Core.WebManager;
@@ -86,6 +86,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
             var renderContext = new RenderControlFormContext(null, null, request as Request, null);
             var group = new ControlFormItemGroupVertical();
             var texts = new List<(ControlFormItemInputText Input, string Value)>();
+            var blocks = new List<(ControlFormItemInputBlocks Input, string Value)>();
             string problem = null;
 
             switch (request.GetParameter("part")?.Value)
@@ -95,7 +96,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
                     break;
 
                 case "mapping":
-                    problem = MappingItems(group, definition, posted, values, workspace, Translate);
+                    problem = MappingItems(group, blocks, definition, posted, values, workspace, Translate);
                     break;
 
                 case "schedule":
@@ -118,6 +119,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
             }
 
             foreach (var (input, value) in texts)
+            {
+                renderContext.SetValue(input, new ControlFormInputValueString(value));
+            }
+
+            foreach (var (input, value) in blocks)
             {
                 renderContext.SetValue(input, new ControlFormInputValueString(value));
             }
@@ -205,6 +211,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
         private static string MappingItems
         (
             ControlFormItemGroupVertical group,
+            List<(ControlFormItemInputBlocks, string)> blocks,
             ImportDefinition definition,
             IReadOnlyDictionary<string, string> posted,
             Dictionary<string, string> values,
@@ -217,7 +224,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
             // what was chosen for another class or source does not carry over
             if (posted.TryGetValue(ImportForm.MappingPart, out var marker) && marker != context)
             {
-                foreach (var key in values.Keys.Where(x => x.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || x.Equals("keyColumn", StringComparison.OrdinalIgnoreCase)).ToList())
+                foreach (var key in new[] { ImportForm.Mapping, "keyColumn" })
                 {
                     values.Remove(key);
                 }
@@ -235,7 +242,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
 
             ImportForm.Apply(draft, settings, workspace);
 
-            ImportData data = null;
+            ImportData data;
 
             try
             {
@@ -251,12 +258,16 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
                 return ex.Problem.Text(translate);
             }
 
-            var fields = ClassFields.Active(definition.ClassId).Where(ImportValueConverter.Supports).ToList();
+            var targets = ImportBlocks.Targets(ClassFields.Active(definition.ClassId).Where(ImportValueConverter.Supports));
+            var stored = values.GetValueOrDefault(ImportForm.Mapping);
 
             // every offered column with a value of the first row that has one
-            string Example(string column) => data?.Rows.Take(20).Select(x => x.GetValueOrDefault(column)).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
-            var columns = (data?.Columns ?? [])
-                .Concat(values.Where(x => x.Key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || x.Key == "keyColumn").Select(x => x.Value))
+            string Example(string column) => data.Rows.Take(20).Select(x => x.GetValueOrDefault(column)).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+
+            // a column chosen before stays offered, even when the source no longer has it
+            var columns = data.Columns
+                .Concat(ImportMapping.Parse(stored).Columns)
+                .Append(values.GetValueOrDefault("keyColumn"))
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -267,26 +278,28 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
                     ? column
                     : $"{column} - {translate("kleenestar.core:import.wizard.mapping.example")} {(example.Length > 40 ? example[..40] + "…" : example)}";
 
-                return (column, text, (IIcon)null);
-            }).ToArray();
+                return (column, text);
+            }).ToList();
 
-            // a new import starts with the columns named like the attributes
-            var fresh = !values.ContainsKey("map_summary");
-
-            string Chosen(string key, params string[] names) => values.GetValueOrDefault(key)
-                ?? (fresh ? names.Select(n => columns.FirstOrDefault(c => string.Equals(c, n, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(c => c is not null) : null)
+            var keyColumn = values.GetValueOrDefault("keyColumn")
+                ?? new[] { "id", "key", "nr", "number", "nummer" }.Select(n => columns.FirstOrDefault(c => string.Equals(c, n, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(c => c is not null)
                 ?? string.Empty;
 
             group.Items.Add(new PresetHiddenInput("import-part-mapping") { Name = _ => ImportForm.MappingPart, Value = _ => context });
-            group.Items.Add(Selection("keyColumn", "kleenestar.core:import.key", "kleenestar.core:import.key.help", true, Chosen("keyColumn", "id", "key", "nr", "number", "nummer"), items));
-            group.Items.Add(Selection("map_summary", "kleenestar.core:import.target.summary", null, true, Chosen("map_summary", "summary", "title", "titel", "name", "zusammenfassung", "subject"), items));
-            group.Items.Add(Selection("map_description", "kleenestar.core:import.target.description", null, false, Chosen("map_description", "description", "beschreibung", "text"), items));
-            group.Items.Add(Selection("map_assignee", "kleenestar.core:import.target.assignee", "kleenestar.core:import.target.assignee.help", false, Chosen("map_assignee", "assignee", "bearbeiter", "owner"), items));
+            group.Items.Add(Selection("keyColumn", "kleenestar.core:import.key", "kleenestar.core:import.key.help", true, keyColumn,
+                [.. items.Select(x => (x.column, x.text, (IIcon)null))]));
 
-            foreach (var field in fields)
+            var input = new ControlFormItemInputBlocks("import-mapping")
             {
-                group.Items.Add(Selection("map_" + field.Id, field.Name, null, field.Required, Chosen("map_" + field.Id, field.Name), items));
-            }
+                Name = _ => ImportForm.Mapping,
+                Label = _ => "kleenestar.core:import.mapping",
+                Help = _ => "kleenestar.core:import.mapping.help",
+                Placeholder = _ => "kleenestar.core:import.mapping.empty"
+            };
+
+            ImportBlocks.Configure(input, targets, items);
+            blocks.Add((input, stored ?? ImportBlocks.Propose(targets, data.Columns)));
+            group.Items.Add(input);
 
             return null;
         }

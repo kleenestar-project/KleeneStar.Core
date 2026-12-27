@@ -196,19 +196,23 @@ namespace KleeneStar.Core.WWW.Imports._workspacekey_.Definitions._importid_
         {
             var table = new ControlTable() { Striped = _ => TypeStripedTable.Row }.AddColumns
             (
-                TableTemplates.PageColumn(translate("kleenestar.core:import.column")),
-                TableTemplates.PageColumn(translate("kleenestar.core:import.attribute"))
+                TableTemplates.PageColumn(translate("kleenestar.core:import.attribute")),
+                TableTemplates.PageColumn(translate("kleenestar.core:import.mapping.source")),
+                TableTemplates.PageColumn(translate("kleenestar.core:import.mapping.condition"))
             );
             var fields = ClassFields.Active(definition.ClassId);
-            var rows = ImportManager.ReadMap(definition.Mapping)
-                .Select(x => (Column: x.Value, Attribute: x.Key.StartsWith(ImportManager.FieldTarget, System.StringComparison.OrdinalIgnoreCase)
-                    ? fields.FirstOrDefault(f => ImportManager.FieldTarget + f.Id == x.Key.ToLowerInvariant())?.Name ?? x.Key
-                    : translate($"kleenestar.core:import.target.{x.Key.ToLowerInvariant()}")))
-                .Prepend((Column: definition.KeyColumn, Attribute: translate("kleenestar.core:import.key")));
+            var targets = ImportBlocks.Targets(fields);
 
-            foreach (var (column, attribute) in rows)
+            string Attribute(string target) => targets.FirstOrDefault(x => string.Equals(x.Target, target, System.StringComparison.OrdinalIgnoreCase)) is { Target: not null } known
+                ? translate(known.Label)
+                : target;
+
+            var rows = ImportBlocks.Describe(definition.Mapping, Attribute, translate)
+                .Prepend((Attribute: translate("kleenestar.core:import.key"), Source: definition.KeyColumn, Condition: string.Empty));
+
+            foreach (var (attribute, source, condition) in rows)
             {
-                table.AddRow(new ControlTableCell() { Text = _ => column }, new ControlTableCell() { Text = _ => attribute });
+                table.AddRow(new ControlTableCell() { Text = _ => attribute }, new ControlTableCell() { Text = _ => source }, new ControlTableCell() { Text = _ => condition });
             }
 
             return table;
