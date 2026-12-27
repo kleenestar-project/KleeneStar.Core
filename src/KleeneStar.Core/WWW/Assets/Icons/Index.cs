@@ -35,7 +35,8 @@ namespace KleeneStar.Core.WWW.Assets.Icons
         public IResponse Process(IRequest request)
         {
             var route = _resourceContext.Route;
-            var filename = request.Uri.PathSegments.Skip(route.PathSegments.Count()).LastOrDefault()?.ToString();
+            // the rest of the address is the path beneath the icon folder, sub folders included
+            var filename = string.Join('/', request.Uri.PathSegments.Skip(route.PathSegments.Count()).Select(x => x.ToString().Trim('/')).Where(x => x.Length > 0));
 
             if (string.IsNullOrWhiteSpace(filename))
             {

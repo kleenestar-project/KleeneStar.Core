@@ -202,6 +202,10 @@ The templates and the hierarchies of a workspace have separate overviews: the te
 
 **Categories** (`WebControl/TemplateCategories`): `Template.Category` holds the categories separated by `;`, the value format of the tag input (wizard and copy dialog). `/api/1/templates` stores them trimmed, each once ignoring case, `null` for none, and refuses a text longer than the column (128 characters). A single category without separator, as seeds and workspace templates write it, is one category. Readers split the text: the sidebar lists every category once, its filter (`TemplateCategoryFilter`) matches a whole category (`Category = c`, starting with `c;`, ending with `;c` or containing `;c;`), the table shows the column as tags, the template cards of the object wizard name the categories joined by ` · `.
 
+## Service Requests
+
+A template marked `ServiceRequest` is offered by the customer portal under the request types of its classes and is maintained there by class administrators (`KleeneStar.Portal/docs/kleenestar.portal.md`, *Service Requests*).
+
 ## Permissions
 
 Template permissions mirror field and class permissions:

@@ -102,6 +102,7 @@ namespace KleeneStar.Core
 
             using (AcquireDatabaseLock(db))
             {
+                db.RecordExistingObjectKeys();
                 KleeneStarDbSeeder.SeedAsync(db, administrator).GetAwaiter().GetResult();
             }
         }

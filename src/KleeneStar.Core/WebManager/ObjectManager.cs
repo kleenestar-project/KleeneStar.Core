@@ -157,6 +157,8 @@ namespace KleeneStar.Core.WebManager
             var next = GetObjects(query)
                 .Select(x => x.Key)
                 .Concat(ModelHub.GetAliasKeysWithPrefix(prefix))
+                // nor is the key of a deleted object
+                .Concat(ModelHub.GetIssuedKeysWithPrefix(prefix))
                 .Select(x => pattern.Match(x ?? string.Empty))
                 .Where(m => m.Success)
                 .Select(m => int.TryParse(m.Groups[1].Value, out var number) ? number : 0)

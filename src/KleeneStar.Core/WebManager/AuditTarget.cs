@@ -1,4 +1,4 @@
-using KleeneStar.Model.Entities;
+﻿using KleeneStar.Model.Entities;
 using System;
 using System.Globalization;
 using CalendarEntity = KleeneStar.Model.Entities.Calendar;
@@ -85,6 +85,7 @@ namespace KleeneStar.Core.WebManager
                 ObjectRelation x => new(AuditTargetType.Relation, x.Id, x.SourceObjectId.ToString("D", CultureInfo.InvariantCulture)),
                 ObjectRelationType x => new(AuditTargetType.RelationType, x.Id, x.Key),
                 ObjectShare x => new(AuditTargetType.Share, x.Id, x.ObjectId.ToString("D", CultureInfo.InvariantCulture)),
+                ObjectAudienceShare x => new(AuditTargetType.Share, x.Id, x.ObjectId.ToString("D", CultureInfo.InvariantCulture)),
                 Sprint x => new(AuditTargetType.Sprint, x.Id, x.Name),
                 Identity x => new(AuditTargetType.Identity, x.Id, x.UserName ?? x.Name),
                 Group x => new(AuditTargetType.Group, x.Id, x.Name),

@@ -49,6 +49,8 @@ namespace KleeneStar.Core.Test
             ("_databaseSeedManager", typeof(DatabaseSeedManager)),
             ("_customQuickfilterManager", typeof(CustomQuickfilterManager)),
             ("_hierarchyPathManager", typeof(HierarchyPathManager)),
+            ("_servicePortalManager", typeof(ServicePortalManager)),
+            ("_organizationManager", typeof(OrganizationManager)),
             ("_permissionManager", typeof(PermissionManager)),
             ("_identityManager",  typeof(IdentityManager)),
             ("_groupManager",     typeof(GroupManager)),

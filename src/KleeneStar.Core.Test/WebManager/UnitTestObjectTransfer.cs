@@ -1,4 +1,4 @@
-using KleeneStar.Core.WebManager;
+﻿using KleeneStar.Core.WebManager;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using WebExpress.WebIndex.Queries;
@@ -131,6 +131,30 @@ namespace KleeneStar.Core.Test.WebManager
 
         private static TransferOptions Options(bool declassify = false, IReadOnlyDictionary<Guid, Guid> map = null) =>
             new(TargetId, map ?? new Dictionary<Guid, Guid>(), declassify);
+
+        /// <summary>
+        /// A deleted object's key is not given out again, however high its number was.
+        /// </summary>
+        [Fact]
+        public void NextObjectKey_DoesNotReuseTheKeyOfADeletedObject()
+        {
+            Seed(nameof(NextObjectKey_DoesNotReuseTheKeyOfADeletedObject));
+            var added = new Model.Entities.Object()
+            {
+                Id = Guid.NewGuid(),
+                Key = CoreHub.ObjectManager.NextObjectKey(SourceId),
+                Summary = "Short lived",
+                ClassId = SrcTaskClass,
+                WorkspaceId = SourceId
+            };
+            CoreHub.ObjectManager.Add(added);
+
+            using var unrestricted = CoreHub.SecurityLevelManager.BeginUnrestricted();
+            CoreHub.ObjectManager.Remove(added.Id);
+
+            Assert.Equal("SRC-4", added.Key);
+            Assert.Equal("SRC-5", CoreHub.ObjectManager.NextObjectKey(SourceId));
+        }
 
         /// <summary>
         /// The plan maps the classes by name, lists the field the target lacks, maps "Working" by

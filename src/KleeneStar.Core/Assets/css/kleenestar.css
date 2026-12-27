@@ -4607,3 +4607,17 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 :is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="5"]):has(h1:not(.ks-addon-news *)) h6:not(.ks-addon-news *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
     content: none;
 }
+
+/* the slim form editor of a service request */
+.ks-portal-form-list {
+    counter-reset: none;
+    list-style: none;
+}
+
+.ks-portal-form-handle {
+    cursor: grab;
+}
+
+.ks-portal-form-mode {
+    min-width: 12rem;
+}

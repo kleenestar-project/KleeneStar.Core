@@ -65,6 +65,8 @@ namespace KleeneStar.Core
         private static WorkspaceTransferManager _workspaceTransferManager;
         private static CustomQuickfilterManager _customQuickfilterManager;
         private static HierarchyPathManager _hierarchyPathManager;
+        private static ServicePortalManager _servicePortalManager;
+        private static OrganizationManager _organizationManager;
         private static PermissionManager _permissionManager;
         private static IdentityManager _identityManager;
         private static GroupManager _groupManager;
@@ -300,6 +302,16 @@ namespace KleeneStar.Core
         /// Gets the manager of the hierarchy paths the users defined themselves.
         /// </summary>
         public static IHierarchyPathManager HierarchyPathManager => _hierarchyPathManager ??= ComponentHub.GetComponentManager<HierarchyPathManager>();
+
+        /// <summary>
+        /// Gets the organization manager.
+        /// </summary>
+        public static IOrganizationManager OrganizationManager => _organizationManager ??= ComponentHub.GetComponentManager<OrganizationManager>();
+
+        /// <summary>
+        /// Returns the manager of the service portals.
+        /// </summary>
+        public static IServicePortalManager ServicePortalManager => _servicePortalManager ??= ComponentHub.GetComponentManager<ServicePortalManager>();
 
         /// <summary>
         /// Gets the permission manager, which administers the group-to-policy grants on a resource.
