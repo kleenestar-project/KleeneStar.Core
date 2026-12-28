@@ -93,6 +93,15 @@ namespace KleeneStar.Core.WebManager
         Attachment Add(Guid objectId, string fileName, string contentType, byte[] content, string description, Guid? uploaderId);
 
         /// <summary>
+        /// Attaches a file that brings its own id and creation time, as an import from another
+        /// system does. The id makes the call repeatable: a file stored already is left as it is.
+        /// </summary>
+        /// <param name="attachment">The file with its object, name and content.</param>
+        /// <returns><see langword="true"/> when the file was stored; <see langword="false"/> when
+        /// its id is known, the object does not exist or the file name is empty.</returns>
+        bool Add(Attachment attachment);
+
+        /// <summary>
         /// Changes the human-readable description of an attachment - the text the file surfaces
         /// offer for in-place editing.
         /// </summary>

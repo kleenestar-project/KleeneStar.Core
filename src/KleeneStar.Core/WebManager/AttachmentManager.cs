@@ -194,6 +194,41 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Attaches a file that brings its own id and creation time, as an import from another
+        /// system does. The id makes the call repeatable: a file stored already is left as it is.
+        /// </summary>
+        /// <param name="attachment">The file with its object, name and content.</param>
+        /// <returns><see langword="true"/> when the file was stored; <see langword="false"/> when
+        /// its id is known, the object does not exist or the file name is empty.</returns>
+        public bool Add(Attachment attachment)
+        {
+            ArgumentNullException.ThrowIfNull(attachment);
+
+            if (string.IsNullOrWhiteSpace(attachment.FileName))
+            {
+                return false;
+            }
+
+            using (var db = ModelHub.CreateDbContext())
+            {
+                if (db.Attachments.AsNoTracking().Any(x => x.Id == attachment.Id)
+                    || !db.Objects.AsNoTracking().Any(x => x.Id == attachment.ObjectId))
+                {
+                    return false;
+                }
+            }
+
+            attachment.Size = attachment.Content?.LongLength ?? 0;
+
+            ModelHub.Add(attachment);
+            AttachmentAdded?.Invoke(this, attachment);
+            Announce();
+            TryAddNotification("kleenestar.core:notification.title.created", "kleenestar.core:notification.attachment.created", CoreHub.ObjectManager.GetObject(attachment.ObjectId));
+
+            return true;
+        }
+
+        /// <summary>
         /// Changes the human-readable description of an attachment. Raises
         /// <see cref="AttachmentUpdated"/> when a row existed.
         /// </summary>

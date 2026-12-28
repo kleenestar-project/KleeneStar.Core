@@ -77,6 +77,39 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// A file bringing its own id keeps it with its creation time, and is stored once.
+        /// </summary>
+        [Fact]
+        public void Add_WithOwnId_StoresOnce()
+        {
+            Seed(nameof(Add_WithOwnId_StoresOnce));
+
+            var id = Guid.NewGuid();
+            var created = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+
+            Attachment File(string name, Guid objectId) => new()
+            {
+                Id = id,
+                ObjectId = objectId,
+                FileName = name,
+                ContentType = "text/plain",
+                Content = SampleContent(),
+                Created = created
+            };
+
+            Assert.False(CoreHub.AttachmentManager.Add(File("a.txt", Guid.NewGuid())));
+            Assert.False(CoreHub.AttachmentManager.Add(File(" ", ObjectId)));
+            Assert.True(CoreHub.AttachmentManager.Add(File("a.txt", ObjectId)));
+            Assert.False(CoreHub.AttachmentManager.Add(File("b.txt", ObjectId)));
+
+            var loaded = CoreHub.AttachmentManager.GetAttachment(id);
+
+            Assert.Equal("a.txt", loaded.FileName);
+            Assert.Equal(created, loaded.Created);
+            Assert.Equal(SampleContent().LongLength, loaded.Size);
+        }
+
+        /// <summary>
         /// Verifies that downloading an attachment preserves its name, media type, and payload.
         /// </summary>
         /// <param name="fileName">The original attachment name.</param>
