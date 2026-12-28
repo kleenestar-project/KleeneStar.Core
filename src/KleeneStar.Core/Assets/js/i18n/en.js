@@ -241,6 +241,11 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "template.hierarchy.archived": "Archived",
     "template.hierarchy.archived.help": "An archived template creates no object.",
     "template.hierarchy.missing": "Not available",
-    "template.hierarchy.missing.help": "The template is not available to you."
+    "template.hierarchy.missing.help": "The template is not available to you.",
+
+    "profile.tokens.secret.hint": "Copy the token now. It is not shown again.",
+    "profile.tokens.secret.copy": "Copy token",
+    "profile.tokens.secret.copied": "Copied",
+    "profile.tokens.secret.failed": "Press Ctrl+C to copy"
 
 });

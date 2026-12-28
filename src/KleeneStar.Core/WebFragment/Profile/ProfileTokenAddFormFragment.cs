@@ -26,6 +26,12 @@ namespace KleeneStar.Core.WebFragment.Profile
     public sealed class ProfileTokenAddFormFragment : FragmentControlDataFormAdd
     {
         /// <summary>
+        /// The class <c>kleenestar.core.profile.tokens.js</c> recognizes the form by. The form
+        /// dialog keeps only the classes that begin with <c>wx</c>.
+        /// </summary>
+        public const string FormClass = "wx-kleenestar-token-add";
+
+        /// <summary>
         /// Gets the input control for the label of the token.
         /// </summary>
         public ControlFormItemInputText TokenName { get; } = new()
@@ -69,6 +75,9 @@ namespace KleeneStar.Core.WebFragment.Profile
         public ProfileTokenAddFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            // the script that shows the new token finds the form by this class
+            Classes = [FormClass];
+
             Add(TokenName);
             Add(Scopes);
             Add(Expires);

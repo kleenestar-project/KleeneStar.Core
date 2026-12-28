@@ -607,6 +607,19 @@
     animation: ks-change-flash 1s ease-out;
 }
 
+/* the secret of a new access token: one long word, shown in full and selected with a click */
+.ks-token-secret {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--wx-border-color, #dee2e6);
+    border-radius: 0.375rem;
+    background-color: var(--wx-body-bg, #ffffff);
+    color: var(--wx-body-color, #212529);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ks-change-flash {
         animation: none;
@@ -1560,7 +1573,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     text-decoration: none;
 }
 
-:is(.ks-field-edit-wizard, dialog:has(.ks-field-edit-wizard)) .wx-restwizard-finish {
+:is(.wx-kleenestar-field-edit-wizard, dialog:has(.wx-kleenestar-field-edit-wizard)) .wx-restwizard-finish {
     --wx-btn-color: var(--wx-success-contrast);
     --wx-btn-bg: var(--wx-success);
     --wx-btn-border-color: var(--wx-success);

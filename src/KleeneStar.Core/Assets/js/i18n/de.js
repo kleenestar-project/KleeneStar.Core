@@ -241,6 +241,11 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "template.hierarchy.archived": "Archiviert",
     "template.hierarchy.archived.help": "Eine archivierte Vorlage legt kein Objekt an.",
     "template.hierarchy.missing": "Nicht verfügbar",
-    "template.hierarchy.missing.help": "Die Vorlage ist für Sie nicht verfügbar."
+    "template.hierarchy.missing.help": "Die Vorlage ist für Sie nicht verfügbar.",
+
+    "profile.tokens.secret.hint": "Kopieren Sie das Token jetzt. Es wird nicht noch einmal angezeigt.",
+    "profile.tokens.secret.copy": "Token kopieren",
+    "profile.tokens.secret.copied": "Kopiert",
+    "profile.tokens.secret.failed": "Zum Kopieren Strg+C drücken"
 
 });
