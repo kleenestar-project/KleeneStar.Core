@@ -15,7 +15,8 @@ namespace KleeneStar.Core.WebRestApi
     /// and withdrawals the dialog performs.
     /// </summary>
     /// <remarks>
-    /// Every resource administers the same thing — which group holds which policy on it — so the
+    /// Every resource administers the same thing — which group, organization or account holds
+    /// which policy on it (the framework calls each of them a group) — so the
     /// work is done once here and a resource contributes only its scope and how its id is read
     /// from the route.
     ///
@@ -95,7 +96,7 @@ namespace KleeneStar.Core.WebRestApi
         /// </summary>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>
-        /// The grants, naming the group and the policy. Empty when the route addresses no resource.
+        /// The grants, naming the holder and the policy. Empty when the route addresses no resource.
         /// </returns>
         protected override IEnumerable<RestApiPermissionItem> RetrieveAssignments(IRequest request)
         {
@@ -111,22 +112,38 @@ namespace KleeneStar.Core.WebRestApi
 
             foreach (var assignment in CoreHub.PermissionManager.GetAssignments(Scope, scopeId))
             {
-                yield return new RestApiPermissionItem()
-                {
-                    GroupId = assignment.GroupId.ToString(),
-                    GroupName = assignment.Group?.Name,
-                    PolicyId = assignment.Policy,
-                    PolicyName = PolicyCatalog.GetLabel(assignment.Policy, Scope)
-                };
+                yield return ItemOf(assignment, request);
             }
+        }
+
+        /// <summary>
+        /// Describes a grant for the dialog, with the name and the icon or picture of its holder.
+        /// </summary>
+        /// <param name="assignment">The grant.</param>
+        /// <param name="request">The request providing the display language.</param>
+        /// <returns>The item.</returns>
+        private RestApiPermissionItem ItemOf(PermissionAssignment assignment, IRequest request)
+        {
+            var holder = GrantHolderDirectory.Find(assignment.HolderId);
+
+            return new RestApiPermissionItem()
+            {
+                GroupId = assignment.HolderId.ToString(),
+                GroupName = holder?.Holder.Name ?? I18N.Translate(request, "kleenestar.core:permission.holder.removed"),
+                Icon = holder?.Icon,
+                Image = holder?.Image,
+                PolicyId = assignment.Policy,
+                PolicyName = PolicyCatalog.GetLabel(assignment.Policy, Scope)
+            };
         }
 
         /// <summary>
         /// Builds the locked row of the owner of the resource the request addresses.
         /// </summary>
         /// <remarks>
-        /// The row is keyed by the owner's account id, which no group carries, so it never
-        /// merges with a grant. An inactive owner holds nothing (<c>PermissionManager</c>) and
+        /// The row is keyed by the owner's account id. A grant naming the owner's account merges
+        /// into it, which loses nothing: the owner holds the administrator policy already.
+        /// An inactive owner holds nothing (<c>PermissionManager</c>) and
         /// gets no row.
         /// </remarks>
         /// <param name="request">The request whose route names the resource.</param>
@@ -145,12 +162,11 @@ namespace KleeneStar.Core.WebRestApi
                 return null;
             }
 
-            var name = string.IsNullOrWhiteSpace(identity.Name) ? identity.UserName : identity.Name;
-
             return new RestApiPermissionItem()
             {
                 GroupId = ownerId.ToString(),
-                GroupName = name,
+                GroupName = GrantHolder.NameOf(identity),
+                Image = GrantHolderDirectory.Picture(identity),
                 Badge = I18N.Translate(request, "kleenestar.core:permission.owner"),
                 PolicyId = OwnerPolicy,
                 PolicyName = PolicyCatalog.GetLabel(OwnerPolicy, Scope),
@@ -159,13 +175,13 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Grants a group a policy on the addressed resource.
+        /// Grants a group, an organization or an account a policy on the addressed resource.
         /// </summary>
-        /// <param name="groupId">The group the policy is granted to.</param>
+        /// <param name="groupId">The id of the holder the policy is granted to.</param>
         /// <param name="policyId">The registered name of the policy.</param>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>
-        /// The grant, or null when the resource, the group or the policy is not known — rather than
+        /// The grant, or null when the resource, the holder or the policy is not known — rather than
         /// storing a grant that cannot take effect. A row whose every policy is refused this way
         /// and that holds nothing already is reported as not found by the base endpoint.
         /// </returns>
@@ -173,31 +189,20 @@ namespace KleeneStar.Core.WebRestApi
         {
             var scopeId = ResolveScopeId(request);
 
-            if (!Guid.TryParse(groupId, out var group))
+            if (!Guid.TryParse(groupId, out var holderId))
             {
                 return null;
             }
 
-            var assignment = CoreHub.PermissionManager.Assign(Scope, scopeId, group, policyId);
+            var assignment = CoreHub.PermissionManager.Assign(Scope, scopeId, holderId, policyId);
 
-            if (assignment is null)
-            {
-                return null;
-            }
-
-            return new RestApiPermissionItem()
-            {
-                GroupId = assignment.GroupId.ToString(),
-                GroupName = assignment.Group?.Name ?? CoreHub.GroupManager.GetGroup(group)?.Name,
-                PolicyId = assignment.Policy,
-                PolicyName = PolicyCatalog.GetLabel(assignment.Policy, Scope)
-            };
+            return assignment is null ? null : ItemOf(assignment, request);
         }
 
         /// <summary>
-        /// Withdraws a policy from a group on the addressed resource.
+        /// Withdraws a policy from a group, an organization or an account on the addressed resource.
         /// </summary>
-        /// <param name="groupId">The group the policy is withdrawn from.</param>
+        /// <param name="groupId">The id of the holder the policy is withdrawn from.</param>
         /// <param name="policyId">The registered name of the policy.</param>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>True when a grant was withdrawn; false when there was none.</returns>
@@ -205,16 +210,16 @@ namespace KleeneStar.Core.WebRestApi
         {
             var scopeId = ResolveScopeId(request);
 
-            return Guid.TryParse(groupId, out var group) &&
-                CoreHub.PermissionManager.Revoke(Scope, scopeId, group, policyId);
+            return Guid.TryParse(groupId, out var holderId) &&
+                CoreHub.PermissionManager.Revoke(Scope, scopeId, holderId, policyId);
         }
 
         /// <summary>
         /// Narrows the listed rows by the dialog's search term.
         /// </summary>
         /// <remarks>
-        /// A row is a group with every policy it holds, so the term is matched against what that
-        /// row shows — the group and the chips as labelled — and searching for what is on screen
+        /// A row is a holder with every policy it holds, so the term is matched against what that
+        /// row shows — the name and the chips as labelled — and searching for what is on screen
         /// finds it. The registered policy name is matched as well, because it is what the grant is
         /// stored under and what an administrator is likely to have at hand.
         /// </remarks>

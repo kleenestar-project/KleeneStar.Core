@@ -120,7 +120,7 @@ namespace KleeneStar.Core.WebFragment.Object
 
             section.Add(list);
 
-            if (ContentAuthorization.MayWrite(@object, request))
+            if (ContentAuthorization.MayShare(@object, request))
             {
                 var uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Share>()?.BindParameters(new ObjectKeyParameter(@object.Key));
 

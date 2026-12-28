@@ -71,6 +71,54 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that a workspace whose every grant lost its holder stays closed, but can be
+        /// administered by the installation's administrators, and that one grant somebody still
+        /// holds keeps them out again.
+        /// </summary>
+        [Fact]
+        public void IsGranted_WhenEveryHolderIsGone_LeavesTheWorkspaceToTheAdministrators()
+        {
+            // arrange
+            var database = nameof(IsGranted_WhenEveryHolderIsGone_LeavesTheWorkspaceToTheAdministrators);
+            var administratorId = Guid.NewGuid();
+            Seed(database);
+
+            void Grant(Guid? groupId)
+            {
+                using var db = CoreHubFixture.CreateDbContext(database);
+                db.PermissionAssignments.Add(new PermissionAssignment { Scope = PermissionScope.Workspace, ScopeId = WorkspaceId.ToString(), GroupId = groupId, Policy = "workspace_view_policy", Created = DateTime.UtcNow });
+                db.SaveChanges();
+            }
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                var administrators = db.Groups.FirstOrDefault(x => x.Id == Group.AdministratorsId) ?? new Group { Id = Group.AdministratorsId, Name = "Admin" };
+                db.Identities.Add(new Identity { Id = administratorId, Name = "Root", UserName = "root", Email = "root@example.com", PasswordHash = "x", GroupMemberships = [new IdentityGroupMembership { Group = administrators }] });
+                db.SaveChanges();
+            }
+
+            // act
+            Grant(null);
+            var manager = CoreHub.PermissionManager;
+
+            // validation
+            Assert.True(manager.IsGranted(administratorId, typeof(WorkspaceManageProfilesPermission), Chain()));
+            Assert.True(manager.IsGranted(administratorId, typeof(WorkspaceReadPermission), Chain()));
+            Assert.DoesNotContain(WorkspaceId, manager.GetRefusedWorkspaceIds(administratorId, typeof(WorkspaceReadPermission)));
+
+            foreach (var other in new[] { MemberId, OutsiderId, Guid.Empty })
+            {
+                Assert.False(manager.IsGranted(other, typeof(WorkspaceReadPermission), Chain()));
+                Assert.False(manager.IsGranted(other, typeof(WorkspaceManageProfilesPermission), Chain()));
+                Assert.Contains(WorkspaceId, manager.GetRefusedWorkspaceIds(other, typeof(WorkspaceReadPermission)));
+            }
+
+            // somebody holds a grant again
+            Grant(GroupId);
+            Assert.False(manager.IsGranted(administratorId, typeof(WorkspaceManageProfilesPermission), Chain()));
+        }
+
+        /// <summary>
         /// Verifies that single checks, list filters and revocation agree on resource name casing.
         /// </summary>
         /// <param name="scope">The stored spelling of the workspace or class scope.</param>

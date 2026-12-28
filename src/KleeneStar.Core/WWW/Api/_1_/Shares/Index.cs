@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
@@ -11,7 +12,8 @@ using WebExpress.WebCore.WebRestApi;
 namespace KleeneStar.Core.WWW.Api._1_.Shares
 {
     /// <summary>
-    /// Sets whom an object is shared with.
+    /// Sets whom an object is shared with, tells the people it is newly shared with, and sends it
+    /// by e-mail where that is asked for.
     /// </summary>
     [Title("kleenestar.core:object.share.title")]
     [Cache]
@@ -44,13 +46,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Shares
                 return new ResponseNotFound();
             }
 
-            if (!ContentAuthorization.MayWrite(@object, request))
+            if (!ContentAuthorization.MayShare(@object, request))
             {
                 return new ResponseForbidden();
             }
 
             var payload = JsonApi.Read<Dictionary<string, JsonElement>>(request) ?? [];
-            var value = payload.TryGetValue("targets", out var element) ? PortalFields.Text(element) : null;
+            var value = Text(payload, "targets");
             var people = new HashSet<Guid>();
             var groups = new HashSet<Guid>();
             var organizations = new HashSet<Guid>();
@@ -78,6 +80,25 @@ namespace KleeneStar.Core.WWW.Api._1_.Shares
                 }
             }
 
+            var senderId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+            var addresses = ObjectShareNotices.ParseAddresses(Text(payload, "addresses"), out var invalid);
+            var message = Text(payload, "message")?.Trim();
+            var toAll = string.Equals(Text(payload, "mail"), "true", StringComparison.OrdinalIgnoreCase);
+            var mailing = toAll || addresses.Count > 0 || invalid is not null;
+            var written = toAll
+                ? ObjectShareNotices.AccountsOf(people, groups, organizations)
+                    .Where(x => x.Id != senderId && ObjectShareNotices.HasAddress(x))
+                    .ToList()
+                : [];
+
+            var named = people.Count + groups.Count + organizations.Count + addresses.Count > 0;
+
+            // nothing is shared before the comment and the mail are known to be possible
+            if ((CommentRefusal(message, named) ?? (mailing ? MailRefusal(invalid, written.Count + addresses.Count) : null)) is { } refusal)
+            {
+                return JsonApi.Refuse(string.Format(I18N.Translate(request, "kleenestar.core:object.share." + refusal), invalid, ObjectShareNotices.MaxRecipients, ObjectShareNotices.MaxMessage));
+            }
+
             var shares = CoreHub.ShareManager.GetShares(@object.Id).Select(x => x.IdentityId).ToList();
             var audiences = CoreHub.ShareManager.GetAudienceShares().Where(x => x.ObjectId == @object.Id).ToList();
 
@@ -86,9 +107,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Shares
                 CoreHub.ShareManager.Remove(@object.Id, gone);
             }
 
-            foreach (var added in people.Except(shares))
+            foreach (var person in people.Except(shares))
             {
-                CoreHub.ShareManager.Add(@object.Id, added);
+                CoreHub.ShareManager.Add(@object.Id, person);
             }
 
             foreach (var audience in audiences.Where(x => x.GroupId is Guid g ? !groups.Contains(g) : !organizations.Contains(x.OrganizationId ?? Guid.Empty)))
@@ -107,7 +128,66 @@ namespace KleeneStar.Core.WWW.Api._1_.Shares
                 CoreHub.ShareManager.AddAudience(@object.Id, null, organization);
             }
 
+            // a comment is meant for everybody named, a share without one for whom it newly reaches
+            var told = !string.IsNullOrEmpty(message) ? ObjectShareNotices.AccountsOf(people, groups, organizations) : ObjectShareNotices.AccountsOf
+            (
+                people.Except(shares),
+                groups.Except(audiences.Where(x => x.GroupId is not null).Select(x => x.GroupId.Value)),
+                organizations.Except(audiences.Where(x => x.OrganizationId is not null).Select(x => x.OrganizationId.Value))
+            );
+            var recipients = told.Where(x => x.Id != senderId).ToList();
+            var writtenIds = written.Select(x => x.Id).ToHashSet();
+
+            ObjectShareNotices.Notify(@object, senderId, recipients.Where(x => writtenIds.Contains(x.Id)), message, mailed: true);
+            ObjectShareNotices.Notify(@object, senderId, recipients.Where(x => !writtenIds.Contains(x.Id)), message, mailed: false);
+
+            if (mailing)
+            {
+                ObjectShareNotices.Mail(@object, senderId, written, addresses, message, request);
+                CoreHub.AddNotification("kleenestar.core:notification.share.title", "kleenestar.core:notification.share.mailed", @object);
+            }
+
             return JsonApi.Json(new { id = @object.Id });
+        }
+
+        /// <summary>
+        /// Names what stands against the comment.
+        /// </summary>
+        /// <param name="message">The comment, or null.</param>
+        /// <param name="named">Whether anybody is named who could read it.</param>
+        /// <returns>The end of the i18n key of the refusal, or null.</returns>
+        private static string CommentRefusal(string message, bool named)
+        {
+            return string.IsNullOrEmpty(message) ? null
+                : !named ? "message.nobody"
+                : message.Length > ObjectShareNotices.MaxMessage ? "message.toolong"
+                : null;
+        }
+
+        /// <summary>
+        /// Names what stands against sending the share by e-mail.
+        /// </summary>
+        /// <param name="invalid">An entry that is no address, or null.</param>
+        /// <param name="recipients">The number of recipients.</param>
+        /// <returns>The end of the i18n key of the refusal, or null.</returns>
+        private static string MailRefusal(string invalid, int recipients)
+        {
+            return !ObjectShareNotices.CanMail ? "mail.off"
+                : invalid is not null ? "addresses.invalid"
+                : recipients == 0 ? "mail.nobody"
+                : recipients > ObjectShareNotices.MaxRecipients ? "mail.toomany"
+                : null;
+        }
+
+        /// <summary>
+        /// Reads a field of the form.
+        /// </summary>
+        /// <param name="payload">The form.</param>
+        /// <param name="name">The name of the field.</param>
+        /// <returns>The text, or null.</returns>
+        private static string Text(Dictionary<string, JsonElement> payload, string name)
+        {
+            return payload.TryGetValue(name, out var element) ? PortalFields.Text(element) : null;
         }
     }
 }

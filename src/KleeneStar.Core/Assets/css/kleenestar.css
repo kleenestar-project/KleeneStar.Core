@@ -1426,6 +1426,8 @@ body:has(.ks-welcome) #wx-header-notifications {
 
 .ks-notification-summary p {
     margin: 0;
+    /* the comment of a share keeps its lines */
+    white-space: pre-line;
 }
 
 .ks-notification-summary a {

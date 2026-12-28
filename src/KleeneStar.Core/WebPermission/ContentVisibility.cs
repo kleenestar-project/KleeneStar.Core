@@ -256,6 +256,7 @@ namespace KleeneStar.Core.WebPermission
                 typeof(Identity),
                 typeof(IdentityGroupMembership),
                 typeof(Group),
+                typeof(Organization),
                 typeof(Class),
                 typeof(Workspace));
         }

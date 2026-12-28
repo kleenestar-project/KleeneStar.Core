@@ -67,6 +67,12 @@ namespace KleeneStar.Core.WebManager
                 return "Automation";
             }
 
+            // a share carries the comment of whoever shares instead of a key
+            if (title == "kleenestar.core:notification.share.title")
+            {
+                return "Sharing";
+            }
+
             const string prefix = "kleenestar.core:";
             if (!message.StartsWith(prefix, StringComparison.Ordinal))
             {

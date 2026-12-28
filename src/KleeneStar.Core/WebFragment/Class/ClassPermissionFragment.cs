@@ -66,7 +66,7 @@ namespace KleeneStar.Core.WebFragment.Class
             }
 
             var grants = CoreHub.PermissionManager.GetAssignments(PermissionScope.Workspace, workspace.Id.ToString())
-                .Where(x => x.Group?.State == GroupState.Active && PermissionManager.ReachesClass(x.Policy))
+                .Where(x => IsEffective(x) && PermissionManager.ReachesClass(x.Policy))
                 .ToList();
 
             var source = I18N.Translate(request, "kleenestar.core:class.permission.inherited", workspace.Key);
@@ -78,12 +78,28 @@ namespace KleeneStar.Core.WebFragment.Class
         }
 
         /// <summary>
-        /// Shows the source of inherited access and lists group profiles for workspace administrators.
+        /// Determines whether a grant can reach anybody: a disabled group, an inactive account and
+        /// a removed holder hold nothing.
+        /// </summary>
+        /// <param name="grant">The grant.</param>
+        /// <returns>True when the holder is in effect.</returns>
+        private static bool IsEffective(PermissionAssignment grant)
+        {
+            if (grant.IdentityId is Guid identityId)
+            {
+                return CoreHub.IdentityManager.GetIdentity(identityId)?.State == IdentityState.Active;
+            }
+
+            return grant.OrganizationId is not null || grant.Group?.State == GroupState.Active;
+        }
+
+        /// <summary>
+        /// Shows the source of inherited access and lists the granted profiles for workspace administrators.
         /// </summary>
         /// <param name="request">The request providing the display language.</param>
         /// <param name="source">The translated badge text identifying the workspace.</param>
         /// <param name="grants">The workspace assignments that reach this class.</param>
-        /// <param name="details">Whether the caller may see the workspace's group assignments.</param>
+        /// <param name="details">Whether the caller may see the workspace's assignments.</param>
         /// <param name="ownerId">The owner of a personal workspace, if any.</param>
         /// <returns>The inherited section without editing controls, or null when no rights descend.</returns>
         private static IHtmlNode RenderInherited(IRequest request, string source,
@@ -108,9 +124,7 @@ namespace KleeneStar.Core.WebFragment.Class
                 };
             }
 
-            var recipient = hasOwner
-                ? "kleenestar.core:class.permission.recipient"
-                : "kleenestar.core:workspace.permissions.table.group";
+            const string recipient = "kleenestar.core:class.permission.recipient";
             var table = new HtmlElementTableTable
             {
                 Class = "table table-sm align-middle mb-0",
@@ -128,12 +142,12 @@ namespace KleeneStar.Core.WebFragment.Class
                     new HtmlElementTableTd(ClassStructureScope.CreateSourceBadge(source))));
             }
 
-            foreach (var group in grants.GroupBy(x => x.GroupId))
+            foreach (var group in grants.GroupBy(x => x.HolderId))
             {
                 var policies = group.Select(x => PolicyCatalog.GetLabel(x.Policy, PermissionScope.Workspace))
                     .Distinct(StringComparer.OrdinalIgnoreCase);
                 table.Rows.Add(new HtmlElementTableTr(
-                    new HtmlElementTableTd(new HtmlText(group.First().Group.Name)),
+                    new HtmlElementTableTd(new HtmlText(group.First().Group?.Name ?? GrantHolder.Find(group.Key)?.Name)),
                     new HtmlElementTableTd(new HtmlText(string.Join(", ", policies))),
                     new HtmlElementTableTd(ClassStructureScope.CreateSourceBadge(source))));
             }

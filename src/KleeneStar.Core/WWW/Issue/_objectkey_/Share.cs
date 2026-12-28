@@ -20,7 +20,8 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.Issue._objectkey_
 {
     /// <summary>
-    /// The dialog that sets whom an object is shared with.
+    /// The dialog that sets whom an object is shared with, and sends it to them and to further
+    /// addresses by e-mail.
     /// </summary>
     [WebIcon<IconShareNodes>]
     [Title("kleenestar.core:object.share.title")]
@@ -37,7 +38,7 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
             var key = renderContext.Request.GetParameter<ObjectKeyParameter>()?.Value;
             var @object = CoreHub.ObjectManager.GetObjectByKey(key);
 
-            if (@object is null || !ContentAuthorization.MayWrite(@object, renderContext.Request))
+            if (!ContentAuthorization.MayShare(@object, renderContext.Request))
             {
                 throw PageAuthorization.Refuse();
             }
@@ -89,9 +90,45 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
 
             form.Add(new PortalFormTitle(null, "kleenestar.core:object.share.title"));
             form.Add(selection);
+            form.Add(new ControlFormItemInputText("object-share-message")
+            {
+                Name = _ => "message",
+                Label = _ => "kleenestar.core:object.share.message.label",
+                Help = _ => "kleenestar.core:object.share.message.help",
+                Format = _ => TypeEditTextFormat.Multiline,
+                MaxLength = _ => ObjectShareNotices.MaxMessage
+            });
+            AddMail(form);
             form.AddPrimaryButton(new ControlFormItemButtonSubmit() { Text = _ => "kleenestar.core:servicerequest.save", Icon = _ => new IconCheck() });
 
             visualTree.Content.MainPanel.AddPrimary(form);
+        }
+
+        /// <summary>
+        /// Adds the fields that share by e-mail, where the installation sends any.
+        /// </summary>
+        /// <param name="form">The form.</param>
+        private static void AddMail(ControlDataForm form)
+        {
+            if (!ObjectShareNotices.CanMail)
+            {
+                return;
+            }
+
+            form.Add(new ControlFormItemInputCheck("object-share-mail")
+            {
+                Name = _ => "mail",
+                Label = _ => "kleenestar.core:object.share.mail.label",
+                Help = _ => "kleenestar.core:object.share.mail.help",
+                Layout = _ => TypeLayoutCheck.Switch
+            });
+            form.Add(new ControlFormItemInputText("object-share-addresses")
+            {
+                Name = _ => "addresses",
+                Label = _ => "kleenestar.core:object.share.addresses.label",
+                Help = _ => "kleenestar.core:object.share.addresses.help",
+                Placeholder = _ => "name@example.com"
+            });
         }
     }
 }

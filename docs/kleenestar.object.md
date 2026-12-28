@@ -893,6 +893,31 @@ After the move, the object is displayed in the new class and/or workspace. Only 
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
+### Object Management - Share (Modal)
+
+The entry *Share* of the overflow menu (`ObjectItemShareMoreFragment`) on the issue, asset,
+document and blog pages, on the pages of the plugins' kinds and in the preview pane opens
+`WWW/Issue/{objectkey}/Share`; it is offered to signed-in callers who may change the object
+(`ContentAuthorization.MayShare`, which the dialog and the endpoint ask as well: a visitor never
+shares, even where anonymous callers may edit). The dialog names the people, groups and organizations the object is shared with and stores them
+through `POST /api/1/shares?object=<id>`.
+
+A share is an invitation, not a grant. In the portal it makes a request visible to whom it names;
+in the core, reading stays with the grants and the security level.
+
+- **Notification.** Accounts newly reached by a share (members of a group or an organization
+  included) find it in their notification center, if they may read the object. The topic is
+  *Sharing*.
+- **Comment.** An optional comment (at most 500 characters) goes to everyone named, those the object
+  was already shared with included: it stands in the details an entry of the notification bell
+  opens, in the notification center and in the mail; the entry itself only names whoever shares. It is no comment of the object's thread.
+- **E-mail.** With a mail server configured (`INotificationMailManager.IsAvailable`), *Notify by
+  e-mail* writes to everyone named, and *Further e-mail addresses* to addresses outside. Every
+  recipient gets a mail of their own with the title, the comment and the link, in the language of
+  their account. At most 100 recipients at a time; a wrong address refuses the whole request
+  before anything is shared. The mail never holds content, and of an object with a security level
+  only the key goes to a recipient who is not known to be cleared (`WebPortal/ObjectShareNotices`).
+
 ### Object Management - Export (Modal)
 
 The entry *Export* of the overflow menu (`ObjectItemExportMoreFragment`) on the issue, asset,

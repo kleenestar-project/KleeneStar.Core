@@ -42,6 +42,21 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Determines whether the caller may share an object: a signed-in account that may change
+        /// it. A visitor may not, whatever is granted: sharing names the accounts of the
+        /// installation and sends mail in somebody's name.
+        /// </summary>
+        /// <param name="object">The object.</param>
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when the object may be shared.</returns>
+        public static bool MayShare(ObjectEntity @object, IRequest request)
+        {
+            return @object is not null
+                && CoreHub.SessionManager.GetCurrentIdentityId(request) != Guid.Empty
+                && MayWrite(@object, request);
+        }
+
+        /// <summary>
         /// Determines whether the caller may move an object below another one (or to the root
         /// of its workspace).
         /// </summary>

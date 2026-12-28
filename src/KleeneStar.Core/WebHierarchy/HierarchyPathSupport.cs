@@ -154,7 +154,8 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
-        /// Returns the active account and effective groups that can receive a shared path.
+        /// Returns the ids a share can name to reach an account: the active account, its effective
+        /// groups and its organizations.
         /// </summary>
         /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
         /// <returns>The identifiers used to evaluate a path share.</returns>
@@ -235,8 +236,8 @@ namespace KleeneStar.Core.WebHierarchy
         }
 
         /// <summary>
-        /// Keeps of the submitted recipients those that exist: accounts other than the owner, and
-        /// groups. The signed-in users are a group by definition (implicit membership), so they
+        /// Keeps of the submitted recipients those that exist: accounts other than the owner,
+        /// groups and organizations. The signed-in users are a group by definition (implicit membership), so they
         /// are kept without a lookup; the anonymous group is dropped, since nobody signed in is
         /// offered no path to share.
         /// </summary>

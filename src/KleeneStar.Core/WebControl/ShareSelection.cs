@@ -9,9 +9,9 @@ namespace KleeneStar.Core.WebControl
     /// edit may also view, so a recipient belongs in one of the two fields.
     /// </summary>
     /// <remarks>
-    /// Both fields are the selection of accounts and groups the hierarchy paths introduced
+    /// Both fields are the selection of recipients the hierarchy paths introduced
     /// (<c>/api/1/hierarchypaths/principals</c>): the groups, the group of signed-in accounts
-    /// first and standing for everyone, then the accounts with their avatars. The value is the id list
+    /// first and standing for everyone, the organizations, then the accounts with their avatars. The value is the id list
     /// the resource stores.
     /// </remarks>
     internal static class ShareSelection
@@ -44,7 +44,7 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
-        /// Builds a selection of accounts and groups.
+        /// Builds a selection of accounts, groups and organizations.
         /// </summary>
         /// <param name="name">The name the list is submitted and loaded under.</param>
         /// <param name="label">The label, as an internationalization key.</param>

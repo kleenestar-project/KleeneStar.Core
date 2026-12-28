@@ -144,7 +144,8 @@ namespace KleeneStar.Core.WebFragment.Notification
                 Image = _ => string.IsNullOrWhiteSpace(image) ? null : new UriEndpoint(image),
                 Icon = _ => string.IsNullOrWhiteSpace(image) ? ResolveIcon(notification) : null,
                 Text = _ => Describe(notification, renderContext),
-                Tooltip = _ => I18N.Translate(renderContext, notification.MessageKey),
+                // a comment is read in the details, not in passing over the bell
+                Tooltip = _ => I18N.Translate(renderContext, WebPortal.ObjectShareNotices.AnnouncementOf(notification)),
                 PrimaryAction = _ => NotificationDetailModalFragment.Open(notification.Id, renderContext.Request)
             }
                 .Render(renderContext, visualTree);

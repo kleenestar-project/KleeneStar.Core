@@ -55,15 +55,50 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The organizations.</returns>
         public IReadOnlyList<Organization> GetOrganizationsOf(Guid identityId)
         {
-            if (identityId == Guid.Empty)
+            var identity = identityId == Guid.Empty ? null : CoreHub.IdentityManager.GetIdentity(identityId);
+
+            if (identity?.State != IdentityState.Active)
             {
                 return [];
             }
 
-            return [.. GetOrganizations().Where(x => MembersOf(x).Contains(identityId))];
+            var all = GetOrganizations();
+            var groups = ActiveGroupsOf(identity).ToHashSet();
+            var found = new HashSet<Guid>();
+            var open = new Queue<Organization>(all.Where(x => x.IdentityIds.Contains(identityId)
+                || (identity.TenantId is Guid tenantId && x.TenantIds.Contains(tenantId))
+                || x.GroupIds.Any(groups.Contains)));
+
+            // who belongs to a sub-organization belongs to every organization above it
+            while (open.TryDequeue(out var organization))
+            {
+                if (found.Add(organization.Id) && all.FirstOrDefault(x => x.Id == organization.ParentId) is { } parent)
+                {
+                    open.Enqueue(parent);
+                }
+            }
+
+            return [.. all.Where(x => found.Contains(x.Id))];
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Returns the groups through which an account belongs to an organization: the active
+        /// ones, since a disabled group carries nothing.
+        /// </summary>
+        /// <param name="identity">The account.</param>
+        /// <returns>The identifiers of the groups.</returns>
+        private static IEnumerable<Guid> ActiveGroupsOf(Identity identity)
+        {
+            return (identity.GroupMemberships ?? [])
+                .Where(x => x.Group is { State: GroupState.Active })
+                .Select(x => x.Group.Id);
+        }
+
+        /// <summary>
+        /// Returns the sub-organizations of an organization, on every level.
+        /// </summary>
+        /// <param name="organizationId">The organization.</param>
+        /// <returns>The organizations beneath it, nearest first.</returns>
         public IReadOnlyList<Organization> GetDescendantsOf(Guid organizationId)
         {
             var all = GetOrganizations();
@@ -119,7 +154,7 @@ namespace KleeneStar.Core.WebManager
                 .Where(x => x.State == IdentityState.Active)
                 .Where(x => identities.Contains(x.Id)
                     || (x.TenantId is Guid tenantId && tenants.Contains(tenantId))
-                    || x.GroupMemberships.Any(g => g.Group != null && groups.Contains(g.Group.Id)))
+                    || ActiveGroupsOf(x).Any(groups.Contains))
                 .Select(x => x.Id)
                 .ToHashSet();
         }
