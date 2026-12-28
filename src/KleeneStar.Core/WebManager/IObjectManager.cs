@@ -306,6 +306,16 @@ namespace KleeneStar.Core.WebManager
         IObjectManager Remove(System.Guid objectId);
 
         /// <summary>
+        /// Removes an object, provided it is still at the revision the deletion was decided on.
+        /// </summary>
+        /// <param name="objectId">The object id to be removed.</param>
+        /// <param name="expected">The revision, compared in the transaction recording the deletion.</param>
+        /// <returns>The current instance to allow for method chaining.</returns>
+        /// <exception cref="HierarchyConflictException">The object still has children.</exception>
+        /// <exception cref="Model.ObjectVersionConflictException">The object was changed meanwhile.</exception>
+        IObjectManager Remove(System.Guid objectId, int expected);
+
+        /// <summary>
         /// Returns the parent of the specified object, or <c>null</c> when none is set.
         /// </summary>
         /// <param name="objectId">The id of the child object.</param>

@@ -435,21 +435,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             using var db = ModelHub.CreateDbContext();
             foreach (var field in fields)
             {
-                var raw = SerializePayloadValue(payload[field.Name]);
-                var path = CascadingReference.ReadPath(raw);
-                if (path is { Length: 0 } && !field.Required)
-                {
-                    continue;
-                }
+                var stored = previous is not null && previous.TryGetValue(field.Id, out var value) ? value.Data ?? string.Empty : null;
 
-                if (path is { Length: > 0 } && previous is not null && previous.TryGetValue(field.Id, out var value)
-                    && path.SequenceEqual(CascadingReference.ReadPath(value.Data) ?? []))
-                {
-                    continue;
-                }
-
-                var levels = CascadingReference.Read(field.ReferenceLevels);
-                if (path is null || path.Length == 0 || path.Length != levels.Count || !CascadingReference.Matches(db, levels, path))
+                if (!global::KleeneStar.Core.WebManager.ObjectWriteRules.IsReferencePath(db, field, SerializePayloadValue(payload[field.Name]), stored))
                 {
                     result.Add(I18N.Translate(request, "kleenestar.core:field.referencelevels.path.invalid"), field.Name);
                 }
@@ -480,9 +468,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return result;
             }
 
-            var parent = global::KleeneStar.Core.WebManager.ObjectHierarchy.Read(parentId);
-
-            if (!CoreHub.WorkspaceManager.IsHome(parent))
+            if (global::KleeneStar.Core.WebManager.ObjectWriteRules.MayBeParent(parentId))
             {
                 return result;
             }
@@ -518,22 +504,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return result;
             }
 
-            // an unchanged classification is not a new decision and is left alone, so an edit of
-            // a record somebody was cleared for yesterday does not become unsavable today
-            if (existingItem?.SecurityLevelId == securityLevelId)
-            {
-                return result;
-            }
-
             var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
             var classId = existingItem?.ClassId
                 ?? (payload.TryGetGuid(nameof(Model.Entities.Object.ClassId), out var payloadClassId) ? payloadClassId : Guid.Empty);
 
-            var assignable = classId == Guid.Empty
-                ? []
-                : CoreHub.SecurityLevelManager.GetAssignableSecurityLevels(classId, identityId);
-
-            if (assignable.Any(x => x.Id == securityLevelId))
+            // an unchanged classification is not a new decision and is left alone, so an edit of
+            // a record somebody was cleared for yesterday does not become unsavable today
+            if (global::KleeneStar.Core.WebManager.ObjectWriteRules.MayAssignSecurityLevel(classId, existingItem?.SecurityLevelId, securityLevelId, identityId))
             {
                 return result;
             }

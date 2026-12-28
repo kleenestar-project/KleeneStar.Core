@@ -590,7 +590,11 @@ namespace KleeneStar.Core.WebManager
 
             objectEntity.Description = ProseText.ForStorage(objectEntity.Description);
 
-            ModelHub.Update(objectEntity);
+            // a scope bound to a revision writes the row together with its commit, or not at all
+            if ((CoreHub.CommitManager as CommitManager)?.TryStageRow(objectEntity) != true)
+            {
+                ModelHub.Update(objectEntity);
+            }
 
             // a changed parent moves the object's row and its subtree's in the path index
             if (previousParentId != objectEntity.ParentId)
@@ -600,12 +604,12 @@ namespace KleeneStar.Core.WebManager
 
             RecordProperties(objectEntity.Id, previous, objectEntity);
 
-            ObjectUpdated?.Invoke(this, objectEntity);
+            Announce(objectEntity.Id, () => ObjectUpdated?.Invoke(this, objectEntity));
 
             ObjectChangeNotices.Notify(objectEntity.Id);
 
             // create notification
-            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.object.updated", objectEntity);
+            Announce(objectEntity.Id, () => CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.object.updated", objectEntity));
 
             return this;
         }
@@ -632,6 +636,28 @@ namespace KleeneStar.Core.WebManager
         /// <exception cref="HierarchyConflictException">The object still has children.</exception>
         public IObjectManager Remove(Guid objectId)
         {
+            return RemoveAt(objectId, null);
+        }
+
+        /// <summary>
+        /// Removes an object, provided it is still at the revision the deletion was decided on.
+        /// </summary>
+        /// <param name="objectId">The object id to be removed.</param>
+        /// <param name="expected">The revision, compared in the transaction recording the deletion.</param>
+        /// <returns>The current instance to allow for method chaining.</returns>
+        public IObjectManager Remove(Guid objectId, int expected)
+        {
+            return RemoveAt(objectId, expected);
+        }
+
+        /// <summary>
+        /// Removes an object.
+        /// </summary>
+        /// <param name="objectId">The object id to be removed.</param>
+        /// <param name="expected">The revision it has to be at, or <see langword="null"/> for any.</param>
+        /// <returns>The current instance to allow for method chaining.</returns>
+        private ObjectManager RemoveAt(Guid objectId, int? expected)
+        {
             var objectEntry = GetObject(objectId);
 
             if (objectEntry is not null)
@@ -653,7 +679,7 @@ namespace KleeneStar.Core.WebManager
                 // just as the audit log names the actor from the session
                 var actor = CoreHub.SessionManager?.GetCurrentIdentityId(null) ?? Guid.Empty;
 
-                CoreHub.CommitManager.AddCommit(objectId, CommitType.Deleted, [], actor);
+                CoreHub.CommitManager.AddCommit(objectId, CommitType.Deleted, [], actor, expected: expected);
 
                 ModelHub.Remove(objectEntry);
                 ObjectRemoved?.Invoke(this, objectEntry);
@@ -1129,6 +1155,23 @@ namespace KleeneStar.Core.WebManager
             }
 
             return height;
+        }
+
+        /// <summary>
+        /// Runs an announcement once the change it is about is written.
+        /// </summary>
+        /// <param name="objectId">The changed object.</param>
+        /// <param name="action">The announcement.</param>
+        private static void Announce(System.Guid objectId, System.Action action)
+        {
+            if (CoreHub.CommitManager is CommitManager commits)
+            {
+                commits.WhenWritten(objectId, action);
+            }
+            else
+            {
+                action();
+            }
         }
 
         /// <summary>

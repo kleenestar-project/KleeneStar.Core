@@ -152,9 +152,18 @@ namespace KleeneStar.Core.WebManager
         /// <param name="identityId">The approver.</param>
         /// <param name="verdict">The verdict.</param>
         /// <param name="reason">The reason; required for a rejection.</param>
+        /// <param name="expected">
+        /// The <see cref="Approval.Version"/> the decision is made on, or <see langword="null"/> to
+        /// decide whatever step awaits decisions by now.
+        /// </param>
+        /// <param name="objectVersion">
+        /// The revision of the object the decision is made on, compared in the transaction storing
+        /// it, or <see langword="null"/> for any.
+        /// </param>
         /// <returns>The approval after the decision.</returns>
         /// <exception cref="ApprovalRefusedException">The decision is not possible.</exception>
-        Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason);
+        /// <exception cref="Model.ObjectVersionConflictException">The object was changed meanwhile.</exception>
+        Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason, Guid? expected = null, int? objectVersion = null);
 
         /// <summary>
         /// Withdraws a pending approval.

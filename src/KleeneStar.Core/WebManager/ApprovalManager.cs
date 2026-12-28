@@ -325,8 +325,25 @@ namespace KleeneStar.Core.WebManager
             return ModelHub.GetApproval(approval.Id);
         }
 
-        /// <inheritdoc/>
-        public Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason)
+        /// <summary>
+        /// Records the decision of an approver on the step awaiting decisions.
+        /// </summary>
+        /// <param name="approvalId">The approval.</param>
+        /// <param name="identityId">The approver.</param>
+        /// <param name="verdict">The verdict.</param>
+        /// <param name="reason">The reason; required for a rejection.</param>
+        /// <param name="expected">
+        /// The <see cref="Approval.Version"/> the decision is made on, or <see langword="null"/> to
+        /// decide whatever step awaits decisions by now.
+        /// </param>
+        /// <param name="objectVersion">
+        /// The revision of the object the decision is made on, compared in the transaction storing
+        /// it, or <see langword="null"/> for any.
+        /// </param>
+        /// <returns>The approval after the decision.</returns>
+        /// <exception cref="ApprovalRefusedException">The decision is not possible.</exception>
+        /// <exception cref="ObjectVersionConflictException">The object was changed meanwhile.</exception>
+        public Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason, Guid? expected = null, int? objectVersion = null)
         {
             if (verdict == ApprovalVerdict.Reject && string.IsNullOrWhiteSpace(reason))
             {
@@ -343,6 +360,12 @@ namespace KleeneStar.Core.WebManager
                 if (approval.State != ApprovalState.Pending)
                 {
                     throw new ApprovalRefusedException("The approval has already been decided.");
+                }
+
+                // the write below compares the version once more, so this holds until then
+                if (expected is Guid version && approval.Version != version)
+                {
+                    throw new ApprovalRefusedException("The approval was changed meanwhile.");
                 }
 
                 if (!IsApprover(approval, identityId))
@@ -387,7 +410,7 @@ namespace KleeneStar.Core.WebManager
                     }
                 }
 
-                if (!ModelHub.UpdateApproval(approval, decision))
+                if (!ModelHub.UpdateApproval(approval, decision, objectVersion))
                 {
                     continue;
                 }

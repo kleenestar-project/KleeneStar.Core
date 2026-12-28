@@ -128,8 +128,9 @@ namespace KleeneStar.Core.WebFragment.Object
                     new[]
                     {
                         commit.CreatedBy?.Name ?? commit.CreatedByName ?? I18N.Translate(renderContext, "kleenestar.core:object.history.author.system"),
+                        commit.Origin == Model.Entities.AuditOrigin.Mcp ? I18N.Translate(renderContext, "kleenestar.core:object.history.origin.mcp") : null,
                         commit.Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-                    }
+                    }.Where(x => x is not null)
                 ),
                 TextColor = _ => new PropertyColorText(TypeColorText.Secondary),
                 Format = _ => TypeFormatText.Small

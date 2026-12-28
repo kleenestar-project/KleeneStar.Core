@@ -206,8 +206,13 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.False(CoreHub.ApprovalManager.IsApprover(approval, BoardOneId));
             Assert.Throws<ApprovalRefusedException>(() => CoreHub.ApprovalManager.Decide(approval.Id, BoardOneId, ApprovalVerdict.Approve, null));
 
-            approval = CoreHub.ApprovalManager.Decide(approval.Id, ManagerId, ApprovalVerdict.Approve, "fine by me");
+            var shown = approval.Version;
+
+            approval = CoreHub.ApprovalManager.Decide(approval.Id, ManagerId, ApprovalVerdict.Approve, "fine by me", shown);
             Assert.Equal(1, approval.CurrentStep);
+
+            // a decision made on the former step does not count for the one that waits by now
+            Assert.Contains("changed meanwhile", Assert.Throws<ApprovalRefusedException>(() => CoreHub.ApprovalManager.Decide(approval.Id, BoardOneId, ApprovalVerdict.Approve, null, shown)).Message);
             Assert.True(CoreHub.ApprovalManager.IsApprover(approval, BoardOneId));
             Assert.False(CoreHub.ApprovalManager.IsApprover(approval, OutsiderId));
 

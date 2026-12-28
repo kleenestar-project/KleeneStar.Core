@@ -41,6 +41,27 @@ namespace KleeneStar.Core.WebManager
         ObjectOperationStart Start(string kind, Guid rootId, string mode, string key, Guid identityId, Func<Model.Entities.Object, bool> mayWrite);
 
         /// <summary>
+        /// Deletes a subtree exactly as it was confirmed: the same objects at the same revisions.
+        /// The run is always processed before the call returns; nothing is left to the worker.
+        /// </summary>
+        /// <param name="rootId">The root.</param>
+        /// <param name="versions">The revision of every object that goes, by id.</param>
+        /// <param name="identityId">The identity on whose behalf the run acts.</param>
+        /// <param name="mayWrite">Whether that identity may change an object.</param>
+        /// <returns>
+        /// The run, or the refusal. A run that failed names in <see cref="ObjectOperation.Done"/>
+        /// how many objects were deleted before.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// The subtree consists of other objects than confirmed, or is too large for the request;
+        /// nothing was deleted.
+        /// </exception>
+        /// <exception cref="Model.ObjectVersionConflictException">
+        /// An object was changed since; nothing was deleted.
+        /// </exception>
+        ObjectOperationStart DeleteConfirmed(Guid rootId, IReadOnlyDictionary<Guid, int> versions, Guid identityId, Func<Model.Entities.Object, bool> mayWrite);
+
+        /// <summary>
         /// Starts a copy with options: the mode, a rename of every object the run copies and,
         /// for the copy wizard, a copy of the root made already, below which the run copies the
         /// contents (the root itself is then not copied again). Judged and processed like

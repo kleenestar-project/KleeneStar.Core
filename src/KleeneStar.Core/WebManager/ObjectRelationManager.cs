@@ -216,6 +216,26 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Removes a relation, provided nobody changed it since it was read.
+        /// </summary>
+        /// <param name="relation">The relation to remove. Cannot be null.</param>
+        /// <param name="expected">The <see cref="ObjectRelation.Updated"/> the caller read.</param>
+        /// <exception cref="InvalidOperationException">The relation was changed meanwhile.</exception>
+        public IObjectRelationManager Remove(ObjectRelation relation, DateTime expected)
+        {
+            ArgumentNullException.ThrowIfNull(relation);
+
+            if (!ModelHub.TryRemoveObjectRelation(relation.Id, expected))
+            {
+                throw new InvalidOperationException("The relation was changed meanwhile.");
+            }
+
+            RelationRemoved?.Invoke(this, relation);
+
+            return this;
+        }
+
+        /// <summary>
         /// Spells the type and the system of a relation as they are registered. Both are known
         /// ignoring case, so a request may spell them otherwise, while the store compares them.
         /// </summary>

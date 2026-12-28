@@ -72,6 +72,10 @@ The versioning data model attaches to the existing core data model. The object r
 
 The `Commit` entity carries a unique identifier and a reference to its predecessor commit, which together form a stable, human‑readable revision reference (for example `INC-00123#4`) in addition to the commit’s own id. The `CommitType` enumeration distinguishes `Created`, `Updated`, `Transitioned`, `Archived`, `Restored`, and `Deleted`. An optional `Message` allows the initiating user to describe the intent of the change, analogous to a commit message in source control. The genesis commit (with no predecessor) contains a `Change` entry for every populated field, ensuring that the chain is self‑contained and replayable from the start. The `Change` entity references the `Field` and stores the previous and new value of exactly one field modification.
 
+`Origin` says what set the change in motion (`AuditOrigin`); the history marks a commit made *via MCP*.
+
+A scope can be bound to the version it was based on: `ICommitScope.ExpectedNumber` is compared with the head **in the transaction that writes** the commit, the values and the object row. When somebody was faster, nothing is written, no event is raised and `ObjectVersionConflictException` names both numbers. `WebManager/ObjectWriter` writes objects this way for callers without a form; the web interface binds no version.
+
 ## Software Architecture
 
 The versioning architecture follows the modular, decoupled principle of the **KleeneStar** platform. At its center is the `CommitManager`, which is exclusively responsible for the lifecycle and access to all commits. It manages commit chains per object and provides a controlled interface for all versioning interactions. New commits are created exclusively via the `CommitManager` to ensure data integrity and consistent access rules; no mutation of an object can bypass it.

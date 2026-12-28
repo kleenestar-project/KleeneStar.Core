@@ -38,6 +38,12 @@ namespace KleeneStar.Core.WebManager
         void Connect();
 
         /// <summary>
+        /// Gets what set the current action in motion, or <see langword="null"/> when no activity
+        /// is open.
+        /// </summary>
+        AuditOrigin? CurrentOrigin { get; }
+
+        /// <summary>
         /// Opens the context one action is audited under, or joins the one already open.
         /// </summary>
         /// <param name="origin">What is setting the action in motion.</param>

@@ -214,6 +214,28 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Soft-deletes a comment, provided nobody changed it since it was read.
+        /// </summary>
+        /// <param name="commentId">The comment id.</param>
+        /// <param name="expected">The <see cref="Comment.Updated"/> the caller read.</param>
+        /// <returns>The current manager instance.</returns>
+        /// <exception cref="InvalidOperationException">The comment was changed meanwhile.</exception>
+        public ICommentManager SoftDelete(Guid commentId, DateTime expected)
+        {
+            if (!ModelHub.TryDeleteComment(commentId, expected))
+            {
+                throw new InvalidOperationException("The comment was changed meanwhile.");
+            }
+
+            var deleted = GetComment(commentId);
+
+            CommentUpdated?.Invoke(this, deleted);
+            TryAddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.comment.deleted", CoreHub.ObjectManager.GetObject(deleted.ObjectId));
+
+            return this;
+        }
+
+        /// <summary>
         /// Hard-removes the comment identified by the supplied id. Raises
         /// <see cref="CommentRemoved"/>. Use <see cref="SoftDelete(Guid)"/> instead
         /// when the comment may have replies.

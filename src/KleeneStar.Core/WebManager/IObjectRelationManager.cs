@@ -106,5 +106,13 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="relation">The relation to remove. Cannot be null.</param>
         IObjectRelationManager Remove(ObjectRelation relation);
+
+        /// <summary>
+        /// Removes a relation, provided nobody changed it since it was read.
+        /// </summary>
+        /// <param name="relation">The relation to remove. Cannot be null.</param>
+        /// <param name="expected">The <see cref="ObjectRelation.Updated"/> the caller read.</param>
+        /// <exception cref="System.InvalidOperationException">The relation was changed meanwhile.</exception>
+        IObjectRelationManager Remove(ObjectRelation relation, System.DateTime expected);
     }
 }

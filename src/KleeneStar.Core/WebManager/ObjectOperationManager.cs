@@ -236,6 +236,51 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Deletes a subtree exactly as it was confirmed: the same objects at the same revisions.
+        /// </summary>
+        /// <param name="rootId">The root.</param>
+        /// <param name="versions">The revision of every object that goes, by id.</param>
+        /// <param name="identityId">The identity on whose behalf the run acts.</param>
+        /// <param name="mayWrite">Whether that identity may change an object.</param>
+        /// <returns>The run, or the refusal.</returns>
+        public ObjectOperationStart DeleteConfirmed(Guid rootId, IReadOnlyDictionary<Guid, int> versions, Guid identityId, Func<ObjectEntity, bool> mayWrite)
+        {
+            ArgumentNullException.ThrowIfNull(versions);
+
+            // the tree cannot change between the comparison and the deletion
+            using var hierarchy = ObjectHierarchy.Read(rootId) is { } current ? HierarchyLock.Enter(current.WorkspaceId) : null;
+            var plan = Plan(ObjectOperationKinds.Delete, rootId, null, mayWrite);
+
+            if (plan.Refused)
+            {
+                return new ObjectOperationStart(null, plan);
+            }
+
+            if (plan.Items.Count != versions.Count || plan.Items.Any(x => !versions.ContainsKey(x.Id)))
+            {
+                throw new InvalidOperationException("The objects beneath it changed since the deletion was confirmed.");
+            }
+
+            // checked before the run is recorded: a recorded one would go on in the background
+            if (plan.Items.Count > Settings.InlineLimit)
+            {
+                throw new InvalidOperationException($"The deletion reaches {plan.Items.Count.ToString(CultureInfo.InvariantCulture)} objects; at most {Settings.InlineLimit.ToString(CultureInfo.InvariantCulture)} can be deleted at once.");
+            }
+
+            foreach (var item in plan.Items)
+            {
+                var head = CoreHub.CommitManager.GetHeadNumber(item.Id);
+
+                if (head != versions[item.Id])
+                {
+                    throw new ObjectVersionConflictException(item.Id, versions[item.Id], head);
+                }
+            }
+
+            return Begin(plan, rootId, null, null, null, identityId, versions);
+        }
+
+        /// <summary>
         /// Starts a copy with options: the mode, a rename of every object the run copies and,
         /// for the copy wizard, a copy of the root made already, below which the run copies the
         /// contents (the root itself is then not copied again). Judged and processed like
@@ -306,8 +351,9 @@ namespace KleeneStar.Core.WebManager
         /// <param name="options">The stored options, or <see langword="null"/>.</param>
         /// <param name="key">The idempotency key, or <see langword="null"/> for a new one.</param>
         /// <param name="identityId">The identity on whose behalf the run acts.</param>
+        /// <param name="versions">The revisions a deletion was confirmed for, or <see langword="null"/>.</param>
         /// <returns>The run.</returns>
-        private ObjectOperationStart Begin(ObjectOperationPlan plan, Guid rootId, string mode, string options, string key, Guid identityId)
+        private ObjectOperationStart Begin(ObjectOperationPlan plan, Guid rootId, string mode, string options, string key, Guid identityId, IReadOnlyDictionary<Guid, int> versions = null)
         {
             var now = DateTime.UtcNow;
             var operation = new ObjectOperation
@@ -330,7 +376,7 @@ namespace KleeneStar.Core.WebManager
 
             if (plan.Items.Count <= Settings.InlineLimit)
             {
-                Process(operation, int.MaxValue, background: false);
+                Process(operation, int.MaxValue, background: false, versions);
             }
 
             return new ObjectOperationStart(ModelHub.GetObjectOperation(operation.Id) ?? operation, plan);
@@ -382,7 +428,7 @@ namespace KleeneStar.Core.WebManager
         /// <param name="background">Whether the worker runs it - its end is then reported in the
         /// notification center of the identity that started it, which is no longer watching.</param>
         /// <returns>The number of objects processed.</returns>
-        private int Process(ObjectOperation operation, int budget, bool background)
+        private int Process(ObjectOperation operation, int budget, bool background, IReadOnlyDictionary<Guid, int> versions = null)
         {
             var processed = 0;
 
@@ -434,7 +480,7 @@ namespace KleeneStar.Core.WebManager
 
                 try
                 {
-                    var result = Execute(operation, item, root, copies, rename);
+                    var result = Execute(operation, item, root, copies, rename, versions);
 
                     if (result is Guid copy)
                     {
@@ -545,8 +591,9 @@ namespace KleeneStar.Core.WebManager
         /// <param name="root">The root as it was read when processing began.</param>
         /// <param name="copies">The copies made so far, keyed by original.</param>
         /// <param name="rename">The rename of a copy, or <see langword="null"/>.</param>
+        /// <param name="versions">The revisions a deletion was confirmed for, or <see langword="null"/>.</param>
         /// <returns>The copy a copy produced, else <see langword="null"/>.</returns>
-        private static Guid? Execute(ObjectOperation operation, ObjectOperationItem item, ObjectEntity root, IDictionary<Guid, Guid> copies, ObjectRename rename)
+        private static Guid? Execute(ObjectOperation operation, ObjectOperationItem item, ObjectEntity root, IDictionary<Guid, Guid> copies, ObjectRename rename, IReadOnlyDictionary<Guid, int> versions)
         {
             var @object = CoreHub.ObjectManager.GetObject(item.ObjectId);
             var actor = operation.IdentityId;
@@ -573,7 +620,11 @@ namespace KleeneStar.Core.WebManager
                     }
 
                 case ObjectOperationKinds.Delete:
-                    if (@object is not null)
+                    if (@object is not null && versions is not null)
+                    {
+                        CoreHub.ObjectManager.Remove(@object.Id, versions[@object.Id]);
+                    }
+                    else if (@object is not null)
                     {
                         CoreHub.ObjectManager.Remove(@object.Id);
                     }

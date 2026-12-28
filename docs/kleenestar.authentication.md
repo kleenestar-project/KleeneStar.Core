@@ -137,6 +137,14 @@ under a Web Lock across tabs, and reloads a page rendered after the deadline onc
 presenting the same single-use refresh credential would end the grant as a replay. *Stay signed
 in* is the login controls' checkbox; without it the cookies live for the browser session.
 
+## Personal access tokens and their scopes
+
+A read-only token is refused on every request that is no read. An endpoint every request of which
+is a `POST`, such as the MCP server's, carries `[TokenScoped]` (`WebAttribute/TokenScopedAttribute`)
+and judges the scopes itself, through `IAccessTokenManager.GetCurrentToken`; no other endpoint may
+carry it. The scopes are the constants of `AccessTokenScope`; `read:structure` covers reading
+workspaces, classes, fields, service levels, accounts and grants.
+
 ## Confirming privileged actions
 
 WebExpress refuses a privileged action (`IPrivilegedAction`, required by `[Elevation<T>]` or

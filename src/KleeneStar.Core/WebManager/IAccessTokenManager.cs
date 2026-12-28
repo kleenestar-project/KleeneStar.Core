@@ -87,6 +87,14 @@ namespace KleeneStar.Core.WebManager
         IAccessTokenManager Remove(Guid tokenId);
 
         /// <summary>
+        /// Returns the personal access token a request is authenticated with.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The active token, or <see langword="null"/> when the request carries none
+        /// (it is anonymous, or signed in by the browser).</returns>
+        AccessToken GetCurrentToken(IRequest request);
+
+        /// <summary>
         /// Decides whether a personal access token may act for its owner on this request: it
         /// is one the profile lists, active, and its scopes allow the request.
         /// </summary>

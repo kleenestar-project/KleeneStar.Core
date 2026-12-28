@@ -90,6 +90,12 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Gets what set the current action in motion, or <see langword="null"/> when no activity
+        /// is open.
+        /// </summary>
+        public AuditOrigin? CurrentOrigin => _ambient.Value?.Origin;
+
+        /// <summary>
         /// Opens the context one action is audited under, or joins the one already open.
         /// </summary>
         /// <param name="origin">What is setting the action in motion.</param>

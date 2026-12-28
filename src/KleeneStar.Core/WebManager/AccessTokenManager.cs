@@ -256,6 +256,28 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the personal access token a request is authenticated with.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The active token, or <see langword="null"/> when the request carries none
+        /// (it is anonymous, or signed in by the browser).</returns>
+        public AccessToken GetCurrentToken(IRequest request)
+        {
+            var credential = WebIdentity.SessionCredential.Read(request, Hub);
+
+            if (credential is not { Personal: true })
+            {
+                return null;
+            }
+
+            var token = ModelHub.GetAccessTokenByTokenId(credential.TokenId);
+
+            return token is not null && token.OwnerId == credential.Identity?.Id && token.State == AccessTokenState.Active
+                ? token
+                : null;
+        }
+
+        /// <summary>
         /// Decides whether a personal access token may act for its owner on this request, and
         /// records that it did.
         /// </summary>
@@ -271,7 +293,7 @@ namespace KleeneStar.Core.WebManager
                 return false;
             }
 
-            if (IsWrite(request) && !AllowsWrites(token))
+            if (IsWrite(request) && !IsTokenScoped(request) && !AllowsWrites(token))
             {
                 return false;
             }
@@ -305,6 +327,16 @@ namespace KleeneStar.Core.WebManager
             return (token?.Scopes ?? string.Empty)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Any(x => x.StartsWith("write:", StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Determines whether the endpoint of a request judges the scopes itself.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when it carries <see cref="WebAttribute.TokenScopedAttribute"/>.</returns>
+        private static bool IsTokenScoped(IRequest request)
+        {
+            return request?.EndpointContext?.Attributes?.OfType<WebAttribute.TokenScopedAttribute>().Any() == true;
         }
 
         /// <summary>
