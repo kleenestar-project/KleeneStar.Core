@@ -1,3 +1,6 @@
+
+![KleeneStar](https://raw.githubusercontent.com/kleenestar-project/.github/main/docs/assets/img/banner.png)
+
 # Authentication: internal and external accounts
 
 An account (`Identity`) is either **internal** - this installation keeps its password - or
@@ -11,13 +14,13 @@ kinds and renderers: it finds every public sealed source with a public parameter
 any plugin (the core's internal source, `local`), and a plugin registers its own
 `IAuthenticationSource`:
 
-| Member | Meaning |
-|---|---|
-| `Key` | What the accounts store in `AuthenticationSource`. `local` is stored as `null`. |
-| `IsExternal` | The credentials are owned elsewhere: no password is set, changed or reset here. |
-| `AcceptsPassword` | The sign-in form's password is checked by this source (a directory: yes; an identity provider the browser is sent to: no). |
-| `Provisions` | A sign-in that stands for no stored account creates one. |
-| `VerifyPassword` | Checks an offered password; asked only when `AcceptsPassword`. |
+|Member            |Meaning
+|------------------|-------------------------------------------------------------------------
+|`Key`             |What the accounts store in `AuthenticationSource`. `local` is stored as `null`.
+|`IsExternal`      |The credentials are owned elsewhere: no password is set, changed or reset here.
+|`AcceptsPassword` |The sign-in form's password is checked by this source (a directory: yes; an identity provider the browser is sent to: no).
+|`Provisions`      |A sign-in that stands for no stored account creates one.
+|`VerifyPassword`  |Checks an offered password; asked only when `AcceptsPassword`.
 
 **An account whose key names no registered source signs in by no means.** The renderer catalog
 falls back to a default for an unknown key; this one must not, because the only fallback would be
@@ -138,7 +141,8 @@ e-mail address or display name.
 
 The credential columns (`PasswordHash`, `PasswordChanged`, `PasswordChangeRequired`,
 `ExternalSubject`) are written by the dedicated `ModelHub` methods alone; an ordinary identity
-update leaves them untouched. Moving an account to another source drops its hash and its subject.
+update leaves them untouched. Moving an account to another source drops its hash and its subject, and
+the link to the identity provider that maintained it (`ScimLink`).
 
 ## The administrator of a fresh database
 
@@ -241,12 +245,12 @@ sealed class: the framework does not read the attributes of its bases);
 `AccessTokenManager.Accepts` refuses a token without that very scope, and the request is answered
 like one without a sign-in (`401`). What the owner may do still applies on top.
 
-|Scope            |Opens for writing
-|-----------------|------------------------------------------------------------------------------
-|`write:tickets`  |Objects and what belongs to them: drafts, comments, attachments, tags, relations, shares, approvals, transitions, operations and moves, the boards, plans and sprints they are moved on (of an insight as well), appointments, polls, requests of the portal
-|`write:workflows`|Workflows, their drafts and the statuses
-|`write:forms`    |Forms, their drafts and their use in the portal
-|`admin:tenant`   |Tenants
+|Scope             |Opens for writing
+|------------------|------------------------------------------------------------------------------
+|`write:tickets`   |Objects and what belongs to them: drafts, comments, attachments, tags, relations, shares, approvals, transitions, operations and moves, the boards, plans and sprints they are moved on (of an insight as well), appointments, polls, requests of the portal
+|`write:workflows` |Workflows, their drafts and the statuses
+|`write:forms`     |Forms, their drafts and their use in the portal
+|`admin:tenant`    |Tenants
 
 **An endpoint without the attribute refuses the writes of every token**, whatever its scopes. That is
 the default for a new endpoint and holds on purpose for

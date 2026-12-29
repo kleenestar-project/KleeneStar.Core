@@ -225,7 +225,8 @@ namespace KleeneStar.Core.WebManager
         /// with the old one - the password hash, the second factor and the external subject -
         /// because they prove nothing to the new source: an account moved to an external source must not keep a
         /// password that still signs it in here, and one moved back must get a password of its
-        /// own through a reset link.
+        /// own through a reset link. The link to the identity provider of the old source goes with
+        /// the change itself.
         /// <para>
         /// An account that is locked or disabled loses its sign-ins and its access tokens for
         /// good, whoever changed the state: the settings page, a directory or an identity

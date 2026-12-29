@@ -6,11 +6,11 @@
 
 A SQLite installation backs itself up (`WebMaintenance/DatabaseBackups`):
 
-|Setting (`Database:` in `kleenestar.core.settings.json`)|Default        |Meaning
-|-------------------------------------------------------|---------------|-----------------------------------------------
-|`BackupDirectory`                                      |`data/backup`  |where the backups are written
-|`BackupIntervalHours`                                  |`24`           |hours between two automatic backups; `0` switches them off
-|`BackupKeep`                                           |`14`           |how many are kept; older ones are removed
+|Setting (`Database:` in `kleenestar.core.settings.json`) |Default       |Meaning
+|---------------------------------------------------------|--------------|-----------------------------------------------
+|`BackupDirectory`                                        |`data/backup` |where the backups are written
+|`BackupIntervalHours`                                    |`24`          |hours between two automatic backups; `0` switches them off
+|`BackupKeep`                                             |`14`          |how many are kept; older ones are removed
 
 - **Consistent while running.** A backup is `VACUUM INTO` - a copy of the database as one transaction sees it, taken without stopping the installation; no write is half in it.
 - **Checked.** Every backup passes SQLite's `PRAGMA integrity_check` before it counts; one that does not is removed and the failure logged - a backup is never a promise it cannot keep.
@@ -26,17 +26,28 @@ A SQLite installation backs itself up (`WebMaintenance/DatabaseBackups`):
 1. Stop the installation.
 2. Keep the current database aside (`data/db/kleenestar.db` and its `-wal`/`-shm` files).
 3. Copy the chosen backup to `data/db/kleenestar.db`.
-4. Start the installation. It applies the migrations a newer version brings; the search index rebuilds from the database where it does not match (`kleenestar.search.md`).
+4. Start the installation in the version that wrote the backup (see *Updating during the alpha phase*); the search index rebuilds from the database where it does not match (`kleenestar.search.md`).
 
 What a running installation recovers on its own after a crash:
 
-|What                         |How
-|-----------------------------|--------------------------------------------------------------------------------------------
-|automation jobs              |persistent queue; a job held by a dead worker is claimed again when its lease runs out; a resumed job continues after its last finished action (`KleeneStar.Automation/docs/kleenestar.automation.md`)
-|creations from templates     |an interrupted run is recovered at start (`RecoverInterruptedCreations`, `kleenestar.template.md`)
-|approvals                    |decisions are single per approver and step, concurrent decisions are re-decided on the new state (`kleenestar.approval.md`)
+|What                     |How
+|-------------------------|--------------------------------------------------------------------------------------------
+|automation jobs          |persistent queue; a job held by a dead worker is claimed again when its lease runs out; a resumed job continues after its last finished action (`KleeneStar.Automation/docs/kleenestar.automation.md`)
+|creations from templates |an interrupted run is recovered at start (`RecoverInterruptedCreations`, `kleenestar.template.md`)
+|approvals                |decisions are single per approver and step, concurrent decisions are re-decided on the new state (`kleenestar.approval.md`)
 
 The migrations are tested to build the complete model from an empty database (`UnitTestRecovery`), and a backup is tested to hold the data and pass the check.
+
+## Updating during the alpha phase
+
+**An alpha version does not migrate the database of another one.** Until the alpha phase ends, every change of the model is folded into a new `InitialCreate`; migrations that carry a database from version to version begin after it. A start on a database of another version is refused and changes nothing: the log names the recorded migration and says that this build cannot upgrade it.
+
+To move on to a newer alpha version:
+
+1. In the old version, export the workspaces (*Settings → General settings → General → Workspace export and import*, `kleenestar.transfer.md`). Accounts, groups, tenants and the settings of the installation are not part of the export.
+2. Stop the installation and move the database aside (`data/db/kleenestar.db` and its `-wal`/`-shm` files). Keep it: the old version still opens it.
+3. Start the new version. It creates an empty database with the base data.
+4. Create accounts, groups and tenants again, with the names they had, and then import the workspaces: the import maps them by id or name and creates none.
 
 ## Archiving
 
