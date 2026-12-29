@@ -1395,11 +1395,7 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
      * @param {HTMLElement} menu - The menu.
      */
     _bindMenu(toggle, menu) {
-        if (webexpress.webui.NativeMenu) {
-            webexpress.webui.NativeMenu.bind(toggle, menu);
-        } else {
-            toggle.addEventListener("click", () => menu.classList.toggle("show"));
-        }
+        webexpress.webui.NativeMenu.bind(toggle, menu);
     }
 
     /**

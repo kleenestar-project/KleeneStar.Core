@@ -161,7 +161,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         /// <remarks>
         /// The form shows the message as markup. It is composed of elements, which encode what they
         /// hold: the link is built from the request's own address, which a client can say anything
-        /// about.
+        /// about. A click selects the whole link through the style of the secret; a script in an
+        /// attribute would be blocked by the content security policy.
         /// </remarks>
         /// <param name="request">The request.</param>
         /// <param name="link">The link carrying the secret.</param>
@@ -175,7 +176,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             return
             [
                 HtmlNodes.Paragraph(null, HtmlNodes.Text(intro)),
-                HtmlNodes.Input("form-control", "text").With("readonly", "readonly").With("onfocus", "this.select()").With("value", link)
+                new HtmlElementTextSemanticsCode(HtmlNodes.Text(link)) { Class = "ks-token-secret" }
             ];
         }
 
