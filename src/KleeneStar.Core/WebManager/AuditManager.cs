@@ -483,11 +483,16 @@ namespace KleeneStar.Core.WebManager
                 return AuditSnapshot.Diff(null, current);
             }
 
-            var projection = ModelHub.GetAuditTrail(target.Type, target.Id.Value);
+            var trail = ModelHub.GetAuditTrail(target.Type, target.Id.Value);
+            var projection = AuditProjection.Replay(target.Type, target.Id.Value, trail).Values;
 
+            // what an event noted beside the attributes of the record (a member of a group, the end
+            // of a reset link) is nothing the record could have lost
             return AuditSnapshot.Diff
             (
-                AuditProjection.Replay(target.Type, target.Id.Value, projection).Values,
+                projection
+                    .Where(x => AuditSnapshot.Knows(entity.GetType(), x.Key))
+                    .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase),
                 current
             );
         }

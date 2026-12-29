@@ -78,6 +78,35 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that members are added and taken out, that the event names exactly those whose
+        /// membership changed, and that nothing is raised when none did.
+        /// </summary>
+        [Fact]
+        public void ChangeMembers_WritesAndReportsWhatChanged()
+        {
+            Seed(nameof(ChangeMembers_WritesAndReportsWhatChanged));
+
+            Identity max = new() { Name = "Max", UserName = "max", Email = "max@example.com" }, erika = new() { Name = "Erika", UserName = "erika", Email = "erika@example.com" };
+            var group = Sample("Team");
+            var raised = new List<Core.WebManager.GroupMembersChange>();
+
+            CoreHub.IdentityManager.Add(max).Add(erika);
+            CoreHub.GroupManager.Add(group);
+            CoreHub.GroupManager.GroupMembersChanged += (_, x) => raised.Add(x);
+
+            CoreHub.GroupManager.ChangeMembers(group.Id, [max.Id, max.Id, erika.Id, Guid.NewGuid()], null);
+            Assert.Null(CoreHub.GroupManager.ChangeMembers(group.Id, [max.Id], [Guid.NewGuid()]));
+            CoreHub.GroupManager.ChangeMembers(group.Id, [max.Id], [erika.Id]);
+
+            Assert.Equal(["max"], CoreHub.GroupManager.GetGroup(group.Id).GroupMemberships.Select(x => x.Identity.UserName));
+            Assert.Equal(["Team"], CoreHub.IdentityManager.GetIdentity(max.Id).GroupMemberships.Select(x => x.Group.Name));
+            Assert.Equal([(2, 0), (0, 1)], raised.Select(x => (x.Added.Count, x.Removed.Count)));
+
+            // the built-in groups hold everybody by themselves
+            Assert.Null(CoreHub.GroupManager.ChangeMembers(Group.AuthenticatedId, [max.Id], null));
+        }
+
+        /// <summary>
         /// Verifies that <c>GetGroups(IQuery)</c> returns groups from the database.
         /// </summary>
         [Fact]

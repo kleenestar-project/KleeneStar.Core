@@ -80,6 +80,13 @@ namespace KleeneStar.Core.WebManager
         IAccessTokenManager Revoke(Guid tokenId);
 
         /// <summary>
+        /// Revokes every token of an account, because the account was locked or disabled.
+        /// </summary>
+        /// <param name="ownerId">The account.</param>
+        /// <returns>The current instance for method chaining.</returns>
+        IAccessTokenManager RevokeAll(Guid ownerId);
+
+        /// <summary>
         /// Deletes the token with the given id.
         /// </summary>
         /// <param name="tokenId">The id of the token to delete.</param>

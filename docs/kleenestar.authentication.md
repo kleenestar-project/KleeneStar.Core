@@ -214,6 +214,20 @@ under a Web Lock across tabs, and reloads a page rendered after the deadline onc
 presenting the same single-use refresh credential would end the grant as a replay. *Stay signed
 in* is the login controls' checkbox; without it the cookies live for the browser session.
 
+## Locking or disabling an account
+
+An account that leaves `Active` loses everything it was signed in with, whoever changes the state
+(an administrator, the LDAP synchronization, an identity provider through SCIM).
+`ModelHub.Update(Identity)` writes `Identity.CredentialsRevoked` with the state, and
+`IdentityManager.Update` then ends the sessions (`IIdentitySessionManager.RevokeAll`) and revokes
+the personal access tokens (`IAccessTokenManager.RevokeAll`).
+
+The mark is what makes it lasting: `SessionManager.Accepts` refuses every credential whose sign-in
+began at or before it (`SessionCredential.Issued`; a renewal keeps the beginning), so neither a
+session no list knew nor a token whose row could not be written comes back when the account is
+active again. An account disabled before the mark existed gets it when it is activated. The mark is
+never taken from a caller and never leaves through the API.
+
 ## Personal access tokens and their scopes
 
 A token acts without a sign-in, so an account with a second factor confirms every new one with a
@@ -265,6 +279,12 @@ configured directory (`Plugins:kleenestar.ldap:Directories`) with `AcceptsPasswo
 the password sign-in above checks the directory. The protocol dependency
 (System.DirectoryServices.Protocols) ships with the plugin only. See
 `KleeneStar.Ldap/docs/kleenestar.ldap.md`.
+
+## Accounts from an identity provider (SCIM)
+
+`KleeneStar.Scim` lets an identity provider create, change and disable the accounts of its source
+and maintain groups of them. It signs nobody in: that stays with the source. See
+`KleeneStar.Scim/docs/kleenestar.scim.md`.
 
 ## Who administers accounts
 

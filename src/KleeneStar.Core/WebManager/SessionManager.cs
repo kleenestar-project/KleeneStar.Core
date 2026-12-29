@@ -246,6 +246,7 @@ namespace KleeneStar.Core.WebManager
         /// A token is a snapshot that stays valid until it expires, so three questions are asked:
         /// <list type="bullet">
         /// <item>The stored account is <see cref="Model.Entities.IdentityState.Active"/>.</item>
+        /// <item>The credential was issued after the account was last locked or disabled.</item>
         /// <item>For a sign-in, its grant is not revoked in the token store
         /// (<see cref="IIdentitySessionManager.Accepts"/>, which also records the session).</item>
         /// <item>For a personal access token, it is an active row of its owner and its scope
@@ -269,6 +270,13 @@ namespace KleeneStar.Core.WebManager
             var account = CoreHub.IdentityManager?.GetIdentity(identityId);
 
             if (account is null || account.State != Model.Entities.IdentityState.Active)
+            {
+                return false;
+            }
+
+            // the account was locked or disabled since: what was issued before stays void, also
+            // a sign-in no list knew at that time
+            if (account.CredentialsRevoked is { } revoked && !(credential.Issued > revoked))
             {
                 return false;
             }

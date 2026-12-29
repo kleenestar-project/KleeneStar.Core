@@ -214,16 +214,40 @@ namespace KleeneStar.Core.WebManager
                 return this;
             }
 
+            End(token);
+
+            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.token.revoked", token);
+
+            return this;
+        }
+
+        /// <summary>
+        /// Revokes every token of an account, because the account was locked or disabled.
+        /// </summary>
+        /// <param name="ownerId">The account.</param>
+        /// <returns>The current instance for method chaining.</returns>
+        public IAccessTokenManager RevokeAll(Guid ownerId)
+        {
+            foreach (var token in GetAccessTokens(ownerId).Where(x => !x.Revoked).ToList())
+            {
+                End(token);
+            }
+
+            return this;
+        }
+
+        /// <summary>
+        /// Revokes a token here and in the framework's token store.
+        /// </summary>
+        /// <param name="token">The token.</param>
+        private void End(AccessToken token)
+        {
             RevokeInStore(token);
 
             token.Revoked = true;
             ModelHub.Update(token);
 
             AccessTokenUpdated?.Invoke(this, token);
-
-            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.token.revoked", token);
-
-            return this;
         }
 
         /// <summary>

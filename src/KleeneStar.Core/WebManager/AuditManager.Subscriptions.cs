@@ -167,6 +167,20 @@ namespace KleeneStar.Core.WebManager
             CoreHub.GroupManager.GroupUpdated += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Updated, x, AuditSeverity.Notice);
             CoreHub.GroupManager.GroupRemoved += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Deleted, x, AuditSeverity.Critical);
 
+            // a membership is a grant of everything the group may do; the log names each account
+            CoreHub.GroupManager.GroupMembersChanged += (_, x) => Record
+            (
+                AuditCategory.Identity,
+                AuditAction.Updated,
+                AuditTarget.Describe(x.Group),
+                [
+                    .. x.Added.Select(i => AuditDelta.Added("member", i.UserName ?? i.Name)),
+                    .. x.Removed.Select(i => AuditDelta.Removed("member", i.UserName ?? i.Name))
+                ],
+                AuditOutcome.Succeeded,
+                AuditSeverity.Critical
+            );
+
             CoreHub.TenantManager.TenantAdded += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Created, x, AuditSeverity.Notice);
             CoreHub.TenantManager.TenantUpdated += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Updated, x, AuditSeverity.Notice);
             CoreHub.TenantManager.TenantRemoved += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Deleted, x, AuditSeverity.Critical);

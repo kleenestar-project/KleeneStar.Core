@@ -37,7 +37,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             nameof(Model.Entities.Identity.PasswordHash),
             nameof(Model.Entities.Identity.PasswordChanged),
             nameof(Model.Entities.Identity.PasswordChangeRequired),
-            nameof(Model.Entities.Identity.ExternalSubject)
+            nameof(Model.Entities.Identity.ExternalSubject),
+            nameof(Model.Entities.Identity.CredentialsRevoked)
         ];
 
         /// <summary>
