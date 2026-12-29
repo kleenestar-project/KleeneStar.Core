@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_
     /// <summary>
     /// Changes a service request.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconPen>]
     [TemplateIdSegment]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]

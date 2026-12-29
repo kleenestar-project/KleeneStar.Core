@@ -120,6 +120,7 @@ kleenestar.core.SecondFactorDialog = class extends webexpress.webui.ModalCtrl {
     _open() {
         return new Promise((resolve) => {
             this._resolve = resolve;
+            this.openerIcon = webexpress.webui.Icon.create("shield-halved");
             this.show();
             (this._input || this._submitButton).focus({ preventScroll: true });
         });

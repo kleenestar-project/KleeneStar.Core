@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WWW.Settings.Organizations._organizationid_
     /// <summary>
     /// Changes a portal.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconPen>]
     [SegmentGuid<OrganizationIdParameter>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]

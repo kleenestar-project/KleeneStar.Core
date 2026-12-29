@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_.Copy
     /// <summary>
     /// Copies a service request.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconCopy>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]
     public sealed class Index : IPage<VisualTreeWebApp>, IScopeAdmin

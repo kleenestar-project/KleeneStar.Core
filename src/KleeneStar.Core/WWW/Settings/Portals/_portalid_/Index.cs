@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WWW.Settings.Portals._portalid_
     /// <summary>
     /// Changes a portal.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconPen>]
     [SegmentGuid<ServicePortalIdParameter>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]

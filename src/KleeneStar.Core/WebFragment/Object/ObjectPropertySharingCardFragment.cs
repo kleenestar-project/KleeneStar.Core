@@ -127,7 +127,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 section.Add(new ControlButton("object-property-sharing-add")
                 {
                     Text = _ => "kleenestar.core:object.property.sharing.add",
-                    Icon = _ => new IconPlus(),
+                    Icon = _ => new IconShareNodes(),
                     BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Secondary),
                     Outline = _ => true,
                     Size = _ => TypeSizeButton.Small,

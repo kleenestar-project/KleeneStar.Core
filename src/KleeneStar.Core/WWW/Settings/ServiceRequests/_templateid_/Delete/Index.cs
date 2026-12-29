@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_.Delete
     /// <summary>
     /// Confirms the removal of a service request.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconTrash>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]
     public sealed class Index : IPage<VisualTreeWebApp>, IScopeAdmin

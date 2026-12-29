@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WWW.Settings.Group._groupid_
     /// <summary>
     /// Represents a page for editing a group.
     /// </summary>
-    [WebIcon<IconPlus>]
+    [WebIcon<IconPen>]
     [Title("kleenestar.core:setting.group.edit.title")]
     [Scope<IScopeGeneral>]
     public sealed class Edit : IPage<VisualTreeWebApp>, IScope

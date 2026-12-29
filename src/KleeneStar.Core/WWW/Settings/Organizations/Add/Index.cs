@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WWW.Settings.Organizations.Add
     /// <summary>
     /// Creates a portal.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconPlus>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]
     public sealed class Index : IPage<VisualTreeWebApp>, IScopeAdmin

@@ -70,7 +70,7 @@ function page(request) {
             webui: {
                 Ctrl,
                 ModalCtrl,
-                Icon: { label(button, icon, text) { button.textContent = text; } },
+                Icon: { create: (icon) => ({ icon }), label(button, icon, text) { button.textContent = text; } },
                 Controller: { createInstances() { }, registerClass() { } },
                 Elevation: { isChallenge: (result) => result?.data?.error === "elevation_required" },
                 Transport: {

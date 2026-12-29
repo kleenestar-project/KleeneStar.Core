@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WWW.Settings.Organizations._organizationid_.Delete
     /// <summary>
     /// Confirms the removal of a portal.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconTrash>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]
     public sealed class Index : IPage<VisualTreeWebApp>, IScopeAdmin

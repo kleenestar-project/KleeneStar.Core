@@ -15,7 +15,7 @@ namespace KleeneStar.Core.WWW.Quickfilters
     /// the dialog knows which filter it edits. The editor behind it is the application's, because
     /// what a filter selects is the application's business.
     /// </remarks>
-    [WebIcon<IconFilter>]
+    [WebIcon<IconPen>]
     [Title("kleenestar.core:quickfilter.edit.title")]
     [Scope<IScopeGeneral>]
     public sealed class Edit : IPage<VisualTreeWebApp>, IScope

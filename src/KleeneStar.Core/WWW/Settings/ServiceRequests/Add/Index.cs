@@ -24,7 +24,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests.Add
     /// <summary>
     /// Creates a service request.
     /// </summary>
-    [WebIcon<IconClipboardList>]
+    [WebIcon<IconPlus>]
     [Policy<global::WebExpress.WebCore.WebPolicies.AuthenticatedAccessPolicy>]
     [Scope<IScopeAdmin>]
     public sealed class Index : IPage<VisualTreeWebApp>, IScopeAdmin

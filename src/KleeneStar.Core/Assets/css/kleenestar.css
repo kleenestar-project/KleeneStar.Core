@@ -1482,7 +1482,7 @@ body:has(.ks-welcome) #wx-header-notifications {
    glyph, so every title bar starts with an icon */
 dialog.modal > .modal-header:not(:has(> .wx-modal-icon))::before,
 dialog.modal > form > .modal-header:not(:has(> .wx-modal-icon))::before,
-.wx-graph-modal-header > span:first-child::before {
+.wx-graph-modal-header:not(:has(> .wx-modal-icon)) > span:first-child::before {
     content: "";
     display: inline-block;
     flex: 0 0 auto;
@@ -1494,7 +1494,7 @@ dialog.modal > form > .modal-header:not(:has(> .wx-modal-icon))::before,
     mask: url("../../webexpress.webui/assets/icons/control-modal.svg") center / contain no-repeat;
 }
 
-.wx-graph-modal-header > span:first-child::before {
+.wx-graph-modal-header:not(:has(> .wx-modal-icon)) > span:first-child::before {
     margin-inline-end: 0.5rem;
 }
 
