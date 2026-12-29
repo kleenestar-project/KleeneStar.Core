@@ -48,7 +48,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_.Copy
         {
             var caller = ServiceRequestForms.Demand(renderContext, _manager);
 
-            visualTree.Title = "kleenestar.core:servicerequest.copy";
+            visualTree.Title = "kleenestar.core:servicerequest.copy.title";
             
             var item = _manager.GetServiceRequest(caller, ServiceRequestForms.Id(renderContext));
 

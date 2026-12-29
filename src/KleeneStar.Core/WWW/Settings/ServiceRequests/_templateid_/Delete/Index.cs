@@ -49,7 +49,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_.Delete
         {
             var caller = ServiceRequestForms.Demand(renderContext, _manager);
 
-            visualTree.Title = "kleenestar.core:servicerequest.delete";
+            visualTree.Title = "kleenestar.core:servicerequest.delete.title";
 
             var item = _manager.GetServiceRequest(caller, ServiceRequestForms.Id(renderContext));
 
@@ -66,7 +66,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_.Delete
                 WebExpress.WebApp.WebControl.TypeRestFormSuccess.FollowUri
             );
 
-            form.Add(new PortalFormTitle(null, "kleenestar.core:servicerequest.delete"));
+            form.Add(new PortalFormTitle(null, "kleenestar.core:servicerequest.delete.title"));
             form.Add(new ControlFormItemStaticText() { Text = _ => item.Name, Classes = ["fw-bold"] });
             form.Add(new ControlFormItemStaticText() { Text = _ => "kleenestar.core:servicerequest.delete.description" });
             form.Add(new KleeneStar.Core.WebControl.PresetHiddenInput("portal-servicerequest-delete-id") { Name = _ => "id", Value = _ => item.Id.ToString() });

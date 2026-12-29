@@ -50,7 +50,7 @@ namespace KleeneStar.Core.WWW.Settings.ServiceRequests._templateid_
         {
             var caller = ServiceRequestForms.Demand(renderContext, _manager);
 
-            visualTree.Title = "kleenestar.core:servicerequest.edit";
+            visualTree.Title = "kleenestar.core:servicerequest.edit.title";
             
             var item = _manager.GetServiceRequest(caller, ServiceRequestForms.Id(renderContext));
 

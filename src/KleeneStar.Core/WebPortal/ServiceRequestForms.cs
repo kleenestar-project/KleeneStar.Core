@@ -72,7 +72,7 @@ namespace KleeneStar.Core.WebPortal
                 endpoint = endpoint?.Add(new UriQuery("copy", "true"));
             }
 
-            var title = copy ? "kleenestar.core:servicerequest.copy" : item is null ? "kleenestar.core:servicerequest.add" : "kleenestar.core:servicerequest.edit";
+            var title = copy ? "kleenestar.core:servicerequest.copy.title" : item is null ? "kleenestar.core:servicerequest.add" : "kleenestar.core:servicerequest.edit.title";
             var general = Page("general", "portal-servicerequest-name");
             var issue = Page("issue", null);
             var request = Page("form", null);
