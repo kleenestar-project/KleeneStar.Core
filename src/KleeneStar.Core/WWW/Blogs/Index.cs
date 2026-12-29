@@ -13,6 +13,7 @@ namespace KleeneStar.Core.WWW.Blogs
     /// no content of its own.
     /// </summary>
     [WebIcon<IconBlog>]
+    [Title("kleenestar.core:object.kind.blogs.label")]
     [SegmentHidden]
     [Scope<IScopeGeneral>]
     [Cache]

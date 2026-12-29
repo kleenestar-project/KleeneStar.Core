@@ -1,0 +1,64 @@
+/* Contrast and focus of core and portal on packages of WebExpress whose defaults miss WCAG 2.1 AA.
+   docs/kleenestar.accessibility.md (The Bridge) names what each part stands in for and when the
+   sheet goes; nothing is added to it. the sheet is loaded after the framework's and before the theme's:
+   a theme that defines these colors itself keeps them */
+
+/* ------------------------------------------------------------------ colors of text */
+
+/* the framework's link blue reaches 4.5:1 on white alone; the page, a card and a search box are
+   grey, down to #e9ecef, where it is 3.8:1. this one is 5.4:1 there. the dark link is readable
+   and repeated only because a dark root matches the first selector too */
+:root, [data-wx-theme="light"] {
+    --wx-link-color: #0a58ca;
+    --wx-link-color-rgb: 10, 88, 202;
+    --wx-link-hover-color: #084298;
+}
+
+[data-wx-theme="dark"] {
+    --wx-link-color: #6ea8fe;
+    --wx-link-color-rgb: 110, 168, 254;
+    --wx-link-hover-color: #8bb9fe;
+}
+
+/* the palette's secondary and primary are colors of surfaces; as text they are too pale on grey,
+   and in a pastel theme on anything. text takes the tokens that are meant for text */
+.text-secondary {
+    color: var(--wx-secondary-color) !important;
+}
+
+.text-primary {
+    color: var(--wx-link-color) !important;
+}
+
+.btn-outline-secondary {
+    --wx-btn-color: var(--wx-secondary-text-emphasis);
+}
+
+.btn-outline-primary {
+    --wx-btn-color: var(--wx-link-color);
+}
+
+/* the time left of an agreement is text, the bar beside it keeps the signal color */
+.wx-sla-violated .wx-sla-remaining {
+    color: var(--wx-danger-text-emphasis);
+}
+
+/* ------------------------------------------------------------------ folded sections */
+
+/* a folded section is clipped, not hidden: its fields and buttons stayed in the tab order, and
+   the focus wandered through dozens of controls nobody sees */
+.wx-section-collapsed:not(.wx-section-animating) > .wx-section-wrapper > .wx-section-body {
+    visibility: hidden;
+}
+
+/* ------------------------------------------------------------------ operable by script */
+
+/* what kleenestar.core.accessibility.js made a button shows the focus like one */
+[data-ks-operable]:focus-visible {
+    outline: 2px solid var(--wx-focus-ring-color, var(--wx-link-color));
+    outline-offset: 2px;
+}
+
+#wx-header [data-ks-operable]:focus-visible {
+    outline-color: var(--wx-focus-ring-color, currentColor);
+}

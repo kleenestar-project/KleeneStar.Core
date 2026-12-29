@@ -43,8 +43,8 @@ namespace KleeneStar.Core.Test.WebTheme
         }
 
         /// <summary>
-        /// The link color reaches 4.5:1 against the page in both schemes, even for an accent
-        /// that is far too pale to be read as text.
+        /// The link color reaches 4.5:1 against the page and the raised surfaces on it in both
+        /// schemes, even for an accent that is far too pale to be read as text.
         /// </summary>
         /// <param name="accent">The accent picked.</param>
         [Theory]
@@ -60,6 +60,8 @@ namespace KleeneStar.Core.Test.WebTheme
             Assert.Equal(2, links.Count);
             Assert.True(Contrast(links[0], "#ffffff") >= 4.5, $"light link {links[0]} on white");
             Assert.True(Contrast(links[1], "#212529") >= 4.5, $"dark link {links[1]} on the dark page");
+            Assert.True(Contrast(links[0], "#e9ecef") >= 4.5, $"light link {links[0]} on a card");
+            Assert.True(Contrast(links[1], "#343a40") >= 4.5, $"dark link {links[1]} on a dark card");
         }
 
         /// <summary>
@@ -70,6 +72,30 @@ namespace KleeneStar.Core.Test.WebTheme
         {
             Assert.Contains("--wx-primary-contrast: #ffffff;", AppearanceStyle.Build(new AppearancePreference { AccentColor = "#1a237e" }));
             Assert.Contains("--wx-primary-contrast: #212529;", AppearanceStyle.Build(new AppearancePreference { AccentColor = "#ffe082" }));
+
+            // neither ink reads on a mid grey
+            Assert.Contains("--wx-primary-contrast: #000000;", AppearanceStyle.Build(new AppearancePreference { AccentColor = "#7a7a7a" }));
+        }
+
+        /// <summary>
+        /// The text on a color reaches 4.5:1 whatever the color is, mid-tones included; the
+        /// button of an object's status takes its text color from the same rule.
+        /// </summary>
+        /// <param name="accent">The color.</param>
+        [Theory]
+        [InlineData("#28a745")]
+        [InlineData("#ffc300")]
+        [InlineData("#33c1ff")]
+        [InlineData("#dc3545")]
+        [InlineData("#808080")]
+        [InlineData("#7a7a7a")]
+        [InlineData("#000000")]
+        public void TextOnAColorStaysReadable(string accent)
+        {
+            var css = AppearanceStyle.Build(new AppearancePreference { AccentColor = accent });
+            var text = Regex.Match(css, @"--wx-primary-contrast: (#[0-9a-f]{6});").Groups[1].Value;
+
+            Assert.True(Contrast(text, accent) >= 4.5, $"{text} on {accent}");
         }
 
         /// <summary>

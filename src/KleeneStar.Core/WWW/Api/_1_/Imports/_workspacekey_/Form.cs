@@ -83,6 +83,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Imports._workspacekey_
 
             string Translate(string key) => I18N.Translate(request, key);
 
+            FormPartIds.Begin(request.GetParameter("part")?.Value switch { "source" => 1, "mapping" => 2, "schedule" => 3, _ => 4 });
+
             var renderContext = new RenderControlFormContext(null, null, request as Request, null);
             var group = new ControlFormItemGroupVertical();
             var texts = new List<(ControlFormItemInputText Input, string Value)>();

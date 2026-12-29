@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -102,6 +103,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             var workspaceId = ReadGuid(payload, nameof(ObjectEntity.WorkspaceId));
             var templateId = ReadTemplateId(payload);
             var part = request.GetParameter("part")?.Value?.Trim().ToLowerInvariant() ?? PartValues;
+
+            FormPartIds.Begin(part switch { PartObject => 1, PartSecurityLevel => 3, _ => 2 });
 
             var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
             var renderContext = new RenderControlFormContext(null, null, request as Request, null);

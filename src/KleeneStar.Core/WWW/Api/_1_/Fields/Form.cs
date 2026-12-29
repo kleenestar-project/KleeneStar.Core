@@ -48,6 +48,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 type = Enum.GetValues<Model.Entities.FieldType>().First(value => value.Id() == typeId);
             }
 
+            FormPartIds.Begin(1);
+
             var controls = new FieldConfigureFormFragment(null) { WorkflowClassId = classId };
             var context = new RenderControlFormContext(null, null, request as Request, null);
             var stored = field ?? new Model.Entities.Field();

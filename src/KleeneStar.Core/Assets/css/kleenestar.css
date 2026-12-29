@@ -418,7 +418,7 @@
 }
 
 .ks-field-sheet-more-summary:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color, var(--wx-link-color));
     outline-offset: 1px;
 }
 
@@ -503,6 +503,17 @@
 
 #wx-content-property .wx-section-body > div > span[id$="_name"] {
     color: var(--wx-secondary-color);
+}
+
+/* the section of the status wears the color of the state on its icon and guide line. the label is
+   text, and most of these colors do not read as text on a light page */
+#object-property-workflow-section > .wx-section-header .wx-section-title {
+    color: var(--wx-secondary-color);
+}
+
+/* the same in the menu of the states an object can move to: the glyph shows the color */
+.ks-workflow-target > i {
+    color: var(--ks-state-color, inherit);
 }
 
 #wx-content-property .wx-section-body > div:has(> span[id$="_name"]) > i {
@@ -1344,7 +1355,7 @@ body:has(.ks-welcome) #wx-header-notifications {
     padding: 0 0.3rem;
     border-radius: 0.55rem;
     background: var(--wx-danger, #dc3545);
-    color: #fff;
+    color: var(--wx-danger-contrast);
     font-size: 0.7rem;
     font-weight: 600;
     line-height: 1.1rem;
@@ -1373,7 +1384,7 @@ body:has(.ks-welcome) #wx-header-notifications {
     padding: 0.2em 0.6em;
     border-radius: 1rem;
     background: var(--wx-danger, #dc3545);
-    color: #fff;
+    color: var(--wx-danger-contrast);
     font-size: 0.75em;
     font-weight: 600;
     line-height: 1.2;
@@ -2212,7 +2223,8 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     overflow: hidden;
     border-radius: 50%;
     background: color-mix(in srgb, var(--wx-primary) 18%, transparent);
-    color: var(--wx-primary);
+    /* the primary color itself does not read on its own tint */
+    color: var(--wx-primary-text-emphasis, var(--wx-primary));
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -2925,7 +2937,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.04em;
-    color: var(--wx-primary);
+    color: var(--wx-primary-text-emphasis, var(--wx-primary));
 }
 
 .ks-transfer-card-body {
@@ -3162,7 +3174,10 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-transfer-drop-over {
     border-color: var(--wx-primary);
     background: var(--wx-primary-bg-subtle, var(--wx-tertiary-bg));
-    outline: none;
+}
+
+.ks-transfer-drop:focus-visible {
+    outline: 2px solid var(--wx-focus-ring-color, var(--wx-link-color));
 }
 
 .ks-transfer-drop-chosen {
@@ -3755,7 +3770,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-right: .375rem;
     border-radius: 50%;
     background: var(--wx-primary);
-    color: #fff;
+    color: var(--wx-primary-contrast);
     font-size: .75rem;
     font-weight: 600;
 }

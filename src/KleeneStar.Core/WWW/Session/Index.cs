@@ -13,7 +13,6 @@ namespace KleeneStar.Core.WWW.Session
     [SegmentHidden]
     [Title("kleenestar.core:login.title")]
     [Scope<IScopeGeneral>]
-    [Scope<IScopeAdmin>]
     [Scope<IScopeLogin>]
     [Cache]
     public sealed class Index : PageWebAppLogin, IScopeLogin

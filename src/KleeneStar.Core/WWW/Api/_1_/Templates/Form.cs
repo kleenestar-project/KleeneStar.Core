@@ -114,6 +114,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
                 values[key[TemplatePresetForm.Prefix.Length..]] = Text(value);
             }
 
+            FormPartIds.Begin(1);
+
             var inputs = new List<(IControlFormItemInput Input, Model.Entities.Field Field)>();
             var items = TemplatePresetForm.BuildItems(classIds, values, inputs).ToList();
             var renderContext = new RenderControlFormContext(null, null, request as Request, null);
@@ -154,6 +156,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
                 ? TemplateSecurityLevels.Parse(raw)
                 : new Dictionary<Guid, Guid?>();
             var answers = payload.ToDictionary(x => x.Key, x => (object)x.Value, StringComparer.OrdinalIgnoreCase);
+
+            FormPartIds.Begin(2);
+
             var renderContext = new RenderControlFormContext(null, null, request as Request, null);
             var group = new ControlFormItemGroupVertical();
 

@@ -1,8 +1,8 @@
 ﻿using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebTheme;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
@@ -298,7 +298,11 @@ namespace KleeneStar.Core.WebFragment.Object
                     Text = _ => status.Name,
                     Icon = _ => ResolveIcon(status),
                     Tooltip = _ => transition?.Name,
-                    TextColor = _ => new PropertyColorText(status.Category?.Color)
+                    Classes = ["ks-workflow-target"],
+                    // the glyph shows the color of the state; as text most of them do not read
+                    Styles = AppearanceOptions.NormalizeAccent(status.Category?.Color) is { } stateColor
+                        ? [$"--ks-state-color: {stateColor};"]
+                        : []
                 };
 
                 // a transition with a form asks for its input first; the dialog runs the move
@@ -383,30 +387,18 @@ namespace KleeneStar.Core.WebFragment.Object
 
         /// <summary>
         /// Picks the foreground color that stays readable on the supplied background: white on
-        /// a dark category color, near-black on a light one. The decision follows the
-        /// perceived brightness of the color rather than its raw average, so the mid-range
-        /// category colors (amber, cyan) land on the dark foreground they need.
+        /// a dark category color, near-black on a light one. The decision follows the contrast
+        /// ratio of WCAG, so the mid-range category colors (amber, cyan, green) land on the
+        /// dark foreground they need.
         /// </summary>
         /// <param name="color">The background color as a <c>#rgb</c> or <c>#rrggbb</c> literal.</param>
         /// <returns>The foreground color literal.</returns>
         private static string Contrast(string color)
         {
-            var hex = (color ?? string.Empty).TrimStart('#');
+            var background = AppearanceStyle.Rgb.Parse(AppearanceOptions.NormalizeAccent("#" + (color ?? string.Empty).TrimStart('#')));
 
-            if (hex.Length == 3)
-            {
-                hex = new string([hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]]);
-            }
-
-            if (hex.Length != 6 || !int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
-            {
-                // an unparsable color is left to the browser's own contrast handling
-                return "#ffffff";
-            }
-
-            var brightness = (((rgb >> 16) & 0xFF) * 299 + ((rgb >> 8) & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000;
-
-            return brightness > 150 ? "#212529" : "#ffffff";
+            // an unparsable color is left to the browser's own contrast handling
+            return background is null ? "#ffffff" : AppearanceStyle.ContrastOn(background.Value).Hex;
         }
     }
 }

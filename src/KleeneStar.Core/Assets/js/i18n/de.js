@@ -3,6 +3,8 @@
  */
 webexpress.webui.I18N.register("de", "kleenestar.core", {
 
+    "accessibility.comment.category": "Kategorie des Kommentars",
+
     "dashboard.widget.note.title": "Notiz",
     "dashboard.widget.note.description": "Eine Freitext-Notiz mit Akzentton.",
     "dashboard.widget.note.text": "Text",

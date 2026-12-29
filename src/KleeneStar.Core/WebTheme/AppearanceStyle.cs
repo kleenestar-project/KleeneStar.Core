@@ -21,8 +21,9 @@ namespace KleeneStar.Core.WebTheme
     /// The accent is one color, but the tokens it replaces come in families the theme tuned per
     /// scheme - subtle background, subtle border, emphasized text, link. They are derived here by
     /// mixing the accent towards the scheme's paper or ink, and the link color is shifted until
-    /// it reaches a contrast of 4.5:1 against the page, because a pale accent the user picked for
-    /// buttons would otherwise make every link unreadable.
+    /// it reaches a contrast of 4.5:1 against the page and the raised surfaces on it (cards,
+    /// boxes), because a pale accent the user picked for buttons would otherwise make every link
+    /// unreadable.
     /// </para>
     /// <para>
     /// The sheet is emitted after the theme's stylesheet (<see cref="WebFragment.Appearance.AppearanceFragment"/>),
@@ -52,9 +53,25 @@ namespace KleeneStar.Core.WebTheme
         private static readonly Rgb _darkInk = new(248, 249, 250);
 
         /// <summary>
-        /// The contrast a link has to reach against the page (WCAG AA for body text).
+        /// The darkest surface of a light page a link stands on: cards, boxes and the lower end
+        /// of the page's gradient (<c>--wx-secondary-bg</c>).
         /// </summary>
-        private const double LinkContrast = 4.5;
+        private static readonly Rgb _lightSurface = new(233, 236, 239);
+
+        /// <summary>
+        /// The lightest surface of a dark page a link stands on.
+        /// </summary>
+        private static readonly Rgb _darkSurface = new(52, 58, 64);
+
+        /// <summary>
+        /// The text color for a background neither ink nor paper reads on.
+        /// </summary>
+        private static readonly Rgb _black = new(0, 0, 0);
+
+        /// <summary>
+        /// The contrast text has to reach against its background (WCAG AA for body text).
+        /// </summary>
+        private const double TextContrast = 4.5;
 
         /// <summary>
         /// Builds the stylesheet of the adjustments.
@@ -75,8 +92,8 @@ namespace KleeneStar.Core.WebTheme
             {
                 // the light block comes first: on a dark page the root matches both selectors
                 // with the same weight, and the later one has to be the dark one
-                AppendAccent(css, ":root, [data-wx-theme=\"light\"]", accent.Value, _lightPaper, _lightInk);
-                AppendAccent(css, "[data-wx-theme=\"dark\"]", accent.Value, _darkPaper, _darkInk);
+                AppendAccent(css, ":root, [data-wx-theme=\"light\"]", accent.Value, _lightPaper, _lightSurface, _lightInk);
+                AppendAccent(css, "[data-wx-theme=\"dark\"]", accent.Value, _darkPaper, _darkSurface, _darkInk);
             }
 
             var scale = preference.FontScale;
@@ -117,11 +134,12 @@ namespace KleeneStar.Core.WebTheme
         /// <param name="selector">The selector of the scheme.</param>
         /// <param name="accent">The accent color.</param>
         /// <param name="paper">The page background of the scheme.</param>
+        /// <param name="surface">The surface of the scheme that is hardest to read on.</param>
         /// <param name="ink">The text color of the scheme.</param>
-        private static void AppendAccent(StringBuilder css, string selector, Rgb accent, Rgb paper, Rgb ink)
+        private static void AppendAccent(StringBuilder css, string selector, Rgb accent, Rgb paper, Rgb surface, Rgb ink)
         {
             var contrast = ContrastOn(accent);
-            var link = Readable(accent, paper, ink);
+            var link = Readable(accent, surface, ink);
             var hover = link.Mix(ink, 0.3);
 
             css.Append(selector).Append(" {\n");
@@ -153,29 +171,31 @@ namespace KleeneStar.Core.WebTheme
 
         /// <summary>
         /// Returns the text color that reads on the accent: the darker or the lighter ink,
-        /// whichever has the higher contrast.
+        /// whichever has the higher contrast, or black on the few mid-tones neither reads on.
         /// </summary>
         /// <param name="accent">The accent color.</param>
         /// <returns>The text color.</returns>
         internal static Rgb ContrastOn(Rgb accent)
         {
-            return Contrast(accent, _lightInk) >= Contrast(accent, _lightPaper) ? _lightInk : _lightPaper;
+            var text = Contrast(accent, _lightInk) >= Contrast(accent, _lightPaper) ? _lightInk : _lightPaper;
+
+            return Contrast(accent, text) >= TextContrast ? text : _black;
         }
 
         /// <summary>
-        /// Shifts the accent towards the ink until it reads on the paper.
+        /// Shifts the accent towards the ink until it reads on the surface.
         /// </summary>
         /// <param name="accent">The accent color.</param>
-        /// <param name="paper">The page background.</param>
+        /// <param name="surface">The background the color is read on.</param>
         /// <param name="ink">The text color the accent is moved towards.</param>
         /// <returns>The readable color; the accent itself when it already reads.</returns>
-        internal static Rgb Readable(Rgb accent, Rgb paper, Rgb ink)
+        internal static Rgb Readable(Rgb accent, Rgb surface, Rgb ink)
         {
             for (var step = 0; step <= 10; step++)
             {
                 var candidate = accent.Mix(ink, step / 10.0);
 
-                if (Contrast(candidate, paper) >= LinkContrast)
+                if (Contrast(candidate, surface) >= TextContrast)
                 {
                     return candidate;
                 }

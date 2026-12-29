@@ -3,6 +3,8 @@
  */
 webexpress.webui.I18N.register("en", "kleenestar.core", {
 
+    "accessibility.comment.category": "Category of the comment",
+
     "dashboard.widget.note.title": "Note",
     "dashboard.widget.note.description": "A free-text note with an accent tone.",
     "dashboard.widget.note.text": "Text",

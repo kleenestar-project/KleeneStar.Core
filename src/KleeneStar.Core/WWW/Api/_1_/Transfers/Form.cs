@@ -81,6 +81,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Transfers
             }
 
             var part = request.GetParameter("part")?.Value?.Trim().ToLowerInvariant();
+
+            FormPartIds.Begin(part == PartClasses ? 1 : 2);
+
             var renderContext = new RenderControlFormContext(null, null, request as Request, null);
             var items = part == PartClasses
                 ? ClassItems(renderContext, @object, target, answers)
