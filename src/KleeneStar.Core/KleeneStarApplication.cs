@@ -70,11 +70,6 @@ namespace KleeneStar.Core
             // what the imports of the workspaces may read (Import), from the same section
             CoreHub.ImportOptions = WebDataImport.ImportOptions.From(applicationContext.PluginContext?.Settings);
 
-            // the external sources an administrator configured (Authentication:OpenIdConnect in
-            // the same section); a source that cannot be built is logged and skipped, and its
-            // accounts cannot sign in until it is fixed
-            WebIdentity.OpenIdConnectAuthenticationSource.RegisterConfigured(applicationContext.PluginContext?.Settings, applicationContext, componentHub);
-
             // the theme, mode and adjustments each reader picked on the appearance page
             WebTheme.AppearanceRegistration.Register<WWW.Api._1_.Appearance.Theme, WWW.Api._1_.Appearance.Scheme>(applicationContext);
 
@@ -98,6 +93,8 @@ namespace KleeneStar.Core
         /// </remarks>
         public void Run()
         {
+            RegisterSignInSources();
+
             RunPluginSeeds();
 
             CoreHub.BrandingManager.Apply();
@@ -121,6 +118,29 @@ namespace KleeneStar.Core
             StartAutomation();
 
             RecoverAdministratorAccess();
+        }
+
+        /// <summary>
+        /// Registers the external sources an administrator configured
+        /// (<c>Authentication:OpenIdConnect</c> in the settings of the core). A source that cannot
+        /// be built is logged and skipped, and its accounts cannot sign in until it is fixed.
+        /// </summary>
+        /// <remarks>
+        /// Runs here and not in the constructor: WebExpress offers a plugin's managers only after
+        /// its application was constructed, so a source registered there reaches a registry nobody
+        /// asks later on, and its accounts could not sign in. It runs before the seeds, which take
+        /// a while on a new database.
+        /// </remarks>
+        private static void RegisterSignInSources()
+        {
+            try
+            {
+                WebIdentity.OpenIdConnectAuthenticationSource.RegisterConfigured(CoreHub.ApplicationContext?.PluginContext?.Settings, CoreHub.ApplicationContext, CoreHub.ComponentHub);
+            }
+            catch (Exception ex)
+            {
+                CoreHub.ComponentHub?.LogManager?.DefaultLog?.Exception(ex);
+            }
         }
 
         /// <summary>
