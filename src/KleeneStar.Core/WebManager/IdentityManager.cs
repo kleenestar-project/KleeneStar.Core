@@ -222,8 +222,8 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The current instance for method chaining.</returns>
         /// <remarks>
         /// Moving an account to another authentication source drops the credentials it had
-        /// with the old one - the password hash and the external subject - because they prove
-        /// nothing to the new source: an account moved to an external source must not keep a
+        /// with the old one - the password hash, the second factor and the external subject -
+        /// because they prove nothing to the new source: an account moved to an external source must not keep a
         /// password that still signs it in here, and one moved back must get a password of its
         /// own through a reset link.
         /// </remarks>
@@ -239,6 +239,7 @@ namespace KleeneStar.Core.WebManager
             {
                 ModelHub.SetPasswordHash(identityEntity.Id, null, null, changeRequired: false);
                 ModelHub.SetExternalSubject(identityEntity.Id, null);
+                CoreHub.SecondFactorManager?.Drop(identityEntity.Id);
             }
 
             ModelHub.Update(identityEntity);

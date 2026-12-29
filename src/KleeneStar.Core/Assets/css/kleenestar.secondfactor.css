@@ -1,0 +1,37 @@
+/* the dialog of the second factor (kleenestar.core.secondfactor.dialog.js); a sheet of its own,
+   because the portal shows the dialog as well */
+
+/* a code is read digit by digit */
+.ks-second-factor-code {
+    font-family: var(--wx-font-monospace, monospace);
+    font-size: 1.25rem;
+    letter-spacing: 0.15em;
+}
+
+.ks-second-factor-qr {
+    line-height: 0;
+}
+
+/* the key for typing in, for whoever cannot scan the code */
+.ks-second-factor-secret {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--wx-border-color, #dee2e6);
+    border-radius: 0.375rem;
+    color: var(--wx-body-color, #212529);
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.ks-recovery-codes {
+    columns: 2;
+    column-gap: 2rem;
+    margin-bottom: 1rem;
+    font-family: var(--wx-font-monospace, monospace);
+}
+
+@media (max-width: 30rem) {
+    .ks-recovery-codes {
+        columns: 1;
+    }
+}

@@ -246,6 +246,27 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "profile.tokens.secret.hint": "Kopieren Sie das Token jetzt. Es wird nicht noch einmal angezeigt.",
     "profile.tokens.secret.copy": "Token kopieren",
     "profile.tokens.secret.copied": "Kopiert",
-    "profile.tokens.secret.failed": "Zum Kopieren Strg+C drücken"
+    "profile.tokens.secret.failed": "Zum Kopieren Strg+C drücken",
+
+    "secondfactor.code.title": "Code eingeben",
+    "secondfactor.code.hint": "Öffnen Sie Ihre Authenticator-App und geben Sie die sechs Ziffern ein, die sie für dieses Konto anzeigt.",
+    "secondfactor.code.lost": "Telefon nicht zur Hand? Geben Sie stattdessen einen Ihrer Wiederherstellungscodes ein.",
+    "secondfactor.code.label": "Code",
+    "secondfactor.code.missing": "Geben Sie den Code ein.",
+    "secondfactor.code.submit": "Bestätigen",
+    "secondfactor.cancel": "Abbrechen",
+    "secondfactor.failed": "Der Code konnte nicht gesendet werden. Bitte versuchen Sie es noch einmal.",
+    "secondfactor.refused": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
+    "secondfactor.setup.title": "Zweiten Faktor einrichten",
+    "secondfactor.setup.scan": "Scannen Sie den Code mit einer Authenticator-App auf Ihrem Telefon und geben Sie dann die sechs Ziffern ein, die sie anzeigt.",
+    "secondfactor.setup.secret": "Wenn Sie ihn nicht scannen können, geben Sie diesen Schlüssel in der App ein:",
+    "secondfactor.setup.submit": "Aktivieren",
+    "secondfactor.codes.title": "Wiederherstellungscodes aufbewahren",
+    "secondfactor.codes.hint": "Jeder Code meldet Sie einmal an, falls Sie Ihr Telefon verlieren. Bewahren Sie die Codes so auf, dass nur Sie sie erreichen. Sie werden nicht noch einmal angezeigt.",
+    "secondfactor.codes.copy": "Kopieren",
+    "secondfactor.codes.copied": "Kopiert",
+    "secondfactor.codes.failed": "Zum Kopieren Strg+C drücken",
+    "secondfactor.codes.save": "Als Datei speichern",
+    "secondfactor.codes.done": "Ich habe die Codes gespeichert"
 
 });

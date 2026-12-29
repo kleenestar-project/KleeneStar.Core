@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebFragment;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -63,7 +64,41 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
                 result.Add(I18N.Translate(request, "kleenestar.core:profile.tokens.expires.invalid"), nameof(AccessToken.Expires));
             }
 
+            // a token outlives the password it was created under, so an account that still has the
+            // initial password - printed on the console of the first start - gets none
+            if (request?.Method == RequestMethod.POST && PageGuardFragment.MustChangePassword(null, request))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:profile.tokens.passwordrequired"), nameof(AccessToken.Name));
+            }
+
+            if (request?.Method == RequestMethod.POST && result.IsValid)
+            {
+                DemandSecondFactor(request, name.Value);
+            }
+
             return result;
+        }
+
+        /// <summary>
+        /// Demands a code for a new token of an account that has a second factor.
+        /// </summary>
+        /// <remarks>
+        /// A token acts without a sign-in, so one created from an open session would carry the
+        /// account past the second factor. The demand stands at the end of the validation: a
+        /// form with a mistake costs no code, and the creation itself would answer the refusal
+        /// as a mere failure. An account without a second factor is not asked; while the
+        /// installation demands one, no such account is signed in.
+        /// </remarks>
+        /// <param name="request">The request.</param>
+        /// <param name="name">The name of the token, which the prompt shows.</param>
+        private static void DemandSecondFactor(IRequest request, string name)
+        {
+            var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
+
+            if (CoreHub.SecondFactorManager.IsActive(identityId))
+            {
+                CoreHub.ComponentHub.ElevationManager.Demand<WebIdentity.CreateTokenAction>(request, name);
+            }
         }
 
         /// <summary>

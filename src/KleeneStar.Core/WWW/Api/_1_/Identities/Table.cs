@@ -29,6 +29,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         private readonly IUri _copyFormUri;
         private readonly IUri _deleteFormUri;
         private readonly IUri _passwordFormUri;
+        private readonly IUri _secondFactorFormUri;
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -39,6 +40,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             _copyFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Copy>();
             _deleteFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Delete>();
             _passwordFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Password>();
+            _secondFactorFormUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.SecondFactor>();
         }
 
         /// <summary>
@@ -84,6 +86,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
                 Visible = true,
                 Template = TableTemplates.Names()
             };
+
+            yield return new RestApiTableColumn()
+            {
+                Id = "secondfactor",
+                Label = I18N.Translate(request, "kleenestar.core:setting.identity.secondfactor.label"),
+                Visible = true,
+                Template = new RestApiTableColumnTemplateCheck()
+            };
         }
 
         /// <summary>
@@ -91,6 +101,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         /// </summary>
         protected override IEnumerable<RestApiTableRow> RetrieveRows(IQuery<Model.Entities.Identity> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
         {
+            var protectedIds = CoreHub.SecondFactorManager.GetProtectedIdentityIds();
+
             return CoreHub.IdentityManager.GetIdentities(query, context)
                 .Select(x => new RestApiTableRow
                 {
@@ -108,9 +120,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
                         },
                         new() {
                             Content = SourceName(x, request)
+                        },
+                        new() {
+                            Content = protectedIds.Contains(x.Id)
                         }
                     ],
-                    Options = GetOptions(x, request).Select(o => o.ToJson()),
+                    Options = GetOptions(x, protectedIds.Contains(x.Id), request).Select(o => o.ToJson()),
                     Uri = GetUri(x, request)?.ToString(),
                     // an account without a picture of its own shows its initials
                     Image = InitialsAvatar.Resolve(x.Avatar, x.Id, x.Name)
@@ -158,7 +173,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
         /// <summary>
         /// Retrieves options for a row.
         /// </summary>
-        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Identity row, IRequest request)
+        /// <param name="row">The account.</param>
+        /// <param name="hasSecondFactor">Whether the account has a second factor.</param>
+        /// <param name="request">The current HTTP request.</param>
+        /// <returns>The options.</returns>
+        private IEnumerable<RestApiOption> GetOptions(Model.Entities.Identity row, bool hasSecondFactor, IRequest request)
         {
             var editUri = _editFormUri?
                 .BindParameters(request)
@@ -197,6 +216,21 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
                     Text = I18N.Translate(request, "kleenestar.core:setting.identity.password.title"),
                     Icon = new IconKey(),
                     PrimaryAction = new ActionModal("modal-form", passwordUri, TypeModalSize.Default)
+                };
+            }
+
+            // an administrator removes their own second factor on the profile, against a code
+            if (hasSecondFactor && row.Id != CoreHub.SessionManager.GetCurrentIdentityId(request))
+            {
+                var secondFactorUri = _secondFactorFormUri?
+                    .BindParameters(request)
+                    .BindParameters(new IdentityIdParameter(row.Id));
+
+                yield return new RestApiOptionCustom(request)
+                {
+                    Text = I18N.Translate(request, "kleenestar.core:setting.identity.secondfactor.title"),
+                    Icon = new IconShieldHalved(),
+                    PrimaryAction = new ActionModal("modal-form", secondFactorUri, TypeModalSize.Default)
                 };
             }
 

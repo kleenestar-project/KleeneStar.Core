@@ -84,6 +84,7 @@ namespace KleeneStar.Core.Test
             ("_identitySessionManager", typeof(IdentitySessionManager)),
             ("_accessTokenManager", typeof(AccessTokenManager)),
             ("_credentialManager", typeof(CredentialManager)),
+            ("_secondFactorManager", typeof(SecondFactorManager)),
             ("_savedSearchManager",typeof(SavedSearchManager)),
             ("_sprintManager",    typeof(SprintManager)),
             ("_auditManager",     typeof(AuditManager)),

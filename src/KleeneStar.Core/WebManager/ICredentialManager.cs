@@ -89,6 +89,16 @@ namespace KleeneStar.Core.WebManager
         CredentialResult IssuePasswordReset(Guid identityId, Guid issuerId, out string secret);
 
         /// <summary>
+        /// Issues the one-time link the recovery of the administrator account prints. It sets
+        /// the password like any other link and removes the second factor of the account when it
+        /// is used, because whoever needs it has lost every other way in.
+        /// </summary>
+        /// <param name="identityId">The account.</param>
+        /// <param name="secret">The secret the link carries.</param>
+        /// <returns>The outcome.</returns>
+        CredentialResult IssueRecovery(Guid identityId, out string secret);
+
+        /// <summary>
         /// Returns the open reset link a secret belongs to - still unspent, unexpired, and for
         /// an active internal account.
         /// </summary>

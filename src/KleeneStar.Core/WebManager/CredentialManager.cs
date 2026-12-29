@@ -231,6 +231,32 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The outcome.</returns>
         public CredentialResult IssuePasswordReset(Guid identityId, Guid issuerId, out string secret)
         {
+            return IssueReset(identityId, issuerId, removesSecondFactor: false, out secret);
+        }
+
+        /// <summary>
+        /// Issues the one-time link the recovery of the administrator account prints. It sets
+        /// the password like any other link and removes the second factor of the account when it
+        /// is used, because whoever needs it has lost every other way in.
+        /// </summary>
+        /// <param name="identityId">The account.</param>
+        /// <param name="secret">The secret the link carries.</param>
+        /// <returns>The outcome.</returns>
+        public CredentialResult IssueRecovery(Guid identityId, out string secret)
+        {
+            return IssueReset(identityId, Guid.Empty, removesSecondFactor: true, out secret);
+        }
+
+        /// <summary>
+        /// Issues a one-time link that sets the password of an internal account.
+        /// </summary>
+        /// <param name="identityId">The account.</param>
+        /// <param name="issuerId">The administrator issuing it, or <see cref="Guid.Empty"/>.</param>
+        /// <param name="removesSecondFactor">Whether using it removes the second factor too.</param>
+        /// <param name="secret">The secret the link carries.</param>
+        /// <returns>The outcome.</returns>
+        private CredentialResult IssueReset(Guid identityId, Guid issuerId, bool removesSecondFactor, out string secret)
+        {
             secret = null;
 
             var account = identityId == Guid.Empty ? null : CoreHub.IdentityManager.GetIdentity(identityId);
@@ -252,7 +278,8 @@ namespace KleeneStar.Core.WebManager
                 IdentityId = account.Id,
                 IssuedById = issuerId == Guid.Empty ? null : issuerId,
                 TokenHash = Hash(secret),
-                Expires = DateTime.UtcNow + ICredentialManager.ResetLifetime
+                Expires = DateTime.UtcNow + ICredentialManager.ResetLifetime,
+                RemovesSecondFactor = removesSecondFactor
             };
 
             ModelHub.AddPasswordReset(reset);
@@ -321,6 +348,8 @@ namespace KleeneStar.Core.WebManager
                 && IdentityPassword.IsUsable(account.PasswordHash)
                 && IdentityPassword.Verify(account, newPassword) != PasswordVerificationResult.Failed;
 
+            var hadSecondFactor = reset.RemovesSecondFactor && CoreHub.SecondFactorManager.IsActive(account.Id);
+
             // the link is re-read and spent inside the same save that sets the password, so two
             // submissions of one link cannot both succeed
             if (ModelHub.CompletePasswordReset(reset.Id, IdentityPassword.Hash(account, newPassword), keepChangeRequired: unchanged) is null)
@@ -329,6 +358,18 @@ namespace KleeneStar.Core.WebManager
             }
 
             PasswordChanged?.Invoke(this, account);
+
+            // as with the owner's own change: whoever signed in with the password that had to be
+            // replaced does not stay
+            if (account.PasswordChangeRequired && !unchanged)
+            {
+                CoreHub.IdentitySessionManager.RevokeAll(account.Id);
+            }
+
+            if (hadSecondFactor)
+            {
+                CoreHub.SecondFactorManager.NotifyRemoved(account);
+            }
 
             return CredentialResult.Of(CredentialOutcome.Succeeded);
         }

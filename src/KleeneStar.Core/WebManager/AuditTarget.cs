@@ -100,6 +100,7 @@ namespace KleeneStar.Core.WebManager
                 NavigatorLink x => new(AuditTargetType.NavigatorLink, x.Id, x.Name),
                 Branding x => new(AuditTargetType.Branding, x.Id, x.Title),
                 Maintenance x => new(AuditTargetType.Maintenance, x.Id, null),
+                SignInPolicy x => new(AuditTargetType.SignInPolicy, x.Id, null),
                 _ => new(AuditTargetType.None, ResolveId(entity), ResolveName(entity))
             };
         }

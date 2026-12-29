@@ -35,6 +35,79 @@ The hash is ASP.NET's `PasswordHasher` (`KleeneStar.Model/IdentityPassword`), th
 WebExpress's own `LocalIdentityProvider` verifies. A hash that asks to be refreshed is rewritten on
 the next successful sign-in.
 
+## The second factor
+
+An internal account can have a second factor: a one-time code of an authenticator app (TOTP, RFC
+6238: HMAC-SHA-1, six digits, 30 seconds) and ten recovery codes. `ISecondFactorManager` owns it;
+no package is involved (`WebIdentity/TimeBasedCode`), and the QR code is WebExpress's barcode
+control. Accounts of an external source have none here (`Applies`): their source owns the sign-in,
+and an account that changes its source loses its second factor with its password.
+
+**`/api/1/session` issues no credentials before the code was accepted.** The password is checked
+first and a wrong one is answered without a word about the second factor. A right one without a
+valid code is answered with 401 and what is missing:
+
+```
+{ "success": false, "message": "...", "secondFactor": { "step": "code" } }
+{ "success": false, "message": "...", "secondFactor": { "step": "setup", "secret": "...", "uri": "otpauth://...", "setup": "..." } }
+```
+
+The client sends the same sign-in again with `code`, and with `setup` where it set one up. Nothing is kept between the two requests, so
+there is no half signed-in state to protect. The sign-in is the one place credentials are issued
+(`Session.EstablishIdentity`); a new way to sign an internal account in has to ask there too. In
+the browser `kleenestar.core.secondfactor.js` answers the question for every login control of core
+and portal: a middleware of the WebExpress transport that shows the dialog
+(`kleenestar.core.secondfactor.dialog.js`) and repeats the request. The portal embeds the same
+files, because an include reaches the pages of its own application only.
+
+- **Each code works once**: the time step of an accepted code is stored (`SecondFactor.LastStep`)
+  and only a later one is accepted. The step before and after the current one is tolerated.
+- **Attempts are counted before the code is looked at**, in one statement guarded by
+  `SecondFactor.Revision`, so requests sent together share no attempt. After five wrong codes the
+  check is locked for 15 minutes, then for twice as long with every further five, 24 hours at
+  most; an accepted code ends the count. Setting up and confirming privileged actions count too.
+  Whoever knows the password can keep the check locked; an administrator's reset ends that.
+- **Stored** are the secret, encrypted with AES-GCM and bound to its account
+  (`WebIdentity/SecondFactorSecret`), and the recovery codes as PBKDF2 hashes. The key is derived
+  from `Plugins:kleenestar.core:SecondFactor:SecretKey`, without one from the signing key.
+  **An installation that replaces its signing key enters the former one as `SecretKey` first**;
+  otherwise no code is accepted any more, and only recovery codes and a reset lead back in.
+- **Profile, Security** (`/api/1/profile/secondfactor`): `POST` begins a setup, `PUT` confirms it
+  with a first code and answers the recovery codes the only time, `PATCH` renews them, `DELETE`
+  removes the second factor. All but the confirmation demand `ManageSecondFactorAction` (the
+  password, or a code once there is a second factor). A setup that was begun changes nothing until
+  it is confirmed, so the former device works until the new one does.
+- **One setup at a time**: a new one replaces the one that waits, and each has a name
+  (`SecondFactorSetup.Id`, derived from the stored ciphertext) that the confirmation sends along.
+  A code for another setup than the waiting one belongs to a QR code that is void, in a second
+  window for example. It is answered as `Superseded` and costs no attempt: the profile gets 409 and
+  says to begin again, a sign-in shows the new QR code at once, or asks for a code when the setup
+  was completed elsewhere.
+- **The QR code** holds 271 bytes: WebExpress's encoder ends at version 10, and the dialog draws it
+  with the error correction level `L`. `TimeBasedCode.ToUri` shortens the name of the installation,
+  then the one of the account, until the address fits (`MaximumUriLength`); both only label the
+  entry in the app.
+
+### Getting back in without the device
+
+1. **A recovery code** in place of the code, once each.
+2. **An administrator** resets the second factor in the table of accounts
+   (`POST /api/1/identities/secondfactors`): confirmed by `ResetSecondFactorAction`, never the
+   administrator's own, and it ends the sessions of the account.
+3. **The emergency link** of `Administrator:RecoverAccess`, for the account `admin`: the start
+   removes nothing, using the link does (`PasswordReset.RemovesSecondFactor`). An ordinary reset
+   link sets the password only - otherwise a mailbox would be enough to get past the second factor.
+
+### Demanding it
+
+Administrators switch it on in the settings (page *Sign-in* beside the accounts, `/api/1/signinpolicy`, one row
+`SignInPolicy`). An internal administrator needs a second factor first, which proves that codes
+work here (clock, key) before everybody depends on them. Switching it on ends the sessions of the
+internal accounts without one (`IIdentitySessionManager.RevokeAll`; `Accepts` ends one that was
+not listed yet); they set it up during the next sign-in and hold no session before that. While it
+is demanded it can be moved to another device but not removed. The change is confirmed like the
+settings themselves, and a personal access token cannot make it.
+
 ## Setting a password
 
 - **The owner** changes it on the profile's security page, in the framework's password dialog
@@ -75,8 +148,8 @@ The base seed creates `admin` (`KleeneStarDbSeeder.AdministratorId`) with the se
 - **Initial password**: `InitialPassword` when configured (the Docker installer generates one into
   `.env`); otherwise `KleeneStarDbSeeder.CreateAdministratorPassword`: 20 random letters and digits
   in a `Release` build (`#if RELEASE`), `kleenestar` in every other configuration. A generated
-  password is printed on the console (`KleeneStarDbSeeder.WriteConsoleNotice`), never to the log
-  file; a configured one is not printed. A configured password longer than 256 characters
+  password is printed on the console (`KleeneStarDbSeeder.WriteConsoleNotice`) once, by the start
+  that creates the database, never to the log file; a configured one is not printed. A configured password longer than 256 characters
   (`IdentityPassword.MaximumLength`, the limit of every sign-in) fails the start before the account
   is created, with a message naming the setting.
 - **Required change**: `RequirePasswordChange` (left out: `true` in a `Release` build) stores
@@ -90,6 +163,9 @@ The base seed creates `admin` (`KleeneStarDbSeeder.AdministratorId`) with the se
   password). A rehash and an ordinary update keep the mark.
   The REST API is not held: whoever knows the password could change it there just the same, so
   the mark is about the password not staying, not about access. The portal does not hold either.
+  Nothing outlives such a password, though: no access token is created while the mark stands
+  (`Profile/Tokens`), and the change, by its owner or a reset link, ends every other session of the
+  account.
 - **Recovery**: while `RecoverAccess` is set, every start (`WebIdentity/AdministratorRecovery`,
   last step of `KleeneStarApplication.Run`) restores the account through
   `KleeneStarDbSeeder.RestoreAdministrator` (active, internal, no tenant, member of the
@@ -99,7 +175,8 @@ The base seed creates `admin` (`KleeneStarDbSeeder.AdministratorId`) with the se
   account signs in with (`AdministratorRestoreResult.Login`): a renamed account keeps its user
   name; one without gets `admin` back while that is free and signs in by e-mail otherwise. The password is left
   alone, so a forgotten switch costs nothing but the open link; replicas each spend the previous
-  link, so set it on one only. Docker: `KLEENESTAR_ADMIN_RECOVER=true docker compose up -d`.
+  link, so set it on one only. Unlike an ordinary link it also removes the second factor of the
+  account, when it is used. Docker: `KLEENESTAR_ADMIN_RECOVER=true docker compose up -d`.
 
 ## External sign-in
 
@@ -139,6 +216,11 @@ in* is the login controls' checkbox; without it the cookies live for the browser
 
 ## Personal access tokens and their scopes
 
+A token acts without a sign-in, so an account with a second factor confirms every new one with a
+code of its own (`CreateTokenAction`, `MultiFactor`, single use), and a token cannot create
+another. An account without a second factor creates tokens as before. Tokens that exist keep
+working when the second factor is set up or demanded; whoever wants them gone revokes them.
+
 A read-only token is refused on every request that is no read. An endpoint every request of which
 is a `POST`, such as the MCP server's, carries `[TokenScoped]` (`WebAttribute/TokenScopedAttribute`)
 and judges the scopes itself, through `IAccessTokenManager.GetCurrentToken`; no other endpoint may
@@ -165,8 +247,12 @@ A navigation without a confirmation is answered with the WebApp's prompt page (i
   `WebExpress:Security:ElevateSettings` to `false` (or adds a verifier). The pause is
   `WebExpress:Security:ElevateSettingsLifetime` in seconds (at most 3600).
 - **Personal access tokens** never confirm anything: an endpoint automation has to reach must not
-  be marked privileged. KleeneStar marks no endpoint of its own yet; the setting pages' REST
-  endpoints are guarded by their authorization only.
+  be marked privileged. The setting pages' REST endpoints are guarded by their authorization only,
+  except the sign-in policy, which demands the page's `ManageSettingsAction` itself.
+- **The second factor** is the method `totp` (`WebIdentity/TotpElevationVerifier`, `MultiFactor`)
+  of accounts that have one: a code or a recovery code. The strongest method is offered, so these
+  accounts confirm everything with a code, the settings included. KleeneStar's own actions are
+  `CreateTokenAction`, `ManageSecondFactorAction` and `ResetSecondFactorAction`.
 - **Audit**: `AuditManager.ConnectSecurity` records the framework's `IElevationManager.Audited`
   steps as `Elevated`, `ElevationFailed` (wrong proof, or a stale or foreign challenge) and
   `ElevationDropped`, with action, subject and method as deltas. A challenge and each use of a
@@ -191,9 +277,13 @@ reset links and every write of `/api/1/identities`, and fails closed.
 
 `PasswordChanged` (actor: the owner, or nobody for a link) and `PasswordResetIssued` (actor: the
 administrator, or the system for the recovery link) are recorded; neither a password nor a secret
-reaches the log.
+reaches the log. The second factor adds `SecondFactorActivated`, `SecondFactorRemoved`,
+`RecoveryCodesIssued`, `RecoveryCodeUsed`, `SecondFactorRequested` (the password was right, the
+code is missing) and the change of the `SignInPolicy`; a wrong code is a `SignInFailed`, and
+`SignedIn` is recorded only once the credentials were issued.
 
 ## Known gaps
 
 - A changed password does not revoke credentials already issued; they expire with their lifetime.
-- No two-factor authentication, no self-service "forgot password" (there is no mail delivery).
+- No self-service "forgot password" (there is no mail delivery).
+- The second factor is a code of an app; there are no passkeys and no security keys.

@@ -63,6 +63,10 @@ namespace KleeneStar.Core
             // RecoverAccess), from the same section
             CoreHub.AdministratorSettings = AdministratorSettings.From(applicationContext.PluginContext?.Settings);
 
+            // the key the second factors are encrypted with (SecondFactor:SecretKey), from
+            // the same section; without one the key that signs the sign-ins
+            CoreHub.SecondFactorSettings = WebManager.SecondFactorSettings.From(applicationContext.PluginContext?.Settings, CoreHub.HttpServerContext?.Configuration);
+
             // what the imports of the workspaces may read (Import), from the same section
             CoreHub.ImportOptions = WebDataImport.ImportOptions.From(applicationContext.PluginContext?.Settings);
 

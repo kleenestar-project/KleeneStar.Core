@@ -213,12 +213,40 @@ namespace KleeneStar.Core.WebManager
                 AuditSeverity.Notice
             );
 
+            // the actor says who did it: the owner, an administrator, or nobody when the
+            // recovery link of the administrator account did
+            CoreHub.SecondFactorManager.SecondFactorActivated += (_, x) => RecordSecondFactor(AuditAction.SecondFactorActivated, x, AuditSeverity.Notice);
+            CoreHub.SecondFactorManager.SecondFactorRemoved += (_, x) => RecordSecondFactor(AuditAction.SecondFactorRemoved, x, AuditSeverity.Critical);
+            CoreHub.SecondFactorManager.RecoveryCodesIssued += (_, x) => RecordSecondFactor(AuditAction.RecoveryCodesIssued, x, AuditSeverity.Notice);
+            CoreHub.SecondFactorManager.RecoveryCodeUsed += (_, x) => RecordSecondFactor(AuditAction.RecoveryCodeUsed, x, AuditSeverity.Warning);
+            CoreHub.SecondFactorManager.PolicyChanged += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Critical);
+
             // the confirmations of privileged actions (WebExpress's elevation, like UAC); a
             // challenge and every use of a confirmation are only logged by the framework
             if (CoreHub.ComponentHub?.ElevationManager is { } elevationManager)
             {
                 elevationManager.Audited += (_, x) => RecordElevation(x);
             }
+        }
+
+        /// <summary>
+        /// Records what happened to the second factor of an account; neither secret nor code
+        /// reaches the log.
+        /// </summary>
+        /// <param name="action">What happened.</param>
+        /// <param name="account">The account.</param>
+        /// <param name="severity">How much it matters.</param>
+        private void RecordSecondFactor(AuditAction action, Identity account, AuditSeverity severity)
+        {
+            Record
+            (
+                AuditCategory.Security,
+                action,
+                new AuditTarget(AuditTargetType.Identity, account.Id, account.UserName ?? account.Name),
+                [],
+                AuditOutcome.Succeeded,
+                severity
+            );
         }
 
         /// <summary>

@@ -101,6 +101,7 @@ namespace KleeneStar.Core
         private static IdentitySessionManager _identitySessionManager;
         private static AccessTokenManager _accessTokenManager;
         private static CredentialManager _credentialManager;
+        private static SecondFactorManager _secondFactorManager;
         private static SavedSearchManager _savedSearchManager;
         private static SprintManager _sprintManager;
         private static AuditManager _auditManager;
@@ -132,6 +133,13 @@ namespace KleeneStar.Core
         /// Holds the defaults until the application binds the configured ones.
         /// </summary>
         public static Model.Settings.AdministratorSettings AdministratorSettings { get; internal set; } = new();
+
+        /// <summary>
+        /// Gets the settings of the second factor (<c>Plugins:kleenestar.core:SecondFactor</c>):
+        /// the key its secrets are encrypted with. Holds no key until the application binds the
+        /// configured one.
+        /// </summary>
+        public static WebManager.SecondFactorSettings SecondFactorSettings { get; internal set; } = new();
 
         /// <summary>
         /// Gets what the installation allows the imports of the workspaces
@@ -522,6 +530,12 @@ namespace KleeneStar.Core
         /// source that authenticates it.
         /// </summary>
         public static ICredentialManager CredentialManager => _credentialManager ??= ComponentHub.GetComponentManager<CredentialManager>();
+
+        /// <summary>
+        /// Gets the manager responsible for the second factor of internal accounts: the codes
+        /// of an authenticator app, the recovery codes, and whether the installation demands it.
+        /// </summary>
+        public static ISecondFactorManager SecondFactorManager => _secondFactorManager ??= ComponentHub.GetComponentManager<SecondFactorManager>();
 
         /// <summary>
         /// Gets the saved-search manager responsible for the per-identity saved searches

@@ -246,6 +246,27 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "profile.tokens.secret.hint": "Copy the token now. It is not shown again.",
     "profile.tokens.secret.copy": "Copy token",
     "profile.tokens.secret.copied": "Copied",
-    "profile.tokens.secret.failed": "Press Ctrl+C to copy"
+    "profile.tokens.secret.failed": "Press Ctrl+C to copy",
+
+    "secondfactor.code.title": "Enter your code",
+    "secondfactor.code.hint": "Open your authenticator app and enter the six digits it shows for this account.",
+    "secondfactor.code.lost": "Phone not at hand? Enter one of your recovery codes instead.",
+    "secondfactor.code.label": "Code",
+    "secondfactor.code.missing": "Enter the code.",
+    "secondfactor.code.submit": "Confirm",
+    "secondfactor.cancel": "Cancel",
+    "secondfactor.failed": "The code could not be sent. Please try again.",
+    "secondfactor.refused": "This did not work. Please try again.",
+    "secondfactor.setup.title": "Set up a second factor",
+    "secondfactor.setup.scan": "Scan the code with an authenticator app on your phone, then enter the six digits it shows.",
+    "secondfactor.setup.secret": "If you cannot scan it, enter this key in the app:",
+    "secondfactor.setup.submit": "Activate",
+    "secondfactor.codes.title": "Keep your recovery codes",
+    "secondfactor.codes.hint": "Each code signs you in once if you lose your phone. Keep them where only you can reach them. They are not shown again.",
+    "secondfactor.codes.copy": "Copy",
+    "secondfactor.codes.copied": "Copied",
+    "secondfactor.codes.failed": "Press Ctrl+C to copy",
+    "secondfactor.codes.save": "Save as file",
+    "secondfactor.codes.done": "I have saved the codes"
 
 });

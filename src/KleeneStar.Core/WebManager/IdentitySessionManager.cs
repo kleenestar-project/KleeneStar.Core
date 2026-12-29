@@ -175,8 +175,32 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Ends every session of an account, because what it was signed in with no longer
+        /// suffices.
+        /// </summary>
+        /// <param name="ownerId">The account.</param>
+        /// <returns>The current instance for method chaining.</returns>
+        public IIdentitySessionManager RevokeAll(Guid ownerId)
+        {
+            foreach (var session in GetSessions(ownerId).ToList())
+            {
+                RevokeGrant(session);
+                ModelHub.RemoveIdentitySession(session.Id);
+
+                IdentitySessionRemoved?.Invoke(this, session);
+            }
+
+            return this;
+        }
+
+        /// <summary>
         /// Decides whether a sign-in may still act, and records that it did.
         /// </summary>
+        /// <remarks>
+        /// A sign-in whose account lacks the second factor the installation demands is ended
+        /// here as well. Switching the demand on ends the listed sessions; one that made no
+        /// request yet is not listed, and is found with its first.
+        /// </remarks>
         /// <param name="credential">The verified sign-in credential.</param>
         /// <param name="request">The request it came with.</param>
         /// <returns><see langword="true"/> when the grant has not been revoked.</returns>
@@ -198,9 +222,32 @@ namespace KleeneStar.Core.WebManager
                 return false;
             }
 
+            if (IsTouchDue(grant, DateTime.UtcNow) && CoreHub.SecondFactorManager?.LacksRequired(credential.Identity.Id) == true)
+            {
+                RevokeGrant(new IdentitySession
+                {
+                    GrantId = grant,
+                    Expires = credential.GrantExpires ?? credential.Expires ?? DateTime.UtcNow
+                });
+                End(grant);
+
+                return false;
+            }
+
             Touch(credential, request);
 
             return true;
+        }
+
+        /// <summary>
+        /// Determines whether the row of a grant is written with the next request.
+        /// </summary>
+        /// <param name="grant">The grant.</param>
+        /// <param name="now">The current point in time, in UTC.</param>
+        /// <returns><see langword="true"/> when it is.</returns>
+        private static bool IsTouchDue(string grant, DateTime now)
+        {
+            return !_touched.TryGetValue(grant, out var last) || now - last >= TouchInterval;
         }
 
         /// <summary>
@@ -238,7 +285,7 @@ namespace KleeneStar.Core.WebManager
             var grant = credential.GrantId;
             var now = DateTime.UtcNow;
 
-            if (_touched.TryGetValue(grant, out var last) && now - last < TouchInterval)
+            if (!IsTouchDue(grant, now))
             {
                 return;
             }

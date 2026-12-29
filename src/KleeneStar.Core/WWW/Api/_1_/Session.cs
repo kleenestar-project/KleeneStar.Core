@@ -1,8 +1,12 @@
 ﻿using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebIdentity;
 using WebExpress.WebCore.WebMessage;
@@ -28,6 +32,13 @@ namespace KleeneStar.Core.WWW.Api._1_
     /// (<see cref="WebManager.ISessionManager.GetCurrentIdentityId"/>): the author of a comment,
     /// the owner of a like, the addressee of a notification, the actor of an audit event.
     /// </para>
+    /// <para>
+    /// An accepted password is not yet a sign-in where the account has a second factor or the
+    /// installation demands one: <see cref="EstablishIdentity"/> issues no credentials before a
+    /// code was accepted, whoever posts here - the login forms of the core and the portal, or a
+    /// script. The caller sends the same request again with a <c>code</c>; nothing is kept on
+    /// the server in between.
+    /// </para>
     /// </remarks>
     [Cache]
     public sealed class Session : RestApiSession
@@ -41,6 +52,27 @@ namespace KleeneStar.Core.WWW.Api._1_
         /// The reason recorded when the issuer answers no credentials; the cause is in the server log.
         /// </summary>
         private const string UnissuedReason = "Credentials could not be issued";
+
+        /// <summary>
+        /// What the second factor has to say to a request, by request: the endpoint is one
+        /// shared instance, so nothing about a caller may be stored on it.
+        /// </summary>
+        private readonly ConditionalWeakTable<IRequest, SecondFactorSessionResult> _answers = new();
+
+        /// <summary>
+        /// Signs an account in with its password and, where one is demanded, its second factor.
+        /// </summary>
+        /// <param name="request">The request, with <c>username</c>, <c>password</c>,
+        /// <c>rememberMe</c> and <c>code</c> in its body.</param>
+        /// <returns>200 with the credentials; 401 with <c>secondFactor</c> when the password was
+        /// accepted and a code or a setup is missing; 401 otherwise.</returns>
+        [Method(RequestMethod.POST)]
+        public override IResponse Authenticate(IRequest request)
+        {
+            var response = base.Authenticate(request);
+
+            return _answers.TryGetValue(request, out var answer) ? answer.ToResponse() : response;
+        }
 
         /// <summary>
         /// Validates the provided credentials.
@@ -66,14 +98,18 @@ namespace KleeneStar.Core.WWW.Api._1_
             // counting mean anything.
             var identity = Authenticate(username, password);
 
-            RecordSignIn(username, identity);
+            // an accepted password is recorded once the sign-in is complete
+            if (identity is null)
+            {
+                RecordSignIn(username, null);
+            }
 
             return identity;
         }
 
         /// <summary>
-        /// Issues the credentials a verified sign-in is carried by, and audits a sign-in that
-        /// ends without them.
+        /// Issues the credentials a verified sign-in is carried by - after the second factor,
+        /// where one is demanded - and audits how the sign-in ended.
         /// </summary>
         /// <remarks>
         /// <see cref="RestApiSession.EstablishIdentity"/> answers <see langword="null"/> when the
@@ -88,14 +124,175 @@ namespace KleeneStar.Core.WWW.Api._1_
         /// <returns>The issued credentials, or null when they could not be issued.</returns>
         protected override IdentityTokenPair EstablishIdentity(IIdentity identity, IRequest request, bool rememberMe = true)
         {
+            // the stored account decides; an identity that is none gets no credentials
+            var account = identity is null ? null : CoreHub.IdentityManager.GetIdentity(identity.Id);
+
+            if (account is null || !PassSecondFactor(account, request))
+            {
+                return null;
+            }
+
             var tokens = base.EstablishIdentity(identity, request, rememberMe);
 
             if (tokens is null)
             {
+                _answers.Remove(request);
                 RecordSignInFailure(identity, UnissuedReason);
+
+                return null;
             }
 
+            RecordSignIn(account.UserName ?? account.Email ?? account.Name, account);
+
             return tokens;
+        }
+
+        /// <summary>
+        /// Checks the second factor of a sign-in whose password was accepted.
+        /// </summary>
+        /// <param name="account">The account.</param>
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when the credentials may be issued; otherwise the
+        /// answer says what is missing.</returns>
+        private bool PassSecondFactor(IdentityEntity account, IRequest request)
+        {
+            var manager = CoreHub.SecondFactorManager;
+            var demand = manager.GetDemand(account);
+
+            if (demand == SecondFactorDemand.None)
+            {
+                return true;
+            }
+
+            var code = ReadText(request, "code");
+            var setup = ReadText(request, "setup");
+
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                return Ask(account, request, demand, null);
+            }
+
+            // a code for a setup that another window completed belongs to a QR code that is worth
+            // nothing any more; it is no guess at the second factor now in force
+            var result = demand == SecondFactorDemand.Setup ? manager.Confirm(account.Id, setup, code)
+                : string.IsNullOrWhiteSpace(setup) ? manager.Verify(account.Id, code)
+                : new SecondFactorResult(SecondFactorOutcome.Superseded);
+
+            if (!result.Succeeded)
+            {
+                return Ask(account, request, demand, result);
+            }
+
+            if (result.RecoveryCodes is { Count: > 0 })
+            {
+                _answers.AddOrUpdate(request, new SecondFactorSessionResult
+                {
+                    Success = true,
+                    Message = I18N.Translate(request, "webexpress.webapp:login.success"),
+                    RecoveryCodes = result.RecoveryCodes
+                });
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Answers what a sign-in is missing.
+        /// </summary>
+        /// <remarks>
+        /// The secret of a setup is answered when the setup begins and never again: a wrong code
+        /// keeps the setup the caller already sees. A setup begins anew with every request that
+        /// brings no code, and when the one the caller sees is not the pending one any more.
+        /// </remarks>
+        /// <param name="account">The account.</param>
+        /// <param name="request">The request.</param>
+        /// <param name="demand">What is demanded.</param>
+        /// <param name="refusal">Why the offered code was refused, or <see langword="null"/>.</param>
+        /// <returns>Always <see langword="false"/>.</returns>
+        private bool Ask(IdentityEntity account, IRequest request, SecondFactorDemand demand, SecondFactorResult refusal)
+        {
+            var answer = new SecondFactorSessionResult
+            {
+                Step = demand == SecondFactorDemand.Code ? SecondFactorSessionResult.CodeStep : SecondFactorSessionResult.SetupStep
+            };
+
+            if (demand == SecondFactorDemand.Setup && refusal is null or { Outcome: SecondFactorOutcome.NotSetUp or SecondFactorOutcome.Superseded })
+            {
+                try
+                {
+                    var setup = CoreHub.SecondFactorManager.Begin(account.Id);
+
+                    answer.Secret = setup?.Secret;
+                    answer.Uri = setup?.Uri;
+                    answer.Setup = setup?.Id;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // the installation has no usable key to encrypt the secret with
+                    CoreHub.ComponentHub?.LogManager?.DefaultLog?.Exception(ex);
+                    RecordSignInFailure(account, UnissuedReason);
+
+                    return false;
+                }
+            }
+
+            answer.Message = refusal?.Outcome switch
+            {
+                null or SecondFactorOutcome.NotSetUp => I18N.Translate(request, demand == SecondFactorDemand.Code
+                    ? "kleenestar.core:secondfactor.signin.code"
+                    : "kleenestar.core:secondfactor.signin.setup"),
+                SecondFactorOutcome.Superseded => I18N.Translate(request, demand == SecondFactorDemand.Code
+                    ? "kleenestar.core:secondfactor.signin.completed"
+                    : "kleenestar.core:secondfactor.signin.superseded"),
+                _ => SecondFactorAnswer.Describe(request, refusal)
+            };
+
+            _answers.AddOrUpdate(request, answer);
+            RecordSecondFactor(account, refusal);
+
+            return false;
+        }
+
+        /// <summary>
+        /// Reads a text a sign-in was sent with.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <param name="name">The name of the text.</param>
+        /// <returns>The text, or <see langword="null"/>.</returns>
+        private static string ReadText(IRequest request, string name)
+        {
+            // the base parsed the body before the password was checked, so it is a document
+            using var document = JsonDocument.Parse((request as Request).Content);
+
+            return document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+        }
+
+        /// <summary>
+        /// Records that a sign-in stopped at the second factor.
+        /// </summary>
+        /// <remarks>
+        /// Somebody knew the password. A request for the code that no sign-in follows is the
+        /// trace a stolen password leaves, so it is recorded too - as information, because every
+        /// ordinary sign-in passes here.
+        /// </remarks>
+        /// <param name="account">The account.</param>
+        /// <param name="refusal">Why the offered code was refused, or <see langword="null"/>
+        /// when none was offered.</param>
+        private static void RecordSecondFactor(IdentityEntity account, SecondFactorResult refusal)
+        {
+            using var activity = CoreHub.AuditManager.BeginActivity(AuditOrigin.User, account.Id, Agent);
+
+            CoreHub.AuditManager.Record
+            (
+                AuditCategory.Security,
+                refusal is null ? AuditAction.SecondFactorRequested : AuditAction.SignInFailed,
+                new AuditTarget(AuditTargetType.Identity, account.Id, account.UserName ?? account.Name),
+                refusal is null ? null : [AuditDelta.Added("reason", $"Second factor: {refusal.Outcome}", AuditValueKind.Text)],
+                refusal is null ? AuditOutcome.Succeeded : AuditOutcome.Failed,
+                refusal is null ? AuditSeverity.Info : AuditSeverity.Warning
+            );
         }
 
         /// <summary>
