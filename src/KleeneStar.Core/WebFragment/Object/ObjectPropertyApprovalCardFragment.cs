@@ -78,10 +78,9 @@ namespace KleeneStar.Core.WebFragment.Object
                 return null;
             }
 
-            Clear();
-            Add(section);
-
-            return base.Render(renderContext, visualTree);
+            // the section belongs to the request and is never added to the fragment: it is cached,
+            // so one instance serves every request, several of them at once
+            return Render(renderContext, visualTree, [section]);
         }
 
         /// <summary>
