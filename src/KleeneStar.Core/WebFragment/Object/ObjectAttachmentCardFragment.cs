@@ -36,7 +36,9 @@ namespace KleeneStar.Core.WebFragment.Object
     /// are rendered into the control as well; they are what the section shows until the first
     /// response arrives, which keeps the card populated rather than empty on first paint.
     /// <para>
-    /// The upload posts back to the object's own page route; its
+    /// The upload posts to <see cref="WWW.Issue._objectkey_.Attachments"/> whatever the kind of the
+    /// object: the detail page of a document or a blog does not carry this section, so nobody would
+    /// store the file there, and the page of another kind redirects. Its
     /// <see cref="ControlUpload.Process(System.Action{ControlFormEventItemProcess{ControlFormInputValueFile}})"/>
     /// handler persists the attachment through the manager. The view follows the upload through
     /// a <see cref="BindUpload"/>, so a finished upload appears in both presentations at once
@@ -194,8 +196,8 @@ namespace KleeneStar.Core.WebFragment.Object
         }
 
         /// <summary>
-        /// Builds the drag-and-drop upload control. The control posts back to the object's
-        /// page route and persists every selected file through the attachment manager when
+        /// Builds the drag-and-drop upload control. The control posts every selected file to the
+        /// attachment page of the object, which persists it through the attachment manager when
         /// the form is processed.
         /// </summary>
         /// <param name="object">The object the uploaded files are attached to.</param>
@@ -203,9 +205,10 @@ namespace KleeneStar.Core.WebFragment.Object
         /// <returns>The configured upload control.</returns>
         private ControlUpload BuildUpload(Model.Entities.Object @object, IRenderControlContext renderContext)
         {
-            // the page of the object's own kind: the page of another kind redirects before the
-            // upload is processed, which the browser follows and takes for a success
-            var uploadUri = CoreHub.ObjectKindManager.ResolveDetailUri(@object);
+            // the one page that carries this section for every kind of object: any other answers
+            // the upload without storing it, which the browser takes for a success
+            var uploadUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Issue._objectkey_.Attachments>()?
+                .BindParameters(new ObjectKeyParameter(@object.Key));
             var objectId = @object.Id;
 
             var upload = new ControlUpload(UploadId)
@@ -228,10 +231,12 @@ namespace KleeneStar.Core.WebFragment.Object
         }
 
         /// <summary>
-        /// Persists a single uploaded file: writes the binary payload below the application
-        /// data directory and stores the attachment metadata through the manager. Failures
-        /// are swallowed so a single bad file does not break the page render.
+        /// Persists a single uploaded file through the manager.
         /// </summary>
+        /// <remarks>
+        /// A failure is not caught here: every file is posted on its own, so it fails that upload
+        /// alone, and the upload control tells the user only when the answer is no success.
+        /// </remarks>
         /// <param name="objectId">The id of the object the file is attached to.</param>
         /// <param name="value">The uploaded file value (name, content type and bytes).</param>
         private void PersistUpload(Guid objectId, ControlFormInputValueFile value)
@@ -241,22 +246,15 @@ namespace KleeneStar.Core.WebFragment.Object
                 return;
             }
 
-            try
-            {
-                _attachmentManager.Add
-                (
-                    objectId,
-                    value.Name,
-                    value.ContentType.ToString(),
-                    value.Data ?? [],
-                    description: null,
-                    uploaderId: null
-                );
-            }
-            catch
-            {
-                // upload is best-effort per file; ignore failures from a single bad payload
-            }
+            _attachmentManager.Add
+            (
+                objectId,
+                value.Name,
+                value.ContentType.ToString(),
+                value.Data ?? [],
+                description: null,
+                uploaderId: null
+            );
         }
 
         /// <summary>
