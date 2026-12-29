@@ -145,8 +145,9 @@ The UI-side counterpart of the persisted key is the `IObjectKind` descriptor (ke
 
 1. implementing `IObjectKind` — including `DetailUri`/`EditUri` — as a **public sealed** class with a public parameterless constructor, which the `ObjectKindManager` finds in the plugin's assembly (no registration; `Register` stays for a kind that is no type),
 2. contributing an overview page for the kind (a workspace-scoped page like `WWW/Documents/{workspacekey}`) and a detail page (an object-scoped page like `WWW/Document/{objectkey}`) that `DetailUri` returns,
-3. deriving a sidebar link from `ObjectKindSidebarLinkFragment` and scoping it to the kind overviews and the per-kind detail pages, and
-4. contributing the kind's view fragments scoped to its overview and detail pages.
+3. deriving a sidebar link from `ObjectKindSidebarLinkFragment` and scoping it to the kind overviews and the per-kind detail pages,
+4. contributing the kind's view fragments scoped to its overview and detail pages, and
+5. where an object of the kind needs more than its fields (an appointment its time, a poll its options), offering a **public sealed** `IObjectKindCreator` (`WebContent`), through which a caller without a form, the MCP server, creates one: `Prepare` checks the arguments before anything is written and answers what completes the created object.
 
 Because the sidebar links and views compose declaratively via Section/Scope attributes, no core code changes are needed. The catalog does not gate persistence — it is the lookup UI components use to resolve a key to its presentation. Registered kinds automatically appear as options in the "Object type" selection of the class forms.
 
