@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using System.Collections.Generic;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -18,6 +19,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     [Title("kleenestar.core:object.view.gantt.title")]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Gantt : global::KleeneStar.Core.WebRestApi.RestApiObjectKindGantt
     {
         /// <summary>

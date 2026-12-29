@@ -48,6 +48,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Hierarchy._objectkey_
     [Title("kleenestar.core:object.hierarchy.api.title")]
     [ObjectKeySegment]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : IRestApi
     {
         /// <summary>

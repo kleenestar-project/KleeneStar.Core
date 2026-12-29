@@ -541,7 +541,7 @@ The sitemap defines the pages of insight management and their addresses. The ins
 
 ## API Interfaces (REST Endpoints)
 
-For programmatic interaction, integration with third-party systems and automation, **KleeneStar** offers the insights through its REST API under `/api/1`. The interface exchanges JSON (the CRUD endpoint also accepts the form data the dialogs post), authenticates through the session or a personal access token, and authorizes per insight. An insight is addressed by its id, on the CRUD endpoint as the `id` parameter (`?id=<insightid>`), on the tab endpoints as a path segment.
+For programmatic interaction, integration with third-party systems and automation, **KleeneStar** offers the insights through its REST API under `/api/1`. The interface exchanges JSON (the CRUD endpoint also accepts the form data the dialogs post), authenticates through the session or a personal access token, and authorizes per insight. A token reads everything below; it writes only where objects are changed (`kanban`, `scrumboard`, `scrumbacklog`, `gantt`, `calendar`, with the scope `write:tickets`), because no scope covers the insights themselves (`kleenestar.authentication.md`). An insight is addressed by its id, on the CRUD endpoint as the `id` parameter (`?id=<insightid>`), on the tab endpoints as a path segment.
 
 |Endpoint                                            |HTTP Method       |Description
 |----------------------------------------------------|------------------|------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
@@ -20,6 +21,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// Provides CRUD operations for object items via a REST API.
     /// </summary>
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiCrud<Model.Entities.Object>
     {
         /// <summary>

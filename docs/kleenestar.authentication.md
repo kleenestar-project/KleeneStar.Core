@@ -235,11 +235,39 @@ code of its own (`CreateTokenAction`, `MultiFactor`, single use), and a token ca
 another. An account without a second factor creates tokens as before. Tokens that exist keep
 working when the second factor is set up or demanded; whoever wants them gone revokes them.
 
-A read-only token is refused on every request that is no read. An endpoint every request of which
-is a `POST`, such as the MCP server's, carries `[TokenScoped]` (`WebAttribute/TokenScopedAttribute`)
-and judges the scopes itself, through `IAccessTokenManager.GetCurrentToken`; no other endpoint may
-carry it. The scopes are the constants of `AccessTokenScope`; `read:structure` covers reading
-workspaces, classes, fields, service levels, accounts and grants.
+Every request that is no `GET` or `HEAD` is a write, and a write takes the scope of its area. The
+endpoint names it with `[WriteScope(AccessTokenScope.…)]` (`WebAttribute/WriteScopeAttribute`, on the
+sealed class: the framework does not read the attributes of its bases);
+`AccessTokenManager.Accepts` refuses a token without that very scope, and the request is answered
+like one without a sign-in (`401`). What the owner may do still applies on top.
+
+|Scope            |Opens for writing
+|-----------------|------------------------------------------------------------------------------
+|`write:tickets`  |Objects and what belongs to them: drafts, comments, attachments, tags, relations, shares, approvals, transitions, operations and moves, the boards, plans and sprints they are moved on (of an insight as well), appointments, polls, requests of the portal
+|`write:workflows`|Workflows, their drafts and the statuses
+|`write:forms`    |Forms, their drafts and their use in the portal
+|`admin:tenant`   |Tenants
+
+**An endpoint without the attribute refuses the writes of every token**, whatever its scopes. That is
+the default for a new endpoint and holds on purpose for
+
+- what no scope covers: workspaces, classes, fields, priorities, service levels, calendars, security
+  levels, templates, relation types, grants, accounts, groups, organizations, insights and saved
+  searches themselves, imports, automations, webhooks, mail, LDAP and the settings;
+- what only arranges a view: columns, quickfilters, tabs, dashboards, hierarchy paths, favorites,
+  appearance;
+- what a token must never do: change the profile, a password, a second factor or a token, its own
+  included.
+
+`UnitTestAccessTokenWriteScope` (and `UnitTest…WriteScope` of portal, calendar and polls) pins the
+endpoints each scope opens: one that is opened belongs into that list. Reads are not narrowed by the
+scopes; a token reads what its owner may read.
+
+An endpoint every request of which is a `POST`, such as the MCP server's, carries `[TokenScoped]`
+(`WebAttribute/TokenScopedAttribute`) instead and judges the scopes itself, through
+`IAccessTokenManager.GetCurrentToken`; no other endpoint may carry it. The scopes are the constants
+of `AccessTokenScope`; for the MCP server `read:structure` covers reading workspaces, classes,
+fields, service levels, accounts and grants.
 
 ## Confirming privileged actions
 

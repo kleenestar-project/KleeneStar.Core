@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebInsight;
 using KleeneStar.Core.WebRestApi;
 using System.Collections.Generic;
@@ -20,6 +21,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     /// </remarks>
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Gantt : RestApiObjectKindGantt
     {
         /// <summary>

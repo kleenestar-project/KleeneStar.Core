@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
     /// </para>
     /// </remarks>
     [Title("Form structure draft")]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteForms)]
     public sealed class FormEditorDraft : RestApiFormEditorDraft<Model.Entities.Form>
     {
         /// <summary>

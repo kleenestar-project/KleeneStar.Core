@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebPortal;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebRestApi;
 using System;
 using System.Collections.Generic;
@@ -17,6 +18,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Shares
     /// </summary>
     [Title("kleenestar.core:object.share.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : IRestApi
     {
         /// <summary>

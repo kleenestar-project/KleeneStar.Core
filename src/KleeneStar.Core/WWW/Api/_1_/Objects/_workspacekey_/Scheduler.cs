@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using System.Collections.Generic;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -17,6 +18,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     /// </remarks>
     [Title("kleenestar.core:object.view.scheduler.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Scheduler : global::KleeneStar.Core.WebRestApi.RestApiObjectKindSchedule
     {
         /// <summary>

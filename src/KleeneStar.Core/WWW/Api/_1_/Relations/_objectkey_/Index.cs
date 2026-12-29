@@ -33,6 +33,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Relations._objectkey_
     [ObjectKeySegment]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiRelation
     {
         /// <summary>

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -33,6 +34,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
     /// </para>
     /// </remarks>
     [Title("Workflow editor draft")]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteWorkflows)]
     public sealed class WorkflowEditorDraft : RestApiWorkflowDraft
     {
         /// <summary>

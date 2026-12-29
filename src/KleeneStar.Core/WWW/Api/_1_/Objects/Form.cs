@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
@@ -31,6 +32,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// </remarks>
     [Title("kleenestar.core:object.add.form.api.title")]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Form : IRestApi
     {
         /// <summary>

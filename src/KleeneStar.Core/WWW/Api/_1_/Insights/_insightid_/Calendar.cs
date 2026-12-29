@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebInsight;
 using KleeneStar.Core.WebRestApi;
 using System.Collections.Generic;
@@ -13,6 +14,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     /// workspace's calendar.
     /// </summary>
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Calendar : RestApiObjectKindSchedule
     {
         /// <summary>

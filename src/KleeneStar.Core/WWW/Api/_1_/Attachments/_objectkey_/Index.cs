@@ -45,6 +45,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Attachments._objectkey_
     [Title("kleenestar.core:object.attachment.api.title")]
     [ObjectKeySegment]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiFile<Attachment>
     {
         /// <summary>

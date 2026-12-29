@@ -15,6 +15,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Comments._objectkey_
     [ObjectKeySegment]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiObjectComment
     {
         /// <summary>

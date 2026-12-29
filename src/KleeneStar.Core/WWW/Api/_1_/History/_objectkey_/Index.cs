@@ -53,6 +53,7 @@ namespace KleeneStar.Core.WWW.Api._1_.History._objectkey_
     [ObjectKeySegment]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : IRestApi
     {
         /// <summary>

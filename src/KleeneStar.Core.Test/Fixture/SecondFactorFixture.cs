@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebIdentity;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Model;
@@ -13,6 +14,7 @@ using System.Text.Json;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
 using WebExpress.WebCore.WebElevation;
+using WebExpress.WebCore.WebEndpoint;
 using WebExpress.WebCore.WebIdentity;
 using WebExpress.WebCore.WebMessage;
 using Identity = KleeneStar.Model.Entities.Identity;
@@ -267,6 +269,16 @@ namespace KleeneStar.Core.Test
             var request = new WebExpress.WebCore.WebMessage.HttpContext(features, null!).Request;
             typeof(Request).GetProperty(nameof(Request.Content)).SetValue(request, JsonSerializer.SerializeToUtf8Bytes(body));
 
+            // the scope of an endpoint already refuses the token where these tests look, so the
+            // request names one the token covers: what refuses it then is the endpoint itself
+            if (bearer is not null)
+            {
+                Attribute[] attributes = [new WriteScopeAttribute(AccessTokenScope.WriteTickets)];
+                var endpoint = Stub<IEndpointContext>((x, _) => x.Name == "get_" + nameof(IEndpointContext.Attributes) ? attributes : null);
+
+                typeof(RequestBase).GetProperty(nameof(RequestBase.EndpointContext)).SetValue(request, endpoint);
+            }
+
             return request;
         }
 
@@ -286,7 +298,7 @@ namespace KleeneStar.Core.Test
                 Prefix = "…" + id[^4..],
                 TokenId = id,
                 TokenHash = id,
-                Scopes = "write:objects",
+                Scopes = AccessTokenScope.WriteTickets,
                 Created = DateTime.UtcNow,
                 Expires = DateTime.UtcNow.AddDays(1)
             });

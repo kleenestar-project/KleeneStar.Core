@@ -32,9 +32,10 @@ namespace KleeneStar.Core.WebManager
     /// in the framework's token store, so it stops working on every node sharing the store.
     /// </para>
     /// <para>
-    /// The scopes are coarse on purpose: a token without any <c>write:</c> scope is read-only -
-    /// it acts for its owner on reads and as nobody on writes. Which resource a <c>write:</c>
-    /// scope names is not checked yet.
+    /// Writing takes the scope of the area: an endpoint names it with
+    /// <see cref="WebAttribute.WriteScopeAttribute"/>, and a token without that very scope acts as
+    /// nobody there. An endpoint that names none is closed to the writes of every token. Reads are
+    /// not narrowed by the scopes.
     /// </para>
     /// </remarks>
     public sealed class AccessTokenManager : IAccessTokenManager
@@ -317,7 +318,7 @@ namespace KleeneStar.Core.WebManager
                 return false;
             }
 
-            if (IsWrite(request) && !IsTokenScoped(request) && !AllowsWrites(token))
+            if (IsWrite(request) && !IsTokenScoped(request) && !AllowsWrite(token, request))
             {
                 return false;
             }
@@ -342,15 +343,19 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Determines whether a token grants any write scope.
+        /// Determines whether a token grants the scope the endpoint of a request demands of a
+        /// write.
         /// </summary>
         /// <param name="token">The token.</param>
-        /// <returns><see langword="true"/> when it may write.</returns>
-        internal static bool AllowsWrites(AccessToken token)
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when it does; <see langword="false"/> also when the
+        /// endpoint is unknown or names no scope.</returns>
+        private static bool AllowsWrite(AccessToken token, IRequest request)
         {
-            return (token?.Scopes ?? string.Empty)
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Any(x => x.StartsWith("write:", StringComparison.OrdinalIgnoreCase));
+            var scope = request.EndpointContext?.Attributes?.OfType<WebAttribute.WriteScopeAttribute>().FirstOrDefault()?.Scope;
+
+            return !string.IsNullOrEmpty(scope)
+                && AccessTokenScope.Split(token.Scopes).Contains(scope, StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>

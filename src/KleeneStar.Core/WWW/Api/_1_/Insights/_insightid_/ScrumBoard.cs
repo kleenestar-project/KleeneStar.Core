@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebInsight;
 using KleeneStar.Core.WebRestApi;
 using System.Collections.Generic;
@@ -18,6 +19,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     /// </remarks>
     [Title("kleenestar.core:object.view.scrum.sprint.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class ScrumBoard : RestApiObjectKindKanban
     {
         /// <summary>

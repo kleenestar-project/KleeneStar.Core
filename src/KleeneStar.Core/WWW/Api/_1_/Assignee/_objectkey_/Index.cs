@@ -31,6 +31,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_
     [Title("kleenestar.core:object.assignee.api.title")]
     [ObjectKeySegment]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiAssignment<Model.Entities.Object>
     {
         /// <summary>

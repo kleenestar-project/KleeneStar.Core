@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using System.Collections.Generic;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -14,6 +15,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assets._workspacekey_
     /// </summary>
     [Title("kleenestar.core:object.view.kanban.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Kanban : global::KleeneStar.Core.WebRestApi.RestApiObjectKindKanban
     {
         /// <summary>

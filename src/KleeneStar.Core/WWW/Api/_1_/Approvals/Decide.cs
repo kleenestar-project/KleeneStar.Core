@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
@@ -18,6 +19,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Approvals
     /// </remarks>
     [Title("kleenestar.core:approval.api.decide.title")]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Decide : IRestApi
     {
         /// <summary>

@@ -41,6 +41,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Watchers._objectkey_
     [ObjectKeySegment]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiWatcher<Model.Entities.Object>
     {
         /// <summary>

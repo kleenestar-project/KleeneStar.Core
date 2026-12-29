@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebWorkflow;
 using KleeneStar.Model;
@@ -41,6 +42,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
     /// </para>
     /// </remarks>
     [Title("Workflow editor")]
+    [WriteScope(AccessTokenScope.WriteWorkflows)]
     public sealed class WorkflowEditor : RestApiWorkflow
     {
         /// <summary>

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebPermissions;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
@@ -31,6 +32,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// <c>ks-attachments</c> reads the same list; a detail page names its object by id.
     /// </remarks>
     [Title("kleenestar.core:editor.media.api.title")]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Media : IRestApi
     {
         /// <summary>

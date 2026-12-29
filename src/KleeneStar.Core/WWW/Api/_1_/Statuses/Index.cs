@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -16,6 +17,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses
     /// Provides CRUD operations for workflow state items via a REST API.
     /// </summary>
     [Cache]
+    [WriteScope(AccessTokenScope.WriteWorkflows)]
     public sealed class Index : global::KleeneStar.Core.WebRestApi.RestApiCrudClassStructure<Model.Entities.Status>
     {
         /// <summary>
