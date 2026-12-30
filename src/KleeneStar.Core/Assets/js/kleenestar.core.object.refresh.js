@@ -30,7 +30,8 @@ kleenestar.core = kleenestar.core || {}
  * where the two differ, and only as a whole where a control owns it, so the selected tab, a
  * half-written comment, the scroll position and every section that did not change stay as they
  * are. A change from outside never replaces the element the reader is working in: it waits
- * until the focus has left it.
+ * until the focus has left it, and until a field edited in place is closed - the dialogs of its
+ * editor take the focus while the edit goes on.
  */
 kleenestar.core.ObjectRefresh = new class {
     /**
@@ -70,6 +71,11 @@ kleenestar.core.ObjectRefresh = new class {
      * built from and is replaced as a whole.
      */
     CONTAINERS = ["wx-webui-split", "wx-webui-section", "wx-webui-tab", "wx-webapp-collaborative"];
+
+    /**
+     * The form of a field that is being edited in place (webexpress.webui.SmartEditCtrl).
+     */
+    INLINE_EDIT = ".wx-smart-edit > form";
 
     /**
      * The class that flashes an element another person's change replaced (kleenestar.css).
@@ -660,12 +666,18 @@ kleenestar.core.ObjectRefresh = new class {
 
     /**
      * Holds a change from outside back while it would replace the element the reader is
-     * working in, and tries again once the focus has left it.
+     * working in, and tries again once the focus has left it or the field is closed.
      * @param {Array<object>} operations - The planned replacements.
      * @param {Function} retry - Tries again.
      * @returns {boolean} True when the change is held back.
      */
     defer(operations, retry) {
+        if (operations.some((operation) => operation.live.querySelector(this.INLINE_EDIT))) {
+            document.addEventListener(webexpress.webui.Event.END_INLINE_EDIT_EVENT, () => retry(), { once: true });
+
+            return true;
+        }
+
         const active = document.activeElement;
 
         if (!active || active === document.body || !operations.some((operation) => operation.live.contains(active))) {

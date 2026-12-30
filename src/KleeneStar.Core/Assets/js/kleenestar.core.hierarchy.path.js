@@ -443,8 +443,7 @@ kleenestar.core.HierarchyPathCtrl = class extends webexpress.webui.Ctrl {
         });
 
         // a click beside the field saves, as leaving any field of this dialog does; the smart
-        // edit would take it for a cancel. Heard before the smart edit hears it, the save
-        // ends the edit and takes its own listener away
+        // edit alone would stay open
         const leave = (event) => {
             if (!host.contains(event.target)) {
                 save();
