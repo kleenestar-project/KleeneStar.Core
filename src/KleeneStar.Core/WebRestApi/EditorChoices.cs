@@ -19,17 +19,13 @@ namespace KleeneStar.Core.WebRestApi
     /// <param name="Search">The text typed, or blank for the first entries.</param>
     /// <param name="Value">What is chosen already, as the document stores it; named in the answer
     /// whatever the search is.</param>
-    /// <param name="Workspace">The key of the workspace the other settings name, or blank.</param>
-    /// <param name="Class">The name of the class the other settings name, or blank.</param>
-    /// <param name="Kind">The object kind the other settings name; blank or "any" for every kind.</param>
+    /// <param name="Wql">The WQL statement by which the add-on selects its objects, or blank.</param>
     /// <param name="Object">The key or the id of the page the add-on stands on, or blank.</param>
     public sealed record EditorChoiceQuery
     (
         string Search = null,
         string Value = null,
-        string Workspace = null,
-        string Class = null,
-        string Kind = null,
+        string Wql = null,
         string Object = null
     );
 
@@ -43,8 +39,8 @@ namespace KleeneStar.Core.WebRestApi
     public sealed record EditorChoice(string Value, string Text, string Image = null, string Group = null);
 
     /// <summary>
-    /// Finds what the settings of the editor add-ons name - objects, pages, workspaces, classes and
-    /// columns - so an author picks them from a search instead of typing keys and names.
+    /// Finds what the settings of the editor add-ons name - objects, pages and columns - so an
+    /// author picks them from a search instead of typing keys and names.
     /// </summary>
     /// <remarks>
     /// The documents store keys and names, as they did when these were typed: a choice changes how
@@ -105,80 +101,26 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Finds workspaces by name or key, the archived ones last.
-        /// </summary>
-        /// <param name="query">What is looked for.</param>
-        /// <param name="request">The request, whose language the headings are answered in.</param>
-        /// <returns>The entries; their value is the key.</returns>
-        public static IReadOnlyList<EditorChoice> Workspaces(EditorChoiceQuery query, IRequest request)
-        {
-            var value = query.Value?.Trim();
-            var workspaces = CoreHub.WorkspaceManager
-                .GetWorkspaces(ContentVisibility.Restrict(new Query<Workspace>()))
-                .Where(x => !string.IsNullOrWhiteSpace(x.Key))
-                .ToList();
-            var chosen = workspaces.FirstOrDefault(x => Same(x.Key, value));
-
-            EditorChoice Choice(Workspace workspace, string key, string group = null)
-            {
-                return new EditorChoice(key, $"{workspace.Name} ({workspace.Key})", workspace.Icon?.Uri?.ToString(), group);
-            }
-
-            return Answer
-            (
-                chosen is null ? [] : [Choice(chosen, value)],
-                workspaces
-                    .Where(x => x != chosen && (Contains(x.Name, query.Search) || Contains(x.Key, query.Search)))
-                    .OrderBy(x => x.State != WorkspaceState.Active)
-                    .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(x => Choice(x, x.Key, x.State == WorkspaceState.Active ? null : Archived(request)))
-            );
-        }
-
-        /// <summary>
-        /// Finds classes by name, in the workspace and of the kind the other settings name, the
-        /// archived ones last. A name several workspaces use is offered once, because a filter
-        /// means all of them.
-        /// </summary>
-        /// <param name="query">What is looked for.</param>
-        /// <param name="request">The request, whose language the headings are answered in.</param>
-        /// <returns>The entries; their value is the name.</returns>
-        public static IReadOnlyList<EditorChoice> Classes(EditorChoiceQuery query, IRequest request)
-        {
-            var value = query.Value?.Trim();
-            var names = ClassesOf(query)
-                .GroupBy(x => x.Name.Trim(), StringComparer.OrdinalIgnoreCase)
-                .Select(x => (Name: x.Key, Icon: x.First().Icon?.Uri?.ToString(), Active: x.Any(c => c.State == ClassState.Active)))
-                .ToList();
-
-            return Answer
-            (
-                names.Where(x => Same(x.Name, value)).Select(x => new EditorChoice(value, x.Name, x.Icon)),
-                names
-                    .Where(x => !Same(x.Name, value) && Contains(x.Name, query.Search))
-                    .OrderBy(x => !x.Active)
-                    .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(x => new EditorChoice(x.Name, x.Name, x.Icon, x.Active ? null : Archived(request)))
-            );
-        }
-
-        /// <summary>
         /// Finds what a list can show as a column: the properties of an object, then the fields of
-        /// the classes the other settings select.
+        /// the classes whose objects the list selects.
         /// </summary>
-        /// <param name="query">What is looked for; its value names several columns.</param>
+        /// <param name="query">What is looked for; its value names several columns. Without a
+        /// statement, and for one that selects nothing or is still being written, the fields of
+        /// every class are found.</param>
         /// <param name="request">The request, whose language the entries are answered in.</param>
         /// <returns>The entries; their value is the name of the column.</returns>
         public static IReadOnlyList<EditorChoice> Columns(EditorChoiceQuery query, IRequest request)
         {
             var chosen = EditorObjectColumns.Parse(query.Value);
             var refused = ContentVisibility.ClassesWithoutFieldValues();
-            var classes = ClassesOf(query)
-                .Where(x => !refused.Contains(x.Id) && (string.IsNullOrWhiteSpace(query.Class) || Same(x.Name, query.Class.Trim())))
+            var classes = CoreHub.ClassManager
+                .GetClasses(new Query<Class>())
+                .Where(x => !refused.Contains(x.Id) && ContentVisibility.MayReadObjectsOf(x.Id))
                 .ToList();
-            var fields = string.IsNullOrWhiteSpace(query.Class)
+            var selected = SelectedClasses(query.Wql);
+            var fields = selected.Count == 0
                 ? FieldsOf(classes)
-                : classes.SelectMany(x => ClassFields.Active(x.Id));
+                : classes.Where(x => selected.Contains(x.Id)).SelectMany(x => ClassFields.Active(x.Id));
             var columns = EditorObjectColumns.Available(fields, request);
 
             EditorChoice Choice(EditorObjectColumn column, string name, string group = null)
@@ -297,29 +239,15 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Returns the classes the settings select whose objects the author may read, as the
-        /// filter of a list does (<see cref="EditorObjectQuery"/>).
+        /// Returns the classes of the objects a statement selects.
         /// </summary>
-        /// <param name="query">The settings.</param>
-        /// <returns>The classes; none for a workspace the author may not read.</returns>
-        private static IEnumerable<Class> ClassesOf(EditorChoiceQuery query)
+        /// <param name="wql">The statement.</param>
+        /// <returns>The ids of the classes; none for a statement that is blank or cannot be read.</returns>
+        private static HashSet<Guid> SelectedClasses(string wql)
         {
-            var classes = CoreHub.ClassManager
-                .GetClasses(new Query<Class>())
-                .Where(x => !string.IsNullOrWhiteSpace(x.Name) && ContentVisibility.MayReadObjectsOf(x.Id));
-
-            if (!string.IsNullOrWhiteSpace(query.Workspace))
-            {
-                var workspaceId = CoreHub.WorkspaceManager.GetWorkspaceByKey(query.Workspace.Trim())?.Id;
-
-                classes = classes.Where(x => x.WorkspaceId == workspaceId);
-            }
-
-            var kind = query.Kind?.Trim();
-
-            return string.IsNullOrEmpty(kind) || Same(kind, "any")
-                ? classes
-                : classes.Where(x => Same(ObjectKind.Normalize(x.Kind), kind));
+            return !string.IsNullOrWhiteSpace(wql) && EditorObjectQuery.Query(new EditorObjectFilter(Wql: wql), Guid.Empty) is { } query
+                ? [.. CoreHub.ObjectManager.GetClassIds(EditorObjectQuery.Unpaged(query))]
+                : [];
         }
 
         /// <summary>
@@ -342,16 +270,6 @@ namespace KleeneStar.Core.WebRestApi
             return CoreHub.FieldManager
                 .GetFields(new Query<Field>())
                 .Where(x => ids.Contains(x.ClassId) && !x.Deprecated && x.State == FieldState.Active);
-        }
-
-        /// <summary>
-        /// Returns the heading of what is archived.
-        /// </summary>
-        /// <param name="request">The request.</param>
-        /// <returns>The heading.</returns>
-        private static string Archived(IRequest request)
-        {
-            return I18N.Translate(request, "kleenestar.core:state.archived.label");
         }
 
         /// <summary>

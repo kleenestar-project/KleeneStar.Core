@@ -68,6 +68,20 @@ namespace KleeneStar.Core.WebQuickfilter
         }
 
         /// <summary>
+        /// Writes the condition that finds the objects carrying a label among those a statement
+        /// selects.
+        /// </summary>
+        /// <param name="label">The label.</param>
+        /// <param name="statement">The statement; its order and its paging are left out.</param>
+        /// <returns>The WQL expression.</returns>
+        public static string Condition(string label, IWqlStatement<ObjectEntity> statement)
+        {
+            var condition = $"{Name}({Quote(label)})";
+
+            return statement?.Filter is { } filter ? $"{condition} and ({filter})" : condition;
+        }
+
+        /// <summary>
         /// Returns the labels an argument can be completed to, as far as they are on an object
         /// the reader may read.
         /// </summary>

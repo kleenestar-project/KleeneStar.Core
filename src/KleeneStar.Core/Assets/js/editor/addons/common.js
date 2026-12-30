@@ -64,7 +64,7 @@ kleenestar.core.EditorAddons = new class {
     HISTORY_META_NAME = "kleenestar.editor.history";
 
     /**
-     * The meta element naming the endpoint the labels of a workspace are read from.
+     * The meta element naming the endpoint labels are read from.
      */
     LABELS_META_NAME = "kleenestar.editor.labels";
 
@@ -79,9 +79,14 @@ kleenestar.core.EditorAddons = new class {
     CHOICES_META_NAME = "kleenestar.editor.choices";
 
     /**
+     * The meta element naming the endpoint a WQL prompt completes and checks a statement at.
+     */
+    WQL_META_NAME = "kleenestar.editor.wql";
+
+    /**
      * The other settings the entries of a search depend on, by what is searched.
      */
-    DEPENDS_ON = { class: ["workspace", "kind"], column: ["workspace", "class", "kind"] };
+    DEPENDS_ON = { column: ["wql"] };
 
     /**
      * How long an answer of the objects endpoint is reused, in milliseconds.
@@ -353,11 +358,10 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
-     * Defines a setting that names something of the application - an object, a page, a
-     * workspace, a class or columns. The author looks for it and picks it; the document stores
-     * its key or name.
+     * Defines a setting that names something of the application - an object, a page or
+     * columns. The author looks for it and picks it; the document stores its key or name.
      * @param {string} name - The name of the property.
-     * @param {string} of - What is searched: object, page, workspace, class or column.
+     * @param {string} of - What is searched: object, page or column.
      * @param {string} label - The label.
      * @param {string} placeholder - What is shown while nothing is chosen.
      * @param {object} [options] - Further members of the definition.
@@ -382,31 +386,103 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
-     * The filter properties the list and the figure share.
-     * @returns {Array<object>} The property definitions.
+     * Defines the setting an add-on selects objects by: a WQL statement, written in the prompt
+     * of the advanced search with its completion, its check and its history.
+     * @param {string} [hint] - The key of the text telling what a blank statement selects.
+     * @param {string} [fallback] - The statement of a new add-on.
+     * @returns {object} The property definition.
      */
-    filterProperties() {
-        return [
-            this.lookup("workspace", "workspace", this.t("filter.workspace"), this.t("filter.workspace.all")),
-            this.lookup("class", "class", this.t("filter.class"), this.t("filter.class.all")),
-            {
-                name: "kind", label: this.t("filter.kind"), type: "select", default: "issue",
-                options: ["any", "issue", "asset", "document", "blog"].map((value) => ({ value, label: this.t("filter.kind." + value) }))
-            },
-            {
-                name: "state", label: this.t("filter.state"), type: "select", default: "open",
-                options: ["open", "done", "all"].map((value) => ({ value, label: this.t("filter.state." + value) }))
-            },
-            {
-                name: "mine", label: this.t("filter.mine"), type: "select", default: "any",
-                options: ["any", "me"].map((value) => ({ value, label: this.t("filter.mine." + value) }))
-            },
-            { name: "wql", label: this.t("filter.wql"), type: "text", default: "" }
-        ];
+    filterProperty(hint = "filter.wql.hint", fallback = "") {
+        return { name: "wql", label: this.t("filter.wql"), type: "text", default: fallback, create: (id) => this._prompt(id, this.t(hint)) };
     }
 
     /**
-     * Reads the filter a list or a figure carries on its element.
+     * Builds the field of a WQL statement. The prompt is a control of the framework, which a
+     * page gets from the server; here it is handed its service by hand and registered for its
+     * element, so that it is destroyed together with the dialog's content.
+     * @param {string} id - The id the label of the setting points at.
+     * @param {string} hint - The text below the prompt.
+     * @returns {HTMLElement} The field, read and filled through its value.
+     */
+    _prompt(id, hint) {
+        const uri = this.endpoint(this.WQL_META_NAME);
+        const host = this.el("div", {});
+        const note = this.el("div", { id: id + "-hint", class: "form-text" }, hint);
+        const field = this.el("div", { id }, host, note);
+
+        host._wxServiceDescriptors = uri ? [{ name: "data", kind: "rest", baseUri: uri, method: "GET" }] : [];
+
+        const prompt = new webexpress.webapp.WqlPromptCtrl(host);
+        const input = host.querySelector("[role='combobox']");
+
+        webexpress.webui.Controller.instanceMap.set(host, prompt);
+        input?.setAttribute("aria-label", this.t("filter.wql"));
+        input?.setAttribute("aria-describedby", note.id);
+
+        Object.defineProperty(field, "value", {
+            get: () => prompt.value.trim(),
+            set: (value) => { prompt.value = value; }
+        });
+
+        return field;
+    }
+
+    /**
+     * Writes the settings that selected objects before a WQL statement did - workspace, class,
+     * kind, state and assignee - as such a statement, for the settings dialog of an add-on
+     * that still carries them.
+     * @param {object} data - The settings as the document holds them.
+     * @returns {object} The settings of today; a statement among them is kept and narrowed.
+     */
+    upgradeFilter(data) {
+        const { workspace, class: name, kind, state, mine, ...settings } = data;
+        const blank = (value) => String(value ?? "").trim() === "";
+        const text = (value) => "\"" + String(value).trim().replaceAll("\"", "\"\"") + "\"";
+        const former = [
+            blank(workspace) ? null : "Workspace.Key = " + text(workspace),
+            blank(name) ? null : "Class.Name = " + text(name),
+            blank(kind) || kind === "any" ? null : "Kind = " + text(kind),
+            { open: "isOpen()", done: "isDone()" }[state],
+            mine === "me" ? "Assignee = currentUser()" : null
+        ].filter(Boolean);
+        const wql = String(settings.wql ?? "").trim();
+        const end = this._conditionEnd(wql);
+        const condition = wql.slice(0, end).trim();
+        const all = [...former, former.length > 0 && /\bor\b/i.test(condition) ? "(" + condition + ")" : condition];
+
+        return { ...settings, wql: [all.filter(Boolean).join(" and "), wql.slice(end)].filter(Boolean).join(" ") };
+    }
+
+    /**
+     * Finds where the condition of a WQL statement ends and its order or its paging begins.
+     * @param {string} wql - The statement.
+     * @returns {number} The position; the length of a statement that is a condition alone.
+     */
+    _conditionEnd(wql) {
+        let depth = 0;
+        let quote = null;
+
+        for (let index = 0; index < wql.length; index++) {
+            const char = wql[index];
+
+            if (quote) {
+                // a quote written twice closes the text and opens it again
+                quote = char === quote ? null : quote;
+            } else if (char === "\"" || char === "'") {
+                quote = char;
+            } else if (char === "(" || char === ")") {
+                depth += char === "(" ? 1 : -1;
+            } else if (depth === 0 && !/[\w.]/.test(wql[index - 1] ?? "") && /^(order\s+by|take|skip)\b/i.test(wql.slice(index))) {
+                return index;
+            }
+        }
+
+        return wql.length;
+    }
+
+    /**
+     * Reads the filter an add-on carries on its element. The other settings beside the WQL
+     * statement are those of documents written before it.
      * @param {HTMLElement} element - The rendered add-on.
      * @returns {object} The query parameters.
      */
@@ -425,11 +501,11 @@ kleenestar.core.EditorAddons = new class {
      * Returns the filter settings as attributes of the rendered element, where the controller
      * finds them.
      * @param {object} data - The properties.
-     * @returns {object} The data attributes.
+     * @returns {object} The data attributes; none for a setting the document does not hold.
      */
     filterAttributes(data) {
         return Object.fromEntries(["workspace", "class", "kind", "state", "mine", "wql"]
-            .map((name) => ["data-" + name, data[name] ?? ""]));
+            .map((name) => ["data-" + name, data[name] || null]));
     }
 
     /**

@@ -10,10 +10,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// (<see cref="EditorChoices"/>).
     /// </summary>
     /// <remarks>
-    /// <c>GET ?of=object|page|workspace|class|column&amp;q=&amp;value=&amp;workspace=&amp;class=&amp;kind=&amp;object=</c>.
-    /// <c>value</c> is what is chosen already and is named in every answer, <c>workspace</c>,
-    /// <c>class</c> and <c>kind</c> are the other settings an entry depends on, <c>object</c> is the
-    /// page the add-on stands on. Without <c>q</c> the first entries are answered.
+    /// <c>GET ?of=object|page|column&amp;q=&amp;value=&amp;wql=&amp;object=</c>. <c>value</c> is what is
+    /// chosen already and is named in every answer, <c>wql</c> is the statement whose objects the
+    /// columns belong to, <c>object</c> is the page the add-on stands on. Without <c>q</c> the first
+    /// entries are answered.
     /// </remarks>
     [Title("kleenestar.core:editor.choices.api.title")]
     [Cache]
@@ -39,17 +39,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
             (
                 Search: EditorAddonApi.Parameter(request, "q"),
                 Value: EditorAddonApi.Parameter(request, "value"),
-                Workspace: EditorAddonApi.Parameter(request, "workspace"),
-                Class: EditorAddonApi.Parameter(request, "class"),
-                Kind: EditorAddonApi.Parameter(request, "kind"),
+                Wql: EditorAddonApi.Parameter(request, "wql"),
                 Object: EditorAddonApi.Parameter(request, "object")
             );
             var items = EditorAddonApi.Parameter(request, "of") switch
             {
                 "object" => EditorChoices.Objects(query, CoreHub.SessionManager.GetCurrentIdentityId(request)),
                 "page" => EditorChoices.Objects(query, CoreHub.SessionManager.GetCurrentIdentityId(request), pages: true),
-                "workspace" => EditorChoices.Workspaces(query, request),
-                "class" => EditorChoices.Classes(query, request),
                 "column" => EditorChoices.Columns(query, request),
                 _ => null
             };

@@ -137,8 +137,10 @@ namespace KleeneStar.Core.WebQuickfilter
         /// <typeparam name="TIndexItem">The type the expression is written against.</typeparam>
         /// <param name="wql">The expression to check; blank is valid and means no filter.</param>
         /// <param name="error">The reason when it is not.</param>
+        /// <param name="conditionRequired">Whether an expression that only orders is refused, as it
+        /// is where the expression is a filter and the surface has an order of its own.</param>
         /// <returns><see langword="true"/> when the expression is empty or compiles.</returns>
-        public static bool TryValidate<TIndexItem>(string wql, out string error)
+        public static bool TryValidate<TIndexItem>(string wql, out string error, bool conditionRequired = true)
             where TIndexItem : IIndexItem
         {
             error = null;
@@ -170,9 +172,9 @@ namespace KleeneStar.Core.WebQuickfilter
 
                 if (statement.Filter is null)
                 {
-                    error = "The filter carries no condition.";
+                    error = conditionRequired ? "The filter carries no condition." : null;
 
-                    return false;
+                    return !conditionRequired;
                 }
 
                 // an expression that parses can still name what the type does not have; the

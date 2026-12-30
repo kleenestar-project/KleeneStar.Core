@@ -8,8 +8,8 @@ namespace KleeneStar.Core.Test.WebRestApi
 {
     /// <summary>
     /// Tests the filters behind the editor's object add-ons (<see cref="EditorObjectQuery"/>):
-    /// the columns a filter narrows by, the WQL condition applied as the rows are read, the
-    /// "mine" filter for nobody, and the child pages of a document.
+    /// the columns a filter narrows by, the WQL statement beside them, the "mine" filter for
+    /// nobody, and the child pages of a document.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestEditorObjectQuery
@@ -107,7 +107,7 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
-        /// A WQL condition is applied to the rows as they are read.
+        /// A WQL statement narrows beside the other settings.
         /// </summary>
         [Fact]
         public void WqlNarrowsTheRows()
@@ -117,6 +117,32 @@ namespace KleeneStar.Core.Test.WebRestApi
             var result = EditorObjectQuery.Run(new EditorObjectFilter(Workspace: "EDQ", Wql: "Summary ~ \"mail\"", Max: 50), Guid.Empty);
 
             Assert.Equal(["EDQ-3", "EDQ-1"], result.Items.Select(x => x.Object.Key));
+        }
+
+        /// <summary>
+        /// The order of the statement is that of the list, its paging is not: how many objects are
+        /// shown and counted is a matter of the add-on. A statement that cannot be read selects
+        /// nothing rather than everything.
+        /// </summary>
+        /// <param name="wql">The statement.</param>
+        /// <param name="expected">The keys of the objects shown.</param>
+        /// <param name="total">The number of objects counted.</param>
+        [Theory]
+        [InlineData("Kind = \"issue\"", "EDQ-3 EDQ-2", 3)]
+        [InlineData("Kind = \"issue\" order by Key", "EDQ-1 EDQ-2", 3)]
+        [InlineData("Kind = \"issue\" order by Summary desc take 1", "EDQ-2 EDQ-3", 3)]
+        [InlineData("Kind = \"issue\" order by Key skip 2", "EDQ-1 EDQ-2", 3)]
+        [InlineData("Key = \"EDQ-3\"", "EDQ-3", 1)]
+        [InlineData("Kind =", "", 0)]
+        public void OrderCountsAndPagingDoesNot(string wql, string expected, int total)
+        {
+            Seed(nameof(OrderCountsAndPagingDoesNot));
+
+            var result = EditorObjectQuery.Run(new EditorObjectFilter(Workspace: "EDQ", Wql: wql, Max: 2), Guid.Empty);
+
+            Assert.Equal(expected, string.Join(" ", result.Items.Select(x => x.Object.Key)));
+            Assert.Equal(total, result.Total);
+            Assert.False(result.Truncated);
         }
 
         /// <summary>
@@ -319,6 +345,7 @@ namespace KleeneStar.Core.Test.WebRestApi
         public void AnInvalidConditionIsRefused()
         {
             Assert.True(EditorObjectQuery.TryValidate(null, out _));
+            Assert.True(EditorObjectQuery.TryValidate("order by Key", out _));
             Assert.False(EditorObjectQuery.TryValidate("Summary ~~~", out var error));
             Assert.False(string.IsNullOrWhiteSpace(error));
         }

@@ -89,6 +89,10 @@ The ad-hoc search has no manager of its own: the results table is fed by the uns
 
 **Labels in WQL.** `hasLabel("urgent")` finds the objects with a label, `hasLabel("urgent", "vip")` those with any of several, without regard to case (`WebQuickfilter/WqlLabel`). It is a predicate bound to a set of object ids like the ones above; the prompt offers the labels the reader can see. The editor add-on `ks-labels` links to this search.
 
+**Open and done in WQL.** `isDone()` finds the finished objects, `isOpen()` all others (`WebQuickfilter/WqlState`): `Kind = "issue" and isOpen() and Assignee = currentUser()`. An object is finished when a workflow field of it stands in a state of the category *Done*, whatever the state is called in its class; one without a workflow or without a state is open. Both take no argument and are bound to a set of object ids like the ones above. The [editor add-ons](kleenestar.editoraddons.md#the-filter-of-an-add-on) filter with them.
+
+**Equal means contains the words.** In the database `=` on a text searches its words, so `Workspace.Key = "KB"` also finds the workspace `KBX` and `Class.Name = "Page"` the class *Home Page*; `in (…)` compares alike.
+
 **Search in all texts.** `fulltext("server")` finds the objects that contain a text somewhere, `~ "server"` is its short form (`WebQuickfilter/WqlFulltext`, `WebQuickfilter/ObjectFulltext`): `~ "server" and Priority = "High"`. Both are one predicate: WebIndex reads a condition that begins with `~` as a call of the predicate the application names (`IndexManager.RegisterWqlTextPredicate`), and refuses it where none is named. A field name before `~` keeps its meaning.
 
 |Place               |Compared as

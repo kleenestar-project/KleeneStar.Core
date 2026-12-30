@@ -3,6 +3,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebRestApi
@@ -104,6 +105,18 @@ namespace KleeneStar.Core.WebRestApi
         public static IResponse Refuse(string error)
         {
             return new ResponseBadRequest { Content = Serialize(new { error }) }.AddHeaderContentType("application/json");
+        }
+
+        /// <summary>
+        /// Refuses a request whose WQL statement cannot be read, with the parser's reason in the
+        /// language of the reader.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <param name="wql">The statement, or blank for none.</param>
+        /// <returns>The answer, or <see langword="null"/> when there is nothing to refuse.</returns>
+        public static IResponse RefuseInvalid(IRequest request, string wql)
+        {
+            return EditorObjectQuery.TryValidate(wql, out var error) ? null : Refuse(I18N.Translate(request, error));
         }
 
         /// <summary>

@@ -7,8 +7,8 @@ namespace KleeneStar.Core.Test.WebRestApi
 {
     /// <summary>
     /// Tests what an author can choose in the settings of an editor add-on
-    /// (<see cref="EditorChoices"/>): what a search finds, what the other settings narrow, and what
-    /// is never offered.
+    /// (<see cref="EditorChoices"/>): what a search finds, what the filter narrows, and what is
+    /// never offered.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestEditorChoices
@@ -81,8 +81,6 @@ namespace KleeneStar.Core.Test.WebRestApi
             Assert.Equal("KB-1 · Handbook", found[0].Text);
             Assert.DoesNotContain(EditorChoices.Objects(new EditorChoiceQuery(Value: "kb-1"), Guid.Empty), x => x.Value == "KB-1");
             Assert.Equal(["OP-1"], EditorChoices.Objects(new EditorChoiceQuery("printer", "GONE-1"), Guid.Empty).Select(x => x.Value));
-            Assert.Equal(["kb", "OP"], EditorChoices.Workspaces(new EditorChoiceQuery("oper", "kb"), null).Select(x => x.Value));
-            Assert.Equal(["TASK"], EditorChoices.Classes(new EditorChoiceQuery("nothing", "TASK"), null).Select(x => x.Value));
             Assert.Equal(["owner"], EditorChoices.Columns(new EditorChoiceQuery("nothing", "owner, Nonsense"), null).Select(x => x.Value));
         }
 
@@ -101,42 +99,8 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
-        /// Tests that workspaces are found by name and by key, the archived ones last under a
-        /// heading of their own.
-        /// </summary>
-        [Fact]
-        public void Workspaces()
-        {
-            Seed(nameof(Workspaces));
-
-            var all = EditorChoices.Workspaces(new EditorChoiceQuery(), null);
-
-            Assert.Equal(["KB", "OP", "AR"], all.Select(x => x.Value));
-            Assert.Equal("Knowledge (KB)", all[0].Text);
-            Assert.Equal([true, true, false], all.Select(x => x.Group is null));
-            Assert.Equal(["KB"], EditorChoices.Workspaces(new EditorChoiceQuery("know"), null).Select(x => x.Value));
-            Assert.Equal(["OP"], EditorChoices.Workspaces(new EditorChoiceQuery("op"), null).Select(x => x.Value));
-        }
-
-        /// <summary>
-        /// Tests that classes are offered once per name and follow the workspace and the kind of
-        /// the filter.
-        /// </summary>
-        [Fact]
-        public void Classes()
-        {
-            Seed(nameof(Classes));
-
-            Assert.Equal(["Item", "Page", "Task"], EditorChoices.Classes(new EditorChoiceQuery(Kind: "any"), null).Select(x => x.Value));
-            Assert.Equal(["Task"], EditorChoices.Classes(new EditorChoiceQuery(Workspace: "op"), null).Select(x => x.Value));
-            Assert.Equal(["Page"], EditorChoices.Classes(new EditorChoiceQuery(Kind: "document"), null).Select(x => x.Value));
-            Assert.Equal(["Task"], EditorChoices.Classes(new EditorChoiceQuery("AS"), null).Select(x => x.Value));
-            Assert.Empty(EditorChoices.Classes(new EditorChoiceQuery(Workspace: "GONE"), null));
-        }
-
-        /// <summary>
-        /// Tests that the columns are the properties and the fields of the selected classes,
-        /// inherited ones included, under the names a list understands.
+        /// Tests that the columns are the properties and the fields of the classes whose objects the
+        /// filter selects, inherited ones included, under the names a list understands.
         /// </summary>
         [Fact]
         public void Columns()
@@ -146,24 +110,32 @@ namespace KleeneStar.Core.Test.WebRestApi
             string[] properties = ["Key", "Class", "Workspace", "Assignee", "Creator", "Created", "Updated", "State"];
 
             // the password, the field named like a property and the deprecated one are missing
-            Assert.Equal([.. properties, "Cost Center", "Owner"], ColumnsOf(new EditorChoiceQuery(Class: "page")));
-            Assert.Equal([.. properties, "Cost Center", "Owner"], ColumnsOf(new EditorChoiceQuery(Kind: "document")));
-            Assert.Equal([.. properties, "Effort", "PlannedActual"], ColumnsOf(new EditorChoiceQuery(Workspace: "OP")));
+            Assert.Equal([.. properties, "Cost Center", "Owner"], ColumnsOf(new EditorChoiceQuery(Wql: "Class.Name = \"Page\"")));
+            Assert.Equal([.. properties, "Cost Center", "Owner"], ColumnsOf(new EditorChoiceQuery(Wql: "Kind = \"document\" and Summary = \"Handbook\" order by Key take 1")));
+            Assert.Equal([.. properties, "Effort", "PlannedActual"], ColumnsOf(new EditorChoiceQuery(Wql: "Workspace.Key = \"OP\"")));
             Assert.Equal(["Owner"], ColumnsOf(new EditorChoiceQuery("OWN")));
 
+            // while the filter is being written, and for one that selects nothing yet
+            string[] all = [.. properties, "Cost Center", "Effort", "Owner", "PlannedActual"];
+
+            Assert.Equal(all, ColumnsOf(new EditorChoiceQuery()));
+            Assert.Equal(all, ColumnsOf(new EditorChoiceQuery(Wql: "Workspace.Key =")));
+            Assert.Equal(all, ColumnsOf(new EditorChoiceQuery(Wql: "Workspace.Key = \"GONE\"")));
+            Assert.Equal(all, ColumnsOf(new EditorChoiceQuery(Wql: "order by Key")));
+
             // a class may call an inherited field differently; both names find it
-            Assert.Equal("Budget line", EditorChoices.Columns(new EditorChoiceQuery("cost", Class: "Page"), null).Single().Text);
-            Assert.Equal(["Cost Center"], ColumnsOf(new EditorChoiceQuery("budget", Class: "Page")));
+            Assert.Equal("Budget line", EditorChoices.Columns(new EditorChoiceQuery("cost", Wql: "Class.Name = \"Page\""), null).Single().Text);
+            Assert.Equal(["Cost Center"], ColumnsOf(new EditorChoiceQuery("budget", Wql: "Class.Name = \"Page\"")));
 
             // whatever is offered is a column the list knows
-            var names = string.Join(",", ColumnsOf(new EditorChoiceQuery(Workspace: "OP")).Skip(8));
+            var names = string.Join(",", ColumnsOf(new EditorChoiceQuery(Wql: "Workspace.Key = \"OP\"")).Skip(8));
 
             Assert.All(new EditorObjectColumns(names, [CoreHub.ObjectManager.GetObjectByKey("OP-1")], null).Columns, x => Assert.False(x.Unknown));
         }
 
         /// <summary>
-        /// Tests that a class whose objects the author may not read is not named, and neither are
-        /// its fields. A fixture has no policy registry, so any grant refuses everyone.
+        /// Tests that the fields of a class whose objects the author may not read are not named, not
+        /// even for a filter that asks for it. A fixture has no policy registry, so any grant refuses everyone.
         /// </summary>
         [Fact]
         public void RefusedClasses()
@@ -178,8 +150,8 @@ namespace KleeneStar.Core.Test.WebRestApi
 
             using var identity = CoreHub.SessionManager.BeginIdentity(AuthorId);
 
-            Assert.Equal(["Item", "Task"], EditorChoices.Classes(new EditorChoiceQuery(Value: "Page"), null).Select(x => x.Value));
             Assert.DoesNotContain("Owner", ColumnsOf(new EditorChoiceQuery()));
+            Assert.DoesNotContain("Owner", ColumnsOf(new EditorChoiceQuery(Wql: "Class.Name = \"Page\"")));
             Assert.DoesNotContain(EditorChoices.Objects(new EditorChoiceQuery(), AuthorId), x => x.Value.StartsWith("KB-1", StringComparison.Ordinal));
         }
 

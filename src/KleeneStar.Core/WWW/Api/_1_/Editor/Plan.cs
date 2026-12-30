@@ -1,5 +1,4 @@
 using KleeneStar.Core.WebRestApi;
-using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
@@ -11,8 +10,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// (<see cref="EditorObjectPlan"/>). It answers only; nothing can be moved through it.
     /// </summary>
     /// <remarks>
-    /// <c>GET ?workspace=&amp;kind=&amp;wql=</c>. A WQL condition that does not parse is refused
-    /// with 400 and the parser's reason.
+    /// <c>GET ?wql=</c>. A WQL statement that does not parse is refused with 400 and the parser's
+    /// reason. <c>workspace</c> and <c>kind</c> narrow it further, as documents written before the
+    /// statement was the whole filter do.
     /// </remarks>
     [Title("kleenestar.core:editor.plan.api.title")]
     [Cache]
@@ -35,9 +35,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         {
             var wql = EditorAddonApi.Parameter(request, "wql");
 
-            if (!EditorObjectQuery.TryValidate(wql, out var error))
+            if (EditorAddonApi.RefuseInvalid(request, wql) is { } refusal)
             {
-                return EditorAddonApi.Refuse(I18N.Translate(request, error));
+                return refusal;
             }
 
             var filter = new EditorObjectFilter(EditorAddonApi.Parameter(request, "workspace"), Kind: EditorAddonApi.Parameter(request, "kind"), Wql: wql);

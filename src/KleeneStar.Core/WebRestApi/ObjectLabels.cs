@@ -30,14 +30,16 @@ namespace KleeneStar.Core.WebRestApi
         private const int BatchSize = 500;
 
         /// <summary>
-        /// Reads the labels of a workspace, or of every workspace.
+        /// Reads the labels of a workspace, of the objects a query selects, or of all objects.
         /// </summary>
         /// <param name="workspaceId">The workspace, or <see langword="null"/> for every one.</param>
         /// <param name="prefix">The beginning of the labels, or blank for all.</param>
         /// <param name="recent">Whether the label used last comes first instead of the first in
         /// the alphabet.</param>
+        /// <param name="selection">The condition the objects have to meet, without a paging, or
+        /// <see langword="null"/> for none.</param>
         /// <returns>The labels. Spellings that differ in case are one label.</returns>
-        public static IReadOnlyList<ObjectLabel> Read(Guid? workspaceId, string prefix = null, bool recent = false)
+        public static IReadOnlyList<ObjectLabel> Read(Guid? workspaceId, string prefix = null, bool recent = false, IQuery<Model.Entities.Object> selection = null)
         {
             IQuery<ObjectTag> query = new Query<ObjectTag>();
             var start = ObjectTag.Normalize(prefix);
@@ -61,7 +63,7 @@ namespace KleeneStar.Core.WebRestApi
                 {
                     var ids = x.ToList();
 
-                    return CoreHub.ObjectManager.GetObjectIds(new Query<Model.Entities.Object>()
+                    return CoreHub.ObjectManager.GetObjectIds((selection ?? new Query<Model.Entities.Object>())
                         .Where(o => ids.Contains(o.Id))
                         .Where(o => o.State == WorkspaceState.Active));
                 })

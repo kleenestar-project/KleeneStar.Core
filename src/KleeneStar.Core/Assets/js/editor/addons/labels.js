@@ -2,8 +2,8 @@ var kleenestar = kleenestar || {}
 kleenestar.core = kleenestar.core || {}
 
 /**
- * Registers ks-labels as an editor add-on: the labels of a workspace, each leading to the search
- * for it.
+ * Registers ks-labels as an editor add-on: the labels of the objects a filter selects, by default
+ * those of the workspace of the page, each leading to the search for it.
  */
 webexpress.webui.EditorAddOns.register("ks-labels", {
     label: kleenestar.core.EditorAddons.t("labels.label"),
@@ -12,21 +12,23 @@ webexpress.webui.EditorAddOns.register("ks-labels", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [
-        kleenestar.core.EditorAddons.lookup("workspace", "workspace", kleenestar.core.EditorAddons.t("filter.workspace"), kleenestar.core.EditorAddons.t("filter.workspace.own")),
+        kleenestar.core.EditorAddons.filterProperty("filter.wql.hint.own"),
         {
             name: "sort", label: kleenestar.core.EditorAddons.t("labels.sort"), type: "select", default: "name",
             options: ["name", "recent"].map((value) => ({ value, label: kleenestar.core.EditorAddons.t("labels.sort." + value) }))
         },
         { name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 50 }
     ],
+    upgrade: (data) => kleenestar.core.EditorAddons.upgradeFilter(data),
     build: (data) => kleenestar.core.EditorAddons.el("div", {
         class: "ks-addon-labels wx-kleenestar-addon-labels",
-        "data-workspace": data.workspace || "", "data-sort": data.sort || "name", "data-max": data.max || 50
+        ...kleenestar.core.EditorAddons.filterAttributes(data),
+        "data-sort": data.sort || "name", "data-max": data.max || 50
     }, kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
 /**
- * The labels of a workspace. Their numbers count only what the reader may read.
+ * The labels of the selected objects. Their numbers count only what the reader may read.
  */
 kleenestar.core.LabelsAddonCtrl = class extends webexpress.webui.Ctrl {
     /**
@@ -44,17 +46,17 @@ kleenestar.core.LabelsAddonCtrl = class extends webexpress.webui.Ctrl {
      */
     async _load() {
         const addons = kleenestar.core.EditorAddons;
-        const workspace = (this._element.dataset.workspace || "").trim();
-        const object = workspace ? null : addons.currentObject(this._element);
+        const { workspace, wql } = addons.filterOf(this._element);
+        const object = workspace || wql ? null : addons.currentObject(this._element);
 
-        if (!workspace && !object) {
+        if (!workspace && !wql && !object) {
             addons.quiet(this._element, addons.t("labels.unsaved"));
             return;
         }
 
         try {
             const data = await addons.query({
-                workspace, object,
+                workspace, wql, object,
                 sort: this._element.dataset.sort === "recent" ? "recent" : "",
                 max: addons.number(this._element.dataset.max, 50, 200)
             }, addons.LABELS_META_NAME);
@@ -72,8 +74,8 @@ kleenestar.core.LabelsAddonCtrl = class extends webexpress.webui.Ctrl {
                     addons.el("a", { href: item.uri, class: "ks-addon-label" }, item.name, " ",
                         addons.el("span", { class: "ks-addon-label-count" }, item.count))))),
                 ...(rest > 0 ? [addons.more(rest)] : []));
-        } catch {
-            addons.quiet(this._element, addons.t("error"));
+        } catch (error) {
+            addons.quiet(this._element, error && error.reason ? error.reason : addons.t("error"));
         }
     }
 };

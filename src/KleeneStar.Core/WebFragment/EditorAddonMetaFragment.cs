@@ -54,7 +54,7 @@ namespace KleeneStar.Core.WebFragment
         public const string HistoryMetaName = "kleenestar.editor.history";
 
         /// <summary>
-        /// The name of the meta element carrying the address the labels of a workspace are read from.
+        /// The name of the meta element carrying the address labels are read from.
         /// </summary>
         public const string LabelsMetaName = "kleenestar.editor.labels";
 
@@ -68,6 +68,12 @@ namespace KleeneStar.Core.WebFragment
         /// settings of an add-on is found at.
         /// </summary>
         public const string ChoicesMetaName = "kleenestar.editor.choices";
+
+        /// <summary>
+        /// The name of the meta element carrying the address the WQL prompt in the settings of an
+        /// add-on completes and checks a statement at.
+        /// </summary>
+        public const string WqlMetaName = "kleenestar.editor.wql";
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -94,6 +100,7 @@ namespace KleeneStar.Core.WebFragment
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Labels>(visualTree, LabelsMetaName);
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Plan>(visualTree, PlanMetaName);
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Choices>(visualTree, ChoicesMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Objects.Wql>(visualTree, WqlMetaName);
 
             return null;
         }

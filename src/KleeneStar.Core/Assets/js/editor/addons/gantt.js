@@ -12,15 +12,17 @@ webexpress.webui.EditorAddOns.register("ks-gantt", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [
-        ...kleenestar.core.EditorAddons.filterProperties().filter((x) => ["workspace", "kind", "wql"].includes(x.name)),
+        kleenestar.core.EditorAddons.filterProperty("filter.wql.hint", "Kind = \"issue\""),
         {
             name: "scale", label: kleenestar.core.EditorAddons.t("gantt.scale"), type: "select", default: "week",
             options: ["day", "week", "month"].map((value) => ({ value, label: kleenestar.core.EditorAddons.t("gantt.scale." + value) }))
         }
     ],
+    upgrade: (data) => kleenestar.core.EditorAddons.upgradeFilter(data),
     build: (data) => kleenestar.core.EditorAddons.el("div", {
         class: "ks-addon-gantt wx-kleenestar-addon-gantt",
-        "data-workspace": data.workspace || "", "data-kind": data.kind || "", "data-wql": data.wql || "", "data-scale": data.scale || "week"
+        ...kleenestar.core.EditorAddons.filterAttributes(data),
+        "data-scale": data.scale || "week"
     }, kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
@@ -48,7 +50,7 @@ kleenestar.core.GanttAddonCtrl = class extends webexpress.webui.Ctrl {
         const addons = kleenestar.core.EditorAddons;
 
         try {
-            const { workspace, kind, wql } = this._element.dataset;
+            const { workspace, kind, wql } = addons.filterOf(this._element);
             const data = await addons.query({ workspace, kind, wql }, addons.PLAN_META_NAME);
 
             if (!this._destroyed) {

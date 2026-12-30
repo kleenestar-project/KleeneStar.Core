@@ -26,8 +26,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// <para>
     /// <c>GET ?key=SD-12</c> - one object. <c>GET ?parent=SD-9&amp;depth=&amp;max=</c> (key or id) -
     /// the pages below it, by default its children alone.
-    /// <c>GET ?workspace=&amp;class=&amp;kind=&amp;state=open|done&amp;mine=1&amp;wql=&amp;max=&amp;hierarchy=1&amp;columns=Priority,Owner</c> -
-    /// a filter. A WQL condition that does not parse is refused with 400 and the parser's reason.
+    /// <c>GET ?wql=&amp;max=&amp;hierarchy=1&amp;columns=Priority,Owner</c> - a filter. A WQL statement
+    /// that does not parse is refused with 400 and the parser's reason. <c>workspace</c>,
+    /// <c>class</c>, <c>kind</c>, <c>state=open|done</c> and <c>mine=1</c> narrow it further, as
+    /// documents written before the statement was the whole filter do.
     /// </para>
     /// </remarks>
     [Title("kleenestar.core:editor.addon.api.title")]

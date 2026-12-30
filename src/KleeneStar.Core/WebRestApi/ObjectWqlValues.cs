@@ -54,6 +54,7 @@ namespace KleeneStar.Core.WebRestApi
                 // a record compares as the text it marks (WqlText), the name or a parent's summary
                 "summary" or "parent.summary" or "parent" => Objects(request, kind, typed, false),
                 "class.name" or "class" => Classes(request, kind).Select(x => x.Name),
+                "kind" => kind is null ? Classes(request, null).Select(x => ObjectKind.Normalize(x.Kind)) : [kind],
                 "workspace.key" => Workspaces(request).Select(x => x.Key),
                 "workspace.name" or "workspace" => Workspaces(request).Select(x => x.Name),
                 "securitylevel.name" or "securitylevel" => SecurityLevels(request, kind),

@@ -106,6 +106,32 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests the labels of the objects a filter selects, and that the search each leads to finds
+        /// what was counted: it carries the filter, without the order and the paging.
+        /// </summary>
+        /// <param name="wql">The filter.</param>
+        /// <param name="expected">The labels with their numbers.</param>
+        [Theory]
+        [InlineData("Workspace.Key = \"X\"", "elsewhere:1 network:1")]
+        [InlineData("Workspace.Key = \"L\" and not Key = \"L-1\"", "network:1 zebra:1")]
+        [InlineData("Key = \"L-1\" or Key = \"X-1\" order by Key take 1", "alpha:1 elsewhere:1 network:2")]
+        [InlineData("isOpen() and Summary in (\"L-2\", 'X-1') skip 5", "elsewhere:1 network:2 zebra:1")]
+        [InlineData("hasLabel(\"zebra\")", "network:1 zebra:1")]
+        [InlineData("order by Key", "alpha:1 elsewhere:1 network:3 zebra:1")]
+        [InlineData("Key = \"NONE-1\"", "")]
+        public void Selection(string wql, string expected)
+        {
+            Seed(nameof(Selection));
+            using var identity = CoreHub.SessionManager.BeginIdentity(ReaderId);
+
+            var statement = WqlWithin.CreateParser<ObjectEntity>().Parse(wql);
+            var labels = ObjectLabels.Read(null, selection: EditorObjectQuery.Unpaged(statement.ToQuery(WqlQueryMode.Translatable)));
+
+            Assert.Equal(expected, string.Join(" ", labels.Select(x => $"{x.Name}:{x.Count}")));
+            Assert.All(labels, x => Assert.Equal(x.Count, Find(WqlLabel.Condition(x.Name, statement)).Count));
+        }
+
+        /// <summary>
         /// Tests that the address of the search carries the whole condition, whatever the label holds.
         /// </summary>
         /// <param name="label">The label.</param>

@@ -4,26 +4,26 @@
 
 The WYSIWYG editor every document, blog entry and description is written in is the framework's (`ControlDataModalEditor`, `TypeEditTextFormat.Wysiwyg`). It offers a registry of **add-ons** - `webexpress.webui.EditorAddOns` - blocks and inline elements an author picks from the add-on library (`{{` or the puzzle button in the toolbar), configures in a property dialog and places in the text. The framework ships generic ones (box, styled line, ...). KleeneStar adds the ones a knowledge base and a service desk ask for, in the category *KleeneStar*.
 
-| Add-on | Type | What it shows |
-|--------|------|---------------|
-| `ks-object` *Object reference* | inline | An issue, asset or page, looked for by key or title: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*. |
-| `ks-list` *Object list* | block | A live list of the objects a filter selects - workspace, class, object type, open/done, assigned to the reader, an optional WQL condition, a maximum - with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list). |
-| `ks-count` *Key figure* | block | The number of objects the same filter selects, as a large figure with a caption. |
-| `ks-attachments` *Attachment carousel* | block | The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace; *Automatic* (default) turns every 10 seconds and respects the reader's reduced motion, a chosen time turns regardless (the same holds for the framework's image carousel); alignment and width are the image carousel's, a block can stand left, centred, right or be flowed around by the text. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`). |
-| `ks-children` *Child pages* | block | The pages below the page it stands on, by title, each level indented. Properties: the depth (1 to 6, default 1) and the number of entries (default 50, at most 200); a note says when the list was cut. |
-| `ks-include` *Include page* | block | The content of a document or a blog post, looked for by key or title, see [below](#pages-within-pages). |
-| `ks-related` *Related pages* | block | The pages that belong to the page it stands on, the most relevant first, under the title *Related pages*; how many is a property (default 5, at most 50). |
-| `ks-history` *History* | block | Changes of the page it stands on in one of three views: the last change with its author, a table of the changes (number, time, author, kind, and the comment where at least one change has one), or the contributors with the number of their changes and their last one. How many rows is a property (default 10, at most 100). |
-| `ks-labels` *Labels* | block | The labels of a workspace (default the page's own) with the number of objects, by name or the last used first. A click opens the search for the label (`hasLabel`, see [search](kleenestar.search.md)). |
-| `ks-gantt` *Schedule* | block | The objects of a workspace, a kind and a WQL condition as a read-only Gantt chart by day, week or month. Objects without dates are counted in a note. |
-| `ks-news` *News* | block | The latest blog posts - of one workspace or of all - exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*. |
-| `ks-toc` *Table of contents* | block | Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. The property *Number headings automatically* numbers the headings of the document and the entries (CSS counters only, the text is not changed); without it the list carries no numbers. *Heading levels* (1 to 6, default 6) limits the entries and the numbers, counted from the highest level used. *Hide where another page shows this one as page content* (off by default) leaves the list out within `ks-include`, where the other page has contents of its own. `toc.js` adds the three by replacing the framework's `toc` definition (unregister first: the registry reads the first entry of an id). |
-| `ks-callout` *Notice* | container | A box the author writes into, as info, tip, warning or danger, with an optional title. |
-| `ks-status` *Status label* | inline | A coloured label in the text - *In progress*, *Approved*. |
-| `ks-pagebreak` *Page break* | block | What follows begins on a new page, see [below](#on-paper). |
-| `ks-orientation` *Page orientation* | container | Its content stands on landscape pages, or on portrait ones, see [below](#on-paper). |
+|Add-on                                 |Type      |What it shows
+|---------------------------------------|----------|------------------------------------------
+|`ks-object` *Object reference*         |inline    |An issue, asset or page, looked for by key or title: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*.
+|`ks-list` *Object list*                |block     |A live list of the objects a [WQL statement](#the-filter-of-an-add-on) selects, up to a maximum, with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list).
+|`ks-count` *Key figure*                |block     |The number of objects a WQL statement selects, as a large figure with a caption.
+|`ks-attachments` *Attachment carousel* |block     |The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace; *Automatic* (default) turns every 10 seconds and respects the reader's reduced motion, a chosen time turns regardless (the same holds for the framework's image carousel); alignment and width are the image carousel's, a block can stand left, centred, right or be flowed around by the text. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`).
+|`ks-children` *Child pages*            |block     |The pages below the page it stands on, by title, each level indented. Properties: the depth (1 to 6, default 1) and the number of entries (default 50, at most 200); a note says when the list was cut.
+|`ks-include` *Include page*            |block     |The content of a document or a blog post, looked for by key or title, see [below](#pages-within-pages).
+|`ks-related` *Related pages*           |block     |The pages that belong to the page it stands on, the most relevant first, under the title *Related pages*; how many is a property (default 5, at most 50).
+|`ks-history` *History*                 |block     |Changes of the page it stands on in one of three views: the last change with its author, a table of the changes (number, time, author, kind, and the comment where at least one change has one), or the contributors with the number of their changes and their last one. How many rows is a property (default 10, at most 100).
+|`ks-labels` *Labels*                   |block     |The labels of the objects a WQL statement selects (default those of the page's workspace) with the number of objects, by name or the last used first. A click opens the search for the label within the same statement (`hasLabel`, see [search](kleenestar.search.md)).
+|`ks-gantt` *Schedule*                  |block     |The objects a WQL statement selects as a read-only Gantt chart by day, week or month. Objects without dates are counted in a note.
+|`ks-news` *News*                       |block     |The latest blog posts, all or those a WQL statement selects, exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*.
+|`ks-toc` *Table of contents*           |block     |Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. The property *Number headings automatically* numbers the headings of the document and the entries (CSS counters only, the text is not changed); without it the list carries no numbers. *Heading levels* (1 to 6, default 6) limits the entries and the numbers, counted from the highest level used. *Hide where another page shows this one as page content* (off by default) leaves the list out within `ks-include`, where the other page has contents of its own. `toc.js` adds the three by replacing the framework's `toc` definition (unregister first: the registry reads the first entry of an id).
+|`ks-callout` *Notice*                  |container |A box the author writes into, as info, tip, warning or danger, with an optional title.
+|`ks-status` *Status label*             |inline    |A coloured label in the text - *In progress*, *Approved*.
+|`ks-pagebreak` *Page break*            |block     |What follows begins on a new page, see [below](#on-paper).
+|`ks-orientation` *Page orientation*    |container |Its content stands on landscape pages, or on portrait ones, see [below](#on-paper).
 
-Plugins add their own: `ks-calendar` *Calendar* shows the coming entries of a workspace calendar and belongs to `KleeneStar.Calendar` (`kleenestar.calendar.md`). Sections as tabs (`tabs`), columns beside each other and tables the reader can sort and filter are the framework's.
+Plugins add their own: `ks-calendar` *Calendar* shows the coming entries of a workspace calendar, or those a WQL statement selects, and belongs to `KleeneStar.Calendar` (`kleenestar.calendar.md`). Sections as tabs (`tabs`), columns beside each other and tables the reader can sort and filter are the framework's.
 
 The framework migration delegates `ks-toc` and `ks-status` to WebExpress's `toc` and `status` definitions while preserving the identifiers in existing documents. The library offers the framework's names only; the old ones stay registered with a `parent`, which keeps them out of it. The legacy `ks-callout` definition remains available because stored notices use `variant`, including `tip`, whereas the framework notice uses `tone`. New documents can use the framework definitions directly. The compatibility registrations do not rewrite persisted content.
 
@@ -40,38 +40,51 @@ The application definitions live in `Assets/js/editor/addons/` - written like th
 - `?key=SD-12` - one object;
 - `?parent=<key or id>&depth=&max=` - the documents below it (`EditorObjectQuery.Children`);
 - `?related=<key or id>&max=` - the documents related to it, the most relevant first (`EditorRelatedPages.Find`, default `EditorRelatedPages.DefaultMax`, 5);
-- `?workspace=&class=&kind=&state=open|done&mine=1&wql=&columns=&hierarchy=1&max=` - a filter (`EditorObjectQuery.Run`).
+- `?wql=&columns=&hierarchy=1&max=` - a filter (`EditorObjectQuery.Run`); `workspace`, `class`, `kind`, `state=open|done` and `mine=1` narrow it further for [documents written before](#the-filter-of-an-add-on).
 
 The other add-ons read endpoints of their own beside it, named by a meta element each: `Include` (`kleenestar.editor.include`), `History` (`kleenestar.editor.history`), `Labels` (`kleenestar.editor.labels`) and `Plan` (`kleenestar.editor.plan`). What a setting can name is found at `Choices` (`kleenestar.editor.choices`), see [below](#settings-that-name-something). What they share - reading parameters, finding the page or the workspace, answering - is `WebRestApi/EditorAddonApi`, which a plugin's add-on uses too.
 
 Every read goes through `ObjectManager`, so **the answer is the reader's**: permissions and security levels narrow it, the same list in the same document shows different objects to different readers, and a reference to a classified record is answered as not found rather than described.
 
-Workspace, class, kind and assignee are columns and narrow the query. The **state** (read from the workflow's status category, as the boards do) and a **WQL** condition cannot - the state is a value row, and a WQL operator such as `~` does not translate to SQL - so they are applied to the rows as they are read, newest first, page by page, bounded by `EditorObjectQuery.ScanLimit` (2000). Beyond that the total is a lower bound, reported as `truncated` and shown as `≥`. A WQL condition that does not parse is refused with 400 and the parser's reason, translated; the list shows it in place of its rows, so the author learns why it stays empty. Blank or `any` as kind means every kind (not `ObjectKind.Normalize`, which reads blank as the default kind).
+The whole filter narrows in the database, and the total is the exact number of matches. The order of the statement is that of the list, without one the objects changed last come first; `take` and `skip` are not regarded, the maximum is a property of the add-on. A WQL statement that does not parse is refused with 400 and the parser's reason, translated; the list shows it in place of its rows, so the author learns why it stays empty.
 
-*News* is not drawn by KleeneStar at all: its controller builds the blog overview's own `webexpress.webapp.FeedCtrl` over `/api/1/blogs/feed` (all workspaces) or `/api/1/blogs/{workspacekey}/feed` (address in `<meta name="kleenestar.editor.news">`). A feed normally takes its data service from a `wx-service` island the server writes into its host; the editor's widget sanitizer lets no such element through, so the controller puts the descriptor the island would have carried where the service registry keeps parsed islands (`host._wxServiceDescriptors`) and constructs the feed itself.
+*News* is not drawn by KleeneStar at all: its controller builds the blog overview's own `webexpress.webapp.FeedCtrl` over `/api/1/blogs/feed` (`?wql=` for the posts a statement selects; `/api/1/blogs/{workspacekey}/feed` for a document that names a workspace) (address in `<meta name="kleenestar.editor.news">`). A feed normally takes its data service from a `wx-service` island the server writes into its host; the editor's widget sanitizer lets no such element through, so the controller puts the descriptor the island would have carried where the service registry keeps parsed islands (`host._wxServiceDescriptors`) and constructs the feed itself.
 
-*Related pages* weighs every active document connected to the page and lists the heaviest (`WebRestApi/EditorRelatedPages`): a page it references with `ks-object` (5), a page a relation joins to it in either direction (5), a page referencing it (4), its parent and the pages beside it below the same parent (2 each), and every label the two share (1 each, compared without case). Equal weight is ordered by the order of the references in the page, then by title. The page itself and its children (what `ks-children` lists) are left out, as are other kinds and archived pages. References and relations reach any workspace; referencing pages, the tree and the labels are read in the workspace of the page, bounded by `EditorObjectQuery.ScanLimit`. Every candidate is read through `ObjectManager`, so the list is the reader's. `UnitTestEditorRelatedPages`.
+*Related pages* weighs every active document connected to the page and lists the heaviest (`WebRestApi/EditorRelatedPages`): a page it references with `ks-object` (5), a page a relation joins to it in either direction (5), a page referencing it (4), its parent and the pages beside it below the same parent (2 each), and every label the two share (1 each, compared without case). Equal weight is ordered by the order of the references in the page, then by title. The page itself and its children (what `ks-children` lists) are left out, as are other kinds and archived pages. References and relations reach any workspace; referencing pages, the tree and the labels are read in the workspace of the page, bounded by `EditorRelatedPages.ScanLimit` (2000). Every candidate is read through `ObjectManager`, so the list is the reader's. `UnitTestEditorRelatedPages`.
 
 *Child pages* and *Related pages* need to know which page they stand on: the detail pages name the object in `<meta name="kleenestar.object">`, the edit routes carry the key in the address; on a page not yet saved it says so.
 
+## The filter of an add-on
+
+Which objects an add-on shows is one setting, *Filter (WQL)*, stored as `wql`. It is the prompt of the search (`webexpress.webapp.WqlPromptCtrl` over `/api/1/objects/wql`, address in `<meta name="kleenestar.editor.wql">`) with its completion, its check while typing and its history: `Workspace.Key = "SD" and Kind = "issue" and isOpen() and Assignee = currentUser()`. `isOpen()` and `isDone()` read the category of the state (see [search](kleenestar.search.md)). `kleenestar.core.EditorAddons.filterProperty(hint, fallback)` defines the setting, for a plugin's add-on too; the hint says what an empty filter means, the fallback is the statement of a new add-on.
+
+|Add-on        |New                           |Without a filter
+|--------------|------------------------------|--------------------------------------------
+|`ks-list`     |`Kind = "issue" and isOpen()` |every object
+|`ks-count`    |`Kind = "issue" and isOpen()` |every object
+|`ks-gantt`    |`Kind = "issue"`              |every object
+|`ks-labels`   |empty                         |the labels of the page's workspace
+|`ks-news`     |empty                         |the posts of all workspaces, always the newest first
+|`ks-calendar` |empty                         |the calendar of the page's workspace
+
+**Documents written before.** Add-ons used to store `workspace`, `class`, `kind`, `state` and `mine` beside a condition. They show what they showed: the settings are still sent and still narrow. When an author opens the settings of such an add-on, the dialog shows them as one statement (`upgradeFilter`, called through the framework's `upgrade` of a definition), and saving stores that statement alone. WQL's `=` searches a text as a phrase and not as the whole value: `Workspace.Key = "KB"` also finds a workspace `KBX`.
+
 ## Settings that name something
 
-A setting that names something of the application is never typed: the author searches it and picks a result. `kleenestar.core.EditorAddons.lookup(name, of, label, placeholder, options)` defines such a setting, for a plugin's add-on too; it is a property of the type `search` of the framework (`docs/js/editor.md`, *Add-on properties*). The placeholder says what it means that nothing is chosen, such as *All workspaces*.
+A setting that names something else of the application is never typed: the author searches it and picks a result. `kleenestar.core.EditorAddons.lookup(name, of, label, placeholder, options)` defines such a setting, for a plugin's add-on too; it is a property of the type `search` of the framework (`docs/js/editor.md`, *Add-on properties*). The placeholder says what it means that nothing is chosen, such as *None: a plain list*.
 
 `GET /api/1/editor/choices?of=&q=&value=` (`WebRestApi/EditorChoices`) answers at most 50 entries, of which the menu shows the first 25; the search finds the others.
 
-| `of` | Finds | The document stores |
-|------|-------|---------------------|
-| `object` | Active objects by key or title. Without a search the ones the author opened last, then the ones changed last. | the key |
-| `page` | The same among documents and blog posts, without spreadsheets and without the page the add-on stands on (`object`). | the key |
-| `workspace` | Workspaces by name or key, the archived ones last. | the key |
-| `class` | Classes by name, narrowed by the `workspace` and `kind` chosen beside it; a name several workspaces use is one entry. | the name |
-| `column` | The properties of an object, then the fields of the classes that `workspace`, `class` and `kind` select, inherited ones included. Several can be chosen, in the order the list shows them. | the names, separated by commas |
+|`of`     |Finds                                                                                                               |The document stores
+|---------|--------------------------------------------------------------------------------------------------------------------|---------------------
+|`object` |Active objects by key or title. Without a search the ones the author opened last, then the ones changed last.       |the key
+|`page`   |The same among documents and blog posts, without spreadsheets and without the page the add-on stands on (`object`). |the key
+|`column` |The properties of an object, then the fields of the classes whose objects `wql` selects, inherited ones included; without a statement, and while it selects nothing, those of all classes. Several can be chosen, in the order the list shows them. |the names, separated by commas
 
 - The documents store what they stored when keys and names were typed, so older ones need no conversion, and templates, imports and help pages write them as before.
 - What is chosen already (`value`) is named in every answer. A key that no longer exists, or that the author may not see, is not: the dialog shows it as it is written and keeps it, so saving the settings never loses it.
 - Everything is narrowed to the author, objects by `ObjectManager`, the others by `ContentVisibility`.
-- The menu asks anew whenever it opens, so a class follows a workspace chosen a moment before.
+- The menu asks anew whenever it opens, so the columns follow a filter changed a moment before.
 
 A WQL condition, titles and captions are still written.
 

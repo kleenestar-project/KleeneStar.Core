@@ -62,7 +62,7 @@ namespace KleeneStar.Core.WebQuickfilter
             "null", "true", "false", "like", "contains", "starts", "ends", "with", "empty", WqlWithin.Name,
             "approvalPending", "approvalAwaitingMe", "approvalOverdue", "approvalApproved", "approvalRejected", "approvalCancelled",
             WqlRelation.LinkedTo, WqlRelation.HasLink, WqlRelation.LinkedWith, WqlRelation.LinkedChain,
-            WqlFulltext.Name
+            WqlFulltext.Name, WqlLabel.Name, WqlState.Open, WqlState.Done
         };
 
         /// <summary>

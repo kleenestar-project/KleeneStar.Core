@@ -418,11 +418,12 @@ namespace KleeneStar.Core
         /// <see cref="WebQuickfilter.WqlApproval.Register"/>,
         /// <see cref="WebQuickfilter.WqlRelation.Register"/>,
         /// <see cref="WebQuickfilter.WqlLabel.Register"/>,
+        /// <see cref="WebQuickfilter.WqlState.Register"/>,
         /// <see cref="WebQuickfilter.WqlFulltext.Register"/>,
         /// <see cref="WebQuickfilter.WqlObjectHistory.Register"/>,
         /// <see cref="WebQuickfilter.WqlIdentityFunctions.Register"/>,
         /// <see cref="WebQuickfilter.ObjectFieldAttributes.Register"/>), so the REST endpoints and
-        /// the WQL prompts know <c>within("KEY")</c>, <c>approvalPending()</c>, <c>linkedTo("KEY")</c> and their siblings, <c>hasLabel("text")</c>, <c>~ "text"</c>, <c>order by relevance</c>, <c>currentUser()</c>, <c>currentGroups()</c>
+        /// the WQL prompts know <c>within("KEY")</c>, <c>approvalPending()</c>, <c>linkedTo("KEY")</c> and their siblings, <c>hasLabel("text")</c>, <c>isOpen()</c>, <c>isDone()</c>, <c>~ "text"</c>, <c>order by relevance</c>, <c>currentUser()</c>, <c>currentGroups()</c>
         /// and the fields of the classes. A failure is logged and the start
         /// continues; the KleeneStar surfaces parse through
         /// <see cref="WebQuickfilter.WqlWithin.CreateParser{TIndexItem}"/>, which knows the
@@ -436,6 +437,7 @@ namespace KleeneStar.Core
                 WebQuickfilter.WqlApproval.Register();
                 WebQuickfilter.WqlRelation.Register();
                 WebQuickfilter.WqlLabel.Register();
+                WebQuickfilter.WqlState.Register();
                 WebQuickfilter.WqlFulltext.Register();
                 WebQuickfilter.WqlObjectHistory.Register();
                 WebQuickfilter.WqlIdentityFunctions.Register();
