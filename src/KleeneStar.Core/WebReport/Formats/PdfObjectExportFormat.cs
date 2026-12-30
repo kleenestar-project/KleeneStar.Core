@@ -25,7 +25,9 @@ namespace KleeneStar.Core.WebReport.Formats
     /// without stored result as the formula), field table, a section for relations (table) and
     /// one for comments (author, date, internal note and reply markers, content through
     /// <see cref="EditorContent.ConvertToPdf"/>, replies indented), footer
-    /// <c>object.export.pdf.footer</c>.
+    /// <c>object.export.pdf.footer</c>. Headings, lists, tables, columns and formatting of an editor
+    /// document are kept; its add-ons <c>ks-pagebreak</c> and <c>ks-orientation</c> begin and turn pages
+    /// (<see cref="PageBreakPdfAddon"/>, <see cref="OrientationPdfAddon"/>).
     /// </remarks>
     public sealed class PdfObjectExportFormat : IObjectExportFormat
     {

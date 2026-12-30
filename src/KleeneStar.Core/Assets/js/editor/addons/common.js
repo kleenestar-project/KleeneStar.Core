@@ -13,8 +13,10 @@ kleenestar.core = kleenestar.core || {}
  *
  * One file per add-on beside this one, the way the framework's own add-ons are written
  * (editor/addons/*.js): object.js (ks-object), list.js (ks-list), count.js (ks-count),
- * news.js (ks-news), children.js (ks-children), related.js (ks-related), attachments.js
- * (ks-attachments), legacy.js (ks-toc, ks-status) and callout.js (ks-callout).
+ * news.js (ks-news), include.js (ks-include), children.js (ks-children), related.js
+ * (ks-related), history.js (ks-history), labels.js (ks-labels), gantt.js (ks-gantt),
+ * attachments.js (ks-attachments), legacy.js (ks-toc, ks-status), callout.js (ks-callout) and
+ * print.js (ks-pagebreak, ks-orientation).
  *
  * The objects are read from /api/1/editor/objects, whose address the page names in
  * <meta name="kleenestar.editor.objects"> (EditorAddonMetaFragment). That endpoint reads through
@@ -50,6 +52,26 @@ kleenestar.core.EditorAddons = new class {
      * The meta element naming the blog feed endpoint.
      */
     NEWS_META_NAME = "kleenestar.editor.news";
+
+    /**
+     * The meta element naming the endpoint the content of other pages is read from.
+     */
+    INCLUDE_META_NAME = "kleenestar.editor.include";
+
+    /**
+     * The meta element naming the endpoint the changes of a page are read from.
+     */
+    HISTORY_META_NAME = "kleenestar.editor.history";
+
+    /**
+     * The meta element naming the endpoint the labels of a workspace are read from.
+     */
+    LABELS_META_NAME = "kleenestar.editor.labels";
+
+    /**
+     * The meta element naming the endpoint the plan of objects is read from.
+     */
+    PLAN_META_NAME = "kleenestar.editor.plan";
 
     /**
      * How long an answer of the objects endpoint is reused, in milliseconds.
@@ -116,9 +138,63 @@ kleenestar.core.EditorAddons = new class {
      * @returns {HTMLElement} The list.
      */
     rows(items) {
-        return this.el("ul", { class: "ks-addon-rows" }, ...items.map((item) => this.el("li", { class: "ks-addon-row" },
+        return this.el("ul", { class: "ks-addon-rows" }, ...items.map((item) => this.row(item,
             this.icon(item),
             this.el("a", { href: item.uri, class: "ks-addon-row-title" }, item.summary))));
+    }
+
+    /**
+     * Builds the row of an object. In a tree the row is indented by its depth, which is also
+     * told to a screen reader, and a parent shown only for its branch is muted.
+     * @param {object} item - The object.
+     * @param {...(Node|null)} children - What the row shows.
+     * @returns {HTMLElement} The row.
+     */
+    row(item, ...children) {
+        const row = this.el("li", { class: "ks-addon-row" }, ...children);
+
+        this.indent(row, item.depth);
+
+        if (item.depth) {
+            row.setAttribute("aria-level", String(item.depth + 1));
+        }
+
+        row.classList.toggle("ks-addon-context", item.context === true);
+
+        return row;
+    }
+
+    /**
+     * Indents an element by its depth in a tree.
+     * @param {HTMLElement} element - The element.
+     * @param {number} [depth] - The depth, 0 for a root.
+     */
+    indent(element, depth) {
+        if (depth > 0) {
+            element.style.paddingInlineStart = (0.25 + depth * 1.25) + "rem";
+        }
+    }
+
+    /**
+     * Builds the note telling that there is more than what is shown.
+     * @param {string|number} count - The number of entries left out.
+     * @returns {HTMLElement} The note.
+     */
+    more(count) {
+        return this.el("div", { class: "ks-addon-quiet" }, this.t("more").replace("{0}", String(count)));
+    }
+
+    /**
+     * Reads a number from the settings of an add-on.
+     * @param {string} value - The setting.
+     * @param {number} fallback - The number where the setting names none.
+     * @param {number} max - The largest number; the smallest is 1.
+     * @returns {number} The number.
+     */
+    number(value, fallback, max) {
+        const number = parseInt(value, 10);
+
+        return Number.isNaN(number) ? fallback : Math.min(Math.max(number, 1), max);
     }
 
     /**
@@ -168,6 +244,7 @@ kleenestar.core.EditorAddons = new class {
                 if (!response.ok) {
                     const error = new Error(data && data.error ? data.error : this.t("error"));
                     error.reason = data && data.error;
+                    error.status = response.status;
                     throw error;
                 }
 
@@ -214,12 +291,45 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
+     * Formats a date and a time the way the reader's browser does.
+     * @param {string} value - An ISO date in UTC.
+     * @returns {string} The date and the time.
+     */
+    moment(value) {
+        const parsed = value ? new Date(value) : null;
+
+        return parsed && !isNaN(parsed) ? parsed.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+    }
+
+    /**
+     * Builds a table, in a frame that scrolls where it is wider than the page. The first cell of
+     * a row names it.
+     * @param {Array<Node|string>} columns - The headings.
+     * @param {Array<Array<Node|string|null>>} rows - The cells of the rows.
+     * @returns {HTMLElement} The table.
+     */
+    table(columns, rows) {
+        return this.el("div", { class: "ks-addon-table-wrap" }, this.el("table", { class: "ks-addon-table" },
+            this.el("thead", {}, this.el("tr", {}, ...columns.map((x) => this.el("th", { scope: "col" }, x)))),
+            this.el("tbody", {}, ...rows.map((cells) => this.el("tr", {}, ...cells.map((x, index) =>
+                index === 0 ? this.el("th", { scope: "row", class: "ks-addon-table-title" }, x) : this.el("td", {}, x)))))));
+    }
+
+    /**
      * Returns the key of the object the page shows, for the add-ons that are about "this page".
      * The detail pages name its id (meta kleenestar.object); the edit routes only carry it in
-     * the address.
+     * the address. Within a page that is shown in another one (ks-include) it is the page the
+     * add-on was written in.
+     * @param {HTMLElement} [element] - The add-on asking.
      * @returns {string|null} The id or key.
      */
-    currentObject() {
+    currentObject(element) {
+        const included = element?.closest("[data-ks-page]");
+
+        if (included) {
+            return included.dataset.ksPage;
+        }
+
         const meta = document.querySelector("meta[name=\"kleenestar.object\"]");
         const id = meta ? (meta.getAttribute("content") || "").trim() : "";
 

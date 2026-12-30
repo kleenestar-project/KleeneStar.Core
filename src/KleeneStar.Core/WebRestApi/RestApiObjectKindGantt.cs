@@ -125,13 +125,17 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The tasks of the plan.</returns>
         protected override IEnumerable<RestApiGanttTask> RetrieveTasks(IRequest request)
         {
-            var objects = GetPlan(request);
+            return Tasks(GetPlan(request) ?? []);
+        }
 
-            if (objects is null)
-            {
-                yield break;
-            }
-
+        /// <summary>
+        /// Projects objects onto the tasks of a plan: one container per class, followed by one
+        /// bar per object.
+        /// </summary>
+        /// <param name="objects">The objects, in the order of the plan.</param>
+        /// <returns>The tasks.</returns>
+        public static IEnumerable<RestApiGanttTask> Tasks(IReadOnlyCollection<Model.Entities.Object> objects)
+        {
             var parents = ResolveParents(objects);
 
             var categories = ObjectBoardProjection.GetOrderedCategories();
@@ -210,19 +214,23 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The links of the plan.</returns>
         protected override IEnumerable<RestApiGanttLink> RetrieveLinks(IRequest request)
         {
-            var objects = GetPlan(request);
+            return Links(GetPlan(request) ?? []);
+        }
 
-            if (objects is null || objects.Count == 0)
-            {
-                return [];
-            }
-
-            return CoreHub.ObjectRelationManager
-                .GetRelationsAmong(objects.Select(x => x.Id))
-                .Where(IsDependency)
-                .Where(x => x.SourceObjectId != x.TargetObjectId)
-                .Select(ToLink)
-                .ToList();
+        /// <summary>
+        /// Reads the dependencies among objects.
+        /// </summary>
+        /// <param name="objects">The objects on the plan.</param>
+        /// <returns>The links.</returns>
+        public static IReadOnlyList<RestApiGanttLink> Links(IReadOnlyCollection<Model.Entities.Object> objects)
+        {
+            return objects.Count == 0
+                ? []
+                : [.. CoreHub.ObjectRelationManager
+                    .GetRelationsAmong(objects.Select(x => x.Id))
+                    .Where(IsDependency)
+                    .Where(x => x.SourceObjectId != x.TargetObjectId)
+                    .Select(ToLink)];
         }
 
         /// <summary>
@@ -594,7 +602,7 @@ namespace KleeneStar.Core.WebRestApi
         /// </remarks>
         /// <param name="objects">The objects on the plan.</param>
         /// <returns>The parent bar per object id; an object missing from it is a root.</returns>
-        private static Dictionary<Guid, Guid> ResolveParents(List<Model.Entities.Object> objects)
+        private static Dictionary<Guid, Guid> ResolveParents(IReadOnlyCollection<Model.Entities.Object> objects)
         {
             var onPlan = objects.Select(x => x.Id).ToHashSet();
             var parents = new Dictionary<Guid, Guid>();

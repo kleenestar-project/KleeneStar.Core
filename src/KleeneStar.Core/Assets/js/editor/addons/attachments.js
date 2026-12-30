@@ -51,7 +51,7 @@ kleenestar.core.AttachmentsAddonCtrl = class extends webexpress.webui.Ctrl {
      */
     async _load() {
         const addons = kleenestar.core.EditorAddons;
-        const object = addons.currentObject();
+        const object = addons.currentObject(this._element);
 
         if (!object) {
             addons.quiet(this._element, addons.t("attachments.unsaved"));

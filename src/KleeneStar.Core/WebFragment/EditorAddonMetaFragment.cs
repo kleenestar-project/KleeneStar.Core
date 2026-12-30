@@ -44,6 +44,26 @@ namespace KleeneStar.Core.WebFragment
         public const string NewsMetaName = "kleenestar.editor.news";
 
         /// <summary>
+        /// The name of the meta element carrying the address the content of other pages is read from.
+        /// </summary>
+        public const string IncludeMetaName = "kleenestar.editor.include";
+
+        /// <summary>
+        /// The name of the meta element carrying the address the changes of a page are read from.
+        /// </summary>
+        public const string HistoryMetaName = "kleenestar.editor.history";
+
+        /// <summary>
+        /// The name of the meta element carrying the address the labels of a workspace are read from.
+        /// </summary>
+        public const string LabelsMetaName = "kleenestar.editor.labels";
+
+        /// <summary>
+        /// The name of the meta element carrying the address the plan of objects is read from.
+        /// </summary>
+        public const string PlanMetaName = "kleenestar.editor.plan";
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
@@ -60,28 +80,32 @@ namespace KleeneStar.Core.WebFragment
         /// <returns>Always <see langword="null"/>.</returns>
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
-            var uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Objects>()?.ToString();
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Objects>(visualTree, MetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Media>(visualTree, MediaMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Blogs.Feed>(visualTree, NewsMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Include>(visualTree, IncludeMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.History>(visualTree, HistoryMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Labels>(visualTree, LabelsMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Plan>(visualTree, PlanMetaName);
+
+            return null;
+        }
+
+        /// <summary>
+        /// Names the address of an endpoint in a meta element, when the page has the endpoint.
+        /// </summary>
+        /// <typeparam name="T">The endpoint.</typeparam>
+        /// <param name="visualTree">The visual tree of the page.</param>
+        /// <param name="name">The name of the meta element.</param>
+        private static void AddMeta<T>(IVisualTreeControl visualTree, string name)
+            where T : class, WebExpress.WebCore.WebEndpoint.IEndpoint
+        {
+            var uri = CoreHub.GetUri<T>()?.ToString();
 
             if (!string.IsNullOrEmpty(uri))
             {
-                visualTree?.AddMeta(MetaName, uri);
+                visualTree?.AddMeta(name, uri);
             }
-
-            var media = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Media>()?.ToString();
-
-            if (!string.IsNullOrEmpty(media))
-            {
-                visualTree?.AddMeta(MediaMetaName, media);
-            }
-
-            var news = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Blogs.Feed>()?.ToString();
-
-            if (!string.IsNullOrEmpty(news))
-            {
-                visualTree?.AddMeta(NewsMetaName, news);
-            }
-
-            return null;
         }
     }
 }

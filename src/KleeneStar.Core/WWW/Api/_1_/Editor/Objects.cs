@@ -4,8 +4,6 @@ using KleeneStar.Core.WebRestApi;
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Text;
-using System.Text.Json;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -13,6 +11,7 @@ using WebExpress.WebCore.WebRestApi;
 
 namespace KleeneStar.Core.WWW.Api._1_.Editor
 {
+    using static global::KleeneStar.Core.WebRestApi.EditorAddonApi;
     /// <summary>
     /// The objects the editor's KleeneStar add-ons show (<c>Assets/js/editor/addons/*.js</c>):
     /// one object by key (object reference), the documents below a document (child pages), or
@@ -25,8 +24,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// answer is narrowed by the reader's permissions and security levels, and an object the
     /// reader may not open is answered as not found rather than described.
     /// <para>
-    /// <c>GET ?key=SD-12</c> - one object. <c>GET ?parent=SD-9</c> (key or id) - its children.
-    /// <c>GET ?workspace=&amp;class=&amp;kind=&amp;state=open|done&amp;mine=1&amp;wql=&amp;max=</c> -
+    /// <c>GET ?key=SD-12</c> - one object. <c>GET ?parent=SD-9&amp;depth=&amp;max=</c> (key or id) -
+    /// the pages below it, by default its children alone.
+    /// <c>GET ?workspace=&amp;class=&amp;kind=&amp;state=open|done&amp;mine=1&amp;wql=&amp;max=&amp;hierarchy=1&amp;columns=Priority,Owner</c> -
     /// a filter. A WQL condition that does not parse is refused with 400 and the parser's reason.
     /// </para>
     /// </remarks>
@@ -34,11 +34,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     [Cache]
     public sealed class Objects : IRestApi
     {
-        private static readonly JsonSerializerOptions _jsonOptions = new()
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        };
-
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
@@ -69,16 +64,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
             if (parent is not null)
             {
-                var @object = Guid.TryParse(parent, out var parentId)
-                    ? CoreHub.ObjectManager.GetObject(parentId)
-                    : CoreHub.ObjectManager.GetObjectByKey(parent);
-                var children = EditorObjectQuery.Children(@object, Max(request));
+                var children = EditorObjectQuery.Children(EditorAddonApi.Find(parent), Number(request, "max", 10, EditorObjectQuery.MaxChildren), Number(request, "depth", 1, EditorObjectQuery.MaxDepth));
 
                 return Json(new
                 {
-                    items = children.Select(x => Project(new EditorObjectItem(x, null), request)).ToArray(),
-                    total = children.Count,
-                    truncated = false
+                    items = children.Items.Select(x => Project(x, request)).ToArray(),
+                    total = children.Total,
+                    truncated = children.Truncated
                 });
             }
 
@@ -86,10 +78,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
             if (related is not null)
             {
-                var @object = Guid.TryParse(related, out var relatedId)
-                    ? CoreHub.ObjectManager.GetObject(relatedId)
-                    : CoreHub.ObjectManager.GetObjectByKey(related);
-                var pages = EditorRelatedPages.Find(@object, Max(request, EditorRelatedPages.DefaultMax));
+                var pages = EditorRelatedPages.Find(EditorAddonApi.Find(related), Number(request, "max", EditorRelatedPages.DefaultMax, EditorObjectQuery.MaxItems));
 
                 return Json(new
                 {
@@ -103,12 +92,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
             if (!EditorObjectQuery.TryValidate(wql, out var error))
             {
-                return new ResponseBadRequest
-                {
-                    // the parser answers an i18n key; the author reads the sentence
-                    Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { error = I18N.Translate(request, error) }, _jsonOptions))
-                }
-                    .AddHeaderContentType("application/json");
+                // the parser answers an i18n key; the author reads the sentence
+                return Refuse(I18N.Translate(request, error));
             }
 
             var filter = new EditorObjectFilter
@@ -119,23 +104,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
                 State: Parameter(request, "state"),
                 Mine: Parameter(request, "mine") is "1" or "true",
                 Wql: wql,
-                Max: Max(request)
+                Max: Number(request, "max", 10, EditorObjectQuery.MaxItems),
+                Hierarchy: Parameter(request, "hierarchy") is "1" or "true"
             );
 
             var result = EditorObjectQuery.Run(filter, CoreHub.SessionManager.GetCurrentIdentityId(request));
+            var columns = Parameter(request, "columns") is { } names
+                ? new EditorObjectColumns(names, [.. result.Items.Select(x => x.Object)], request)
+                : null;
 
             return Json(new
             {
-                items = result.Items.Select(x => Project(x, request)).ToArray(),
+                items = result.Items.Select(x => Project(x, request, columns)).ToArray(),
                 total = result.Total,
-                truncated = result.Truncated
+                truncated = result.Truncated,
+                columns = columns?.Columns
             });
         }
 
         /// <summary>
         /// Projects an object onto what an add-on shows of it.
         /// </summary>
-        private static object Project(EditorObjectItem item, IRequest request)
+        /// <param name="item">The object.</param>
+        /// <param name="request">The request.</param>
+        /// <param name="columns">The columns the author chose, or <see langword="null"/>.</param>
+        private static object Project(EditorObjectItem item, IRequest request, EditorObjectColumns columns = null)
         {
             var @object = item.Object;
             var category = item.Category;
@@ -152,8 +145,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
                 state = category is null ? null : new
                 {
                     label = ObjectBoardProjection.CategoryLabel(category),
-                    tone = (ObjectBoardProjection.CategoryColorCss(category) ?? "wx-color-secondary").Replace("wx-color-", string.Empty)
-                }
+                    tone = EditorObjectColumns.Tone(category)
+                },
+                depth = item.Depth,
+                context = item.Context,
+                cells = columns?.CellsOf(item)
             };
         }
 
@@ -169,40 +165,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
                 .ToDictionary(x => x.Id);
 
             return ObjectBoardProjection.ResolveCategory(@object.Id, context, categories);
-        }
-
-        /// <summary>
-        /// Reads the number of objects asked for.
-        /// </summary>
-        /// <param name="request">The request.</param>
-        /// <param name="fallback">The number when the request names none.</param>
-        private static int Max(IRequest request, int fallback = 10)
-        {
-            return int.TryParse(Parameter(request, "max"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var max)
-                ? Math.Clamp(max, 1, EditorObjectQuery.MaxItems)
-                : fallback;
-        }
-
-        /// <summary>
-        /// Reads a query parameter, blank as absent.
-        /// </summary>
-        private static string Parameter(IRequest request, string name)
-        {
-            var value = request?.GetParameter(name)?.Value;
-
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
-
-        /// <summary>
-        /// Answers a payload as json.
-        /// </summary>
-        private static IResponse Json(object payload)
-        {
-            return new ResponseOK
-            {
-                Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, _jsonOptions))
-            }
-                .AddHeaderContentType("application/json");
         }
     }
 }

@@ -36,7 +36,7 @@ kleenestar.core.RelatedAddonCtrl = class extends webexpress.webui.Ctrl {
      */
     async _load() {
         const addons = kleenestar.core.EditorAddons;
-        const page = addons.currentObject();
+        const page = addons.currentObject(this._element);
         const max = Math.min(Math.max(parseInt(this._element.dataset.max, 10) || 5, 1), 50);
         const show = (content) => this._element.replaceChildren(
             addons.el("strong", { class: "ks-addon-related-title" }, addons.t("related.label")), content);

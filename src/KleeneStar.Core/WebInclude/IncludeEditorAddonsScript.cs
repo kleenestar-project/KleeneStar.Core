@@ -23,12 +23,17 @@ namespace KleeneStar.Core.WebInclude
     [Asset("/assets/js/editor/addons/list.js")]
     [Asset("/assets/js/editor/addons/count.js")]
     [Asset("/assets/js/editor/addons/news.js")]
+    [Asset("/assets/js/editor/addons/include.js")]
     [Asset("/assets/js/editor/addons/children.js")]
     [Asset("/assets/js/editor/addons/related.js")]
+    [Asset("/assets/js/editor/addons/history.js")]
+    [Asset("/assets/js/editor/addons/labels.js")]
+    [Asset("/assets/js/editor/addons/gantt.js")]
     [Asset("/assets/js/editor/addons/attachments.js")]
     [Asset("/assets/js/editor/addons/toc.js")]
     [Asset("/assets/js/editor/addons/legacy.js")]
     [Asset("/assets/js/editor/addons/callout.js")]
+    [Asset("/assets/js/editor/addons/print.js")]
     public sealed class IncludeEditorAddonsScript : IInclude
     {
     }

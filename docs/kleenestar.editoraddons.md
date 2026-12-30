@@ -7,32 +7,42 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 | Add-on | Type | What it shows |
 |--------|------|---------------|
 | `ks-object` *Object reference* | inline | An issue, asset or page by its key: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*. |
-| `ks-list` *Object list* | block | A live list of the objects a filter selects - workspace key, class name, object type, open/done, assigned to the reader, an optional WQL condition, a maximum - with state chips and "n more". |
+| `ks-list` *Object list* | block | A live list of the objects a filter selects - workspace key, class name, object type, open/done, assigned to the reader, an optional WQL condition, a maximum - with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list). |
 | `ks-count` *Key figure* | block | The number of objects the same filter selects, as a large figure with a caption. |
 | `ks-attachments` *Attachment carousel* | block | The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace; *Automatic* (default) turns every 10 seconds and respects the reader's reduced motion, a chosen time turns regardless (the same holds for the framework's image carousel); alignment and width are the image carousel's, a block can stand left, centred, right or be flowed around by the text. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`). |
-| `ks-children` *Child pages* | block | The pages directly below the page it stands on, by title. |
+| `ks-children` *Child pages* | block | The pages below the page it stands on, by title, each level indented. Properties: the depth (1 to 6, default 1) and the number of entries (default 50, at most 200); a note says when the list was cut. |
+| `ks-include` *Include page* | block | The content of a document or a blog post, chosen by its key, see [below](#pages-within-pages). |
 | `ks-related` *Related pages* | block | The pages that belong to the page it stands on, the most relevant first, under the title *Related pages*; how many is a property (default 5, at most 50). |
+| `ks-history` *History* | block | Changes of the page it stands on in one of three views: the last change with its author, a table of the changes (number, time, author, kind, and the comment where at least one change has one), or the contributors with the number of their changes and their last one. How many rows is a property (default 10, at most 100). |
+| `ks-labels` *Labels* | block | The labels of a workspace (key, default the page's own) with the number of objects, by name or the last used first. A click opens the search for the label (`hasLabel`, see [search](kleenestar.search.md)). |
+| `ks-gantt` *Schedule* | block | The objects of a workspace, a kind and a WQL condition as a read-only Gantt chart by day, week or month. Objects without dates are counted in a note. |
 | `ks-news` *News* | block | The latest blog posts - of one workspace (key) or of all - exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*. |
 | `ks-toc` *Table of contents* | block | Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. The property *Number headings automatically* numbers the headings of the document and the entries (CSS counters only, the text is not changed); without it the list carries no numbers. *Heading levels* (1 to 6, default 6) limits the entries and the numbers, counted from the highest level used. `toc.js` adds both by replacing the framework's `toc` definition (unregister first: the registry reads the first entry of an id). |
 | `ks-callout` *Notice* | container | A box the author writes into, as info, tip, warning or danger, with an optional title. |
 | `ks-status` *Status label* | inline | A coloured label in the text - *In progress*, *Approved*. |
+| `ks-pagebreak` *Page break* | block | What follows begins on a new page, see [below](#on-paper). |
+| `ks-orientation` *Page orientation* | container | Its content stands on landscape pages, or on portrait ones, see [below](#on-paper). |
 
-The framework migration delegates `ks-toc` and `ks-status` to WebExpress's `toc` and `status` definitions while preserving the identifiers in existing documents. The legacy `ks-callout` definition remains available because stored notices use `variant`, including `tip`, whereas the framework notice uses `tone`. New documents can use the framework definitions directly. The compatibility registrations do not rewrite persisted content.
+Plugins add their own: `ks-calendar` *Calendar* shows the coming entries of a workspace calendar and belongs to `KleeneStar.Calendar` (`kleenestar.calendar.md`). Sections as tabs (`tabs`), columns beside each other and tables the reader can sort and filter are the framework's.
+
+The framework migration delegates `ks-toc` and `ks-status` to WebExpress's `toc` and `status` definitions while preserving the identifiers in existing documents. The library offers the framework's names only; the old ones stay registered with a `parent`, which keeps them out of it. The legacy `ks-callout` definition remains available because stored notices use `variant`, including `tip`, whereas the framework notice uses `tone`. New documents can use the framework definitions directly. The compatibility registrations do not rewrite persisted content.
 
 ## How an add-on lives
 
 The document stores an add-on as a node `{ type: "addon", attrs: { name, data, inline, container } }` - its **name and its properties, nothing it displays**. The editor and the reading view (`ControlContent`, client side) both draw it anew through the add-on's `renderer`, and a controller registered for the rendered element (`webexpress.webui.Controller.registerClass`) brings it to life. So a list in a page is as current as the issues it names, every time the page is opened, and a saved document never carries a stale copy of somebody else's data.
 
-The application definitions live in `Assets/js/editor/addons/` - written like the framework's own add-ons: `common.js` (the helpers singleton `kleenestar.core.EditorAddons`), then one file per add-on with its registration and its control (`object.js` `kleenestar.core.ObjectAddonCtrl`, `list.js` `ListAddonCtrl`, `count.js` `CountAddonCtrl`, `news.js` `NewsAddonCtrl`, `children.js` `ChildrenAddonCtrl`, `related.js` `RelatedAddonCtrl`, `legacy.js` the `ks-toc`/`ks-status` delegations, `callout.js`) - included on every page of the application with the client translations it is labelled with (`IncludeEditorAddonsScript`: `Assets/js/i18n/en.js`, `de.js`, keys `kleenestar.core:editor.addon.*`) - every page, because documents are edited in dialogs and read in panes on pages that are no object page, and an add-on the registry does not know is drawn as nothing. The looks are in `kleenestar.css` under *editor add-ons*.
+The application definitions live in `Assets/js/editor/addons/` - written like the framework's own add-ons: `common.js` (the helpers singleton `kleenestar.core.EditorAddons`), then one file per add-on with its registration and its control (`object.js` `kleenestar.core.ObjectAddonCtrl`, `list.js` `ListAddonCtrl`, `count.js` `CountAddonCtrl`, `news.js` `NewsAddonCtrl`, `children.js` `ChildrenAddonCtrl`, `related.js` `RelatedAddonCtrl`, `include.js` `IncludeAddonCtrl`, `history.js` `HistoryAddonCtrl`, `labels.js` `LabelsAddonCtrl`, `gantt.js` `GanttAddonCtrl`, `print.js` the page break and the orientation, `legacy.js` the `ks-toc`/`ks-status` delegations, `callout.js`) - included on every page of the application with the client translations it is labelled with (`IncludeEditorAddonsScript`: `Assets/js/i18n/en.js`, `de.js`, keys `kleenestar.core:editor.addon.*`) - every page, because documents are edited in dialogs and read in panes on pages that are no object page, and an add-on the registry does not know is drawn as nothing. The looks are in `kleenestar.css` under *editor add-ons*.
 
 ## Where the data comes from
 
 `/api/1/editor/objects` (`WWW/Api/_1_/Editor/Objects.cs`), whose address every page names in `<meta name="kleenestar.editor.objects">` (`EditorAddonMetaFragment`), because a script cannot know the application's base path:
 
 - `?key=SD-12` - one object;
-- `?parent=<key or id>` - the documents below it (`EditorObjectQuery.Children`);
+- `?parent=<key or id>&depth=&max=` - the documents below it (`EditorObjectQuery.Children`);
 - `?related=<key or id>&max=` - the documents related to it, the most relevant first (`EditorRelatedPages.Find`, default `EditorRelatedPages.DefaultMax`, 5);
-- `?workspace=&class=&kind=&state=open|done&mine=1&wql=&max=` - a filter (`EditorObjectQuery.Run`).
+- `?workspace=&class=&kind=&state=open|done&mine=1&wql=&columns=&hierarchy=1&max=` - a filter (`EditorObjectQuery.Run`).
+
+The other add-ons read endpoints of their own beside it, named by a meta element each: `Include` (`kleenestar.editor.include`), `History` (`kleenestar.editor.history`), `Labels` (`kleenestar.editor.labels`) and `Plan` (`kleenestar.editor.plan`). What they share - reading parameters, finding the page or the workspace, answering - is `WebRestApi/EditorAddonApi`, which a plugin's add-on uses too.
 
 Every read goes through `ObjectManager`, so **the answer is the reader's**: permissions and security levels narrow it, the same list in the same document shows different objects to different readers, and a reference to a classified record is answered as not found rather than described.
 
@@ -43,6 +53,39 @@ Workspace, class, kind and assignee are columns and narrow the query. The **stat
 *Related pages* weighs every active document connected to the page and lists the heaviest (`WebRestApi/EditorRelatedPages`): a page it references with `ks-object` (5), a page a relation joins to it in either direction (5), a page referencing it (4), its parent and the pages beside it below the same parent (2 each), and every label the two share (1 each, compared without case). Equal weight is ordered by the order of the references in the page, then by title. The page itself and its children (what `ks-children` lists) are left out, as are other kinds and archived pages. References and relations reach any workspace; referencing pages, the tree and the labels are read in the workspace of the page, bounded by `EditorObjectQuery.ScanLimit`. Every candidate is read through `ObjectManager`, so the list is the reader's. `UnitTestEditorRelatedPages`.
 
 *Child pages* and *Related pages* need to know which page they stand on: the detail pages name the object in `<meta name="kleenestar.object">`, the edit routes carry the key in the address; on a page not yet saved it says so.
+
+## Columns and hierarchy of a list
+
+*Columns* names what the list shows beside the title, separated by commas, at most 12 (`WebRestApi/EditorObjectColumns`): `Key`, `Class`, `Workspace`, `Assignee`, `Creator`, `Created`, `Updated`, `State`, or a field of the classes by its name, compared without case. The properties win over a field of the same name. The names are what the document stores. A column names the fields of all classes in the list, so records of different classes share it. This is how a page shows the properties of others: they are fields of a class, not a table in a text.
+
+- A name no property and no field answers to keeps its column, marked as unknown, so its author sees the mistake.
+- A password gives nothing away, not even that there is one; attachments and avatars are not shown either. A field value the reader may not read (`FieldReadValuesPermission`) is empty, as if there were none.
+- A reference shows the titles of its targets as links; a target the reader may not open is left out.
+- A list without columns, which every list saved before is, looks as it always did.
+
+*Hierarchy* (off by default) arranges the objects as the dashboard widget `kleenestar_objects` does, through the same `ObjectWidgetTree`: children below their parents, in the order of the statement. A parent the filter did not select is shown muted and does not count. Both answer the same order and number for the same filter (`UnitTestEditorObjectQuery`). Without it the list stays ordered by the last change.
+
+## Child pages
+
+The depth is read level by level through `ObjectManager` (`EditorObjectQuery.Children`). A page the reader may not see is left out with everything below it, so its place in the tree does not show. The number of entries counts all levels, in the order of the tree.
+
+## Pages within pages
+
+`ks-include` reads the content anew for every reader (`WebRestApi/EditorInclude`), so it is as current as the page it comes from and shows nobody more than that page does. A key that is unknown and one the reader may not open are answered alike, like `ks-object`. A form or a spreadsheet has no text to include and is only linked, as is an empty page.
+
+The reading view draws the content, so the add-ons in it come to life. Each included page names itself on its element (`data-ks-page`), and an add-on in it - child pages, history, another include - is about that page (`currentObject`). An include sends the pages around it; the server refuses a page that is already among them, the page itself included, and the fourth level (`EditorInclude.MaxDepth` 3). In both cases a link with the reason stands in its place. The included headings are left out of the contents and the numbering of the outer page.
+
+## History, labels and schedule
+
+- **History** (`WebRestApi/EditorObjectHistory`) reads the commits of the page without their values: who, when and what kind of change, never what a field was. All three views need the permission to read the history; without it the endpoint answers 404 and the add-on says that it is not available.
+- **Labels** (`WebRestApi/ObjectLabels`) counts only active objects the reader may read. A label that stands on hidden objects alone does not appear. Spellings that differ in case are one label.
+- **Schedule** (`WebRestApi/EditorObjectPlan`) uses the framework's Gantt chart and the tasks and links of the kind's Gantt view (`RestApiObjectKindGantt.Tasks`, `Links`), at most 200 bars. Dates the reader may not read count as missing.
+
+## On paper
+
+The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps the headings, paragraphs, lists, tables and columns of a document. An add-on that means something on paper is an `IPdfPlugin` of WebExpress, a `public sealed` class whose `[Name]` is the name of the add-on (`PageBreakPdfAddon`, `OrientationPdfAddon`); any other block shows its content.
+
+`ks-pagebreak` begins a page; several in a row leave no empty one. `ks-orientation` turns the pages of its content alone, and what follows returns to the orientation of the document. Within a table, a column, a list or a notice it has no page of its own and does nothing. In the browser's own print both work through `break-after` and named pages. The reading view shows nothing of either; the editor marks them.
 
 ## Traps the implementation handles
 
@@ -58,4 +101,5 @@ Workspace, class, kind and assignee are columns and narrow the query. The **stat
 
 - The portal (a second application) does not include the add-ons; a portal page showing a description with an add-on draws it as nothing.
 - The filter names a workspace by key and a class by name as typed text - the framework's property dialog knows text, number and fixed choices, not a lookup.
+- The live content of an add-on (lists, labels, schedules, included pages) is not part of the PDF; its place is empty there.
 - The server-side preview delegates to `EditorState.ToPlainText`. Stored titles, text properties and child content contribute words; live object query results are not fetched during extraction.

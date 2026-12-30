@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebDashboard.Widgets;
 using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
@@ -6,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebIndex.Queries;
+using WebExpress.WebIndex.Wql;
 
 namespace KleeneStar.Core.WebRestApi
 {
@@ -20,6 +22,8 @@ namespace KleeneStar.Core.WebRestApi
     /// <param name="Mine">Only the objects assigned to the reader.</param>
     /// <param name="Wql">An additional WQL condition over the object, or blank.</param>
     /// <param name="Max">The number of objects answered (1 to <see cref="EditorObjectQuery.MaxItems"/>).</param>
+    /// <param name="Hierarchy">Whether the objects are arranged below their parents, as the
+    /// dashboard widget <c>kleenestar_objects</c> does.</param>
     public sealed record EditorObjectFilter
     (
         string Workspace = null,
@@ -28,7 +32,8 @@ namespace KleeneStar.Core.WebRestApi
         string State = null,
         bool Mine = false,
         string Wql = null,
-        int Max = 10
+        int Max = 10,
+        bool Hierarchy = false
     );
 
     /// <summary>
@@ -36,13 +41,16 @@ namespace KleeneStar.Core.WebRestApi
     /// </summary>
     /// <param name="Object">The object.</param>
     /// <param name="Category">Its status category, or <see langword="null"/> for a class without a workflow.</param>
-    public sealed record EditorObjectItem(Model.Entities.Object Object, StatusCategory Category);
+    /// <param name="Depth">How far it is indented in a tree, 0 for a root and in a flat list.</param>
+    /// <param name="Context">Whether it is a parent the filter did not select, shown so its branch can be read.</param>
+    public sealed record EditorObjectItem(Model.Entities.Object Object, StatusCategory Category, int Depth = 0, bool Context = false);
 
     /// <summary>
     /// The answer to a filter: the objects, how many matched, and whether the scan stopped
     /// before it had looked at everything.
     /// </summary>
-    /// <param name="Items">The objects, changed last first, at most the filter's maximum.</param>
+    /// <param name="Items">The objects, changed last first, at most the filter's maximum; in a tree
+    /// with the parents their branches need beside them.</param>
     /// <param name="Total">How many objects matched within the scan.</param>
     /// <param name="Truncated">Whether the scan ended at <see cref="EditorObjectQuery.ScanLimit"/>, so <paramref name="Total"/> is a lower bound.</param>
     public sealed record EditorObjectResult(IReadOnlyList<EditorObjectItem> Items, int Total, bool Truncated);
@@ -51,12 +59,12 @@ namespace KleeneStar.Core.WebRestApi
     /// Runs the filters of the editor's object add-ons.
     /// </summary>
     /// <remarks>
-    /// Workspace, class, kind and assignee are columns and narrow the query; the state and a
-    /// WQL condition cannot - the state of an object is a value row of its workflow field, and
-    /// a WQL operator such as <c>~</c> does not translate to SQL (the Kanban board filter meets
-    /// the same wall) - so they are applied to the rows as they are read, page by page, newest
-    /// first, bounded by <see cref="ScanLimit"/>. The count a figure add-on shows is therefore
-    /// exact up to that bound and reported as a lower bound beyond it.
+    /// Workspace, class, kind and assignee are columns and narrow the query; the state cannot,
+    /// it is a value row of the workflow field, so it is applied to the rows as they are read,
+    /// page by page, newest first, bounded by <see cref="ScanLimit"/>, and the WQL condition
+    /// with it. The count a figure add-on shows is therefore exact up to that bound and
+    /// reported as a lower bound beyond it. A flat list is always ordered by the last change;
+    /// a tree is read and ordered like the dashboard widget, whose tree it is.
     /// <para>
     /// Every read goes through <c>ObjectManager</c>, so what a document shows its reader is
     /// narrowed by the reader's permissions and security levels: the same add-on in the same
@@ -70,6 +78,16 @@ namespace KleeneStar.Core.WebRestApi
         /// The largest number of objects an add-on may ask for.
         /// </summary>
         public const int MaxItems = 50;
+
+        /// <summary>
+        /// The largest number of pages the tree below a page shows.
+        /// </summary>
+        public const int MaxChildren = 200;
+
+        /// <summary>
+        /// The most levels the tree below a page shows.
+        /// </summary>
+        public const int MaxDepth = 6;
 
         /// <summary>
         /// The number of objects read at most to answer one filter.
@@ -99,12 +117,18 @@ namespace KleeneStar.Core.WebRestApi
                 return new EditorObjectResult([], 0, false);
             }
 
-            var state = filter.State?.Trim().ToLowerInvariant();
-            var wql = string.IsNullOrWhiteSpace(filter.Wql) ? null : filter.Wql.Trim();
             var categories = CoreHub.StatusManager
                 .GetStatusCategories(new Query<StatusCategory>())
                 .ToDictionary(x => x.Id);
             var contexts = new Dictionary<Guid, ObjectBoardClassContext>();
+
+            if (filter.Hierarchy)
+            {
+                return Tree(filter, identityId, max, contexts, categories);
+            }
+
+            // compiled once: a search in all texts is run while its expression is read
+            var condition = string.IsNullOrWhiteSpace(filter.Wql) ? null : WqlFilter.Compile<Model.Entities.Object>(filter.Wql.Trim());
 
             var items = new List<EditorObjectItem>();
             var total = 0;
@@ -117,19 +141,11 @@ namespace KleeneStar.Core.WebRestApi
 
                 scanned += page.Count;
 
-                IEnumerable<Model.Entities.Object> rows = page;
-
-                if (wql is not null)
-                {
-                    rows = WqlFilter.Apply(wql, rows);
-                }
-
-                foreach (var @object in rows)
+                foreach (var @object in WqlFilter.Apply(condition, page))
                 {
                     var category = ResolveCategory(@object, contexts, categories);
-                    var done = ObjectBoardProjection.Normalize(category?.Name) == "done";
 
-                    if (state == "open" && done || state == "done" && !done)
+                    if (!HasState(category, filter.State))
                     {
                         continue;
                     }
@@ -159,25 +175,174 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Reads the documents directly below a document, by summary.
+        /// Runs a filter and arranges what it selects by the hierarchy of the objects. The
+        /// objects are read and ordered as the widget <c>kleenestar_objects</c> does it, and the
+        /// tree is the widget's own (<see cref="ObjectWidgetTree"/>), so both show the same.
         /// </summary>
-        /// <param name="parent">The parent document.</param>
-        /// <param name="max">The number of children answered.</param>
-        /// <returns>The children the reader may see.</returns>
-        public static IReadOnlyList<Model.Entities.Object> Children(Model.Entities.Object parent, int max)
+        private static EditorObjectResult Tree
+        (
+            EditorObjectFilter filter,
+            Guid identityId,
+            int max,
+            Dictionary<Guid, ObjectBoardClassContext> contexts,
+            IReadOnlyDictionary<Guid, StatusCategory> categories
+        )
         {
-            if (parent is null)
+            var tree = ObjectWidgetTree.Arrange(Select(filter, identityId, contexts, categories, out var truncated));
+
+            return new EditorObjectResult
+            (
+                [.. tree.Page(0, max).Select(x => new EditorObjectItem(x.Object, ResolveCategory(x.Object, contexts, categories), x.Depth, x.Context))],
+                tree.Total,
+                truncated
+            );
+        }
+
+        /// <summary>
+        /// Reads every object a filter selects, in the order of its WQL condition, else changed
+        /// last first; its maximum is not regarded.
+        /// </summary>
+        /// <param name="filter">The filter.</param>
+        /// <param name="identityId">The reader.</param>
+        /// <param name="truncated">Whether there may be more objects than are read.</param>
+        /// <returns>The objects.</returns>
+        public static IReadOnlyList<Model.Entities.Object> Select(EditorObjectFilter filter, Guid identityId, out bool truncated)
+        {
+            var categories = CoreHub.StatusManager
+                .GetStatusCategories(new Query<StatusCategory>())
+                .ToDictionary(x => x.Id);
+
+            return Select(filter, identityId, [], categories, out truncated);
+        }
+
+        /// <summary>
+        /// Reads every object a filter selects, with what is known about the classes already.
+        /// </summary>
+        private static IReadOnlyList<Model.Entities.Object> Select
+        (
+            EditorObjectFilter filter,
+            Guid identityId,
+            Dictionary<Guid, ObjectBoardClassContext> contexts,
+            IReadOnlyDictionary<Guid, StatusCategory> categories,
+            out bool truncated
+        )
+        {
+            IQuery<Model.Entities.Object> selection = null;
+
+            truncated = false;
+
+            if (!string.IsNullOrWhiteSpace(filter.Wql))
+            {
+                var statement = WqlWithin.CreateParser<Model.Entities.Object>().Parse(filter.Wql.Trim());
+
+                if (statement.HasErrors)
+                {
+                    return [];
+                }
+
+                selection = statement.ToQuery(WqlQueryMode.Translatable);
+            }
+
+            var query = Narrow(filter, identityId, selection);
+
+            if (query is null)
             {
                 return [];
             }
 
-            var id = parent.Id;
+            var read = CoreHub.ObjectManager.GetObjects(query.WithPaging(0, ObjectWidgetTree.ScanLimit)).ToList();
 
-            return [.. CoreHub.ObjectManager.GetObjects(new Query<Model.Entities.Object>()
-                .Where(x => x.ParentId == id)
-                .Where(x => x.State == WorkspaceState.Active)
-                .OrderByAsc(x => x.Summary)
-                .WithPaging(0, Math.Clamp(max, 1, MaxItems)))];
+            truncated = read.Count >= ObjectWidgetTree.ScanLimit;
+
+            return [.. read.Where(x => HasState(ResolveCategory(x, contexts, categories), filter.State))];
+        }
+
+        /// <summary>
+        /// Returns whether an object is in the state a filter asks for.
+        /// </summary>
+        /// <param name="category">The status category of the object, or <see langword="null"/>.</param>
+        /// <param name="state">"open", "done" or anything else for both.</param>
+        /// <returns><see langword="true"/> when it is.</returns>
+        private static bool HasState(StatusCategory category, string state)
+        {
+            var done = ObjectBoardProjection.Normalize(category?.Name) == "done";
+
+            return state?.Trim().ToLowerInvariant() switch
+            {
+                "open" => !done,
+                "done" => done,
+                _ => true
+            };
+        }
+
+        /// <summary>
+        /// Reads the documents below a document, the ones beside each other by summary.
+        /// </summary>
+        /// <remarks>
+        /// The tree is read level by level, and only below the pages the reader may read, so a
+        /// hidden page is left out with everything beneath it. The number of pages is counted
+        /// level by level as well: what is cut off is the deepest part of the tree.
+        /// </remarks>
+        /// <param name="parent">The parent document.</param>
+        /// <param name="max">The number of pages answered (1 to <see cref="MaxChildren"/>).</param>
+        /// <param name="depth">The number of levels (1 to <see cref="MaxDepth"/>).</param>
+        /// <returns>The pages in the order of the tree, and whether some were left out for
+        /// their number.</returns>
+        public static EditorObjectResult Children(Model.Entities.Object parent, int max, int depth = 1)
+        {
+            if (parent is null)
+            {
+                return new EditorObjectResult([], 0, false);
+            }
+
+            var left = Math.Clamp(max, 1, MaxChildren);
+            var known = new HashSet<Guid> { parent.Id };
+            var children = new Dictionary<Guid, List<Model.Entities.Object>>();
+            var level = new List<Guid> { parent.Id };
+            var truncated = false;
+
+            for (var number = 1; number <= Math.Clamp(depth, 1, MaxDepth) && level.Count > 0 && !truncated; number++)
+            {
+                var parents = level.Select(x => (Guid?)x).ToList();
+                var pages = CoreHub.ObjectManager
+                    .GetObjects(new Query<Model.Entities.Object>()
+                        .Where(x => parents.Contains(x.ParentId))
+                        .Where(x => x.State == WorkspaceState.Active)
+                        .OrderByAsc(x => x.Summary)
+                        .WithPaging(0, left + 1))
+                    .Where(x => known.Add(x.Id))
+                    .ToList();
+
+                truncated = pages.Count > left;
+
+                foreach (var page in pages.Take(left))
+                {
+                    if (!children.TryGetValue(page.ParentId.Value, out var siblings))
+                    {
+                        children[page.ParentId.Value] = siblings = [];
+                    }
+
+                    siblings.Add(page);
+                }
+
+                level = [.. pages.Take(left).Select(x => x.Id)];
+                left -= level.Count;
+            }
+
+            var items = new List<EditorObjectItem>();
+
+            void Walk(Guid id, int number)
+            {
+                foreach (var page in children.GetValueOrDefault(id) ?? [])
+                {
+                    items.Add(new EditorObjectItem(page, null, number));
+                    Walk(page.Id, number + 1);
+                }
+            }
+
+            Walk(parent.Id, 0);
+
+            return new EditorObjectResult(items, items.Count, truncated);
         }
 
         /// <summary>
@@ -194,10 +359,13 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>
         /// Builds the query over the columns the filter names, changed last first.
         /// </summary>
+        /// <param name="filter">The filter.</param>
+        /// <param name="identityId">The reader.</param>
+        /// <param name="selection">A query to narrow further, whose order is kept where it has one.</param>
         /// <returns>The query, or <see langword="null"/> when a named workspace or class does not exist.</returns>
-        private static IQuery<Model.Entities.Object> Narrow(EditorObjectFilter filter, Guid identityId)
+        private static IQuery<Model.Entities.Object> Narrow(EditorObjectFilter filter, Guid identityId, IQuery<Model.Entities.Object> selection = null)
         {
-            var query = new Query<Model.Entities.Object>()
+            var query = (selection ?? new Query<Model.Entities.Object>())
                 .Where(x => x.State == WorkspaceState.Active);
 
             Guid? workspaceId = null;
@@ -253,7 +421,7 @@ namespace KleeneStar.Core.WebRestApi
                 query = query.Where(x => x.AssigneeId == identityId);
             }
 
-            return query.OrderByDesc(x => x.Updated);
+            return query.OrderBys.Count > 0 ? query : query.OrderByDesc(x => x.Updated);
         }
 
         /// <summary>
