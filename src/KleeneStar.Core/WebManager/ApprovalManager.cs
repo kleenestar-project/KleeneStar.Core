@@ -489,7 +489,9 @@ namespace KleeneStar.Core.WebManager
 
             var step = steps[approval.CurrentStep];
 
-            return step.Identities.Contains(identityId) || GroupsOf(identityId).Overlaps(step.Groups);
+            // nobody decides about an object whose workspace is archived: it is read-only
+            return (step.Identities.Contains(identityId) || GroupsOf(identityId).Overlaps(step.Groups))
+                && !(ReadObject(approval.ObjectId) is { } @object && WorkspaceArchive.IsArchived(@object.WorkspaceId));
         }
 
         /// <inheritdoc/>

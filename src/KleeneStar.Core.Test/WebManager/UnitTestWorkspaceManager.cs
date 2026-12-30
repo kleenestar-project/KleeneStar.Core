@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Model.Entities;
 using WebExpress.WebIndex.Queries;
 
@@ -350,6 +351,41 @@ namespace KleeneStar.Core.Test.WebManager
 
             Assert.Throws<InvalidOperationException>(() => Document(workspace.Id, "Not here"));
             Assert.Empty(CoreHub.ObjectManager.GetObjects(new Query<Model.Entities.Object>().WhereEquals(x => x.WorkspaceId, workspace.Id)));
+        }
+
+        /// <summary>
+        /// An archived workspace takes no new objects, and takes them again once it is active.
+        /// </summary>
+        [Fact]
+        public void Add_ObjectIntoArchivedWorkspace_IsRefused()
+        {
+            Seed(nameof(Add_ObjectIntoArchivedWorkspace_IsRefused));
+
+            var workspace = Sample("arch1");
+            CoreHub.WorkspaceManager.Add(workspace);
+            DocumentClass(workspace.Id, "Page");
+            SetState(workspace.Id, WorkspaceState.Archived);
+
+            Assert.True(WorkspaceArchive.IsArchived(workspace.Id));
+            Assert.Throws<InvalidOperationException>(() => Document(workspace.Id, "Not here"));
+
+            SetState(workspace.Id, WorkspaceState.Active);
+
+            Assert.False(WorkspaceArchive.IsArchived(workspace.Id));
+            Assert.NotNull(Document(workspace.Id, "Here again"));
+        }
+
+        /// <summary>
+        /// Archives or restores a workspace.
+        /// </summary>
+        /// <param name="workspaceId">The workspace.</param>
+        /// <param name="state">The new state.</param>
+        private static void SetState(Guid workspaceId, WorkspaceState state)
+        {
+            var workspace = CoreHub.WorkspaceManager.GetWorkspace(workspaceId);
+
+            workspace.State = state;
+            CoreHub.WorkspaceManager.Update(workspace);
         }
 
         /// <summary>

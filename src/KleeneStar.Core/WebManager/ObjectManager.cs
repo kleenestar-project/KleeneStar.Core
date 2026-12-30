@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
 using WebExpress.WebIndex.Queries;
@@ -124,14 +123,14 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns the next free object key of a workspace, e.g. <c>SD-18</c>.
+        /// Gives out the next free object key of a workspace, e.g. <c>SD-18</c>.
         /// </summary>
         /// <remarks>
         /// The key is the human-readable handle an object is addressed by, so it has to exist
-        /// before the record is written, and no form asks for one. The next free number is
-        /// derived from the keys already issued in the workspace. Two creates racing each other
-        /// could derive the same number; the surrounding code is likewise single-writer, so the
-        /// sequence is not guarded any further here.
+        /// before the record is written, and no form asks for one. The key is recorded as given
+        /// out before it is returned: creates at the same moment each get their own, and a key
+        /// nobody uses in the end leaves a gap. It is therefore asked for right before the
+        /// object is added, never to show one.
         /// <para>
         /// It lives on the manager rather than at a call site because more than one caller
         /// creates objects the user never named - the create endpoint, and the setup a workspace
@@ -151,28 +150,7 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            var query = new Query<Model.Entities.Object>()
-                .WhereEquals(x => x.WorkspaceId, workspaceId);
-            var pattern = new Regex($"^{Regex.Escape(prefix)}-(\\d+)$", RegexOptions.IgnoreCase);
-
-            // the numbering has to see the keys of the classified objects too - a key derived
-            // from what the caller happens to be cleared for would be handed out twice
-            using var unrestricted = CoreHub.SecurityLevelManager?.BeginUnrestricted();
-
-            // a key given up by an object that moved to another workspace stays its alias, so it
-            // is never handed out again (transfer)
-            var next = GetObjects(query)
-                .Select(x => x.Key)
-                .Concat(ModelHub.GetAliasKeysWithPrefix(prefix))
-                // nor is the key of a deleted object
-                .Concat(ModelHub.GetIssuedKeysWithPrefix(prefix))
-                .Select(x => pattern.Match(x ?? string.Empty))
-                .Where(m => m.Success)
-                .Select(m => int.TryParse(m.Groups[1].Value, out var number) ? number : 0)
-                .DefaultIfEmpty(0)
-                .Max() + 1;
-
-            return $"{prefix}-{next.ToString(CultureInfo.InvariantCulture)}";
+            return ModelHub.ReserveObjectKey(prefix);
         }
 
         /// <summary>
@@ -522,6 +500,11 @@ namespace KleeneStar.Core.WebManager
             if (!WorkspaceSetup.Active && CoreHub.WorkspaceManager?.GetWorkspace(objectEntity.WorkspaceId)?.Abstract == true)
             {
                 throw new InvalidOperationException(AbstractWorkspace);
+            }
+
+            if (!WorkspaceSetup.Active && WorkspaceArchive.IsArchived(objectEntity.WorkspaceId))
+            {
+                throw new InvalidOperationException(WorkspaceArchive.ReadOnly);
             }
 
             var parent = objectEntity.ParentId is Guid parentId ? ObjectHierarchy.Read(parentId) : null;

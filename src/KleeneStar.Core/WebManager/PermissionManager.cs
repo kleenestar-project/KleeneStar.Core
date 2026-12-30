@@ -91,6 +91,12 @@ namespace KleeneStar.Core.WebManager
             var resolved = (resources ?? [])
                 .Where(x => x.IsResolved)
                 .ToList();
+
+            if (PermissionImplication.IsContentWrite(permission) && resolved.Any(IsArchivedWorkspace))
+            {
+                return false;
+            }
+
             var grants = resolved
                 .SelectMany(x => GetAssignments(x.Scope, x.ScopeId))
                 .ToList();
@@ -137,18 +143,20 @@ namespace KleeneStar.Core.WebManager
             var principals = PrincipalsOf(identityId);
             var owned = OwnedWorkspacesOf(identityId);
             var administrative = PermissionImplication.IsAdministrative(permission);
+            var archived = ReadOnlyWorkspacesFor(permission);
             var refused = new HashSet<Guid>();
 
-            // nothing administered anywhere and nothing demanding an administrator: every class
-            // is open, and the class table need not be read at all
-            if (grants.Count == 0 && !administrative)
+            // nothing administered or archived anywhere and nothing demanding an administrator:
+            // every class is open, and the class table need not be read at all
+            if (grants.Count == 0 && archived.Count == 0 && !administrative)
             {
                 return refused;
             }
 
             foreach (var @class in CoreHub.ClassManager.GetClasses(new Query<Class>()))
             {
-                if (!Evaluate(principals, permission, ClassGrants(grants, @class), WorkspaceOwnerPolicy(owned.Contains(@class.WorkspaceId))))
+                if (archived.Contains(@class.WorkspaceId)
+                    || !Evaluate(principals, permission, ClassGrants(grants, @class), WorkspaceOwnerPolicy(owned.Contains(@class.WorkspaceId))))
                 {
                     refused.Add(@class.Id);
                 }
@@ -215,7 +223,7 @@ namespace KleeneStar.Core.WebManager
             var grants = GetAllAssignments();
             var principals = PrincipalsOf(identityId);
             var owned = OwnedWorkspacesOf(identityId);
-            var refused = new HashSet<Guid>();
+            var refused = ReadOnlyWorkspacesFor(permission);
 
             // an unadministered workspace refuses only an administrative permission, so the
             // workspace table is read only then; otherwise the administered ones are all there is
@@ -416,6 +424,30 @@ namespace KleeneStar.Core.WebManager
                 typeof(IdentityGroupMembership),
                 typeof(Group),
                 typeof(Organization));
+        }
+
+        /// <summary>
+        /// Determines whether a resource of a chain is an archived workspace.
+        /// </summary>
+        /// <param name="resource">The resource.</param>
+        /// <returns><see langword="true"/> for an archived workspace.</returns>
+        private static bool IsArchivedWorkspace(PermissionResource resource)
+        {
+            return string.Equals(resource.Scope, PermissionScope.Workspace, StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(resource.ScopeId, out var workspaceId)
+                && WorkspaceArchive.IsArchived(workspaceId);
+        }
+
+        /// <summary>
+        /// Returns the workspaces that refuse a permission because they are archived.
+        /// </summary>
+        /// <param name="permission">The permission.</param>
+        /// <returns>The ids; none for a permission that writes no content.</returns>
+        private static HashSet<Guid> ReadOnlyWorkspacesFor(Type permission)
+        {
+            return PermissionImplication.IsContentWrite(permission)
+                ? [.. CoreHub.WorkspaceManager.GetWorkspaces(new Query<Workspace>().Where(x => x.State == WorkspaceState.Archived)).Select(x => x.Id)]
+                : [];
         }
 
         /// <summary>

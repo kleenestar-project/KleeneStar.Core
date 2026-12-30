@@ -475,6 +475,11 @@ namespace KleeneStar.Core.WebManager
                 throw new ImportException("owner");
             }
 
+            if (workspace.State == WorkspaceState.Archived)
+            {
+                throw new ImportException("archived");
+            }
+
             var mapping = ImportMapping.Parse(definition.Mapping);
             var fields = ClassFields.Active(definition.ClassId);
             var mapped = fields

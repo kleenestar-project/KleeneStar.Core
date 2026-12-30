@@ -77,8 +77,8 @@ namespace KleeneStar.Core.WebManager
         Object GetObjectByKey(ObjectKeyParameter objectKey);
 
         /// <summary>
-        /// Returns the next free object key of a workspace, e.g. <c>SD-18</c>, derived from the
-        /// keys already issued there.
+        /// Gives out the next free object key of a workspace, e.g. <c>SD-18</c>. The key belongs
+        /// to the caller from then on, so it is asked for right before an object is added.
         /// </summary>
         /// <remarks>
         /// Every caller that creates an object the user never named needs this - the create

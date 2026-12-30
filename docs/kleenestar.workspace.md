@@ -18,7 +18,7 @@ The functional scope of workspace management covers the entire lifecycle of a wo
 - **View and Navigate**: Clear presentation and quick switching between available workspaces.
 - **Edit**: Adjusting the metadata and configurations of an existing workspace.
 - **Copy**: Creating a copy of a workspace as a template.
-- **Archive and Restore**: Marking a workspace as no longer in use and making it active again. An archived workspace leaves the quick access lists (favorites, recently opened, start page); its contents stay readable. Write protection for archived workspaces is planned.
+- **Archive and Restore**: Marking a workspace as no longer in use and making it active again. An archived workspace leaves the quick access lists (favorites, recently opened, start page); its contents stay readable, but nobody changes them (see *Permissions Model*).
 - **Delete**: Immediate and irreversible removal of a workspace with everything in it; there is no retention period. The audit log keeps the record of the removal.
 
 The following state diagram visualizes these transitions:
@@ -683,6 +683,7 @@ These permissions are bundled into logical policies to represent typical use cas
 - **Effective access.** An active account receives the combined grants of its active groups, its organizations and the account itself. Revoking a workspace profile leaves independent class grants in effect. Structural inheritance through a base workspace or class does not copy its profiles to the derived resource.
 - **Profile administration.** The dialog and its API require `workspace_manage_profiles` for a workspace or `class_manage_permissions` for a class. A workspace administrator inherits permission to manage class profiles. These operations require no additional global role. Individual checks and list filters compare scope names and identifiers without regard to case.
 - **Unadministered is open for use, closed for administration.** A workspace without any profile refuses nobody its content, but its administration belongs to the members of the *Admin* group until a profile says otherwise.
+- **An archived workspace is read-only.** `PermissionManager` refuses every permission that writes content (`PermissionImplication.IsContentWrite`) to everybody, the owner and the *Admin* group included: its objects are not created, edited, commented, moved through their workflow or deleted. Reading stays as it was, and so does administration, so that the workspace can be restored or deleted. What acts without asking for a permission follows the same rule through `WebManager/WorkspaceArchive`: automation rules skip the workspace, jobs already queued included, imports into it stop, nobody decides an approval in it, and the portal offers no request types of it and shows its requests without actions. A single archived object or class is only marked as such.
 - **Enforced everywhere.** Every page guards the route it names (`RouteAuthorization`, applied by `PageGuardFragment`), every object read and every workspace list is narrowed to what the caller may read (`ContentVisibility`, in the object manager), and every endpoint that writes asks before it writes (`ContentAuthorization`, `RestApiCrudClassStructure`) and answers `403`. Creating a workspace needs a signed-in caller.
 
 ## Conclusion

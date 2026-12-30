@@ -69,7 +69,7 @@ every way that goes on remembers it.
   Workflow states are never imported, nor files, pictures, passwords, calendar, range and
   cascading fields.
 - A run acts on behalf of whoever saved the import last and fails once that account no longer
-  administers the workspace. History, automation and search behave as for a person's edits; the
+  administers the workspace, or while the workspace is archived. History, automation and search behave as for a person's edits; the
   notifications of the single objects are silenced.
 - Whoever starts a run by hand gets a pop-up when it starts and ends, and an entry of the
   notification center (topic *Operations*), both leading to the import, whose table of runs is the

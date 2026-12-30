@@ -180,6 +180,18 @@ namespace KleeneStar.Core.WebPermission
         }
 
         /// <summary>
+        /// Determines whether a permission changes the content of a workspace - what an archived
+        /// workspace refuses to everybody.
+        /// </summary>
+        /// <param name="permission">The permission type.</param>
+        /// <returns><see langword="true"/> for a permission that writes content.</returns>
+        public static bool IsContentWrite(Type permission)
+        {
+            return permission is not null
+                && (ContentWrite.Contains(permission) || permission == typeof(WorkspaceWriteContentPermission));
+        }
+
+        /// <summary>
         /// Determines whether a permission is classified at all - read, write, administration or
         /// deliberately unscoped. A test keeps every permission the application declares in one of them.
         /// </summary>

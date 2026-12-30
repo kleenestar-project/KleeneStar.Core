@@ -119,6 +119,63 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that nobody writes the content of an archived workspace - a member with a
+        /// grant, the owner or an administrator - while reading and administering it stay as they
+        /// were, and that the lists of refused classes and workspaces say the same.
+        /// </summary>
+        [Fact]
+        public void IsGranted_InAnArchivedWorkspace_RefusesWritingContentOnly()
+        {
+            // arrange
+            var database = nameof(IsGranted_InAnArchivedWorkspace_RefusesWritingContentOnly);
+            var administratorId = Guid.NewGuid();
+            var item = new Class { Id = Guid.NewGuid(), WorkspaceId = WorkspaceId, Name = "Example" };
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                var administrators = db.Groups.FirstOrDefault(x => x.Id == Group.AdministratorsId) ?? new Group { Id = Group.AdministratorsId, Name = "Admin" };
+                db.Identities.Add(new Identity { Id = administratorId, Name = "Root", UserName = "root", Email = "root@example.com", PasswordHash = "x", GroupMemberships = [new IdentityGroupMembership { Group = administrators }] });
+                db.Classes.Add(item);
+                db.Workspaces.Single(x => x.Id == WorkspaceId).OwnerId = OutsiderId;
+                db.SaveChanges();
+            }
+
+            var manager = CoreHub.PermissionManager;
+            var chain = PageAuthorization.ChainOf(item);
+            var callers = new[] { MemberId, OutsiderId, administratorId };
+
+            Assert.All(callers, x => Assert.True(manager.IsGranted(x, typeof(ObjectUpdatePermission), chain)));
+
+            // act
+            var workspace = CoreHub.WorkspaceManager.GetWorkspace(WorkspaceId);
+            workspace.State = WorkspaceState.Archived;
+            CoreHub.WorkspaceManager.Update(workspace);
+
+            // validation
+            foreach (var caller in callers)
+            {
+                foreach (var write in new[] { typeof(ObjectUpdatePermission), typeof(ObjectAttachPermission), typeof(ObjectCommentPermission), typeof(TransitionExecutePermission) })
+                {
+                    Assert.False(manager.IsGranted(caller, write, chain), $"{write.Name} is granted.");
+                    Assert.Contains(item.Id, manager.GetRefusedClassIds(caller, write));
+                }
+
+                Assert.Contains(WorkspaceId, manager.GetRefusedWorkspaceIds(caller, typeof(WorkspaceWriteContentPermission)));
+                Assert.True(manager.IsGranted(caller, typeof(ObjectReadPermission), chain));
+                Assert.DoesNotContain(item.Id, manager.GetRefusedClassIds(caller, typeof(ObjectReadPermission)));
+                Assert.DoesNotContain(WorkspaceId, manager.GetRefusedWorkspaceIds(caller, typeof(WorkspaceReadPermission)));
+            }
+
+            // it can be restored (no fixture knows what an owner's policy grants)
+            Assert.True(manager.IsGranted(administratorId, typeof(WorkspaceUpdatePermission), Chain()));
+
+            workspace.State = WorkspaceState.Active;
+            CoreHub.WorkspaceManager.Update(workspace);
+            Assert.All(callers, x => Assert.True(manager.IsGranted(x, typeof(ObjectUpdatePermission), chain)));
+        }
+
+        /// <summary>
         /// Verifies that single checks, list filters and revocation agree on resource name casing.
         /// </summary>
         /// <param name="scope">The stored spelling of the workspace or class scope.</param>

@@ -59,6 +59,10 @@ namespace KleeneStar.Core.WebManager
         /// its members without any stored membership. A workspace grant reaches beneath the
         /// workspace as <see cref="PermissionImplication"/> describes.
         /// </para>
+        /// <para>
+        /// An archived workspace on the chain is read-only: a permission that writes content
+        /// (<see cref="PermissionImplication.IsContentWrite"/>) is refused to everybody.
+        /// </para>
         /// </remarks>
         /// <param name="identityId">The identity performing the action.</param>
         /// <param name="permission">The permission type required, an <c>IIdentityPermission</c>.</param>

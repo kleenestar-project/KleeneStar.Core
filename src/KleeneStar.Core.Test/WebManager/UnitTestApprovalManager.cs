@@ -231,6 +231,37 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// An approval is not decided while the workspace of its object is archived.
+        /// </summary>
+        [Fact]
+        public void Decide_InAnArchivedWorkspace_IsRefused()
+        {
+            var database = nameof(Decide_InAnArchivedWorkspace_IsRefused);
+            Seed(database);
+
+            var policy = Policy("Manager: any manager");
+            var approval = CoreHub.ApprovalManager.Request(Change(database, "Upgrade the database"), policy.Id, RequesterId, null);
+
+            SetState(WorkspaceState.Archived);
+
+            Assert.False(CoreHub.ApprovalManager.IsApprover(approval, ManagerId));
+            Assert.Throws<ApprovalRefusedException>(() => CoreHub.ApprovalManager.Decide(approval.Id, ManagerId, ApprovalVerdict.Approve, null));
+            Assert.Equal(ApprovalState.Pending, CoreHub.ApprovalManager.GetApproval(approval.Id).State);
+
+            SetState(WorkspaceState.Active);
+
+            Assert.Equal(ApprovalState.Approved, CoreHub.ApprovalManager.Decide(approval.Id, ManagerId, ApprovalVerdict.Approve, null).State);
+
+            static void SetState(WorkspaceState state)
+            {
+                var workspace = CoreHub.WorkspaceManager.GetWorkspace(WorkspaceId);
+
+                workspace.State = state;
+                CoreHub.WorkspaceManager.Update(workspace);
+            }
+        }
+
+        /// <summary>
         /// A rejection needs a reason and ends the approval at once.
         /// </summary>
         [Fact]
