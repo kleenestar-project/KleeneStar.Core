@@ -8,7 +8,6 @@ using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
-using WebExpress.WebCore.WebUri;
 using WebExpress.WebIndex.Queries;
 
 namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
@@ -149,7 +148,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
                 Id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(wql))),
                 Text = wql,
                 Uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Search.Index>()?
-                    .Add(new UriQuery(SavedSearchRun.WqlParameter, wql))
+                    .Add(SavedSearchRun.WqlQuery(wql))
                     .ToString()
             };
         }

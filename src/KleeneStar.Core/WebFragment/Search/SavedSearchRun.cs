@@ -30,6 +30,17 @@ namespace KleeneStar.Core.WebFragment.Search
         public const string WqlParameter = "wql";
 
         /// <summary>
+        /// Builds the query that opens the search page with a WQL expression. The expression is
+        /// encoded, because an <c>&amp;</c> or a <c>#</c> in one of its texts would end it.
+        /// </summary>
+        /// <param name="wql">The expression.</param>
+        /// <returns>The query of the address.</returns>
+        public static IUriQuery WqlQuery(string wql)
+        {
+            return new UriQuery(WqlParameter, Uri.EscapeDataString(wql ?? string.Empty));
+        }
+
+        /// <summary>
         /// Builds the address that runs a saved search.
         /// </summary>
         /// <param name="savedSearch">The saved search to run.</param>
