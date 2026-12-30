@@ -67,6 +67,10 @@ namespace KleeneStar.Core
             // the same section; without one the key that signs the sign-ins
             CoreHub.SecondFactorSettings = WebManager.SecondFactorSettings.From(applicationContext.PluginContext?.Settings, CoreHub.HttpServerContext?.Configuration);
 
+            // whether the accounts sign in at an identity provider only
+            // (Authentication:RequireIdentityProvider), from the same section
+            CoreHub.AuthenticationSettings = WebManager.AuthenticationSettings.From(applicationContext.PluginContext?.Settings);
+
             // what the imports of the workspaces may read (Import), from the same section
             CoreHub.ImportOptions = WebDataImport.ImportOptions.From(applicationContext.PluginContext?.Settings);
 
@@ -135,7 +139,17 @@ namespace KleeneStar.Core
         {
             try
             {
-                WebIdentity.OpenIdConnectAuthenticationSource.RegisterConfigured(CoreHub.ApplicationContext?.PluginContext?.Settings, CoreHub.ApplicationContext, CoreHub.ComponentHub);
+                var registered = WebIdentity.OpenIdConnectAuthenticationSource.RegisterConfigured(CoreHub.ApplicationContext?.PluginContext?.Settings, CoreHub.ApplicationContext, CoreHub.ComponentHub);
+
+                // the setting is not taken back for it: passwords an administrator closed do not
+                // open again because of a mistake in another entry
+                if (CoreHub.AuthenticationSettings.RequireIdentityProvider && registered.Count == 0)
+                {
+                    CoreHub.ComponentHub?.LogManager?.DefaultLog?.Warning
+                    (
+                        "Authentication:RequireIdentityProvider is set, but no OpenID Connect source is registered. Only the administrator account can sign in."
+                    );
+                }
             }
             catch (Exception ex)
             {

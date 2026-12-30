@@ -314,6 +314,8 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "profile.tokens.secret.copied": "Kopiert",
     "profile.tokens.secret.failed": "Zum Kopieren Strg+C drücken",
 
+    "signin.emergency.title": "Notzugang",
+    "signin.emergency.hint": "Nur das Administratorkonto meldet sich hier mit einem Passwort an.",
     "secondfactor.code.title": "Code eingeben",
     "secondfactor.code.hint": "Öffnen Sie Ihre Authenticator-App und geben Sie die sechs Ziffern ein, die sie für dieses Konto anzeigt.",
     "secondfactor.code.lost": "Telefon nicht zur Hand? Geben Sie stattdessen einen Ihrer Wiederherstellungscodes ein.",

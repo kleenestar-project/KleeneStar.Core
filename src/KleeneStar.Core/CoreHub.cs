@@ -142,6 +142,13 @@ namespace KleeneStar.Core
         public static WebManager.SecondFactorSettings SecondFactorSettings { get; internal set; } = new();
 
         /// <summary>
+        /// Gets the settings of the sign-in (<c>Plugins:kleenestar.core:Authentication</c>):
+        /// whether the accounts sign in at an identity provider only. Holds the defaults until
+        /// the application binds the configured ones.
+        /// </summary>
+        public static WebManager.AuthenticationSettings AuthenticationSettings { get; internal set; } = new();
+
+        /// <summary>
         /// Gets what the installation allows the imports of the workspaces
         /// (<c>Plugins:kleenestar.core:Import</c>). Holds the defaults until the application
         /// binds the configured ones.

@@ -206,7 +206,35 @@ The framework's login controls (`ControlLogin`, so the welcome page and the logi
 the source's configured `Name` (handed over as the provider's `DisplayName`). The flow returns the
 browser to the page it started on; a refused sign-in comes back with `?wx-auth-error` and the
 control says so. The providers are registered for the **core** application only, so the portal's
-login dialog shows none.
+login dialog shows none, unless the identity provider is required.
+
+### Requiring the identity provider
+
+`Plugins:kleenestar.core:Authentication:RequireIdentityProvider` (`AuthenticationSettings`, off by
+default) makes the identity providers the only way to sign in. One question decides it,
+`IAuthenticationSourceManager.IsPasswordClosed(account)`: the source of the account checks a password
+(internal or a directory) and the account is not the administrator of the installation. That one is
+told by its id (`KleeneStarDbSeeder.AdministratorId`), never by the name `admin`, which another
+account could carry. Whatever takes a password asks `AcceptsPassword` or `ManagesPassword` of the same
+manager, never the flag of the source alone:
+
+- **The sign-in** refuses the account like a wrong password, at the same cost.
+- **Sessions** that began with a password end with the next request or renewal (`SessionManager.Accepts`).
+  The renewal removes the cookies of the browser, the grant itself is not revoked: a browser that did
+  not try to renew in the meantime is signed in again when the setting is taken back.
+- **Password links** are not issued, and an open one sets nothing. The administrator still gets one,
+  so `Administrator:RecoverAccess` works.
+- **Personal access tokens** keep working. They are no sign-in; whoever wants them gone revokes them.
+
+A setting without a registered provider is logged as a warning and stays in force, so a mistake in
+one entry does not open the passwords again.
+
+The sign-in is drawn by the framework, which offers the password first. Every place that shows one
+calls `WebIdentity/IdentityProviderSignIn.Announce`, which names the providers in the meta tag
+`kleenestar.signin.providers`; `kleenestar.core.signin.js` puts them in front and folds the password
+away as *Emergency access*. The portal embeds the same script. Its links run the core's flow and
+return to the portal, because both applications accept each other's sign-in
+(`WebExpress:Authentication:ApplicationGroups`) and the provider knows the callback of the core only.
 
 ## Keeping a sign-in alive
 

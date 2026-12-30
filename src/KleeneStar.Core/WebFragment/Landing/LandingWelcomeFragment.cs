@@ -56,6 +56,8 @@ namespace KleeneStar.Core.WebFragment.Landing
                 return null;
             }
 
+            IdentityProviderSignIn.Announce(renderContext?.Request, visualTree);
+
             var login = new ControlDataLogin("landing-welcome-login")
                 .DataService<global::KleeneStar.Core.WWW.Api._1_.Session>();
 

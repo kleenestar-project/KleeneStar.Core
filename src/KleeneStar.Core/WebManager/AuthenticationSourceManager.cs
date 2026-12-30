@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebIdentity;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -93,12 +94,41 @@ namespace KleeneStar.Core.WebManager
             return account is null ? null : GetSource(account.AuthenticationSource);
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Determines whether an account signs in with a password: its source checks one, and the
+        /// installation did not close this way.
+        /// </summary>
+        /// <param name="account">The account. May be null, which answers false.</param>
+        /// <returns><see langword="true"/> when a password of the account is accepted.</returns>
+        public bool AcceptsPassword(Identity account)
+        {
+            return Resolve(account) is { AcceptsPassword: true } && !IsPasswordClosed(account);
+        }
+
+        /// <summary>
+        /// Determines whether the installation closed the only way an account signs in: its source
+        /// checks a password, while the accounts sign in at an identity provider only. The
+        /// administrator account (<see cref="KleeneStarDbSeeder.AdministratorId"/>) is exempt.
+        /// </summary>
+        /// <param name="account">The account. May be null, which answers false.</param>
+        /// <returns><see langword="true"/> when no password of the account is accepted any more.</returns>
+        public bool IsPasswordClosed(Identity account)
+        {
+            return CoreHub.AuthenticationSettings.RequireIdentityProvider
+                && Resolve(account) is { AcceptsPassword: true }
+                && account.Id != KleeneStarDbSeeder.AdministratorId;
+        }
+
+        /// <summary>
+        /// Determines whether this installation owns the credentials of an account, so its
+        /// password may be set, changed and reset here: an account of the internal source whose
+        /// password is accepted.
+        /// </summary>
+        /// <param name="account">The account. May be null, which answers false.</param>
+        /// <returns><see langword="true"/> when it does.</returns>
         public bool ManagesPassword(Identity account)
         {
-            var source = Resolve(account);
-
-            return source is not null && !source.IsExternal;
+            return Resolve(account) is { IsExternal: false } && !IsPasswordClosed(account);
         }
 
         /// <summary>

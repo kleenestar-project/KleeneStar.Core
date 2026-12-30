@@ -57,12 +57,35 @@ namespace KleeneStar.Core.WebManager
         IAuthenticationSource Resolve(Identity account);
 
         /// <summary>
-        /// Determines whether this installation owns the credentials of an account, so its
-        /// password may be set, changed and reset here. An account whose source nobody provides
-        /// is not answered as internal: its key says somebody else owns its credentials.
+        /// Determines whether an account signs in with a password: its source checks one
+        /// (<see cref="IAuthenticationSource.AcceptsPassword"/>), and the installation did not
+        /// close this way (<see cref="IsPasswordClosed"/>).
         /// </summary>
         /// <param name="account">The account. May be null, which answers false.</param>
-        /// <returns><see langword="true"/> for an account of a known, internal source.</returns>
+        /// <returns><see langword="true"/> when a password of the account is accepted.</returns>
+        bool AcceptsPassword(Identity account);
+
+        /// <summary>
+        /// Determines whether the installation closed the only way an account signs in: its source
+        /// checks a password, while the accounts sign in at an identity provider only
+        /// (<see cref="AuthenticationSettings.RequireIdentityProvider"/>). The administrator
+        /// account of the installation is exempt as the emergency access - by its id, never by a
+        /// name another account could carry.
+        /// </summary>
+        /// <param name="account">The account. May be null, which answers false.</param>
+        /// <returns><see langword="true"/> when no password of the account is accepted any more.</returns>
+        bool IsPasswordClosed(Identity account);
+
+        /// <summary>
+        /// Determines whether this installation owns the credentials of an account, so its
+        /// password may be set, changed and reset here. An account whose source nobody provides
+        /// is not answered as internal: its key says somebody else owns its credentials. Neither
+        /// is an account whose password the installation does not accept
+        /// (<see cref="IsPasswordClosed"/>): setting it would be of no use.
+        /// </summary>
+        /// <param name="account">The account. May be null, which answers false.</param>
+        /// <returns><see langword="true"/> for an account of a known, internal source whose
+        /// password is accepted.</returns>
         bool ManagesPassword(Identity account);
     }
 }

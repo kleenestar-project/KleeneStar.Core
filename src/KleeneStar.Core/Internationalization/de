@@ -2280,6 +2280,7 @@ setting.identity.password.mail.intro=ein Administrator hat einen Link erstellt, 
 setting.identity.password.mail.ignore=Falls Sie diese Nachricht nicht erwartet haben, ignorieren Sie sie - Ihr Passwort bleibt, wie es ist.
 setting.identity.password.title=Passwort-Link erzeugen
 setting.identity.password.validation.external=Dieses Konto wird von einer externen Quelle angemeldet. Sein Passwort wird dort verwaltet, nicht in KleeneStar.
+setting.identity.password.validation.closed=Konten melden sich hier über den Identitätsanbieter an. Nur beim Administratorkonto wird ein Passwort angenommen.
 setting.identity.password.validation.forbidden=Nur Mitglieder der Administratorengruppe können Passwort-Links erzeugen.
 setting.identity.password.validation.unknown=Das Konto existiert nicht oder ist nicht aktiv.
 setting.identity.source.help=Wer das Konto anmeldet: KleeneStar selbst (mit Passwort) oder eine externe Quelle. Beim Wechsel verfallen Passwort und Verknüpfung der bisherigen Quelle.

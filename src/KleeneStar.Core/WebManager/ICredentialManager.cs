@@ -52,7 +52,9 @@ namespace KleeneStar.Core.WebManager
         /// The account is asked of the source it names: the internal source checks the stored
         /// hash, a directory plugin checks its own. An account of a source that does not take
         /// passwords (an identity provider the browser is sent to), of a source that is not
-        /// installed, or that is not active, is refused. A name that matches nothing still costs
+        /// installed, or that is not active, is refused. So is every account but the administrator
+        /// where the accounts sign in at an identity provider only
+        /// (<see cref="AuthenticationSettings.RequireIdentityProvider"/>). A name that matches nothing still costs
         /// a hash verification, so the answer time does not tell a known name from an unknown one.
         /// </remarks>
         /// <param name="login">The user name or e-mail address.</param>

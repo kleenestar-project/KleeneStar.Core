@@ -74,7 +74,7 @@ namespace KleeneStar.Core.WebManager
             var account = CoreHub.IdentityManager.GetIdentityByLogin(login);
             var source = CoreHub.AuthenticationSourceManager.Resolve(account);
 
-            if (account is null || source is null || !source.AcceptsPassword)
+            if (account is null || source is null || !CoreHub.AuthenticationSourceManager.AcceptsPassword(account))
             {
                 // the refusal costs what a verification costs, so the time it takes does not
                 // tell an unknown name from a known one, or an external account from an

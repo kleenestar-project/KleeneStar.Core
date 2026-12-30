@@ -2279,6 +2279,7 @@ setting.identity.password.mail.intro=an administrator has created a link with wh
 setting.identity.password.mail.ignore=If you did not expect this message, ignore it - your password stays as it is.
 setting.identity.password.title=Create password link
 setting.identity.password.validation.external=This account signs in through an external source. Its password is managed there, not in KleeneStar.
+setting.identity.password.validation.closed=Accounts sign in through the identity provider here. Only the administrator account has a password that is accepted.
 setting.identity.password.validation.forbidden=Only members of the administrators group can create password links.
 setting.identity.password.validation.unknown=The account does not exist or is not active.
 setting.identity.source.help=Who signs the account in: KleeneStar itself (with a password) or an external source. Switching drops the password and the link of the previous source.
