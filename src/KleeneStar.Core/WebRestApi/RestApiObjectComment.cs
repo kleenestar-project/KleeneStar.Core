@@ -57,14 +57,17 @@ namespace KleeneStar.Core.WebRestApi
         protected abstract bool MayCommentOn(Guid objectId, IRequest request);
 
         /// <summary>
-        /// Tells whether the caller may edit or delete a comment they may read.
+        /// Tells whether the caller may edit or delete a comment they may read: its author alone,
+        /// as long as they may comment on the object.
         /// </summary>
         /// <param name="comment">The comment.</param>
         /// <param name="request">The request.</param>
         /// <returns>True when they may.</returns>
         protected virtual bool MayChange(Comment comment, IRequest request)
         {
-            return MayCommentOn(comment.ObjectId, request);
+            var callerId = ResolveAuthorId(request);
+
+            return callerId != Guid.Empty && callerId == comment.AuthorId && MayCommentOn(comment.ObjectId, request);
         }
 
         /// <summary>

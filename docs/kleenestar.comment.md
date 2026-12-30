@@ -203,7 +203,7 @@ The `ObjectCommentDockFragment` is registered for the object pages (issue, asset
 ### Behaviour
 
 - `ControlDataComment` issues a `GET` on the bound `RestUri` and renders the comment list, including the nested reply collection and the `(edited)` / `[deleted]` markers driven by `CommentState`.
-- Each comment row exposes `Edit`, `Delete`, and `Reply` row actions. `Edit` and `Delete` are offered for the reader's own comments (see *Comment Management Permission Model* for what the endpoint asks). `Edit` PUTs the new body, which bumps `State` from `Active` to `Edited` server-side. `Delete` calls the soft-delete path.
+- Each comment row exposes `Edit`, `Delete`, and `Reply` row actions. `Edit` and `Delete` are offered for the reader's own comments, and the endpoint accepts them from the author only. `Edit` PUTs the new body, which bumps `State` from `Active` to `Edited` server-side. `Delete` calls the soft-delete path.
 - `Reply` POSTs to the parent comment id and renders the new entry inline under its parent.
 - `ControlDataCommentComposer` POSTs new top-level comments. Its placeholder is sourced from the `kleenestar.core:comment.composer.placeholder` translation key.
 
@@ -271,9 +271,9 @@ Comments inherit the access rules of the object they are attached to; there are 
 |------------------------------|----------------------------------------------------------------------------------
 |Read the thread               |`object_read` on the object; internal notes only for the service team (see below).
 |Write, reply, like, pin, react|`object_comment` on the object.
-|Edit, delete               |`object_comment` on the object. The thread offers both for the reader's own comments only, but the endpoint accepts every caller who holds the permission. In the portal only the author may.
+|Edit, delete                  |Being the author, and `object_comment` on the object. Administrators change no comment of others either.
 
-Planned, not implemented: editing and deleting restricted to the author by the endpoint as well, and a permission to moderate, which lets a group edit, hide or remove the comments of others.
+Planned, not implemented: a permission to moderate, which lets a group edit, hide or remove the comments of others.
 
 ### Audience: public comments and internal notes
 
