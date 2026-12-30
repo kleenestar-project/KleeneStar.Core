@@ -100,6 +100,11 @@ namespace KleeneStar.Core.WebRestApi
             var isKey = argument.Index == 0 && new[] { WqlWithin.Name, WqlRelation.LinkedTo, WqlRelation.LinkedChain }
                 .Contains(argument.Predicate, System.StringComparer.OrdinalIgnoreCase);
 
+            if (string.Equals(argument.Predicate, WqlLabel.Name, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return WqlLabel.Suggest(prefix);
+            }
+
             // a link leads anywhere, so the keys are not narrowed to the workspace and the kind
             // of the prompt
             return isKey

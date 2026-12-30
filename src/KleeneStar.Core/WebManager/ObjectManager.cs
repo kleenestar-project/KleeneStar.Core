@@ -220,6 +220,17 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the key, the title and the description of the objects that satisfy the
+        /// supplied filter criteria, without loading the objects.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The texts.</returns>
+        public IReadOnlyList<ObjectText> GetTexts(IQuery<Model.Entities.Object> query)
+        {
+            return ModelHub.GetObjectTexts(Restrict(query));
+        }
+
+        /// <summary>
         /// Returns the distinct parent ids of the objects that satisfy the supplied filter
         /// criteria, without loading the objects.
         /// </summary>

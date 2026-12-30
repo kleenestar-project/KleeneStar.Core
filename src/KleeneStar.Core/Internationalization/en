@@ -2819,6 +2819,8 @@ form.type.create=Create
 form.type.edit=Edit
 form.type.view=View
 
+wql.fulltext.arguments=Please write the search as ~ "text" or fulltext("text"), with exactly one text in quotation marks.
+wql.fulltext.empty=The search text is empty. Please enter at least one character between the quotation marks.
 wql.relation.arguments=Please write the call as {0}; the type and the direction may be left out.
 wql.relation.type=The link type "{0}" is unknown.
 wql.relation.direction=The direction "{0}" is unknown. Use outgoing or incoming.

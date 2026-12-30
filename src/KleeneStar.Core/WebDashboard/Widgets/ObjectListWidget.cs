@@ -7,7 +7,8 @@ namespace KleeneStar.Core.WebDashboard.Widgets
     /// </summary>
     /// <remarks>
     /// Settings: <c>wql</c>, the expression (blank for every object of the board; without an
-    /// <c>order by</c> the objects changed last come first), and <c>limit</c>, the number of
+    /// <c>order by</c> the objects changed last come first, or the best matches when it searches a
+    /// text), and <c>limit</c>, the number of
     /// entries of a page (1 to 50, 10 by default); more objects are paged. <c>hierarchy</c> arranges
     /// the objects below their parents (off by default).
     /// </remarks>

@@ -57,11 +57,27 @@ namespace KleeneStar.Core.WebQuickfilter
         public static Expression<Func<TIndexItem, bool>> Compile<TIndexItem>(string wql, out bool bound)
             where TIndexItem : IIndexItem
         {
-            bound = false;
+            var reading = Read<TIndexItem>(wql);
 
+            bound = reading.IsBound;
+
+            return reading.Condition;
+        }
+
+        /// <summary>
+        /// Reads a WQL expression once for a view that narrows a materialized sequence and orders
+        /// it by relevance: the search in all texts of the objects is run while an expression is
+        /// read, so reading it twice would run it twice.
+        /// </summary>
+        /// <typeparam name="TIndexItem">The type the expression is written against.</typeparam>
+        /// <param name="wql">The expression.</param>
+        /// <returns>The reading, never null; without a condition as <see cref="Compile{TIndexItem}(string)"/> answers it.</returns>
+        public static WqlReading<TIndexItem> Read<TIndexItem>(string wql)
+            where TIndexItem : IIndexItem
+        {
             if (string.IsNullOrWhiteSpace(wql))
             {
-                return null;
+                return new WqlReading<TIndexItem>(null, false, []);
             }
 
             try
@@ -71,25 +87,26 @@ namespace KleeneStar.Core.WebQuickfilter
                 if (statement is null || statement.HasErrors || statement.Filter is null)
                 {
                     // a predicate may refuse today what it knows tomorrow, such as a link type
-                    bound = true;
-
-                    return null;
+                    return new WqlReading<TIndexItem>(null, true, []);
                 }
 
                 var param = Expression.Parameter(typeof(TIndexItem), "x");
                 var body = statement.Filter.ToExpression(param);
 
-                // a condition on another object, such as the parent, answers for one reader
-                bound = IsBound(statement.Filter) || ObjectReferenceGuard.Reaches(body);
-
-                return Expression.Lambda<Func<TIndexItem, bool>>(ObjectReferenceGuard.Guard(body), param);
+                return new WqlReading<TIndexItem>
+                (
+                    Expression.Lambda<Func<TIndexItem, bool>>(ObjectReferenceGuard.Guard(body), param),
+                    // a condition on another object, such as the parent, answers for one reader
+                    IsBound(statement.Filter) || ObjectReferenceGuard.Reaches(body),
+                    statement.IsRanked
+                        ? [.. statement.ToQuery().OrderBys.Select(x => (ObjectReferenceGuard.Guard(x.KeySelector), x.Descending))]
+                        : []
+                );
             }
             catch
             {
                 // a lookup that failed once may succeed the next time
-                bound = true;
-
-                return null;
+                return new WqlReading<TIndexItem>(null, true, []);
             }
         }
 

@@ -87,6 +87,31 @@ The ad-hoc search has no manager of its own: the results table is fed by the uns
 
 **Links in WQL.** `linkedTo("KEY")`, `hasLink()`, `linkedWith(…)` and `linkedChain("KEY", "type")` find objects by their relations (`WebQuickfilter/WqlRelation`, see [relations](kleenestar.relation.md#finding-objects-by-their-relations)): `linkedWith(Class.Name = "Server", "blocks") and Assignee = currentUser()`. Like `within("KEY")` they are predicates bound to a set of object ids when the statement is parsed. The prompt offers the keys of the objects, the relation types and the directions as arguments (`KleeneStarRestApiObjectWqlPrompt.GetArgumentSuggestions`).
 
+**Labels in WQL.** `hasLabel("urgent")` finds the objects with a label, `hasLabel("urgent", "vip")` those with any of several, without regard to case (`WebQuickfilter/WqlLabel`). It is a predicate bound to a set of object ids like the ones above; the prompt offers the labels the reader can see. The editor add-on `ks-labels` links to this search.
+
+**Search in all texts.** `fulltext("server")` finds the objects that contain a text somewhere, `~ "server"` is its short form (`WebQuickfilter/WqlFulltext`, `WebQuickfilter/ObjectFulltext`): `~ "server" and Priority = "High"`. Both are one predicate: WebIndex reads a condition that begins with `~` as a call of the predicate the application names (`IndexManager.RegisterWqlTextPredicate`), and refuses it where none is named. A field name before `~` keeps its meaning.
+
+|Place               |Compared as
+|--------------------|--------------------------------------------------------------------------
+|key, title          |their text
+|description         |the words of the editor document or of the whole workbook
+|fields of the class |own and inherited ones that are active: a text as it is, a document and a workbook as their words, a reference and a cascading reference as the titles of their targets, a cascading choice as its path, a state as its name, a person as the name
+|not searched        |passwords (a hit would tell them letter by letter), attachments, avatars and truth values
+
+- **Match.** The text is searched as it is, anywhere in a value and without regard to case, also for letters such as *ü*. There are no wildcards. An empty text is refused (`wql.fulltext.empty`).
+- **What the reader may read.** Objects and the targets of references are read through `ObjectManager`; a target the reader may not read has no title here and finds nothing. Fields count only where the reader holds `FieldReadValuesPermission` for the class (`ContentVisibility.ClassesWithoutFieldValues`).
+- **Cost.** The store cannot tell the words of a document or the title of a target, so the texts of all readable objects are read and compared in memory, once per statement. Narrow a rule of the automation that runs with every change by its trigger, not by this search.
+
+**Order by relevance.** `order by relevance` puts the best matches first. It is also the order of a statement that uses `~` (or `fulltext`) and names none; a statement with an order of its own, and one without a search in a text, are ordered as before. The order is a `WqlTextRanking` of WebIndex, registered with `IndexManager.RegisterWqlRanking`:
+
+1. how many of the searched texts are found in the key or the title,
+2. how many of the others are found elsewhere, in the description or in a field,
+3. the last change, newest first, and the id, which keeps the pages apart.
+
+A text searched in several places counts once, at its best place; a negated condition (`not`, `!~`) counts for nothing. The weights are the conditions of the statement themselves, bound to what the reader may read and guarded like them, so the order tells nothing of hidden content. They are part of the query and sort before it is paged. `~` on a property compares there as it does in the condition: whole words in memory and in the fields, parts of words in some properties in the database.
+
+Lists that order by themselves keep that order unless they say otherwise: the table of an overview uses the relevance until a column is chosen (`RestApiObjectKindTable.Order`), boards and the editor's flat object list do not use it. A field named *Relevance* can still be compared; after `order by` the name stands for the order.
+
 **A compiled condition is a snapshot.** Predicates and conditions on fields hold the ids read when the expression was compiled. `WqlFilter.Compile(wql, out bound)` tells such a condition from one that may be cached; a caller that keeps compiled conditions (the rules and flows of the automation) compiles a bound one anew each time.
 
 **Former values in WQL.** `was`, `was not`, `was in (…)`, `was not in (…)` and `changed` ask the commit chain instead of the current record (`WebQuickfilter/WqlObjectHistory`, see [versioning](kleenestar.commit.md)), narrowed by `after`, `before`, `during (a, b)` and `by`:

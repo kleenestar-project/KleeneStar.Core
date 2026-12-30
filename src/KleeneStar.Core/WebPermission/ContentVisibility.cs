@@ -203,6 +203,16 @@ namespace KleeneStar.Core.WebPermission
         }
 
         /// <summary>
+        /// Returns the classes whose field values the caller may not read, so a list or a search
+        /// that reads fields gives none of them away.
+        /// </summary>
+        /// <returns>The ids of the classes; empty when nothing narrows.</returns>
+        public static IReadOnlySet<Guid> ClassesWithoutFieldValues()
+        {
+            return Applies() ? Refused(Kind.Class, typeof(FieldReadValuesPermission)) : new HashSet<Guid>();
+        }
+
+        /// <summary>
         /// Forgets every remembered answer. Called when a grant is added or withdrawn.
         /// </summary>
         public static void Invalidate()

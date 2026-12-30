@@ -270,7 +270,8 @@ namespace KleeneStar.Core.WebDashboard
         /// </param>
         /// <param name="error">The reason, translated, when the expression is not valid.</param>
         /// <param name="defaultOrder">
-        /// The order of the objects, newest first by this key, when the expression names none.
+        /// The order of the objects, newest first by this key, when the expression names none and
+        /// searches no text: matches of a text stand by relevance.
         /// </param>
         /// <returns>The query, or <see langword="null"/> when the expression is not valid.</returns>
         /// <remarks>

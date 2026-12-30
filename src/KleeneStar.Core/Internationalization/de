@@ -2820,6 +2820,8 @@ form.type.create=Anlegen
 form.type.edit=Bearbeiten
 form.type.view=Ansehen
 
+wql.fulltext.arguments=Bitte schreiben Sie die Suche als ~ "Text" oder fulltext("Text"), mit genau einem Text in Anführungszeichen.
+wql.fulltext.empty=Der Suchtext ist leer. Bitte geben Sie mindestens ein Zeichen zwischen den Anführungszeichen ein.
 wql.relation.arguments=Bitte schreiben Sie den Aufruf als {0}; Typ und Richtung können entfallen.
 wql.relation.type=Der Verknüpfungstyp "{0}" ist unbekannt.
 wql.relation.direction=Die Richtung "{0}" ist unbekannt. Verwenden Sie outgoing oder incoming.

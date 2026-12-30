@@ -154,6 +154,15 @@ namespace KleeneStar.Core.WebManager
         IReadOnlyList<System.Guid> GetObjectIds(IQuery<Object> query);
 
         /// <summary>
+        /// Returns the key, the title and the description of the objects that satisfy the
+        /// supplied filter criteria, without loading the objects. Narrowed like
+        /// <see cref="GetObjects(IQuery{Object})"/>.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The texts.</returns>
+        IReadOnlyList<KleeneStar.Model.ObjectText> GetTexts(IQuery<Object> query);
+
+        /// <summary>
         /// Returns the distinct parent ids of the objects that satisfy the supplied filter
         /// criteria, without loading the objects. Narrowed like
         /// <see cref="GetObjects(IQuery{Object})"/>: only readable objects name their parent,
