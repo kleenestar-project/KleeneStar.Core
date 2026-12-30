@@ -243,3 +243,66 @@ test("the names of older documents are drawn but not offered beside the framewor
     assert.deepEqual(offered.filter((x, i) => offered.indexOf(x) !== i), []);
     assert.ok(page.addons.get("ks-toc").properties.some((x) => x.name === "numbered"));
 });
+
+test("what a setting names is searched and picked, never typed", () => {
+    const page = load({ language: "de" });
+    const searched = (name) => Array.from(page.addons.get(name).properties).filter((x) => x.type === "search").map((x) => x.name);
+
+    assert.deepEqual(searched("ks-object"), ["key"]);
+    assert.deepEqual(searched("ks-include"), ["key"]);
+    assert.deepEqual(searched("ks-list"), ["workspace", "class", "columns"]);
+    assert.deepEqual(searched("ks-count"), ["workspace", "class"]);
+
+    for (const name of ["ks-gantt", "ks-labels", "ks-news"]) {
+        assert.deepEqual(searched(name), ["workspace"], name);
+    }
+
+    // only words of the author and a condition are still written
+    const typed = [...page.addons.values()].flatMap((x) => x.properties || []).filter((x) => x.type === "text").map((x) => x.name);
+
+    assert.deepEqual([...new Set(typed)].sort(), ["caption", "title", "wql"]);
+});
+
+test("a search names what is chosen and only the settings its entries depend on", async () => {
+    const page = load({ answer: () => ({ items: [{ value: "KB-1", text: "KB-1 · First" }] }) });
+    const ask = async (addon, name, term, context) => {
+        const items = await page.addons.get(addon).properties.find((x) => x.name === name).search(term, context);
+
+        assert.equal(items[0].value, "KB-1");
+
+        return Object.fromEntries(page.requests.at(-1).searchParams);
+    };
+    const data = { workspace: "KB", class: "Page", kind: "document", state: "open", columns: "Key" };
+
+    assert.deepEqual(await ask("ks-include", "key", "fir", { values: ["KB-1"], data: { key: "KB-1" } }), { of: "page", q: "fir", value: "KB-1", object: "page-1" });
+    assert.deepEqual(await ask("ks-object", "key", "", { values: [], data: {} }), { of: "object" });
+    assert.deepEqual(await ask("ks-list", "workspace", "", { values: ["KB"], data }), { of: "workspace", value: "KB" });
+    assert.deepEqual(await ask("ks-list", "class", "", { values: ["Page"], data }), { of: "class", value: "Page", workspace: "KB", kind: "document" });
+    assert.deepEqual(await ask("ks-list", "columns", "o", { values: ["Key", "Owner"], data }), { of: "column", q: "o", value: "Key,Owner", workspace: "KB", class: "Page", kind: "document" });
+    assert.equal(page.requests[0].pathname, "/api/editor.choices");
+});
+
+test("a table of contents can be left out where another page shows its page", async () => {
+    const page = load({
+        framework: { toc: { label: "Contents", properties: [] } },
+        answer: () => ({ state: "shown", id: "p-2", key: "KB-2", summary: "Second", uri: "/kb-2", document: "{}" })
+    });
+    const toc = page.addons.get("toc");
+
+    assert.equal(toc.properties.find((x) => x.name === "hideIncluded").default, "no");
+    assert.ok(!("data-hide-included" in toc.build({ hideIncluded: "no" }).attributes));
+    assert.ok(!("data-hide-included" in toc.build({}).attributes));
+
+    // the reading view puts every block add-on into a block of its own
+    const blocks = [toc.build({ hideIncluded: "yes" }), toc.build({})].map((x) => page.element("div", { class: "wx-content-addon" }, x));
+
+    page.content = blocks;
+
+    const outer = page.element("div", { class: "wx-content-addon" });
+    const include = await page.draw("ks-include", { key: "KB-2" }, outer);
+
+    assert.equal(include.parentElement, outer);
+    assert.equal(include.querySelectorAll(".wx-content-addon").length, 1);
+    assert.equal(include.querySelectorAll(".wx-document-toc").length, 1);
+    assert.ok(!("data-hide-included" in include.querySelector(".wx-document-toc").attributes));
+});

@@ -64,6 +64,12 @@ namespace KleeneStar.Core.WebFragment
         public const string PlanMetaName = "kleenestar.editor.plan";
 
         /// <summary>
+        /// The name of the meta element carrying the address what an author can choose in the
+        /// settings of an add-on is found at.
+        /// </summary>
+        public const string ChoicesMetaName = "kleenestar.editor.choices";
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
@@ -87,6 +93,7 @@ namespace KleeneStar.Core.WebFragment
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.History>(visualTree, HistoryMetaName);
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Labels>(visualTree, LabelsMetaName);
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Plan>(visualTree, PlanMetaName);
+            AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Choices>(visualTree, ChoicesMetaName);
 
             return null;
         }

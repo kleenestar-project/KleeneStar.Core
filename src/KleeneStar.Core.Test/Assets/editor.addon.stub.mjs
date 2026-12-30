@@ -88,6 +88,11 @@ class Element extends Node {
         return node;
     }
 
+    remove() {
+        this.parentElement.childNodes = this.parentElement.childNodes.filter((x) => x !== this);
+        this.parentElement = null;
+    }
+
     replaceChildren(...nodes) {
         this.childNodes = [];
         nodes.forEach((x) => this.appendChild(x instanceof Node ? x : new TextNode(String(x))));
@@ -150,7 +155,7 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
         return node;
     };
 
-    for (const name of ["editor.objects", "editor.media", "editor.news", "editor.include", "editor.history", "editor.labels", "editor.plan", "calendar.upcoming"]) {
+    for (const name of ["editor.objects", "editor.media", "editor.news", "editor.include", "editor.history", "editor.labels", "editor.plan", "editor.choices", "calendar.upcoming"]) {
         head.appendChild(element("meta", { name: "kleenestar." + name, content: "https://ks.example/api/" + name }));
     }
 
@@ -191,6 +196,15 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
                 constructor(host) {
                     this.host = host;
                     this.host.content = this;
+                }
+
+                get value() {
+                    return this.document;
+                }
+
+                set value(document) {
+                    this.document = document;
+                    this.host.replaceChildren(...(result.content || []));
                 }
 
                 destroy() {
@@ -234,8 +248,11 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
 
     [...files, ...scripts].forEach((file) => runInNewContext(readFileSync(file, "utf8"), context, { filename: file.pathname }));
 
-    return {
+    const result = {
         addons, controllers, requests, missing, texts, files, element,
+
+        /** What the reading view draws of a document, for a test that looks into it. */
+        content: null,
 
         /**
          * Draws an add-on the way the reading view does and waits for its content.
@@ -258,4 +275,6 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
             return node;
         }
     };
+
+    return result;
 }

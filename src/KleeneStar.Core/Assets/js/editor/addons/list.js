@@ -14,7 +14,8 @@ webexpress.webui.EditorAddOns.register("ks-list", {
     category: kleenestar.core.EditorAddons.category,
     properties: [
         ...kleenestar.core.EditorAddons.filterProperties(),
-        { name: "columns", label: kleenestar.core.EditorAddons.t("list.columns"), type: "text", default: "" },
+        kleenestar.core.EditorAddons.lookup("columns", "column", kleenestar.core.EditorAddons.t("list.columns"), kleenestar.core.EditorAddons.t("list.columns.none"),
+            { multiple: true, separator: "," }),
         { name: "hierarchy", label: kleenestar.core.EditorAddons.t("list.hierarchy"), type: "switch", default: "false" },
         { name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 10 }
     ],

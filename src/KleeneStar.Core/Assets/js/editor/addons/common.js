@@ -74,6 +74,16 @@ kleenestar.core.EditorAddons = new class {
     PLAN_META_NAME = "kleenestar.editor.plan";
 
     /**
+     * The meta element naming the endpoint what a setting can name is found at.
+     */
+    CHOICES_META_NAME = "kleenestar.editor.choices";
+
+    /**
+     * The other settings the entries of a search depend on, by what is searched.
+     */
+    DEPENDS_ON = { class: ["workspace", "kind"], column: ["workspace", "class", "kind"] };
+
+    /**
      * How long an answer of the objects endpoint is reused, in milliseconds.
      */
     CACHE_TTL = 30000;
@@ -343,13 +353,42 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
+     * Defines a setting that names something of the application - an object, a page, a
+     * workspace, a class or columns. The author looks for it and picks it; the document stores
+     * its key or name.
+     * @param {string} name - The name of the property.
+     * @param {string} of - What is searched: object, page, workspace, class or column.
+     * @param {string} label - The label.
+     * @param {string} placeholder - What is shown while nothing is chosen.
+     * @param {object} [options] - Further members of the definition.
+     * @returns {object} The property definition.
+     */
+    lookup(name, of, label, placeholder, options = {}) {
+        return { name, label, placeholder, type: "search", default: "", ...options, search: (term, context) => this.choices(of, term, context) };
+    }
+
+    /**
+     * Finds what a setting can name, as the author may see it.
+     * @param {string} of - What is searched.
+     * @param {string} term - The text typed, blank for the first entries.
+     * @param {object} context - What is chosen (values) and the other settings (data).
+     * @returns {Promise<Array<object>>} The entries ({ value, text, image, group }).
+     */
+    async choices(of, term, { values, data }) {
+        const others = Object.fromEntries((this.DEPENDS_ON[of] || []).map((name) => [name, data[name]]));
+        const object = of === "page" ? this.currentObject() : null;
+
+        return (await this.query({ of, q: term, value: values.join(","), ...others, object }, this.CHOICES_META_NAME)).items || [];
+    }
+
+    /**
      * The filter properties the list and the figure share.
      * @returns {Array<object>} The property definitions.
      */
     filterProperties() {
         return [
-            { name: "workspace", label: this.t("filter.workspace"), type: "text", default: "" },
-            { name: "class", label: this.t("filter.class"), type: "text", default: "" },
+            this.lookup("workspace", "workspace", this.t("filter.workspace"), this.t("filter.workspace.all")),
+            this.lookup("class", "class", this.t("filter.class"), this.t("filter.class.all")),
             {
                 name: "kind", label: this.t("filter.kind"), type: "select", default: "issue",
                 options: ["any", "issue", "asset", "document", "blog"].map((value) => ({ value, label: this.t("filter.kind." + value) }))

@@ -69,7 +69,12 @@ namespace KleeneStar.Core.WebRestApi
         /// The properties of an object that can be a column. They win over a field of the same
         /// name, as they do in WQL.
         /// </summary>
-        private static readonly string[] Properties = ["key", "class", "workspace", "assignee", "creator", "created", "updated", "state"];
+        private static readonly string[] Properties = ["Key", "Class", "Workspace", "Assignee", "Creator", "Created", "Updated", "State"];
+
+        /// <summary>
+        /// What stands between two names in the document, so no name can hold it.
+        /// </summary>
+        private static readonly char[] Separators = [',', ';'];
 
         private readonly IRequest _request;
         private readonly Func<ObjectEntity, string> _link;
@@ -96,11 +101,7 @@ namespace KleeneStar.Core.WebRestApi
             _request = request;
             _link = link ?? (x => CoreHub.ObjectKindManager.ResolveDetailUri(x)?.ToString());
 
-            var names = (columns ?? "")
-                .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Take(MaxColumns)
-                .ToList();
+            var names = Parse(columns);
             var custom = names.Where(x => !IsProperty(x)).ToList();
             var refused = ContentVisibility.ClassesWithoutFieldValues();
 
@@ -130,8 +131,42 @@ namespace KleeneStar.Core.WebRestApi
             var elsewhere = missing.Count == 0 ? [] : NamesAnywhere(missing);
 
             Columns = [.. names.Select(x => IsProperty(x)
-                ? new EditorObjectColumn(x, I18N.Translate(request, "kleenestar.core:dashboard.widget.column." + x.ToLowerInvariant()))
+                ? new EditorObjectColumn(x, PropertyLabel(x, request))
                 : new EditorObjectColumn(x, LabelOf(x), missing.Contains(x) && !elsewhere.Contains(x)))];
+        }
+
+        /// <summary>
+        /// Reads the names a document stores.
+        /// </summary>
+        /// <param name="columns">The names, separated by commas; blank for no column.</param>
+        /// <returns>The names in their order, each once, as many as a list shows.</returns>
+        public static IReadOnlyList<string> Parse(string columns)
+        {
+            return [.. (columns ?? "")
+                .Split(Separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(MaxColumns)];
+        }
+
+        /// <summary>
+        /// Returns the columns an author can choose: every property of an object, then the fields
+        /// that have a value to show, by their heading.
+        /// </summary>
+        /// <param name="fields">The fields, of one or more classes. Those of the same name are one
+        /// column, as every class is asked for its own.</param>
+        /// <param name="request">The request, whose language the headings are answered in.</param>
+        /// <returns>The columns.</returns>
+        public static IReadOnlyList<EditorObjectColumn> Available(IEnumerable<Field> fields, IRequest request)
+        {
+            var properties = Properties.Select(x => new EditorObjectColumn(x, PropertyLabel(x, request)));
+            var columns = fields
+                .Where(HasValue)
+                .Select(x => new EditorObjectColumn(StoredName(x), x.DisplayName ?? x.Name))
+                .Where(x => x.Name is not null && !IsProperty(x.Name))
+                .DistinctBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase);
+
+            return [.. properties, .. columns];
         }
 
         /// <summary>
@@ -283,11 +318,37 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Returns the name a document stores for a field: its name, or the one WQL writes where
+        /// the name holds what separates two of them.
+        /// </summary>
+        /// <param name="field">The field.</param>
+        /// <returns>The name, or <see langword="null"/> for a field that cannot be named.</returns>
+        private static string StoredName(Field field)
+        {
+            var name = field.Name?.Trim();
+
+            return string.IsNullOrEmpty(name) || name.IndexOfAny(Separators) >= 0
+                ? ObjectFieldAttributes.NameOf(name)
+                : name;
+        }
+
+        /// <summary>
+        /// Returns the heading of a property of the object.
+        /// </summary>
+        /// <param name="name">The name of the property.</param>
+        /// <param name="request">The request, whose language the heading is answered in.</param>
+        /// <returns>The heading.</returns>
+        private static string PropertyLabel(string name, IRequest request)
+        {
+            return I18N.Translate(request, "kleenestar.core:dashboard.widget.column." + name.ToLowerInvariant());
+        }
+
+        /// <summary>
         /// Returns whether a name is that of a property of the object.
         /// </summary>
         /// <param name="name">The name.</param>
         /// <returns><see langword="true"/> when it is.</returns>
-        private static bool IsProperty(string name)
+        public static bool IsProperty(string name)
         {
             return Properties.Contains(name, StringComparer.OrdinalIgnoreCase);
         }

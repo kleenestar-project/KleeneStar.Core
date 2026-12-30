@@ -91,10 +91,7 @@ namespace KleeneStar.Core.WebRestApi
                 return new EditorIncludeResult(EditorIncludeState.Depth, target);
             }
 
-            var isPage = string.Equals(target.Kind, Model.Entities.ObjectKind.Document, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(target.Kind, Model.Entities.ObjectKind.Blog, StringComparison.OrdinalIgnoreCase);
-
-            if (!isPage || WorkbookText.IsWorkbook(target.Description))
+            if (!IsPage(target))
             {
                 return new EditorIncludeResult(EditorIncludeState.Unsupported, target);
             }
@@ -105,6 +102,20 @@ namespace KleeneStar.Core.WebRestApi
                 target,
                 ProseText.IsEmpty(target.Description) ? null : ProseText.ToDocument(target.Description)
             );
+        }
+
+        /// <summary>
+        /// Returns whether an object has a text another page can show: a document or a blog post,
+        /// but no spreadsheet.
+        /// </summary>
+        /// <param name="object">The object.</param>
+        /// <returns><see langword="true"/> when it has.</returns>
+        public static bool IsPage(Model.Entities.Object @object)
+        {
+            var isPage = string.Equals(@object.Kind, Model.Entities.ObjectKind.Document, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(@object.Kind, Model.Entities.ObjectKind.Blog, StringComparison.OrdinalIgnoreCase);
+
+            return isPage && !WorkbookText.IsWorkbook(@object.Description);
         }
 
         /// <summary>

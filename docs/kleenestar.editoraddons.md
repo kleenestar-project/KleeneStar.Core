@@ -6,18 +6,18 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 
 | Add-on | Type | What it shows |
 |--------|------|---------------|
-| `ks-object` *Object reference* | inline | An issue, asset or page by its key: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*. |
-| `ks-list` *Object list* | block | A live list of the objects a filter selects - workspace key, class name, object type, open/done, assigned to the reader, an optional WQL condition, a maximum - with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list). |
+| `ks-object` *Object reference* | inline | An issue, asset or page, looked for by key or title: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*. |
+| `ks-list` *Object list* | block | A live list of the objects a filter selects - workspace, class, object type, open/done, assigned to the reader, an optional WQL condition, a maximum - with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list). |
 | `ks-count` *Key figure* | block | The number of objects the same filter selects, as a large figure with a caption. |
 | `ks-attachments` *Attachment carousel* | block | The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace; *Automatic* (default) turns every 10 seconds and respects the reader's reduced motion, a chosen time turns regardless (the same holds for the framework's image carousel); alignment and width are the image carousel's, a block can stand left, centred, right or be flowed around by the text. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`). |
 | `ks-children` *Child pages* | block | The pages below the page it stands on, by title, each level indented. Properties: the depth (1 to 6, default 1) and the number of entries (default 50, at most 200); a note says when the list was cut. |
-| `ks-include` *Include page* | block | The content of a document or a blog post, chosen by its key, see [below](#pages-within-pages). |
+| `ks-include` *Include page* | block | The content of a document or a blog post, looked for by key or title, see [below](#pages-within-pages). |
 | `ks-related` *Related pages* | block | The pages that belong to the page it stands on, the most relevant first, under the title *Related pages*; how many is a property (default 5, at most 50). |
 | `ks-history` *History* | block | Changes of the page it stands on in one of three views: the last change with its author, a table of the changes (number, time, author, kind, and the comment where at least one change has one), or the contributors with the number of their changes and their last one. How many rows is a property (default 10, at most 100). |
-| `ks-labels` *Labels* | block | The labels of a workspace (key, default the page's own) with the number of objects, by name or the last used first. A click opens the search for the label (`hasLabel`, see [search](kleenestar.search.md)). |
+| `ks-labels` *Labels* | block | The labels of a workspace (default the page's own) with the number of objects, by name or the last used first. A click opens the search for the label (`hasLabel`, see [search](kleenestar.search.md)). |
 | `ks-gantt` *Schedule* | block | The objects of a workspace, a kind and a WQL condition as a read-only Gantt chart by day, week or month. Objects without dates are counted in a note. |
-| `ks-news` *News* | block | The latest blog posts - of one workspace (key) or of all - exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*. |
-| `ks-toc` *Table of contents* | block | Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. The property *Number headings automatically* numbers the headings of the document and the entries (CSS counters only, the text is not changed); without it the list carries no numbers. *Heading levels* (1 to 6, default 6) limits the entries and the numbers, counted from the highest level used. `toc.js` adds both by replacing the framework's `toc` definition (unregister first: the registry reads the first entry of an id). |
+| `ks-news` *News* | block | The latest blog posts - of one workspace or of all - exactly as the blog overview and the start page show them: teaser, pictures, labels, likes, comments, read marker, *show more posts*. |
+| `ks-toc` *Table of contents* | block | Built from the headings of the document; in the reading view the entries link to anchors it gives the headings. The property *Number headings automatically* numbers the headings of the document and the entries (CSS counters only, the text is not changed); without it the list carries no numbers. *Heading levels* (1 to 6, default 6) limits the entries and the numbers, counted from the highest level used. *Hide where another page shows this one as page content* (off by default) leaves the list out within `ks-include`, where the other page has contents of its own. `toc.js` adds the three by replacing the framework's `toc` definition (unregister first: the registry reads the first entry of an id). |
 | `ks-callout` *Notice* | container | A box the author writes into, as info, tip, warning or danger, with an optional title. |
 | `ks-status` *Status label* | inline | A coloured label in the text - *In progress*, *Approved*. |
 | `ks-pagebreak` *Page break* | block | What follows begins on a new page, see [below](#on-paper). |
@@ -42,7 +42,7 @@ The application definitions live in `Assets/js/editor/addons/` - written like th
 - `?related=<key or id>&max=` - the documents related to it, the most relevant first (`EditorRelatedPages.Find`, default `EditorRelatedPages.DefaultMax`, 5);
 - `?workspace=&class=&kind=&state=open|done&mine=1&wql=&columns=&hierarchy=1&max=` - a filter (`EditorObjectQuery.Run`).
 
-The other add-ons read endpoints of their own beside it, named by a meta element each: `Include` (`kleenestar.editor.include`), `History` (`kleenestar.editor.history`), `Labels` (`kleenestar.editor.labels`) and `Plan` (`kleenestar.editor.plan`). What they share - reading parameters, finding the page or the workspace, answering - is `WebRestApi/EditorAddonApi`, which a plugin's add-on uses too.
+The other add-ons read endpoints of their own beside it, named by a meta element each: `Include` (`kleenestar.editor.include`), `History` (`kleenestar.editor.history`), `Labels` (`kleenestar.editor.labels`) and `Plan` (`kleenestar.editor.plan`). What a setting can name is found at `Choices` (`kleenestar.editor.choices`), see [below](#settings-that-name-something). What they share - reading parameters, finding the page or the workspace, answering - is `WebRestApi/EditorAddonApi`, which a plugin's add-on uses too.
 
 Every read goes through `ObjectManager`, so **the answer is the reader's**: permissions and security levels narrow it, the same list in the same document shows different objects to different readers, and a reference to a classified record is answered as not found rather than described.
 
@@ -54,11 +54,32 @@ Workspace, class, kind and assignee are columns and narrow the query. The **stat
 
 *Child pages* and *Related pages* need to know which page they stand on: the detail pages name the object in `<meta name="kleenestar.object">`, the edit routes carry the key in the address; on a page not yet saved it says so.
 
+## Settings that name something
+
+A setting that names something of the application is never typed: the author searches it and picks a result. `kleenestar.core.EditorAddons.lookup(name, of, label, placeholder, options)` defines such a setting, for a plugin's add-on too; it is a property of the type `search` of the framework (`docs/js/editor.md`, *Add-on properties*). The placeholder says what it means that nothing is chosen, such as *All workspaces*.
+
+`GET /api/1/editor/choices?of=&q=&value=` (`WebRestApi/EditorChoices`) answers at most 50 entries, of which the menu shows the first 25; the search finds the others.
+
+| `of` | Finds | The document stores |
+|------|-------|---------------------|
+| `object` | Active objects by key or title. Without a search the ones the author opened last, then the ones changed last. | the key |
+| `page` | The same among documents and blog posts, without spreadsheets and without the page the add-on stands on (`object`). | the key |
+| `workspace` | Workspaces by name or key, the archived ones last. | the key |
+| `class` | Classes by name, narrowed by the `workspace` and `kind` chosen beside it; a name several workspaces use is one entry. | the name |
+| `column` | The properties of an object, then the fields of the classes that `workspace`, `class` and `kind` select, inherited ones included. Several can be chosen, in the order the list shows them. | the names, separated by commas |
+
+- The documents store what they stored when keys and names were typed, so older ones need no conversion, and templates, imports and help pages write them as before.
+- What is chosen already (`value`) is named in every answer. A key that no longer exists, or that the author may not see, is not: the dialog shows it as it is written and keeps it, so saving the settings never loses it.
+- Everything is narrowed to the author, objects by `ObjectManager`, the others by `ContentVisibility`.
+- The menu asks anew whenever it opens, so a class follows a workspace chosen a moment before.
+
+A WQL condition, titles and captions are still written.
+
 ## Columns and hierarchy of a list
 
-*Columns* names what the list shows beside the title, separated by commas, at most 12 (`WebRestApi/EditorObjectColumns`): `Key`, `Class`, `Workspace`, `Assignee`, `Creator`, `Created`, `Updated`, `State`, or a field of the classes by its name, compared without case. The properties win over a field of the same name. The names are what the document stores. A column names the fields of all classes in the list, so records of different classes share it. This is how a page shows the properties of others: they are fields of a class, not a table in a text.
+*Columns* names what the list shows beside the title, chosen from a search, at most 12 (`WebRestApi/EditorObjectColumns`): `Key`, `Class`, `Workspace`, `Assignee`, `Creator`, `Created`, `Updated`, `State`, or a field of the classes by its name, compared without case. The properties win over a field of the same name. The names are what the document stores. A column names the fields of all classes in the list, so records of different classes share it. This is how a page shows the properties of others: they are fields of a class, not a table in a text.
 
-- A name no property and no field answers to keeps its column, marked as unknown, so its author sees the mistake.
+- A name no property and no field answers to - the field was renamed or removed - keeps its column, marked as unknown, so its author sees it.
 - A password gives nothing away, not even that there is one; attachments and avatars are not shown either. A field value the reader may not read (`FieldReadValuesPermission`) is empty, as if there were none.
 - A reference shows the titles of its targets as links; a target the reader may not open is left out.
 - A list without columns, which every list saved before is, looks as it always did.
@@ -71,7 +92,7 @@ The depth is read level by level through `ObjectManager` (`EditorObjectQuery.Chi
 
 ## Pages within pages
 
-`ks-include` reads the content anew for every reader (`WebRestApi/EditorInclude`), so it is as current as the page it comes from and shows nobody more than that page does. A key that is unknown and one the reader may not open are answered alike, like `ks-object`. A form or a spreadsheet has no text to include and is only linked, as is an empty page.
+`ks-include` reads the content anew for every reader (`WebRestApi/EditorInclude`), so it is as current as the page it comes from and shows nobody more than that page does. The author picks the page from a search. A key that is unknown and one the reader may not open are answered alike, like `ks-object`. A form or a spreadsheet has no text to include and is only linked, as is an empty page.
 
 The reading view draws the content, so the add-ons in it come to life. Each included page names itself on its element (`data-ks-page`), and an add-on in it - child pages, history, another include - is about that page (`currentObject`). An include sends the pages around it; the server refuses a page that is already among them, the page itself included, and the fourth level (`EditorInclude.MaxDepth` 3). In both cases a link with the reason stands in its place. The included headings are left out of the contents and the numbering of the outer page.
 
@@ -100,6 +121,6 @@ The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps th
 ## Known limits
 
 - The portal (a second application) does not include the add-ons; a portal page showing a description with an add-on draws it as nothing.
-- The filter names a workspace by key and a class by name as typed text - the framework's property dialog knows text, number and fixed choices, not a lookup.
+- Searching the settings needs a WebExpress package whose property dialog knows the type `search`. With an older one of the same version the settings are plain text fields, which take the key or the name.
 - The live content of an add-on (lists, labels, schedules, included pages) is not part of the PDF; its place is empty there.
 - The server-side preview delegates to `EditorState.ToPlainText`. Stored titles, text properties and child content contribute words; live object query results are not fetched during extraction.

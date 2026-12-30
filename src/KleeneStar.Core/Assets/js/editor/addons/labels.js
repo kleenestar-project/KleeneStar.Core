@@ -12,7 +12,7 @@ webexpress.webui.EditorAddOns.register("ks-labels", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [
-        { name: "workspace", label: kleenestar.core.EditorAddons.t("labels.workspace"), type: "text", default: "" },
+        kleenestar.core.EditorAddons.lookup("workspace", "workspace", kleenestar.core.EditorAddons.t("filter.workspace"), kleenestar.core.EditorAddons.t("filter.workspace.own")),
         {
             name: "sort", label: kleenestar.core.EditorAddons.t("labels.sort"), type: "select", default: "name",
             options: ["name", "recent"].map((value) => ({ value, label: kleenestar.core.EditorAddons.t("labels.sort." + value) }))

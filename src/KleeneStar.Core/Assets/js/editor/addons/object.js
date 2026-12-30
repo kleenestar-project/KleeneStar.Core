@@ -2,7 +2,7 @@ var kleenestar = kleenestar || {}
 kleenestar.core = kleenestar.core || {}
 
 /**
- * Registers ks-object as an editor add-on: an inline reference to an issue, asset or page by key -
+ * Registers ks-object as an editor add-on: an inline reference to an issue, asset or page -
  * icon, key, title as a link and the current state, read live for the reader.
  */
 webexpress.webui.EditorAddOns.register("ks-object", {
@@ -11,7 +11,7 @@ webexpress.webui.EditorAddOns.register("ks-object", {
     icon: "link",
     type: "inline",
     category: kleenestar.core.EditorAddons.category,
-    properties: [{ name: "key", label: kleenestar.core.EditorAddons.t("object.key"), type: "text", default: "" }],
+    properties: [kleenestar.core.EditorAddons.lookup("key", "object", kleenestar.core.EditorAddons.t("object.key"), kleenestar.core.EditorAddons.t("object.search"))],
     build: (data) => kleenestar.core.EditorAddons.el("span", { class: "ks-addon-object wx-kleenestar-addon-object", "data-key": data.key || "" }, data.key || "?")
 });
 

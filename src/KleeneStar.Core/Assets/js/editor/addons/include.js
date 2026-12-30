@@ -2,9 +2,10 @@ var kleenestar = kleenestar || {}
 kleenestar.core = kleenestar.core || {}
 
 /**
- * Registers ks-include as an editor add-on: the content of a document or a blog post, chosen by
- * its key, within this page. The content is read anew for every reader (EditorInclude), so it is
- * as current as the page it comes from and shows nobody more than that page does.
+ * Registers ks-include as an editor add-on: the content of a document or a blog post, which the
+ * author looks for and picks, within this page. The content is read anew for every reader
+ * (EditorInclude), so it is as current as the page it comes from and shows nobody more than that
+ * page does.
  */
 webexpress.webui.EditorAddOns.register("ks-include", {
     label: kleenestar.core.EditorAddons.t("include.label"),
@@ -12,7 +13,7 @@ webexpress.webui.EditorAddOns.register("ks-include", {
     icon: "file-import",
     type: "block",
     category: kleenestar.core.EditorAddons.category,
-    properties: [{ name: "key", label: kleenestar.core.EditorAddons.t("include.key"), type: "text", default: "" }],
+    properties: [kleenestar.core.EditorAddons.lookup("key", "page", kleenestar.core.EditorAddons.t("include.key"), kleenestar.core.EditorAddons.t("object.search"))],
     build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-include wx-kleenestar-addon-include", "data-key": data.key || "" },
         kleenestar.core.EditorAddons.note(data.key ? kleenestar.core.EditorAddons.t("loading") : kleenestar.core.EditorAddons.t("include.nokey")))
 });
@@ -76,7 +77,7 @@ kleenestar.core.IncludeAddonCtrl = class extends webexpress.webui.Ctrl {
     /**
      * Draws the content of the page, or tells why it is not shown.
      * @param {object} data - The answer ({ state, id, key, summary, uri, document }).
-     * @param {string} key - The key the author wrote.
+     * @param {string} key - The key the document stores.
      */
     _draw(data, key) {
         const addons = kleenestar.core.EditorAddons;
@@ -103,6 +104,9 @@ kleenestar.core.IncludeAddonCtrl = class extends webexpress.webui.Ctrl {
         this._element.replaceChildren(host);
         this._content = new webexpress.webui.ContentCtrl(host);
         this._content.value = data.document;
+
+        // a table of contents that is meant for its own page alone (toc.js)
+        host.querySelectorAll(".wx-document-toc[data-hide-included]").forEach((x) => (x.closest(".wx-content-addon") || x).remove());
 
         // the numbering of headings counts through the page it stands on, not into another one
         host.querySelectorAll(".wx-document-toc[data-numbered]").forEach((x) => x.removeAttribute("data-numbered"));
