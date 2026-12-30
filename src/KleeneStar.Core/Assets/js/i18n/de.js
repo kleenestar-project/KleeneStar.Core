@@ -71,7 +71,7 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "dashboard.widget.related.description": "Die Seiten, die zu einer Seite gehören, die relevantesten zuerst.",
     "editor.addon.category": "KleeneStar",
     "editor.addon.object.label": "Objektverweis",
-    "editor.addon.object.description": "Nennt einen Vorgang, ein Asset oder eine Seite und zeigt Titel und aktuellen Status.",
+    "editor.addon.object.description": "Nennt einen Vorgang, ein Asset oder eine Seite und zeigt Titel und aktuellen Status. Entsteht auch, wenn Sie den Link eines Objekts einfügen.",
     "editor.addon.object.key": "Objekt",
     "editor.addon.object.search": "Nach Schlüssel oder Titel suchen",
     "editor.addon.list.label": "Objektliste",

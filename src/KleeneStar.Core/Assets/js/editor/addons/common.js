@@ -84,6 +84,11 @@ kleenestar.core.EditorAddons = new class {
     WQL_META_NAME = "kleenestar.editor.wql";
 
     /**
+     * The meta element naming the addresses the pages of the objects begin with.
+     */
+    PAGES_META_NAME = "kleenestar.editor.pages";
+
+    /**
      * The other settings the entries of a search depend on, by what is searched.
      */
     DEPENDS_ON = { column: ["wql"] };
@@ -358,6 +363,41 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
+     * Returns the key of the object whose page an address leads to.
+     * @param {string} text - The text, nothing but the address.
+     * @returns {string|null} The key; null for any other text and for an address with a query or
+     *     a fragment, which leads to something within the page.
+     */
+    keyOf(text) {
+        const address = (text || "").trim();
+
+        if (/\s/.test(address)) {
+            return null;
+        }
+
+        try {
+            const { origin, pathname, search, hash } = new URL(address);
+
+            for (const page of (this.endpoint(this.PAGES_META_NAME) || "").split(" ").filter(Boolean)) {
+                const start = new URL(page, window.location.origin);
+                // the installation may be reached under another name than its own
+                const own = origin === start.origin || origin === window.location.origin;
+                const key = own && !search && !hash && pathname.startsWith(start.pathname)
+                    ? pathname.slice(start.pathname.length).match(/^([^/]+-\d+)\/?$/)
+                    : null;
+
+                if (key) {
+                    return decodeURIComponent(key[1]);
+                }
+            }
+        } catch {
+            // no address
+        }
+
+        return null;
+    }
+
+    /**
      * Defines a setting that names something of the application - an object, a page or
      * columns. The author looks for it and picks it; the document stores its key or name.
      * @param {string} name - The name of the property.
@@ -389,11 +429,10 @@ kleenestar.core.EditorAddons = new class {
      * Defines the setting an add-on selects objects by: a WQL statement, written in the prompt
      * of the advanced search with its completion, its check and its history.
      * @param {string} [hint] - The key of the text telling what a blank statement selects.
-     * @param {string} [fallback] - The statement of a new add-on.
      * @returns {object} The property definition.
      */
-    filterProperty(hint = "filter.wql.hint", fallback = "") {
-        return { name: "wql", label: this.t("filter.wql"), type: "text", default: fallback, create: (id) => this._prompt(id, this.t(hint)) };
+    filterProperty(hint = "filter.wql.hint") {
+        return { name: "wql", label: this.t("filter.wql"), type: "text", default: "", create: (id) => this._prompt(id, this.t(hint)) };
     }
 
     /**

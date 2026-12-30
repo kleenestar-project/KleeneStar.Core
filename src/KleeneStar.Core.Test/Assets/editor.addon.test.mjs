@@ -250,11 +250,15 @@ test("what a setting names is searched and picked, never typed", () => {
 
     assert.deepEqual(searched("ks-object"), ["key"]);
     assert.deepEqual(searched("ks-include"), ["key"]);
-    assert.deepEqual(searched("ks-list"), ["workspace", "class", "columns"]);
-    assert.deepEqual(searched("ks-count"), ["workspace", "class"]);
+    assert.deepEqual(searched("ks-list"), ["columns"]);
 
-    for (const name of ["ks-gantt", "ks-labels", "ks-news"]) {
-        assert.deepEqual(searched(name), ["workspace"], name);
+    // which objects are shown is one statement, blank until the author writes it
+    for (const name of ["ks-list", "ks-count", "ks-gantt", "ks-labels", "ks-news"]) {
+        const filter = page.addons.get(name).properties.filter((x) => x.name === "wql");
+
+        assert.equal(filter.length, 1, name);
+        assert.equal(filter[0].default, "", name);
+        assert.equal(typeof filter[0].create, "function", name);
     }
 
     // only words of the author and a condition are still written
@@ -272,14 +276,92 @@ test("a search names what is chosen and only the settings its entries depend on"
 
         return Object.fromEntries(page.requests.at(-1).searchParams);
     };
-    const data = { workspace: "KB", class: "Page", kind: "document", state: "open", columns: "Key" };
+    const data = { wql: "Class.Name = \"Page\"", hierarchy: "yes", columns: "Key" };
 
     assert.deepEqual(await ask("ks-include", "key", "fir", { values: ["KB-1"], data: { key: "KB-1" } }), { of: "page", q: "fir", value: "KB-1", object: "page-1" });
     assert.deepEqual(await ask("ks-object", "key", "", { values: [], data: {} }), { of: "object" });
-    assert.deepEqual(await ask("ks-list", "workspace", "", { values: ["KB"], data }), { of: "workspace", value: "KB" });
-    assert.deepEqual(await ask("ks-list", "class", "", { values: ["Page"], data }), { of: "class", value: "Page", workspace: "KB", kind: "document" });
-    assert.deepEqual(await ask("ks-list", "columns", "o", { values: ["Key", "Owner"], data }), { of: "column", q: "o", value: "Key,Owner", workspace: "KB", class: "Page", kind: "document" });
+    assert.deepEqual(await ask("ks-list", "columns", "o", { values: ["Key", "Owner"], data }), { of: "column", q: "o", value: "Key,Owner", wql: data.wql });
     assert.equal(page.requests[0].pathname, "/api/editor.choices");
+});
+
+test("the former settings of a filter are shown as the statement that selects the same", () => {
+    const page = load();
+
+    for (const [stored, wql] of [
+        [{}, ""],
+        [{ workspace: "KB", class: "Incident", kind: "issue", state: "open", mine: "me", wql: "" }, 'Workspace.Key = "KB" and Class.Name = "Incident" and Kind = "issue" and isOpen() and Assignee = currentUser()'],
+        [{ workspace: "KB", kind: "any", state: "all", mine: "any", wql: 'Key = "X" or Key = "Y" order by Key desc take 5' }, 'Workspace.Key = "KB" and (Key = "X" or Key = "Y") order by Key desc take 5'],
+        [{ class: 'a "b"', state: "done", wql: "order by Updated" }, 'Class.Name = "a ""b""" and isDone() order by Updated'],
+        [{ state: "open", wql: 'Summary ~ "order by "" x"' }, 'isOpen() and Summary ~ "order by "" x"']
+    ]) {
+        const upgraded = page.addons.get("ks-list").upgrade({ ...stored, max: "7" });
+
+        assert.equal(upgraded.wql, wql);
+        assert.equal(upgraded.max, "7");
+        assert.ok(!["workspace", "class", "kind", "state", "mine"].some((x) => x in upgraded));
+    }
+});
+
+test("the address of an object's page is told from any other text", () => {
+    const page = load();
+
+    for (const [text, key] of [
+        ["https://ks.example/kleenestar/issue/SD-12", "SD-12"],
+        [" https://ks.example/kleenestar/document/KB-7/\n", "KB-7"],
+        ["https://intranet.example/kleenestar/issue/SD-12", "SD-12"],
+        ["https://ks.example/kleenestar/issue/%C3%9CB-3", "ÜB-3"],
+        ["https://elsewhere.example/kleenestar/issue/SD-12", null],
+        ["https://ks.example/kleenestar/issue/SD-12/edit", null],
+        ["https://ks.example/kleenestar/issue/SD-12#comment-3", null],
+        ["https://ks.example/kleenestar/issue/SD-12?tab=2", null],
+        ["https://ks.example/kleenestar/issue/add", null],
+        ["https://ks.example/kleenestar/workspace/SD-12", null],
+        ["https://ks.example/kleenestar/issue/%ZZ-1", null],
+        ["see https://ks.example/kleenestar/issue/SD-12", null],
+        ["https://ks.example/kleenestar/issue/SD-1\n2", null],
+        ["SD-12", null],
+        ["", null],
+        [undefined, null]
+    ]) {
+        assert.equal(page.keyOf(text), key, String(text));
+    }
+});
+
+test("the pasted link of an object becomes a reference, unless it is meant as an address", () => {
+    const page = load();
+    const actions = [];
+    const paste = (text, { selection = { anchor: 3, focus: 3 }, code = false } = {}) => page.plugins.get("ks-object").onTransfer(
+        { selection, _preformatted: () => code, dispatch: (action) => { actions.push(action); return true; } },
+        { getData: (type) => type === "text/plain" ? text : "<a href=\"x\">Title</a>" });
+    const link = "https://ks.example/kleenestar/issue/SD-12";
+
+    assert.equal(paste(link), true);
+    assert.equal(actions.length, 1);
+    assert.equal(actions[0].type, "insertNodes");
+    assert.equal(actions[0].source, "paste");
+    assert.deepEqual(JSON.parse(JSON.stringify(actions[0].nodes)), [{ type: "addon", children: [], attrs: { name: "ks-object", data: { key: "SD-12" }, inline: true, container: false } }]);
+
+    // selected text is linked, code takes the address, and other text is none of its business
+    assert.equal(paste(link, { selection: { anchor: 1, focus: 4 } }), false);
+    assert.equal(paste(link, { code: true }), false);
+    assert.equal(paste("SD-12 The printer is broken"), false);
+    assert.equal(actions.length, 1);
+});
+
+test("a reference shows icon, key, title and state, the description when it is pointed at", async () => {
+    const item = { key: "SD-12", summary: "Printer <b>", uri: "/sd-12", icon: "/i.svg", description: "It smokes.", state: { label: "Open", tone: "info" } };
+    const answers = [{ items: [item] }, { items: [{ ...item, description: null, state: null }] }, { items: [] }];
+    const page = load({ answer: () => answers.shift() });
+    const [full, bare, hidden] = [await page.draw("ks-object", { key: "SD-12" }), await page.draw("ks-object", { key: "SD-13" }), await page.draw("ks-object", { key: "SD-14" })];
+
+    assert.equal(full.textContent, "SD-12 Printer <b>Open");
+    assert.equal(full.querySelector("img").attributes.src, "/i.svg");
+    assert.equal(full.querySelector("a").attributes.href, "/sd-12");
+    assert.equal(full.querySelector("a").attributes.title, "It smokes.");
+    assert.equal(bare.textContent, "SD-12 Printer <b>");
+    assert.ok(!("title" in bare.querySelector("a").attributes));
+    assert.equal(hidden.textContent, "SD-14");
+    assert.ok(hidden.classes.includes("ks-addon-missing"));
 });
 
 test("a table of contents can be left out where another page shows its page", async () => {

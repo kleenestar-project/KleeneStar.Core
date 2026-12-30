@@ -135,11 +135,12 @@ export const CORE = new URL("../../KleeneStar.Core/Assets/js/", import.meta.url)
  * @param {(uri: URL) => object} [options.answer] - Answers a request ({ status, ...data }).
  * @param {object} [options.framework] - The add-ons the framework registered before, by name.
  * @param {Array<URL>} [options.scripts] - Further scripts, after those of the core.
- * @returns {object} The page: registered add-ons, controllers, requests and helpers.
+ * @returns {object} The page: registered add-ons, controllers, plugins, requests and helpers.
  */
 export function load({ language = "en", page = "page-1", answer = () => ({}), framework = {}, scripts = [] } = {}) {
     const addons = new Map(Object.entries(framework));
     const controllers = {};
+    const plugins = new Map();
     const texts = {};
     const requests = [];
     const head = new Element("head");
@@ -155,9 +156,11 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
         return node;
     };
 
-    for (const name of ["editor.objects", "editor.media", "editor.news", "editor.include", "editor.history", "editor.labels", "editor.plan", "editor.choices", "calendar.upcoming"]) {
+    for (const name of ["editor.objects", "editor.media", "editor.news", "editor.include", "editor.history", "editor.labels", "editor.plan", "editor.choices", "editor.wql", "calendar.upcoming"]) {
         head.appendChild(element("meta", { name: "kleenestar." + name, content: "https://ks.example/api/" + name }));
     }
+
+    head.appendChild(element("meta", { name: "kleenestar.editor.pages", content: "https://ks.example/kleenestar/issue/ https://ks.example/kleenestar/document/" }));
 
     if (page) {
         head.appendChild(element("meta", { name: "kleenestar.object", content: page }));
@@ -176,6 +179,8 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
             },
             Controller: { registerClass: (name, type) => { controllers[name] = type; } },
             EditorAddOns: { register: (name, definition) => addons.set(name, definition), unregister: (name) => addons.delete(name), get: (name) => addons.get(name) },
+            EditorPlugins: { register: (name, position, definition) => plugins.set(name, definition) },
+            EditorModel: { node: (type, children, attrs) => ({ type, children, attrs }) },
             I18N: {
                 register: (lang, plugin, entries) => {
                     if (lang === language) {
@@ -223,7 +228,7 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
     };
     const context = {
         webexpress, Node, console, URLSearchParams, URL,
-        location: { pathname: "/kleenestar/new" },
+        location: { pathname: "/kleenestar/new", origin: "https://intranet.example" },
         document: {
             createElement: (tag) => new Element(tag),
             createTextNode: (text) => new TextNode(text),
@@ -249,7 +254,10 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
     [...files, ...scripts].forEach((file) => runInNewContext(readFileSync(file, "utf8"), context, { filename: file.pathname }));
 
     const result = {
-        addons, controllers, requests, missing, texts, files, element,
+        addons, controllers, plugins, requests, missing, texts, files, element,
+
+        /** Returns the key of the object an address leads to. */
+        keyOf: (text) => context.kleenestar.core.EditorAddons.keyOf(text),
 
         /** What the reading view draws of a document, for a test that looks into it. */
         content: null,

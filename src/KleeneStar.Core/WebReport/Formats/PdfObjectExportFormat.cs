@@ -112,7 +112,7 @@ namespace KleeneStar.Core.WebReport.Formats
             }
             else
             {
-                document.Add(EditorContent.ConvertToPdf(record.Description).Elements);
+                document.Add(EditorContent.ConvertToPdf(ObjectReferences.ToLinks(record.Description)).Elements);
             }
 
             if (record.Fields.Count > 0)
@@ -191,7 +191,7 @@ namespace KleeneStar.Core.WebReport.Formats
                     continue;
                 }
 
-                foreach (var block in EditorContent.ConvertToPdf(comment.Content).Elements)
+                foreach (var block in EditorContent.ConvertToPdf(ObjectReferences.ToLinks(comment.Content)).Elements)
                 {
                     if (block is PdfBlockElementParagraph paragraph)
                     {

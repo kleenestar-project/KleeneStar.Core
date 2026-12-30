@@ -12,7 +12,7 @@ webexpress.webui.EditorAddOns.register("ks-count", {
     category: kleenestar.core.EditorAddons.category,
     properties: [
         { name: "caption", label: kleenestar.core.EditorAddons.t("count.caption"), type: "text", default: kleenestar.core.EditorAddons.t("list.label") },
-        kleenestar.core.EditorAddons.filterProperty("filter.wql.hint", "Kind = \"issue\" and isOpen()")
+        kleenestar.core.EditorAddons.filterProperty()
     ],
     upgrade: (data) => kleenestar.core.EditorAddons.upgradeFilter(data),
     build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-count wx-kleenestar-addon-count", ...kleenestar.core.EditorAddons.filterAttributes(data) },

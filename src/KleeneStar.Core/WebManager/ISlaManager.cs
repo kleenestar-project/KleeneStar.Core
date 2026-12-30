@@ -76,6 +76,16 @@ namespace KleeneStar.Core.WebManager
         IEnumerable<SlaPolicy> GetSlas(IQuery<SlaPolicy> query, IQueryContext context);
 
         /// <summary>
+        /// Returns the objects whose service level targets meet a condition now, for a filter that
+        /// narrows what the caller may read by them.
+        /// </summary>
+        /// <param name="condition">The condition.</param>
+        /// <param name="name">The name of the policy or of the target that has to meet it, ignoring
+        /// case, or <see langword="null"/> for any.</param>
+        /// <returns>The ids of the objects.</returns>
+        IReadOnlySet<Guid> GetObjectIds(SlaCondition condition, string name = null);
+
+        /// <summary>
         /// Adds an SLA policy to the manager.
         /// </summary>
         /// <param name="policy">The policy to add.</param>

@@ -6,7 +6,7 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 
 |Add-on                                 |Type      |What it shows
 |---------------------------------------|----------|------------------------------------------
-|`ks-object` *Object reference*         |inline    |An issue, asset or page, looked for by key or title: icon, key, title as a link, current state. A key the reader cannot open reads as struck through, *not found or not visible to you*.
+|`ks-object` *Object reference*         |inline    |An issue, asset or page, looked for by key or title: icon, key, title as a link, current state, and the opening of the description when the reader points at the title. [Pasting the link](#pasting-the-link-of-an-object) of an object creates one. A key the reader cannot open reads as struck through, *not found or not visible to you*.
 |`ks-list` *Object list*                |block     |A live list of the objects a [WQL statement](#the-filter-of-an-add-on) selects, up to a maximum, with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list).
 |`ks-count` *Key figure*                |block     |The number of objects a WQL statement selects, as a large figure with a caption.
 |`ks-attachments` *Attachment carousel* |block     |The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace; *Automatic* (default) turns every 10 seconds and respects the reader's reduced motion, a chosen time turns regardless (the same holds for the framework's image carousel); alignment and width are the image carousel's, a block can stand left, centred, right or be flowed around by the text. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`).
@@ -56,16 +56,16 @@ The whole filter narrows in the database, and the total is the exact number of m
 
 ## The filter of an add-on
 
-Which objects an add-on shows is one setting, *Filter (WQL)*, stored as `wql`. It is the prompt of the search (`webexpress.webapp.WqlPromptCtrl` over `/api/1/objects/wql`, address in `<meta name="kleenestar.editor.wql">`) with its completion, its check while typing and its history: `Workspace.Key = "SD" and Kind = "issue" and isOpen() and Assignee = currentUser()`. `isOpen()` and `isDone()` read the category of the state (see [search](kleenestar.search.md)). `kleenestar.core.EditorAddons.filterProperty(hint, fallback)` defines the setting, for a plugin's add-on too; the hint says what an empty filter means, the fallback is the statement of a new add-on.
+Which objects an add-on shows is one setting, *Filter (WQL)*, stored as `wql`. It is the prompt of the search (`webexpress.webapp.WqlPromptCtrl` over `/api/1/objects/wql`, address in `<meta name="kleenestar.editor.wql">`) with its completion, its check while typing and its history: `Workspace.Key = "SD" and Kind = "issue" and isOpen() and Assignee = currentUser()`. `isOpen()` and `isDone()` read the category of the state (see [search](kleenestar.search.md)). `kleenestar.core.EditorAddons.filterProperty(hint)` defines the setting, for a plugin's add-on too; the hint says what an empty filter means. A new add-on starts without a filter.
 
-|Add-on        |New                           |Without a filter
-|--------------|------------------------------|--------------------------------------------
-|`ks-list`     |`Kind = "issue" and isOpen()` |every object
-|`ks-count`    |`Kind = "issue" and isOpen()` |every object
-|`ks-gantt`    |`Kind = "issue"`              |every object
-|`ks-labels`   |empty                         |the labels of the page's workspace
-|`ks-news`     |empty                         |the posts of all workspaces, always the newest first
-|`ks-calendar` |empty                         |the calendar of the page's workspace
+|Add-on        |Without a filter
+|--------------|--------------------------------------------
+|`ks-list`     |every object
+|`ks-count`    |every object
+|`ks-gantt`    |every object
+|`ks-labels`   |the labels of the page's workspace
+|`ks-news`     |the posts of all workspaces, always the newest first
+|`ks-calendar` |the calendar of the page's workspace
 
 **Documents written before.** Add-ons used to store `workspace`, `class`, `kind`, `state` and `mine` beside a condition. They show what they showed: the settings are still sent and still narrow. When an author opens the settings of such an add-on, the dialog shows them as one statement (`upgradeFilter`, called through the framework's `upgrade` of a definition), and saving stores that statement alone. WQL's `=` searches a text as a phrase and not as the whole value: `Workspace.Key = "KB"` also finds a workspace `KBX`.
 
@@ -103,6 +103,14 @@ A WQL condition, titles and captions are still written.
 
 The depth is read level by level through `ObjectManager` (`EditorObjectQuery.Children`). A page the reader may not see is left out with everything below it, so its place in the tree does not show. The number of entries counts all levels, in the order of the tree.
 
+## Pasting the link of an object
+
+The address of an object's page - copied with the browser's *Copy link* or from the address bar, or a link dropped into the text - becomes a `ks-object` in every editor of the core. `object.js` registers an editor plugin of the framework (`EditorPlugins`, `onTransfer`) that asks `kleenestar.core.EditorAddons.keyOf(text)`: the text has to be nothing but the address, on this installation (its own origin or the one the page was opened under), and end with the key. The addresses the detail pages begin with stand in `<meta name="kleenestar.editor.pages">`, one per object kind (`IObjectKind.DetailUri`), so the kinds of plugins count too. Nothing is asked of the server before the reference stands; one undo takes it away.
+
+An address stays an address where it is meant as one: pasted onto selected text it links the text, in code it is text, and with a query or a fragment it leads to something within the page.
+
+**Where the add-on cannot be drawn** - the portal, the PDF, a mail, a line of plain text - the key stands in its place (`WebControl/ObjectReferences`), as a link where the reader may open the object. `ProseText.ToPlainText` and `ToNodes` do this themselves; whoever hands a stored document to a page outside the core or to the PDF calls `ObjectReferences.ToLinks`. The title is never told there. `UnitTestObjectReferences`, `editor.addon.test.mjs`.
+
 ## Pages within pages
 
 `ks-include` reads the content anew for every reader (`WebRestApi/EditorInclude`), so it is as current as the page it comes from and shows nobody more than that page does. The author picks the page from a search. A key that is unknown and one the reader may not open are answered alike, like `ks-object`. A form or a spreadsheet has no text to include and is only linked, as is an empty page.
@@ -133,7 +141,7 @@ The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps th
 
 ## Known limits
 
-- The portal (a second application) does not include the add-ons; a portal page showing a description with an add-on draws it as nothing.
+- The portal (a second application) does not include the add-ons; a portal page showing a description with an add-on draws it as nothing, except an object reference, which is told by its key.
 - Searching the settings needs a WebExpress package whose property dialog knows the type `search`. With an older one of the same version the settings are plain text fields, which take the key or the name.
 - The live content of an add-on (lists, labels, schedules, included pages) is not part of the PDF; its place is empty there.
 - The server-side preview delegates to `EditorState.ToPlainText`. Stored titles, text properties and child content contribute words; live object query results are not fetched during extraction.

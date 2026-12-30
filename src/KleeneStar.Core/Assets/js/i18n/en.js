@@ -71,7 +71,7 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "dashboard.widget.related.description": "The pages that belong to a page, the most relevant first.",
     "editor.addon.category": "KleeneStar",
     "editor.addon.object.label": "Object reference",
-    "editor.addon.object.description": "Names an issue, asset or page and shows its title and current state.",
+    "editor.addon.object.description": "Names an issue, asset or page and shows its title and current state. Pasting the link of an object creates one, too.",
     "editor.addon.object.key": "Object",
     "editor.addon.object.search": "Search by key or title",
     "editor.addon.list.label": "Object list",

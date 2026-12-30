@@ -105,6 +105,11 @@ namespace KleeneStar.Core.WebRestApi
                 return WqlLabel.Suggest(prefix);
             }
 
+            if (argument.Index == 0 && WqlSla.Names.ContainsKey(argument.Predicate ?? ""))
+            {
+                return WqlSla.Suggest(prefix);
+            }
+
             // a link leads anywhere, so the keys are not narrowed to the workspace and the kind
             // of the prompt
             return isKey

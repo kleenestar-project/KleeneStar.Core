@@ -167,35 +167,52 @@ namespace KleeneStar.Core.WebManager
             IObjectTagManager tagManager
         )
         {
-            var facts = new SlaScopeFacts();
-
             if (@object is null)
             {
-                return facts;
+                return new SlaScopeFacts();
             }
 
-            var classPriorities = priorityManager?
-                .GetPriorities(new ClassIdParameter(@object.ClassId))
+            return Of
+            (
+                priorityManager?.GetPriorities(new ClassIdParameter(@object.ClassId)).ToList() ?? [],
+                GetPriorityFields(@object.ClassId, fieldManager).Select(x => valueManager?.GetValue(@object.Id, x)?.Data),
+                tagManager?.GetTags(@object.Id).Select(x => x?.Name) ?? []
+            );
+        }
+
+        /// <summary>
+        /// Returns the fields that hold the priority of the objects of a class.
+        /// </summary>
+        /// <param name="classId">The class.</param>
+        /// <param name="fieldManager">Reads the fields of the class.</param>
+        /// <returns>The ids of the fields; none where the manager is missing.</returns>
+        internal static IReadOnlyList<Guid> GetPriorityFields(Guid classId, IFieldManager fieldManager)
+        {
+            return fieldManager?
+                .GetFields(new ClassIdParameter(classId))
+                .Where(x => !x.Deprecated && x.State == FieldState.Active && x.FieldType == FieldType.Priority)
+                .Select(x => x.Id)
                 .ToList() ?? [];
+        }
+
+        /// <summary>
+        /// Builds the facts of an object from what was read of it.
+        /// </summary>
+        /// <param name="classPriorities">The priorities its class defines.</param>
+        /// <param name="values">The values of its priority fields.</param>
+        /// <param name="tags">The names of its tags.</param>
+        /// <returns>The facts.</returns>
+        internal static SlaScopeFacts Of(IReadOnlyCollection<Priority> classPriorities, IEnumerable<string> values, IEnumerable<string> tags)
+        {
+            var facts = new SlaScopeFacts();
 
             foreach (var priority in classPriorities.Where(x => !string.IsNullOrWhiteSpace(x.Name)))
             {
                 facts.ClassPriorities.Add(priority.Name.Trim());
             }
 
-            var priorityFields = fieldManager?
-                .GetFields(new ClassIdParameter(@object.ClassId))
-                .Where(x => !x.Deprecated && x.State == FieldState.Active && x.FieldType == FieldType.Priority)
-                .ToList() ?? [];
-
-            foreach (var field in priorityFields)
+            foreach (var data in values.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()))
             {
-                var data = valueManager?.GetValue(@object.Id, field.Id)?.Data?.Trim();
-
-                if (string.IsNullOrWhiteSpace(data))
-                {
-                    continue;
-                }
 
                 // the field stores the priority's name; an id is accepted as well, so a value
                 // written by another client still selects its agreement
@@ -209,12 +226,9 @@ namespace KleeneStar.Core.WebManager
                 }
             }
 
-            foreach (var tag in tagManager?.GetTags(@object.Id) ?? [])
+            foreach (var tag in tags.Where(x => !string.IsNullOrWhiteSpace(x)))
             {
-                if (!string.IsNullOrWhiteSpace(tag?.Name))
-                {
-                    facts.Tags.Add(tag.Name.Trim());
-                }
+                facts.Tags.Add(tag.Trim());
             }
 
             return facts;

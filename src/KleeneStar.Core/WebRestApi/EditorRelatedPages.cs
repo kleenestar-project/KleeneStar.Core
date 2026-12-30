@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -74,7 +75,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>
         /// The name of the object reference add-on in a stored document.
         /// </summary>
-        private const string ReferenceAddon = "ks-object";
+        private const string ReferenceAddon = ObjectReferences.AddonName;
 
         /// <summary>
         /// Returns the pages related to a page, the most relevant first.

@@ -13,7 +13,7 @@ webexpress.webui.EditorAddOns.register("ks-list", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [
-        kleenestar.core.EditorAddons.filterProperty("filter.wql.hint", "Kind = \"issue\" and isOpen()"),
+        kleenestar.core.EditorAddons.filterProperty(),
         kleenestar.core.EditorAddons.lookup("columns", "column", kleenestar.core.EditorAddons.t("list.columns"), kleenestar.core.EditorAddons.t("list.columns.none"),
             { multiple: true, separator: "," }),
         { name: "hierarchy", label: kleenestar.core.EditorAddons.t("list.hierarchy"), type: "switch", default: "false" },

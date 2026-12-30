@@ -291,7 +291,7 @@ namespace KleeneStar.Core.WebRestApi
             {
                 Id = loaded.Id.ToString(),
                 Author = loaded.Author?.Name ?? "",
-                Body = loaded.Content,
+                Body = BodyOf(loaded),
                 When = FormatTimestamp(loaded.Created)
             };
         }
@@ -495,6 +495,16 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Returns the body of a comment as the thread shows it.
+        /// </summary>
+        /// <param name="comment">The comment.</param>
+        /// <returns>The stored editor document or text; blank for a deleted comment.</returns>
+        protected virtual string BodyOf(Comment comment)
+        {
+            return comment.State == CommentState.Deleted ? "" : comment.Content;
+        }
+
+        /// <summary>
         /// Maps a <see cref="Comment"/> to its <see cref="RestApiCommentItem"/>
         /// representation, attaching the nested reply collection when one is supplied.
         /// </summary>
@@ -504,20 +514,18 @@ namespace KleeneStar.Core.WebRestApi
         /// mapping a freshly created comment that has no replies yet.</param>
         /// <param name="request">The HTTP request, used to localize the audience label.</param>
         /// <returns>The REST DTO.</returns>
-        private static RestApiCommentItem ToItem(Comment comment, IReadOnlyDictionary<Guid, List<Comment>> parentReplies, IRequest request)
+        private RestApiCommentItem ToItem(Comment comment, IReadOnlyDictionary<Guid, List<Comment>> parentReplies, IRequest request)
         {
             if (comment is null)
             {
                 return null;
             }
 
-            var isDeleted = comment.State == CommentState.Deleted;
-
             var item = new RestApiCommentItem
             {
                 Id = comment.Id.ToString(),
                 Author = comment.Author?.Name ?? "",
-                Body = isDeleted ? "" : comment.Content,
+                Body = BodyOf(comment),
                 When = FormatTimestamp(comment.Created),
                 Category = comment.State.ToString(),
 
@@ -559,7 +567,7 @@ namespace KleeneStar.Core.WebRestApi
                 {
                     Id = r.Id.ToString(),
                     Author = r.Author?.Name ?? "",
-                    Body = r.State == CommentState.Deleted ? "" : r.Content,
+                    Body = BodyOf(r),
                     When = FormatTimestamp(r.Created)
                 }).ToList();
             }

@@ -182,7 +182,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
 
             foreach (var item in targets.Where(x => x.Created >= period.From && x.Created < period.To).OrderBy(x => x.Created))
             {
-                document.Row(item.ObjectKey, CsvDocument.Date(item.Created), item.Policy, item.Target, item.Outcome, CsvDocument.Date(item.Deadline?.ToUniversalTime()));
+                document.Row(item.ObjectKey, CsvDocument.Date(item.Created), item.Policy, item.Target, item.Outcome, CsvDocument.Date(item.Deadline));
             }
 
             return document.ToResponse($"{insight}-{InsightSlaReport.Key}.csv");

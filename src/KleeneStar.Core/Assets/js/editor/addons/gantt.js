@@ -12,7 +12,7 @@ webexpress.webui.EditorAddOns.register("ks-gantt", {
     type: "block",
     category: kleenestar.core.EditorAddons.category,
     properties: [
-        kleenestar.core.EditorAddons.filterProperty("filter.wql.hint", "Kind = \"issue\""),
+        kleenestar.core.EditorAddons.filterProperty(),
         {
             name: "scale", label: kleenestar.core.EditorAddons.t("gantt.scale"), type: "select", default: "week",
             options: ["day", "week", "month"].map((value) => ({ value, label: kleenestar.core.EditorAddons.t("gantt.scale." + value) }))

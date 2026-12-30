@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebDashboard.Widgets;
 using KleeneStar.Core.WebFragment.Object;
 using KleeneStar.Core.WebRestApi;
 using System;
@@ -59,7 +60,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
                 return @object is null
                     ? Json(new { items = Array.Empty<object>(), total = 0, truncated = false })
-                    : Json(new { items = new[] { Project(new EditorObjectItem(@object, Category(@object)), request) }, total = 1, truncated = false });
+                    : Json(new { items = new[] { Project(new EditorObjectItem(@object, Category(@object)), request, description: true) }, total = 1, truncated = false });
             }
 
             var parent = Parameter(request, "parent");
@@ -130,7 +131,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         /// <param name="item">The object.</param>
         /// <param name="request">The request.</param>
         /// <param name="columns">The columns the author chose, or <see langword="null"/>.</param>
-        private static object Project(EditorObjectItem item, IRequest request, EditorObjectColumns columns = null)
+        /// <param name="description">Whether the opening of the description is told.</param>
+        private static object Project(EditorObjectItem item, IRequest request, EditorObjectColumns columns = null, bool description = false)
         {
             var @object = item.Object;
             var category = item.Category;
@@ -139,6 +141,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
             {
                 key = @object.Key,
                 summary = @object.Summary,
+                description = description ? ObjectWidgetText.Shorten(ProseText.ToPlainText(@object.Description)) : null,
                 uri = CoreHub.ObjectKindManager.ResolveDetailUri(@object)?.ToString(),
                 icon = ObjectIcon.Uri(@object),
                 kind = @object.Kind,

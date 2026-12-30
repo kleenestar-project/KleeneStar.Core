@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
@@ -13,7 +15,8 @@ namespace KleeneStar.Core.WebFragment
     /// what they show: the address of <c>/api/1/editor/objects</c> in
     /// <c>&lt;meta name="kleenestar.editor.objects"&gt;</c>, that of an object's pictures
     /// <c>/api/1/editor/media</c> in <c>&lt;meta name="kleenestar.editor.media"&gt;</c> and that of the news feed
-    /// <c>/api/1/blogs/feed</c> in <c>&lt;meta name="kleenestar.editor.news"&gt;</c>.
+    /// <c>/api/1/blogs/feed</c> in <c>&lt;meta name="kleenestar.editor.news"&gt;</c>. It also names
+    /// the addresses of the objects' own pages, by which the editor recognizes a pasted link.
     /// </summary>
     /// <remarks>
     /// The add-ons run wherever a document is edited or read - an object page, a dialog, a
@@ -76,6 +79,18 @@ namespace KleeneStar.Core.WebFragment
         public const string WqlMetaName = "kleenestar.editor.wql";
 
         /// <summary>
+        /// The name of the meta element carrying the addresses the detail pages of the objects
+        /// begin with, one per object kind and separated by blanks. The key of the object follows,
+        /// so a script tells the address of an object from any other one.
+        /// </summary>
+        public const string PagesMetaName = "kleenestar.editor.pages";
+
+        /// <summary>
+        /// A key that stands for any other while the address of a detail page is taken apart.
+        /// </summary>
+        private const string AnyKey = "KEY-0";
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
@@ -101,6 +116,11 @@ namespace KleeneStar.Core.WebFragment
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Plan>(visualTree, PlanMetaName);
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Editor.Choices>(visualTree, ChoicesMetaName);
             AddMeta<global::KleeneStar.Core.WWW.Api._1_.Objects.Wql>(visualTree, WqlMetaName);
+            visualTree?.AddMeta(PagesMetaName, string.Join(' ', CoreHub.ObjectKindManager.Kinds
+                .Select(x => x.DetailUri(AnyKey)?.ToString())
+                .Where(x => x is not null && x.EndsWith("/" + AnyKey, StringComparison.Ordinal))
+                .Select(x => x[..^AnyKey.Length])
+                .Distinct()));
 
             return null;
         }

@@ -43,7 +43,8 @@ namespace KleeneStar.Core.WebControl
         /// </summary>
         /// <param name="value">The stored description: an editor document or text.</param>
         /// <returns>
-        /// The words of the document with blocks separated by a single space, the text itself
+        /// The words of the document with blocks separated by a single space and an object it
+        /// references as its key (<see cref="ObjectReferences"/>), the text itself
         /// when it is no document, or the value as given when it is blank or does not parse.
         /// </returns>
         public static string ToPlainText(string value)
@@ -61,7 +62,7 @@ namespace KleeneStar.Core.WebControl
 
             try
             {
-                return EditorState.ToPlainText(value);
+                return EditorState.ToPlainText(ObjectReferences.ToKeys(value));
             }
             catch (JsonException)
             {
@@ -118,7 +119,7 @@ namespace KleeneStar.Core.WebControl
 
             try
             {
-                return EditorState.ToNodes(ToDocument(value));
+                return EditorState.ToNodes(ObjectReferences.ToLinks(ToDocument(value)));
             }
             catch (JsonException)
             {

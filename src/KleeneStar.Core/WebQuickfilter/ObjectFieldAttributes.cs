@@ -61,6 +61,7 @@ namespace KleeneStar.Core.WebQuickfilter
             "and", "or", "not", "order", "by", "asc", "desc", "take", "skip", "in", "is", "between",
             "null", "true", "false", "like", "contains", "starts", "ends", "with", "empty", WqlWithin.Name,
             "approvalPending", "approvalAwaitingMe", "approvalOverdue", "approvalApproved", "approvalRejected", "approvalCancelled",
+            "hasSla", "slaBreached", "slaAtRisk", "slaPaused", "slaMet",
             WqlRelation.LinkedTo, WqlRelation.HasLink, WqlRelation.LinkedWith, WqlRelation.LinkedChain,
             WqlFulltext.Name, WqlLabel.Name, WqlState.Open, WqlState.Done
         };
