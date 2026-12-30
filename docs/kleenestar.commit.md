@@ -78,6 +78,8 @@ A scope can be bound to the version it was based on: `ICommitScope.ExpectedNumbe
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IChange` = `Change`, `ICommit` = `Commit`, `IField` = `Field`, `IObject` = `Object`, `IUser` = `Identity`).
+
 The versioning architecture follows the modular, decoupled principle of the **KleeneStar** platform. At its center is the `CommitManager`, which is exclusively responsible for the lifecycle and access to all commits. It manages commit chains per object and provides a controlled interface for all versioning interactions. New commits are created exclusively via the `CommitManager` to ensure data integrity and consistent access rules; no mutation of an object can bypass it.
 
 The `ObjectManager` and the `CommitManager` are separate components with distinct responsibilities. The `ObjectManager` handles the business operations on objects (creation, updates, transitions, deletion). It delegates the history recording to the `CommitManager`, which appends the commit and applies the new values to the object's `Value` instances within the same transaction. This separation ensures that the versioning logic is isolated, testable, and reusable, while the transactional boundary guarantees that the current state and the head of the chain never diverge.
@@ -166,7 +168,7 @@ An integrated audit system documents all relevant actions around commits: access
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-The `ICommit` interface derives from `IModel` and defines the contract for a single commit: a unique identifier, the referenced object, the identifier of its predecessor commit, the commit type, the author, the timestamp, the optional message, and the ordered set of changes. The concrete `Commit` class implements `ICommit`. `IChange` describes a single field modification with its field reference, old value, and new value. The `Commits` collection of the `ICommitManager` exposes all managed commits, while the query methods provide object‑scoped access.
+A commit is the entity `Commit` of `KleeneStar.Model`: a unique identifier, the object, its predecessor commit, the commit type, the author, the timestamp, the optional message, and the ordered set of changes. A `Change` describes a single modification with its field or system property, old value, and new value. The query methods of the `ICommitManager` provide object-scoped access.
 
 ### Searching the History
 
@@ -298,13 +300,13 @@ Standard error responses follow the object API conventions: `400 Bad Request` fo
 
 ## Events
 
-Versioning events are published by the `CommitManager` via the **WebExpress** `EventManager`. These events allow other modules, plugins, or external systems to subscribe to relevant changes without being directly coupled to the `CommitManager`.
+The `CommitManager` announces its work as ordinary .NET events of its interface `ICommitManager`, raised in the process that did it; other processes and external systems do not receive them:
 
 |Event name        |Description
 |------------------|------------------------------------------------------------------------
-|`CommitAdded`     |Signals that a new commit has been appended to an object's history. The payload contains the object key, the commit number, the change type, the changed field keys, the timestamp, and the initiating user or module.
-|`CommitRestored`  |Indicates that a historical state was restored as a new commit. The payload contains the object key, the new commit number, the restored commit number, the timestamp, and the initiating user or module.
-|`CommitDiffed`    |Triggered when a diff between two commits is computed. The payload contains the object key, the commit numbers, the differing field keys, and the requesting user or module.
+|`CommitAdded`     |A new commit has been appended to an object's history (`Commit`: object, number, type, changes, time, account).
+|`CommitRestored`  |A historical state was restored as a new commit (`CommitRestoreResult`).
+|`CommitDiffed`    |A diff between two commits was computed (`CommitDiff`).
 
 ## Permissions Model
 

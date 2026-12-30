@@ -2,17 +2,17 @@
 
 # KleeneStar Form Management Concept
 
-Form management in **KleeneStar** enables the modeling, versioning, and control of UI schemas that cover both presentation and data capture at the class level. A form defines the layout, the structure of sections, bindings to fields, visibility rules, and validations for user input. The goal is to ensure consistent, secure, and auditable creation, display, and editing of objects.
+Form management in **KleeneStar** enables the modeling of the input and display masks of a class. A form defines the layout, its tabs and groups, and the fields that stand in them. The goal is to ensure consistent creation, display, and editing of objects.
 
-Forms are server-anchored, versionable, and multi-tenant. They have a close relationship with classes, fields, and workflows, for example as transition forms. Extension points via plugins are envisaged, creating a robust, rule-based presentation system that connects the semantic modeling of domain objects (classes and fields) with the interaction logic of forms and workflows.
+Forms are stored on the server and belong to one class. They have a close relationship with classes, fields, and workflows, for example as the form of a transition. A form carries a version number that each publication raises; it tells two editors that they worked on different states. Earlier versions are not kept. Forms contributed by plugins, visibility rules within a form and validations of their own are planned, not implemented.
 
-Authorization for forms follows the permission model of the associated class and is supplemented with form-specific rights. Visibility and usage rights are consolidated with class-, field-, and workflow-level permissions.
+Authorization for forms follows the permission model of the associated class: whoever administers the class administers its forms.
 
 Forms are used in different variants depending on the usage context. In the object context, they serve to capture, display, and edit individual objects of a class (Create, Edit, View). In the transition context, they are used as screens within workflow transitions. There are also compact partial views that can be embedded as subforms in pages, widgets, or compositions (e.g., for composite objects or subclasses).
 
 ## Lifecycle and States
 
-Form management in **KleeneStar** follows a clearly defined lifecycle aligned with that of classes. Forms go through the states active, archived, and deleted, with each state providing specific functions and constraints. In the active state a form is in productive use. Changes are possible at any time. The archived state makes a form read-only and serves for historization as well as referencing in older object versions. Once a form is deleted, it is removed immediately and permanently. State transitions are controlled and accompanied by tamper-proof logging. Restoration from archived back to active is possible.
+Forms are active or archived. An active form is in productive use and can be changed at any time. Archiving marks a form as no longer in use; it can be made active again. A deleted form is removed immediately and permanently, there is no retention period. Every change is recorded in the audit log.
 
 When fields are removed from a form, previously assigned values on affected objects remain intact. These fields still exist technically but may no longer be editable through the UI because they are not part of the active UI configuration. This ensures that existing data is not lost even if it is no longer directly accessible.
 
@@ -75,15 +75,17 @@ The **KleeneStar** data model forms the structural foundation for form managemen
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IField` = `Field`, `IForm` = `Form`, `IFormGroup` = `FormGroup`, `IFormTab` = `FormTab`).
+
 Form management in **KleeneStar** is designed as a modular and decoupled component of the overall architecture. At its center is the `FormManager`, responsible for the full lifecycle, consistency, and access to forms within a class. It manages all form definitions on the server and provides a controlled interface for creating, editing, and deleting them. Tight integration with the `ClassManager` ensures forms always operate within the structural context of their associated class.
 
-New forms are created exclusively via the `FormManager`, ensuring consistent administration and secure anchoring within the data model. Changes to existing forms are possible at any time and are safeguarded by a versioned, transactional storage system. At system startup, the `FormManager` loads all stored forms, builds form-specific indexes, and initializes subscribable events.
+The `FormManager` stores the forms in the database, in one transaction per change. Nothing is loaded ahead at start: a form is read when it is asked for, and reads are shared for the rest of a request (`RequestReadCache`).
 
 For a reactive and loosely coupled architecture, the `FormManager` exposes an event system through which other components can react to form-related changes without being directly dependent on the manager. This promotes modularity and facilitates extensibility.
 
-Access to forms is governed by a fine-grained permission model aligned with class permissions and augmented with form-specific rules. Context-dependent filters, time-limited rights, and audit requirements enable flexible control of read, write, and administrative access.
+Access to forms is governed by the grants on the class and its workspace.
 
-An integrated audit system records all relevant actions related to forms, including accesses, changes, archiving, deletions, and permission checks. Each action is logged with a timestamp, the user identity, the class and form reference, and the type of action performed. This data supports traceability, facilitates error analysis, ensures compliance, and enables restoration of previous states.
+Every change of a form is recorded in the audit log ([audit](kleenestar.audit.md)) with time, account and the changed values. Reads and permission checks are not recorded.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -185,13 +187,13 @@ An integrated audit system records all relevant actions related to forms, includ
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-The architecture model extends **KleeneStar** form management with a hierarchical structure that enables flexible, modular, and visually differentiated form design. At its core is the IForm interface describing a form as a standalone unit. Each form consists of a set of tabs (`IFormTab`), each containing one group (`IFormGroup`). These groups form the structural basis for arranging form elements and can contain both concrete fields as leaves and further groups as inner nodes. This creates a nested tree that can represent complex layouts and logical groupings within a form.
+The architecture model extends **KleeneStar** form management with a hierarchical structure that enables flexible, modular, and visually differentiated form design. At its core is the entity `Form` of `KleeneStar.Model`, a standalone unit. Each form consists of a set of tabs (`FormTab`), each containing one group (`FormGroup`). These groups form the structural basis for arranging form elements and can contain both concrete fields as leaves and further groups as inner nodes. This creates a nested tree that can represent complex layouts and logical groupings within a form.
 
-The group elements themselves are polymorphic and realized through specialized `IFormGroup` implementations. These include `FormGroupVertical`, `FormGroupHorizontal`, `FormGroupMix`, `FormGroupColumnVertical`, `FormGroupColumnHorizontal`, and `FormGroupColumnMix`. Each variant defines a specific layout behavior: `FormGroupVertical` enables vertical stacking of fields with labels and help texts. `FormGroupHorizontal` provides a horizontal arrangement. The mix variants combine these approaches, for example via vertical fields with help text below or column-based layouts with flexible alignment. This variety allows precise control over the visual presentation and supports both simple and complex UIs.
+The group elements themselves are polymorphic and realized through specialized implementations of `FormGroup`. These include `FormGroupVertical`, `FormGroupHorizontal`, `FormGroupMix`, `FormGroupColumnVertical`, `FormGroupColumnHorizontal`, and `FormGroupColumnMix`. Each variant defines a specific layout behavior: `FormGroupVertical` enables vertical stacking of fields with labels and help texts. `FormGroupHorizontal` provides a horizontal arrangement. The mix variants combine these approaches, for example via vertical fields with help text below or column-based layouts with flexible alignment. This variety allows precise control over the visual presentation and supports both simple and complex UIs.
 
 The `IFormManager` acts as the central control unit for form management. It provides methods for creating, copying, querying, and removing forms and ensures that all changes are communicated system-wide via events such as `FormAdded`, `FormUpdated`, and `FormRemoved`. This enables other components to react to form changes without being directly coupled to the manager, supporting loose coupling and architectural extensibility.
 
-All forms also have a lifecycle state (`FormState`) distinguishing between active, archived, and deleted.
+All forms also have a state (`FormState`): active or archived.
 
 ## UI Concepts and Pages
 
@@ -205,7 +207,7 @@ Using concrete use cases, the UI demonstrates how forms are created, edited, or 
 
 The class management page forms the central administration UI for all class types within a workspace and is closely linked to **KleeneStar**’s form management. In addition to structured maintenance of classes, it serves as the entry point for assigning and managing form-based UIs.
 
-The tabular overview shows key attributes per class such as name, description, and status. The options menu provides various administration functions, including Manage Forms for creating, structuring, versioning, or archiving forms. This enables targeted design of input and display UIs for class objects and ensures forms always fit the semantic and process context of the respective class.
+The tabular overview shows key attributes per class such as name, description, and status. The options menu provides various administration functions, including Manage Forms for creating, structuring, or archiving forms. This enables targeted design of input and display UIs for class objects and ensures forms always fit the semantic and process context of the respective class.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -443,7 +445,7 @@ Copying creates a new form with key properties inherited from the original, incl
 
 ### Form Management - Delete (Modal)
 
-Deleting a form is a critical operation handled via a dedicated modal to avoid accidental removals. The dialog clearly identifies the affected form including name and class. As an additional safeguard, the exact form name must be typed manually. Only then is the "Delete" action enabled. The dialog explains consequences such as complete removal of the form and assigned fields. Dependent structures and UI logic may be affected. The operation can be canceled at any time via "Cancel" without applying changes.
+Deleting a form is a critical operation handled via a dedicated modal to avoid accidental removals. The dialog names the affected form. As an additional safeguard the dialog shows a text - the id of the form; its name, as the mockup shows it, is planned - that must be typed before the *Delete* button is enabled. *Cancel* leaves the dialog without changes. The fields of the class and the values of its objects stay.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -489,53 +491,47 @@ This sitemap provides the technical and functional foundation for managing forms
 
 Each route is designed to precisely support a specific phase in the form lifecycle. Separation of paths ensures clear responsibilities, consistent UX, and traceable implementation.
 
-|Path                                                                    |Page/View       |Description
-|------------------------------------------------------------------------|----------------|-------------
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms`                   |Form management |Central overview and maintenance of all forms of a class (search/filter/pagination).
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/add`               |Create form     |Create a new form (becomes active immediately).
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}`         |Form detail     |Metadata, status (Active/Archived), field assignments.
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/edit`    |Edit form       |Change metadata (e.g., name).
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/copy`    |Copy form       |Create a copy of a form.
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/archive` |Archive form    |Moves the current active version to "Archived".
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/restore` |Restore form    |Restores an archived version as the new active version.
-|`/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/delete`  |Delete form     |Confirmed, final removal (after dependency checks).
+|Path                   |Page/View|Description
+|-----------------------|---------|---------------------------------------------
+|`/forms/{classId}`     |Overview |All forms of a class with search and filters.
+|`/forms/{classId}/add` |Create   |Dialog that creates a form in the class.
+|`/form/{formId}`       |Detail   |Detail page of a form.
+|`/form/{formId}/edit`  |Edit     |Dialog that changes a form.
+|`/form/{formId}/copy`  |Copy     |Dialog that copies a form.
+|`/form/{formId}/delete`|Delete   |Dialog that confirms the removal.
 
 ## API Interfaces (REST) - Form Management
 
 The interfaces are REST-oriented, use JSON, enforce server-side validation, and apply changes immediately after successful checks. Status codes indicate results.
 
-|Endpoint                                                                    |HTTP Method |Description
-|----------------------------------------------------------------------------|------------|------------
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms`                   |GET         |Lists all forms of a class.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms`                   |POST        |Creates a new form and activates it immediately.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}`         |GET         |Returns form metadata.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}`         |PUT         |Updates the form.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}`         |DELETE      |Permanently removes a form. Active forms must be archived first.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/archive` |POST        |Archives the current active version (read-only).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/restore` |POST        |Restores an archived version as the new active version.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/forms/{formKey}/copy`    |POST        |Copies a form.
+|Endpoint                              |HTTP Method     |Description
+|--------------------------------------|----------------|--------------------------------------------------------------
+|`/api/1/forms`                        |GET             |Lists, filters (`q`, `wql`) and pages.
+|`/api/1/forms?id={id}`                |GET             |Returns a form.
+|`/api/1/forms`                        |POST            |Creates a form.
+|`/api/1/forms?id={id}`                |PUT, PATCH      |Changes a form; a field the payload leaves out stays as it is.
+|`/api/1/forms?id={id}`                |DELETE          |Removes a form.
+|`/api/1/forms/state`                  |GET             |Selection list of the states.
+|`/api/1/forms/uniquename`             |GET             |Whether a name is still free in the class.
+|`/api/1/forms/wql`                    |GET             |Suggestions for a WQL expression.
+|`/api/1/forms/{classId}/table`        |GET             |Rows of the overview of a class.
+|`/api/1/forms/{classId}/quickfilter`  |GET             |Quickfilters of that overview.
+|`/api/1/forms/formeditor?id={id}`     |GET, PUT        |The structure of a form for the editor; the PUT publishes it.
+|`/api/1/forms/formeditordraft?id={id}`|GET, PUT, DELETE|The shared draft of a form.
 
-In the context of form management in **KleeneStar**, different HTTP status codes clearly indicate the outcome of operations. Successful interactions are confirmed as follows: creating or copying a form returns `201 Created`, signaling a new resource was created successfully. General read and write operations—such as retrieving form information, editing metadata, or running preview and validation—return `200 OK`, indicating successful processing without resource creation. Deleting a form returns `204 No Content`, indicating the deletion succeeded and no further data is returned.
+The endpoints answer `200 OK` for a read or a change, `201 Created` for a new entry, `400 Bad Request` with the messages of the validation, `401 Unauthorized` without an account, `403 Forbidden` without the permission and `404 Not Found` for an unknown id.
 
 ## Form Events
 
-Form management in **KleeneStar** uses the central **WebExpress** `EventManager` to publish all relevant system events. Each event represents a clearly defined action or state change within the form lifecycle. These events serve as system-wide signals enabling connected components to react immediately and in context. UIs can update dynamically, audit logs can be extended automatically, and external integrations or follow-up processes can be triggered. This event processing provides a transparent, reactive, and extensible infrastructure for consistent control of form states across the system.
+The `FormManager` announces changes as ordinary .NET events of its interface `IFormManager` (`EventHandler<Form>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`.
 
-The following events are published by the `FormManager` via the **WebExpress** `EventManager`:
+|Event Name   |Description
+|-------------|--------------------------------------------------------------------------------------
+|`FormAdded`  |A form was created, also by copying one.
+|`FormUpdated`|A form was changed, a publication of its structure and a change of its state included.
+|`FormRemoved`|A form was deleted.
 
-|Event Name       |Description
-|-----------------|-------------------------------------------------------------------------
-|`FormCreated`    |New form created and activated (initial version).
-|`FormUpdated`    |Form changed. New active version created.
-|`FormActivated`  |Activation of a new version with simultaneous archiving of the predecessor.
-|`FormArchived`   |Form version set to "Archived" (read-only).
-|`FormRestored`   |Archived version restored as new active version.
-|`FormDeleted`    |Form permanently removed (after retention/dependency checks).
-|`FormCopied`     |Form successfully copied (new active version).
-|`FormAssigned`   |Form assigned to a workflow transition.
-|`FormUnassigned` |Form unassigned from a workflow transition.
-
-Each event in priority management carries a structured payload containing essential metadata for processing and traceability. This includes the unique form key and its associated class key, a timestamp marking when the action occurred, the context of the triggering user or module, and the type and source of the action. These details ensure that events are clearly identifiable, auditable, and actionable across the system.
+Planned, not implemented: events of their own for archiving, restoring and copying a form and for its use as the form of a transition.
 
 ## Permission Model - Form Management
 
@@ -545,7 +541,7 @@ A user receives the permissions defined by a given policy for all forms of a cla
 
 Administrators with the `form_admin_policy` may manage class profiles and thus control the assignment of policies to groups, defining which actions are allowed in form management for a class.
 
-The following fine-grained permissions form the basis for comprehensive and controlled form management:
+Every permission below is declared and can be granted through its policies. What the pages and endpoints ask today is coarser: reading forms comes with reading the content of the class, and every change of forms asks for `class_update` on the class, which `workspace_update` on its workspace implies. Asking the finer permissions one by one is planned.
 
 |Permission               |Description
 |-------------------------|------------------------------------------------------
@@ -566,16 +562,16 @@ These permissions are bundled into logical policies representing common use case
 |------------------------|------------------------------------|------------------------------------------------------------------------
 |`form_admin_policy`     |Full access to form management      |includes all `form_*` permissions
 |`form_publisher_policy` |Lifecycle control without deletion  |`form_read`, `form_archive`, `form_restore`, `form_export`
-|`form_edit_policy`      |Model maintenance                   |`form_read`, `form_update`, `form_validate`, `form_preview`, `form_copy`
+|`form_edit_policy`      |Model maintenance                   |`form_read`, `form_update`, `form_copy`
 |`form_view_policy`      |Read-only access                    |`form_read`
 |`form_importer_policy`  |Import                              |`form_import`
 |`form_exporter_policy`  |Export                              |`form_export`
 
-Creation, changes, archiving/restoration, deletion, assignments, and permission changes are logged in an audit-proof manner with context (time, user, source).
+There is no import or export of single forms; `form_import` and `form_export` are declared for it. Forms travel with the export of a workspace ([transfer](kleenestar.transfer.md)).
 
 ## Conclusion
 
-Server-side form management in **KleeneStar** provides a structured and powerful foundation for creating and managing forms in the class context. The tree-like organization of content and the direct binding to class attributes yield a flexible and extensible model. The central `FormManager` handles all key tasks from storage to event handling. The UI and REST API enable comprehensive operation and integration. For a complete implementation, technical and conceptual details still need to be clarified, particularly around structural changes, performance, accessibility, import/export, and consistent rights management across all layers.
+Server-side form management in **KleeneStar** provides a structured and powerful foundation for creating and managing forms in the class context. The tree-like organization of content and the direct binding to class attributes yield a flexible model. The central `FormManager` handles storage and announces changes. Planned beyond that are visibility rules within a form, the import and export of single forms, and the evaluation of the finer form permissions.
 
 
 ## Inherited Standard Forms

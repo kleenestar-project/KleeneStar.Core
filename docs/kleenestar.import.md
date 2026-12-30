@@ -93,8 +93,9 @@ then on (the page is read again). A refused file is told with the reason. The zo
 and link-local ones are refused unless `AllowLocalAddresses` is set. A **database** connection is
 defined by the operator and names the workspaces that may use it; workspace administrators never
 enter connection strings. The query runs with the rights of the configured account, so give that
-account only what those workspaces may see. SQLite files are opened read-only; for SQL Server the
-SQL Server provider assembly has to be deployed.
+account only what those workspaces may see. SQLite files are opened read-only. For SQL
+Server the operator deploys the client library `Microsoft.Data.SqlClient` beside the host; KleeneStar
+does not ship it.
 
 ## Installation settings
 
@@ -107,7 +108,7 @@ SQL Server provider assembly has to be deployed.
   "MaxSizeMegabytes": 32,
   "MaxRows": 10000,
   "Connections": {
-    "crm": { "Provider": "SqlServer", "ConnectionString": "…", "Workspaces": "SALES,SUPPORT" }
+    "crm": { "Provider": "Sqlite", "ConnectionString": "Data Source=/srv/crm/crm.db", "Workspaces": "SALES,SUPPORT" }
   }
 }
 ```

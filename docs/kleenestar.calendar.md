@@ -229,18 +229,19 @@ Copying a calendar reuses the weekly schedule and holiday list of an existing en
 
 ### Calendar Management - Delete (Modal)
 
-Deleting a calendar is irreversible. The modal warns that every `SlaPolicy` referencing the calendar will have its `CalendarId` set to `null` (and therefore fall back to the class default calendar). A confirmation entry of the calendar name is required before the "Delete" button becomes active.
+Deleting a calendar is irreversible. The modal warns that every `SlaPolicy` referencing the calendar will have its `CalendarId` set to `null` (and therefore fall back to the class default calendar). As an additional safeguard the dialog shows a text - the id of the calendar - that must be typed before the *Delete* button is enabled. *Cancel* leaves the dialog without changes.
 
 ## Sitemap Calendar Management
 
-|Path                                                                                |Page              |Description
-|------------------------------------------------------------------------------------|------------------|-------------------------------------------------------------
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars`                           |Calendar mgmt     |Central overview of all calendars of a class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/add`                       |Calendar creation |Modal for creating a new calendar within the class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}`             |Calendar detail   |Detail view of a single calendar with schedule and holidays.
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/edit`        |Calendar edit     |Modal for changing scalar properties, schedule, and holidays.
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/copy`       |Calendar copy    |Modal for duplicating an existing calendar.
-|`/workspaces/{workspaceKey}/classes/{classKey}/calendars/{calendarKey}/delete`      |Calendar delete   |Modal for confirming permanent removal.
+|Path                               |Page/View  |Description
+|-----------------------------------|-----------|-------------------------------------------------
+|`/calendars/{classId}`             |Overview   |All calendars of a class with search and filters.
+|`/calendars/{classId}/add`         |Create     |Dialog that creates a calendar in the class.
+|`/calendar/{calendarId}`           |Detail     |Detail page of a calendar.
+|`/calendar/{calendarId}/edit`      |Edit       |Dialog that changes a calendar.
+|`/calendar/{calendarId}/copy`      |Copy       |Dialog that copies a calendar.
+|`/calendar/{calendarId}/delete`    |Delete     |Dialog that confirms the removal.
+|`/calendar/{calendarId}/permission`|Permissions|Dialog with the grants on a calendar.
 
 ## API Interfaces (REST Endpoints) - Calendar Management
 
@@ -250,21 +251,21 @@ For programmatic interaction, automation, and form rendering, calendars are expo
 |----------------------------------------------------------|------------|------------------------------------------------------------
 |`/api/1/calendars`                                        |GET         |Lists all calendars, paginated and filterable.
 |`/api/1/calendars`                                        |POST        |Creates a new calendar. Requires `name`, `classId`, and (optionally) the schedule and holiday list.
-|`/api/1/calendars/{calendarKey}`                          |GET         |Returns detail of a calendar including schedule and holidays.
-|`/api/1/calendars/{calendarKey}`                          |PUT         |Updates the calendar in one transaction.
-|`/api/1/calendars/{calendarKey}`                          |DELETE      |Permanently deletes the calendar. Existing `SlaPolicy.CalendarId` references are nulled.
+|`/api/1/calendars?id={id}`                             |GET         |Returns detail of a calendar including schedule and holidays.
+|`/api/1/calendars?id={id}`                             |PUT         |Updates the calendar in one transaction.
+|`/api/1/calendars?id={id}`                             |DELETE      |Permanently deletes the calendar. Existing `SlaPolicy.CalendarId` references are nulled.
 |`/api/1/calendars/state`                                  |GET         |REST selection of `CalendarState` values (used by the state dropdown).
 |`/api/1/calendars/timezone`                               |GET         |REST selection of common IANA time zones (used by the timezone dropdown).
 |`/api/1/calendars/uniquename`                             |GET         |Validates that a candidate name is available within the class.
 |`/api/1/calendars/wql`                                    |GET         |WQL prompt suggestions for the calendar advanced search.
-|`/api/1/calendars/{classKey}/table`                       |GET         |Table-row backing for the calendar view (class-scoped).
-|`/api/1/calendars/{classKey}/quickfilter`                 |GET         |Quick-filter chips ("Active", "Archived", "Default").
+|`/api/1/calendars/{classId}/table`                       |GET         |Table-row backing for the calendar view (class-scoped).
+|`/api/1/calendars/{classId}/quickfilter`                 |GET         |Quick-filter chips ("Active", "Archived", "Default").
 
 Standard HTTP status codes apply: `200`/`201`/`204` for success, `400` for validation errors (e.g. duplicate name), `401` for unauthenticated, `403` for forbidden, `404` for unknown calendar/class.
 
 ## Calendar Events
 
-The `CalendarManager` publishes the following events via the **WebExpress** `EventManager`. Other managers (notably `SlaManager`) and UI components can subscribe to react to changes:
+The `CalendarManager` announces changes as ordinary .NET events of its interface `ICalendarManager` (`EventHandler<Calendar>`). They are raised in the process that made the change, after it was stored; other processes and external systems do not receive them:
 
 |Event Name         |Description
 |-------------------|----------------------------------------------------------------

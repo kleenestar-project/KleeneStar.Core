@@ -8,11 +8,11 @@ Priorities are anchored server-side, multi-tenant capable, and tightly bound to 
 
 Each priority is assigned to one or more priority fields. Such a field can contain a subset or the entirety of all available priorities, thus enabling context-specific selection within objects.
 
-In the object context, priorities serve to display and rate individual objects. In the SLA context, they are linked to response and resolution times. Extension points also allow the integration of plugins for rule-based derivation or dynamic calculation of context-based priorities.
+In the object context, priorities serve to display and rate individual objects. In the SLA context, they are linked to response and resolution times. Deriving a priority by rules is the matter of the automations (`KleeneStar.Automation`); a priority carries no rules of its own.
 
 ## Lifecycle and States
 
-Priority management follows a structured lifecycle analogous to the class model. States: active, archived, deleted. Active means productive use. Changes are possible at any time. Archived preserves an immutable version and serves reference purposes (e.g., for older object states). Deleted removes a priority irrevocably. State transitions are logged in an audit-proof manner. Restoration from archived back to active is possible.
+Priorities are active or archived. An active priority is in productive use and can be changed at any time. Archiving marks it as no longer in use; it can be made active again. A deleted priority is removed immediately and irrevocably. Every change is recorded in the audit log.
 
 If a priority is removed, references stored on objects or historical evaluations remain (historization). The priority continues to exist technically for historical reference but is no longer assignable if it was deleted.
 
@@ -75,13 +75,15 @@ The **KleeneStar** data model forms the structural foundation for priority manag
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IPriority` = `Priority`).
+
 Priority management in **KleeneStar** is modular and deliberately decoupled from other components. The central element is the `PriorityManager`, which controls the entire lifecycle of priorities, ensures their consistency, and regulates access within a class. It manages all priority definitions server-side and provides a controlled interface for creation, modification, archiving, and deletion. Tight integration with the `ClassManager` ensures that priorities are always used in a context-appropriate manner.
 
-New priorities are created exclusively through the `PriorityManager`. Changes are versioned and persisted transactionally, ensuring a consistent and traceable state at all times. On system startup, the manager loads all existing priorities, builds indexes (for example by score or category), and initializes relevant events.
+The `PriorityManager` stores the priorities in the database, in one transaction per change. Nothing is loaded ahead at start: a priority is read when it is asked for, and reads are shared for the rest of a request (`RequestReadCache`).
 
-An integrated event system enables reactive coupling with other components. These can react to events such as `PriorityCreated` or `PriorityUpdated` and trigger corresponding follow-up actions, such as recalculating SLAs or adjusting escalation logics.
+Other components react to the events `PriorityAdded`, `PriorityUpdated` and `PriorityRemoved` of the manager.
 
-The audit system records every relevant action in the lifecycle of a priority. This includes creation, modification, archiving, restoration, and deletion, as well as adjustments to rule definitions, escalation configurations, or permission assignments. In this way, complete traceability and compliance-compliant management are ensured.
+Every change of a priority is recorded in the audit log ([audit](kleenestar.audit.md)) with time, account and the changed values. Reads and permission checks are not recorded.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -157,7 +159,7 @@ The audit system records every relevant action in the lifecycle of a priority. T
 
 The model shown represents the core functions of priority management in **KleeneStar**. The starting point is the generic `IComponentManager` interface, which serves as a base for manager components. Building on this, `IPriorityManager` specifies the administration of priorities and provides methods for their lifecycle. These include adding, updating, copying, and deleting priorities, as well as the ability to query priorities of a class in a targeted manner. This is complemented by events such as `PriorityAdded`, `PriorityUpdated`, or `PriorityRemoved`, which enable reactive coupling with other system parts and can, for example, trigger SLA recalculations or escalation logic.
 
-The actual priority is described via the `IPriority` interface, which contains central attributes such as Id, name, and description. The state is formalized by the `PriorityState` enumeration and distinguishes between active and archived priorities. Other properties such as the reference to the associated class and timestamps for creation and update ensure context binding and traceability. The concrete implementation is carried out by the priority class, which adopts all defined properties and is used in the system as a persistent entity.
+The actual priority is the entity `Priority` of `KleeneStar.Model`, which contains central attributes such as Id, name, and description. The state is formalized by the `PriorityState` enumeration and distinguishes between active and archived priorities. Other properties such as the reference to the associated class and timestamps for creation and update ensure context binding and traceability.
 
 ## UI Concepts and Pages
 
@@ -406,16 +408,14 @@ This sitemap provides the technical and functional foundation for managing prior
 
 Each route is designed to specifically support a given phase in a priority’s lifecycle. The separation of paths ensures clear responsibilities, a consistent user experience, and a traceable technical implementation. The result is a robust, modular system for controlling classification logic in the class context.
 
-|Path                                                                     |Page/View         |Description
-|-------------------------------------------------------------------------|------------------|-----------
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities`               |Priority overview |Central overview (search/filter/pagination).
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/add`           |Create priority   |Creates a new active priority.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}`         |Priority detail   |Metadata, state, rules, references.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/edit`    |Edit priority     |Change metadata / score / category.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/copy`    |Copy priority     |Copies an existing priority.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/archive` |Archive priority  |Archives the active version.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/restore` |Restore priority  |Restores an archived version.
-|`/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/delete`  |Delete priority   |Final removal.
+|Path                           |Page/View|Description
+|-------------------------------|---------|--------------------------------------------------
+|`/priorities/{classId}`        |Overview |All priorities of a class with search and filters.
+|`/priorities/{classId}/add`    |Create   |Dialog that creates a priority in the class.
+|`/priority/{priorityId}`       |Detail   |Detail page of a priority.
+|`/priority/{priorityId}/edit`  |Edit     |Dialog that changes a priority.
+|`/priority/{priorityId}/copy`  |Copy     |Dialog that copies a priority.
+|`/priority/{priorityId}/delete`|Delete   |Dialog that confirms the removal.
 
 ## API Interfaces (REST) - Priority Management
 
@@ -423,38 +423,33 @@ For programmatic interaction, external integrations, and automation, **KleeneSta
 
 Priority management is performed via the following endpoints:
 
-|Endpoint                                                                     |HTTP Method |Description
-|-----------------------------------------------------------------------------|------------|-----------
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities`               |GET         |Lists all priorities of a class.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities`               |POST        |Creates a new priority (active).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}`         |GET         |Reads metadata / rules.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}`         |PUT         |Updates a priority.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}`         |DELETE      |Permanently deletes (archived only).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/archive` |POST        |Archives the active version.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/restore` |POST        |Sets archived version active.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/priorities/{key}/copy`    |POST        |Copies a priority.
+|Endpoint                                 |HTTP Method|Description
+|-----------------------------------------|-----------|------------------------------------------------------------------
+|`/api/1/priorities`                      |GET        |Lists, filters (`q`, `wql`) and pages.
+|`/api/1/priorities?id={id}`              |GET        |Returns a priority.
+|`/api/1/priorities`                      |POST       |Creates a priority.
+|`/api/1/priorities?id={id}`              |PUT, PATCH |Changes a priority; a field the payload leaves out stays as it is.
+|`/api/1/priorities?id={id}`              |DELETE     |Removes a priority.
+|`/api/1/priorities/state`                |GET        |Selection list of the states.
+|`/api/1/priorities/uniquename`           |GET        |Whether a name is still free in the class.
+|`/api/1/priorities/wql`                  |GET        |Suggestions for a WQL expression.
+|`/api/1/priorities/{classId}/table`      |GET        |Rows of the overview of a class.
+|`/api/1/priorities/{classId}/quickfilter`|GET        |Quickfilters of that overview.
+|`/api/1/priorities/move`                 |PUT        |Changes the order of the priorities of a class.
 
-In the context of form management in **KleeneStar**, different HTTP status codes clearly indicate the outcome of operations. Successful interactions are confirmed as follows: creating or copying a form returns `201 Created`, signaling a new resource was created successfully. General read and write operations—such as retrieving form information, editing metadata, or running preview and validation—return `200 OK`, indicating successful processing without resource creation. Deleting a form returns `204 No Content`, indicating the deletion succeeded and no further data is returned.
+The endpoints answer `200 OK` for a read or a change, `201 Created` for a new entry, `400 Bad Request` with the messages of the validation, `401 Unauthorized` without an account, `403 Forbidden` without the permission and `404 Not Found` for an unknown id.
 
 ## Priority Events
 
-Priority management in **KleeneStar** uses the central **WebExpress** `EventManager` to publish all relevant system events. Each event represents a clearly defined action or state change in the lifecycle of a priority. These events serve as system-wide signals that enable connected components to react immediately and contextually.
+The `PriorityManager` announces changes as ordinary .NET events of its interface `IPriorityManager` (`EventHandler<Priority>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`.
 
-Through event processing, user interfaces can be updated dynamically, audit logs can be expanded automatically, and external integrations or subsequent processes can be triggered. This creates a transparent, reactive, and extensible infrastructure for consistent control of priority states throughout the system.
+|Event Name       |Description
+|-----------------|---------------------------------------------------------
+|`PriorityAdded`  |A priority was created, also by copying one.
+|`PriorityUpdated`|A priority was changed, its order and its state included.
+|`PriorityRemoved`|A priority was deleted.
 
-The following events are published by the `PriorityManager` via the **WebExpress** `EventManager`:
-
-|Event Name            |Description
-|----------------------|-----------
-|`PriorityCreated`     |New priority created (active).
-|`PriorityUpdated`     |Changes saved (new version active).
-|`PriorityArchived`    |Priority archived (read-only).
-|`PriorityRestored`    |Archived version active again.
-|`PriorityDeleted`     |Priority removed.
-|`PriorityCopied`      |Priority copied (active).
-|`PriorityRuleChanged` |Rules modified.
-
-Each event triggered within priority management includes a structured payload that delivers all relevant context for downstream processing. This payload contains the unique identifier of the priority and its related class, a timestamp marking the moment of the event, details about the initiating user or system module, and metadata describing the nature and origin of the action. This structure ensures that priority events are clearly traceable, context-aware, and seamlessly usable across reactive components, audit trails, and external integrations.
+Planned, not implemented: events of their own for archiving, restoring and copying a priority.
 
 ## Permission Model
 
@@ -464,19 +459,19 @@ A user receives the rights defined in a policy for all priorities of a class if 
 
 Administrators with the `priority_admin_policy` can manage class profiles and thereby control the assignment of policies to groups. They determine which actions are permitted for a class within the scope of priority management.
 
-The following individual permissions form the basis for comprehensive and controlled management of priorities:
+Every permission below is declared and can be granted through its policies. What the pages and endpoints ask today is coarser: reading priorities comes with reading the content of the class, and every change of priorities asks for `class_update` on the class, which `workspace_update` on its workspace implies. Asking the finer permissions one by one is planned.
 
 |Permission         |Description
 |-------------------|-----------------------------------------------
 |`priority_create`  |Create new priorities.
-|`priority_read`    |Read metadata, rules, states.
-|`priority_update`  |Modify (score, category, rules, description).
+|`priority_read`    |Read metadata and states.
+|`priority_update`  |Modify (name, description, order, state).
 |`priority_delete`  |Permanent deletion (archived only).
 |`priority_archive` |Archive active priorities.
 |`priority_restore` |Restore archived versions.
 |`priority_copy`    |Copy existing priorities.
 |`priority_import`  |Import external priority definitions.
-|`priority_export`  |Export (incl. rules).
+|`priority_export`  |Export priority definitions.
 
 These permissions are grouped into policies that reflect typical roles and responsibilities. Policies can be assigned to global groups via the class profile.
 
@@ -484,17 +479,17 @@ These permissions are grouped into policies that reflect typical roles and respo
 |----------------------------|-----------------------------------|------------------------------------------------------------
 |`priority_admin_policy`     |Full access                        |all `priority_*`
 |`priority_publisher_policy` |Lifecycle control without deletion |`priority_read`, `priority_archive`, `priority_restore`, `priority_export`
-|`priority_edit_policy`      |Model/rule maintenance             |`priority_read`, `priority_update`, `priority_copy`
+|`priority_edit_policy`      |Model maintenance                  |`priority_read`, `priority_update`, `priority_copy`
 |`priority_view_policy`      |View only                          |`priority_read`
 |`priority_importer_policy`  |Import                             |`priority_import`
 |`priority_exporter_policy`  |Export                             |`priority_export`
 
-All actions including creation, modification, archiving, restoration, deletion, and permission changes are logged in a manner that ensures audit security. Each entry records the timestamp, user information, and the origin of the action to maintain transparency and enable full traceability across the system.
+There is no import or export of single priorities; `priority_import` and `priority_export` are declared for it. Priorities travel with the export of a workspace ([transfer](kleenestar.transfer.md)).
 
 ## Conclusion
 
 Server-side priority management in **KleeneStar** provides a structured and powerful foundation for creating and maintaining priorities in the class context. By directly linking to class attributes and hierarchical organization, a flexible and extensible model emerges that can be efficiently integrated into existing processes.
 
-The central `PriorityManager` takes on all tasks related to storage, event processing, and lifecycle control. The user interface and REST API enable comprehensive operation and easy connection of external systems.
+The central `PriorityManager` takes on storage and announces changes. The user interface and the REST API serve the same operations.
 
-However, further technical and conceptual details remain to be clarified for complete implementation. These include structural changes, performance aspects, accessibility, import and export functions, and consistent rights management across all system levels.
+Planned beyond that are the import and export of single priorities and the evaluation of the finer priority permissions.

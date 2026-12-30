@@ -17,7 +17,7 @@ A SQLite installation backs itself up (`WebMaintenance/DatabaseBackups`):
 - **Never overwritten.** Each backup is a new file `kleenestar-yyyyMMdd-HHmmss.db`.
 - **Scheduled** by the automation worker's hourly housekeeping (`RunDue`); a failing backup is logged and does not stop the queue.
 - **On demand:** `POST /api/1/maintenance/backups` (installation administrators); `GET` lists them. The endpoint never serves a backup's content - a copy of the whole database is taken from the server's disk, not downloaded through the application.
-- Another database (PostgreSQL, SQL Server) is backed up with its own tools; the endpoint says so.
+- SQLite is the only database a provider exists for today. An installation with a provider of its own backs its database up with the tools of that database; the endpoint says so.
 
 **In the settings.** *Settings → System → Database settings* shows the connection (secrets of the connection string masked), the applied and pending migrations, the largest tables and, for SQLite, the backup directory, the schedule and the latest backups, with a button that takes one now (`POST /api/1/maintenance/backups`).
 
@@ -26,7 +26,7 @@ A SQLite installation backs itself up (`WebMaintenance/DatabaseBackups`):
 1. Stop the installation.
 2. Keep the current database aside (`data/db/kleenestar.db` and its `-wal`/`-shm` files).
 3. Copy the chosen backup to `data/db/kleenestar.db`.
-4. Start the installation in the version that wrote the backup (see *Updating during the alpha phase*); the search index rebuilds from the database where it does not match (`kleenestar.search.md`).
+4. Start the installation in the version that wrote the backup (see *Updating during the alpha phase*). There is no search index to rebuild.
 
 What a running installation recovers on its own after a crash:
 

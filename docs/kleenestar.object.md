@@ -8,7 +8,7 @@ An object aggregates business data values, relationships to other objects, and a
 
 The object management is fully implemented server-side, multi-tenant, and audit-proof. The lifecycle of an object in **KleeneStar** essentially consists of the states "active" and "archived". Within the active state, however, an object can traverse various status values controlled by the workflow of the associated class. This workflow defines states, transitions, validation rules, and the business logic linked to them. This makes it possible to model and automate complex processes.
 
-Interaction with objects takes place via dynamically generated forms that ensure consistent, validated, and role-based data entry and presentation. The form logic takes into account both the structure of the class and the current object configuration and workflow state. In addition, REST APIs and event-based interfaces are available to integrate external systems and enable automated processes.
+Interaction with objects takes place via dynamically generated forms that ensure consistent, validated, and role-based data entry and presentation. The form logic takes into account both the structure of the class and the current object configuration and workflow state. In addition, a REST API, automations and webhooks are available to integrate external systems and enable automated processes.
 
 The object model in **KleeneStar** combines semantic modeling at the class level with operational data management at the instance level. It thereby creates a robust, rule-based system that ensures both business consistency and technical extensibility.
 
@@ -18,7 +18,7 @@ Object management in **KleeneStar** is based on a dual lifecycle model that cons
 
 An object in the "active" state is productively usable and passes through the status values defined in the workflow within this framework, such as "Open", "In Progress", or "Closed". These status values reflect the business dynamics of the object and enable regular operations as well as defined state transitions. The workflow allows flexible modeling of processes without altering the overarching lifecycle.
 
-If an object is no longer needed actively, it can be transferred to the "archived" state. In this mode, the object is write-protected and serves for historization. All data and relationships are retained and remain available for reporting or traceability. If required, an archived object can be restored and returned to the active state.
+If an object is no longer needed actively, it can be archived together with its sub-objects and restored later ([hierarchy](kleenestar.hierarchy.md), *operations*). An archived object leaves the lists and widgets that show active work; all data and relationships are retained. Write protection for archived objects is planned, not implemented.
 
 Additionally, an object can be permanently deleted. This step can be performed from either the active or archived state and is irreversible. The deletion is executed immediately.
 
@@ -50,7 +50,7 @@ The object data model is a central component of the **KleeneStar** Core Data Mod
 
 The concrete values of an object are stored in so-called `Value` instances. These provide the link between an object and a specific field of its class and enable the storage and validation of data content. Relationships between individual objects (such as links, references, or hierarchies) are represented via `Link` instances, which define both the direction and the type of relationship.
 
-To improve traceability and documentation, objects can be enriched with additional metadata. These include comments (`Comment`) for content explanations, versions (`Version`) for change history, and file references (`FileReference`) to attach external or internal documents. These modular extensions make the data model not only transparent and auditable, but also flexible and extensible for complex application scenarios.
+To improve traceability and documentation, objects can be enriched with additional metadata. These include comments (`Comment`) for content explanations, commits (`Commit`) for the change history, and attachments (`Attachment`) for files. These modular extensions make the data model not only transparent and auditable, but also flexible and extensible for complex application scenarios.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -105,7 +105,7 @@ Other information about an object is kept in separate tables and not on the obje
 
 |Attribute        |Type             |Description
 |-----------------|-----------------|------------------------------------------------------------------------------------------------
-|RawId            |int              |Internal database key (`[IndexIgnore]`, left out of the reverse index).
+|RawId            |int              |Internal database key (`[IndexIgnore]`).
 |Id               |Guid             |Globally unique identifier of the object.
 |Key              |string (≤ 64)    |Human-readable identifier `{workspace key}-{number}`, unique across all workspaces.
 |Summary          |string (≤ 64)    |Title of the object used throughout the user interface; required.
@@ -165,13 +165,15 @@ Every per-kind detail page carries the **same sidebar as its kind overview** —
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IField` = `Field`, `IObject` = `Object`, `IPermissionsProfile` = `PermissionAssignment`, `IValue` = `Value`, `IWorkflowState` = `Status`, `IWorkspace` = `Workspace`).
+
 The architecture of object management follows a modular and decoupled principle. The central control element is the `ObjectManager`, which is responsible for the entire lifecycle and access to all objects within a workspace. It manages object instances, provides a controlled interface for all interactions, and is closely integrated with the `ClassManager`, `FieldManager`, and `WorkflowManager`.
 
-New objects are created exclusively through the `ObjectManager`. This process ensures that the object is correctly initialized, assigned to a class, and given an initial workflow status. For a reactive and loosely coupled architecture, the `ObjectManager` emits events such as `ObjectCreated`, `ObjectUpdated`, and `ObjectDeleted`. Other system components can subscribe to these events to react to changes without being directly dependent on the manager.
+New objects are created exclusively through the `ObjectManager`. This process ensures that the object is correctly initialized, assigned to a class, and given an initial workflow status. For a reactive and loosely coupled architecture, the `ObjectManager` raises the .NET events `ObjectAdded`, `ObjectUpdated`, `ObjectRemoved` and `ObjectMoved`. Other system components can subscribe to these events to react to changes without being directly dependent on the manager.
 
-The `ObjectManager` handles server-side tasks such as persistent, transactional, and versioned storage of all objects and their values. On every access, it checks the permissions of the calling user or module. Access control is governed by the consolidated permissions derived from workspace, class, and field.
+The `ObjectManager` stores the objects and their values in the database, in one transaction per change; the history of the changes is kept as commits ([commit](kleenestar.commit.md)). Every read is narrowed to what the caller may see: by the grants on workspace and class, and by the security level of the object ([security level](kleenestar.securitylevel.md)).
 
-An integrated audit system logs all relevant actions around objects: accesses, value changes, status transitions, and permission checks are recorded with timestamp, user identity, object ID, and action type. This data supports analytics, troubleshooting, compliance checks, and state restoration.
+Changes of field values, transitions and removals are recorded in the history of the object and in the audit log ([audit](kleenestar.audit.md)). Reads and permission checks are not recorded.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -257,11 +259,9 @@ An integrated audit system logs all relevant actions around objects: accesses, v
 
 The **KleeneStar**.Core model describes a modular, object-oriented architecture for managing structured data objects within a systematic and extensible framework. It is based on the principle of separation of concerns and clear definition of interfaces for key functions such as object management, data modeling, and access control.
 
-At the center is the `IComponentManager` interface, which serves as the overarching management unit. Derived from it is `IObjectManager`, a specialized interface that provides all essential operations for object lifecycle management. These include creating, fetching, updating, deleting, and transitioning objects. These operations are event-driven, meaning that corresponding events are triggered on each change, such as `ObjectCreated` or `ObjectUpdated`.
+At the center is the `IComponentManager` interface, which serves as the overarching management unit. Derived from it is `IObjectManager`, a specialized interface that provides all essential operations for object lifecycle management. These include creating, fetching, updating, deleting, and transitioning objects. Each change is announced by an event, such as `ObjectAdded` or `ObjectUpdated`.
 
-Objects themselves are described by the `IObject` interface. In addition to a unique key, they contain metadata such as class, workspace, and current state. The content data of an object is organized as `IValue` instances, each representing a field and its value. Additionally, objects can be equipped with permission profiles (`IPermissionsProfile`) to define granular access rights.
-
-The architecture also foresees a clear separation between interfaces and implementations. `IObject` is implemented by the concrete object class, which provides all defined properties and methods. This separation enables high flexibility and extensibility of the system.
+Objects themselves are the entity `Object` of `KleeneStar.Model`. In addition to a unique key, they contain metadata such as class, workspace, and current state. The content data of an object is organized as `Value` rows, each representing a field and its value. An object carries no grants of its own; what narrows the access to a single object is its security level.
 
 Beyond its class, every object carries a kind, a coarse subtype that decides how the object is presented and navigated. The kind partitions the objects of a workspace into content families with distinct overview experiences:
 
@@ -1101,15 +1101,15 @@ The sitemap supports both technical integration and conceptual design of the use
 
 |Path                              |Page/View               |Description
 |----------------------------------|------------------------|--------------------------------------------------------------
-|`/objects`                        |Object overview         |Global, workspace-wide search for objects.
-|`/objects/{workspaceKey}`         |Object overview         |Workspace‑specific search for objects.
-|`/objects/{workspaceKey}/add`     |Object creation         |Opens the modal for selecting an object template to create a new object.
+|`/search`                         |Object search           |Search for objects across all workspaces.
+|`/objects/add`                    |Object creation         |Opens the modal for selecting an object template to create a new object.
 |`/issue/{objectKey}`              |Issue detail view       |Full, form-driven detail view of an issue (fields, workflow, comments, attachments).
 |`/issue/{objectKey}/edit`         |Issue editing           |Modal form for editing an issue's metadata.
 |`/issue/{objectKey}/copy`         |Issue copy              |Copy an issue.
 |`/issue/{objectKey}/delete`       |Issue deletion          |Confirmation and execution of the deletion process.
 |`/issue/{objectKey}/export`       |Issue export            |Export an issue in different formats.
-|`/issue/{objectKey}/permission`   |Permissions management  |Manage access rights for an issue.
+|`/issue/{objectKey}/securitylevel`|Security level          |Change the security level of an issue.
+|`/issue/{objectKey}/share`        |Share                   |Invite accounts, groups and organizations to an issue.
 |`/issue/{objectKey}/print`        |Issue print             |Printable rendering of an issue.
 |`/issue/{objectKey}/preview`      |Preview pane            |Reduced reading view a list opens beside itself (identity, assignment, description, fields; QR code for assets).
 |`/attachments/download?id={guid}` |Attachment download     |The stored file under its stored type, as an attachment.
@@ -1125,17 +1125,14 @@ For programmatic interaction with object management, **KleeneStar** provides a R
 
 |Endpoint                                                                |HTTP Method |Description
 |------------------------------------------------------------------------|------------|-----------
-|`/api/1/objects/`                                                       |GET         |Performs a cross-workspace search for objects using WQL.
-|`/api/1/objects/{workspaceKey}`                                         |GET         |Lists all objects in the workspace. Supports filtering (by class, fields) and pagination.
-|`/api/1/objects/{workspaceKey}`                                         |POST        |Creates a new object. Requires `classKey` and initial field values in the request body.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |GET         |Retrieves detailed information for a specific object.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |PUT         |Updates the field values of an existing object.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |DELETE      |Deletes an object. Requires appropriate permissions.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |POST        |Creates a duplicate of the specified object, including all fields and settings.
-|`/api/1/objects/{workspaceKey}/{objectKey}/archive`                     |POST        |Archives an object and puts it into a write-protected state.
-|`/api/1/objects/{workspaceKey}/{objectKey}/restore`                     |POST        |Restores a previously archived object.
-|`/api/1/objects/{workspaceKey}/{objectKey}/transitions`                 |GET         |Lists all available workflow transitions for the object.
-|`/api/1/objects/{workspaceKey}/{objectKey}/transitions/{transitionKey}` |POST        |Executes a workflow transition for the object. May include field values in the body.
+|`/api/1/objects`                                                        |GET         |Lists objects across all workspaces the caller may read; `wql` and `q` filter, the answer is paged.
+|`/api/1/objects?id={id}`                                                |GET         |Returns one object.
+|`/api/1/objects`                                                        |POST        |Creates an object from its class and the field values in the body.
+|`/api/1/objects?id={id}`                                                |PUT, PATCH  |Changes the object; a field the payload leaves out stays as it is.
+|`/api/1/objects?id={id}`                                                |DELETE      |Deletes the object.
+|`/api/1/objects/{workspaceKey}/table?kind={kind}`                       |GET         |Rows of an overview of the workspace; `list`, `tile`, `kanban`, `gantt`, `scheduler` and `dashboard` answer the other views.
+|`/api/1/transitions/{objectKey}?fieldid=&stateid=`                      |GET         |Moves the object into another state of its workflow.
+|`/api/1/operations/{workspaceKey}`                                      |GET, POST   |Archives, restores, deletes, copies or moves an object with its sub-objects ([hierarchy](kleenestar.hierarchy.md)).
 |`/api/1/objects/changes?id={objectId}&after={revision}`                 |GET         |Answers `{ revision, notifications }`: the head revision and, per person other than the caller who committed after `revision`, one pinned popup notification (WebExpress shape). `404` for an object the caller may not see.
 |`/api/1/exports/{objectKey}?format={key}`                               |GET         |Exports the object in a format of `IObjectExportManager` (core: `pdf`, `json`, `csv`) as an attachment `{objectKey}.{extension}`; CSV takes `delimiter=semicolon`. Without `format`: `{ "format": "<first key>" }`, the starting values of the export dialog. Unknown format `400`, unreadable object `404`.
 |`/api/1/exports/{objectKey}`                                            |POST        |Body `Format` (form data or JSON). Answers `{ "uri": … }`, the address of the matching `GET` with the parameters of the format.
@@ -1146,52 +1143,44 @@ Standard error responses include `400 Bad Request` for validation errors (e.g., 
 
 ## Events
 
-Object management is based on an event-driven architecture that communicates state changes system-wide transparently, traceably, and in real time. Every relevant action on an object, such as creation, update, deletion, or a workflow transition, triggers a specific event that is published via the central **WebExpress** `EventManager`.
+The `ObjectManager` announces changes as ordinary .NET events of its interface `IObjectManager` (`EventHandler<Object>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`. What a change consists of tells the commit: `CommitAdded` of the `ICommitManager` names every changed attribute, `TransitionExecuted` of the `IWorkflowManager` the change of a state, `RelationAdded` and `RelationRemoved` of the `IObjectRelationManager` the links.
 
-These events can be subscribed to and processed by other system components, integrations, or external services. Typical use cases include logging changes, triggering automated follow-up processes, synchronization with third-party systems, or sending notifications to users or systems.
-
-The architecture enables loose coupling between components, making the system flexibly extensible.
-
-|Event name          |Description
-|--------------------|--------------------------------------------------------------------
-|`ObjectCreated`     |Triggered when a new object has been created successfully.
-|`ObjectUpdated`     |Signals changes to field values of an existing object.
-|`ObjectDeleted`     |Indicates the permanent deletion of an object.
-|`ObjectArchived`    |Marks an object as archived and write-protected.
-|`ObjectRestored`    |Reports the restoration of a previously archived object.
-|`ObjectMoved`       |Triggered when an object is moved to another workspace or class.
-|`ObjectTransitioned`|Triggered when an object successfully undergoes a workflow transition.
-|`ObjectLinked`      |Signals that an object was linked to another object or an external resource.
-|`ObjectUnlinked`    |Signals that a link was removed from an object.
-|`ObjectCopied`      |Triggered when an object has been copied, and includes references to source and target objects.
+|Event Name     |Description
+|---------------|------------------------------------------------------------
+|`ObjectAdded`  |An object was created, also by copying one.
+|`ObjectUpdated`|An object was changed.
+|`ObjectRemoved`|An object was deleted.
+|`ObjectMoved`  |An object was given another parent (`ObjectMovedEventArgs`).
 
 ## Permissions Model
 
 The permissions model for object management in **KleeneStar** is based on a context-sensitive and derivative approach. Access rights to individual objects are not granted directly at the object level. Instead, they derive from permissions in the higher-level contexts, specifically the workspace, the object class, and the associated fields. This consolidated rights assignment ensures consistent, maintainable, and traceable access control throughout the system.
 
-In principle, a user only gains access to an object if they have the corresponding rights across all relevant levels. Read rights require that the user has read access to the workspace and the class, and can read at least one visible field of the object. Write rights additionally require permission to edit the affected fields. Creating new objects is only possible if the `class_create_objects` permission is present for the respective class. Similarly, object deletion is tied to the `class_delete_objects` permission. For workflow transitions, the `class_transition_execute` permission must be present, either globally for the workflow or specifically for individual transitions.
+Reading an object needs `object_read` on its class or workspace, and the clearance for its security level. Its field values are shown where `field_read_values` is granted. Creating, editing and deleting an object need `object_update`; a workflow transition needs `transition_execute`. The workspace permissions `workspace_read_content` and `workspace_write_content` imply them.
 
-In addition to these derived rights, object-specific restrictions can be defined at the object level, but exclusively for read and write access. These object-related restrictions are restrictive and allow fine-grained control, such as blocking access for certain groups or roles. They can restrict the rights derived from the contexts but never extend them.
+A single object carries no grants. What narrows the access to it is its security level, which names the groups that may see it ([security level](kleenestar.securitylevel.md)). It can restrict the rights derived from the contexts but never extend them.
 
-Object-related permissions control which actions a user may perform on individual objects within a workspace. They are derived from the higher-level contexts (workspace, class, field) but can be further reduced by object-specific restrictions on read and write access.
+Object-related permissions control which actions a user may perform on the objects of a workspace. They are granted on the workspace or the class.
 
 |Permission            |Description
 |----------------------|-------------------------------------------------------------------
-|`object_read`         |Grants read access to an object’s fields and metadata.
-|`object_update`       |Authorizes editing of existing objects (depending on field rights).
+|`object_read`         |Grants read access to an object and its metadata.
+|`object_update`       |Authorizes creating, editing and deleting objects.
 |`object_comment`      |Allows adding and editing comments on an object.
 |`object_attach`       |Enables uploading and managing attachments for an object.
-|`object_linking`      |Allows managing object links (e.g., to issues or external resources).
-|`object_manage_profiles`|Allows management of object policies and their assignment to groups.
+|`object_relation`     |Allows managing relations to other objects and links to external resources.
+|`object_read_history` |Allows reading the history of an object ([commit](kleenestar.commit.md)).
+|`object_restore_state`|Allows restoring an earlier state of an object.
+|`object_manage_profiles`|Declared for grants on a single object, which are planned; not asked today.
 
 Policies bundle individual permissions into meaningful role profiles and enable context-based assignment via workspace profiles. They define which actions users are allowed to perform on objects, depending on their group membership and the profile assigned in the respective workspace.
 
 |Policy                 |Description                                                       |Included permissions
 |-----------------------|------------------------------------------------------------------|-------------------------------
 |`object_admin_policy`  |Full administrative control over all objects in the workspace.    |All `object_*` permissions
-|`object_edit_policy`   |Entitled to actively edit and comment on objects.                 |`object_read`, `object_update`, `object_comment`, `object_attach`, `object_linking`
-|`object_view_policy`   |Grants read-only access to objects and their content.             |`object_read`
+|`object_edit_policy`   |Entitled to actively edit and comment on objects.                 |`object_read`, `object_read_history`, `object_update`, `object_comment`, `object_attach`, `object_relation`, `object_restore_state`
+|`object_view_policy`   |Grants read-only access to objects and their content.             |`object_read`, `object_read_history`
 
 ## Conclusion
 
-The object management concept defines the fundamental handling of data instances in **KleeneStar**. It integrates seamlessly with the existing concepts of workspaces, classes, fields, workflows, and forms, creating a coherent system as a whole. The `ObjectManager` serves as the central instance that governs CRUD operations, lifecycle management, and enforcement of business rules and permissions. The UI concepts and the REST API provide flexible and intuitive interfaces for users and external systems. For a complete implementation, technical details such as concurrent access, performance optimization for large data volumes, and caching strategies must be elaborated further.
+The object management concept defines the fundamental handling of data instances in **KleeneStar**. It integrates seamlessly with the existing concepts of workspaces, classes, fields, workflows, and forms, creating a coherent system as a whole. The `ObjectManager` serves as the central instance that governs CRUD operations, lifecycle management, and enforcement of business rules and permissions. The UI concepts and the REST API provide flexible and intuitive interfaces for users and external systems. How many objects and users an installation carries is measured in the [capacity report](../../KleeneStar/docs/kleenestar.capacity.md).

@@ -306,14 +306,14 @@ For the same reason the tiles carry no pause / resume / settle actions: a manual
 
 ## Sitemap SLA Management
 
-|Path                                                                       |Page              |Description
-|---------------------------------------------------------------------------|------------------|-------------------------------------------------------------
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas`                       |SLA mgmt          |Central overview of all SLA policies of a class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/add`                   |SLA creation      |Modal for creating a new SLA policy.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}`              |SLA detail        |Detail view of a single policy with targets, scope, escalations.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/edit`         |SLA edit          |Modal for changing scalar properties, targets, scope, escalations.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/copy`         |SLA copy          |Modal for duplicating an existing policy.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/delete`       |SLA delete        |Modal for confirming permanent removal.
+|Path                 |Page/View|Description
+|---------------------|---------|--------------------------------------------
+|`/slas/{classId}`    |Overview |All slas of a class with search and filters.
+|`/slas/{classId}/add`|Create   |Dialog that creates a policy in the class.
+|`/sla/{slaId}`       |Detail   |Detail page of a policy.
+|`/sla/{slaId}/edit`  |Edit     |Dialog that changes a policy.
+|`/sla/{slaId}/copy`  |Copy     |Dialog that copies a policy.
+|`/sla/{slaId}/delete`|Delete   |Dialog that confirms the removal.
 
 ## API Interfaces (REST Endpoints) - SLA Management
 
@@ -323,23 +323,23 @@ For programmatic interaction, automation, and form rendering, SLA policies are e
 |------------------------------------------------------|------------|------------------------------------------------------------
 |`/api/1/slas`                                         |GET         |Lists all policies, paginated and filterable.
 |`/api/1/slas`                                         |POST        |Creates a new policy. Requires `name`, `classId`, and (optionally) targets, scope, escalations.
-|`/api/1/slas/{slaKey}`                                |GET         |Returns detail of a policy including child collections and the resolved calendar.
-|`/api/1/slas/{slaKey}`                                |PUT         |Updates the policy in one transaction.
-|`/api/1/slas/{slaKey}`                                |DELETE      |Permanently deletes the policy and cascades to its children.
+|`/api/1/slas?id={id}`                                  |GET         |Returns detail of a policy including child collections and the resolved calendar.
+|`/api/1/slas?id={id}`                                  |PUT         |Updates the policy in one transaction.
+|`/api/1/slas?id={id}`                                  |DELETE      |Permanently deletes the policy and cascades to its children.
 |`/api/1/slas/state`                                   |GET         |REST selection of `SlaPolicyState` values.
 |`/api/1/slas/priority`                                |GET         |REST selection of `SlaPriority` values.
 |`/api/1/slas/uniquename`                              |GET         |Validates that a candidate name is available within the class.
 |`/api/1/slas/wql`                                     |GET         |WQL prompt suggestions for the SLA advanced search.
-|`/api/1/slas/{classKey}/calendar`                     |GET         |Class-scoped REST selection of the active `Calendar` entries belonging to the class. Used by the SLA Add/Edit/Copy calendar dropdown.
-|`/api/1/slas/{classKey}/table`                        |GET         |Table-row backing for the SLA view (class-scoped).
-|`/api/1/slas/{classKey}/quickfilter`                  |GET         |Quick-filter chips ("Active", "Draft", "Inactive", "Critical").
+|`/api/1/slas/{classId}/calendar`                     |GET         |Class-scoped REST selection of the active `Calendar` entries belonging to the class. Used by the SLA Add/Edit/Copy calendar dropdown.
+|`/api/1/slas/{classId}/table`                        |GET         |Table-row backing for the SLA view (class-scoped).
+|`/api/1/slas/{classId}/quickfilter`                  |GET         |Quick-filter chips ("Active", "Draft", "Inactive", "Critical").
 |`/api/1/slaclocks/{objectKey}?slatargetid={targetId}` |GET         |Returns the running clock of one target on one ticket — `status`, `target`, `elapsed`, `remaining`, `period`, `cycle`, `cycles`, `paused`, `settled` — in the shape the `ControlDataSla` tile adopts. The target must belong to an active policy of the ticket's class.
 
 Standard HTTP status codes apply: `200`/`201`/`204` for success, `400` for validation errors (e.g. duplicate name), `401` for unauthenticated, `403` for forbidden, `404` for unknown policy/class.
 
 ## SLA Events
 
-The `SlaManager` publishes the following events via the **WebExpress** `EventManager`. Other managers and UI components can subscribe to react to changes:
+The `SlaManager` announces changes as ordinary .NET events of its interface `ISlaManager` (`EventHandler<SlaPolicy>`). They are raised in the process that made the change, after it was stored; other processes and external systems do not receive them:
 
 |Event Name     |Description
 |---------------|----------------------------------------------------------------

@@ -4,18 +4,18 @@
 
 **KleeneStar.Core** is the foundational module of the **KleeneStar** platform. It defines the architecture, plugin interfaces, and system conventions that power modular knowledge, process, and asset management.
 
-Built on the **WebExpress-Framework**, it provides the runtime logic, lifecycle hooks, and extensibility patterns that enable distributed, privacy-conscious applications.
+Built on the **WebExpress-Framework**, it provides the runtime logic, lifecycle hooks, and extensibility patterns that enable privacy-conscious applications.
 
 ## What It Powers
 
 **KleeneStar.Core** orchestrates the modularity behind **KleeneStar**. It connects plugins, manages context, and ensures consistent behavior across the platform.
 
-Every feature is a plugin. The core defines shared types, routing logic, and event dispatching. It is designed for composition, override, and reuse. The codebase is minimal and scalable, ready for distributed deployments.
+Every feature is a plugin. The core defines shared types, routing logic, and event dispatching. It is designed for composition, override, and reuse. The core refers to no plugin.
 
 ## For Developers
 
 This repository is the starting point for building plugins, extending platform behavior, or contributing to KleeneStar itself.
-It includes core logic in C#, plugin base classes, system interfaces, and an event bus. Architecture documentation and example plugins help you get started quickly.
+It includes core logic in C#, the extension points for plugins, and the events they can listen to. The concept documents in [docs](docs) and the [architecture concept](https://github.com/kleenestar-project/KleeneStar/blob/develop/docs/kleenestar.architecture.md) help you get started; the plugins of the project serve as examples.
 
 ## Legal & Licensing
 
