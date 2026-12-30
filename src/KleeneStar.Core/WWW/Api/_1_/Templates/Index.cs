@@ -165,7 +165,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Templates
             var data = CoreHub.TemplateManager.GetTemplates(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

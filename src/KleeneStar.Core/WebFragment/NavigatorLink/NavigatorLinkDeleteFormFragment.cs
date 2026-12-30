@@ -1,6 +1,5 @@
 using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebControl;
-using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -16,7 +15,7 @@ namespace KleeneStar.Core.WebFragment.NavigatorLink
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Settings.NavigatorLink._navigatorlinkid_.Delete>]
     [Cache]
-    public sealed class NavigatorLinkDeleteFormFragment : FragmentControlDataFormDelete
+    public sealed class NavigatorLinkDeleteFormFragment : HoldDeleteFormFragmentBase
     {
         /// <summary>
         /// Initializes a new instance of the class.

@@ -126,7 +126,33 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
             var data = CoreHub.SecurityLevelManager.GetSecurityLevels(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name, DescribeDeclassification(data?.Id, request));
+        }
+
+        /// <summary>
+        /// States how many objects a level guards, so the dialog says what will be visible to
+        /// everyone rather than only what will be removed.
+        /// </summary>
+        /// <param name="securityLevelId">The level.</param>
+        /// <param name="request">The request, for the language.</param>
+        /// <returns>The sentence, or <see langword="null"/> when the level guards nothing.</returns>
+        private static string DescribeDeclassification(Guid? securityLevelId, IRequest request)
+        {
+            int count;
+
+            // the count has to see every record, not only the ones the administrator reading
+            // the dialog happens to be cleared for
+            using (CoreHub.SecurityLevelManager.BeginUnrestricted())
+            {
+                count = CoreHub.ObjectManager.CountObjects
+                (
+                    new Query<Model.Entities.Object>().Where(x => x.SecurityLevelId == securityLevelId)
+                );
+            }
+
+            return securityLevelId is null || count == 0
+                ? null
+                : I18N.Translate(request, "kleenestar.core:securitylevel.delete.warning", count);
         }
 
         /// <summary>

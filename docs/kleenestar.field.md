@@ -649,7 +649,7 @@ In the modal, only the new name of the field can be adjusted. All other properti
 
 ### Field Management - Delete (Modal)
 
-Deleting a field is a critical and irreversible operation that requires explicit confirmation. To prevent unintentional deletions, a modal dialog is used, which can be opened from the class’s field overview or via the actions dropdown ("Manage Fields"). The dialog names the field to be deleted. As an additional safeguard the dialog shows a text - the id of the field - that must be typed before the *Delete* button is enabled. *Cancel* leaves the dialog without changes. A field that still carries values or stands in a form is not deleted.
+Deleting a field is a critical and irreversible operation that requires explicit confirmation. To prevent unintentional deletions, a modal dialog is used, which can be opened from the class’s field overview or via the actions dropdown ("Manage Fields"). The dialog names the field to be deleted and is confirmed by holding the *Delete* button down. *Cancel* leaves the dialog without changes. A field that still carries values or stands in a form is not deleted.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -660,12 +660,12 @@ Deleting a field is a critical and irreversible operation that requires explicit
 ║│ / Se║│ Delete Field                                                         │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Field║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete the field 'Tags' in class 'Incident'?│║     │║
-║│  - A║│ This action cannot be undone. Field values and related indexes will  │║ild] │║
-║│  - R║│ be removed. Cross-field rules may be affected.                       │║     │║
+║│     ║│ Delete "Tags"?                                                       │║     │║
+║│  - A║│                                                                      │║ild] │║
+║│  - R║│                                                                      │║     │║
 ║│  - D║│                                                                      │║     │║
-║│  - A║│ To confirm, please type the field name 'Tags' in the box below:      │║---- │║
-║│     ║│ [                                                                  ] │║ […] │║
+║│  - A║│ This cannot be undone. Hold the button down to delete.               │║---- │║
+║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║

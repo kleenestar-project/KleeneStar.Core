@@ -208,7 +208,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
             var data = CoreHub.TenantManager.GetTenants(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

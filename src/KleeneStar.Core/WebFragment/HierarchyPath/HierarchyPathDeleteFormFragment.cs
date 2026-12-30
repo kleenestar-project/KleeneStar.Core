@@ -1,5 +1,4 @@
 using WebExpress.WebApp.WebData;
-using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -17,7 +16,7 @@ namespace KleeneStar.Core.WebFragment.HierarchyPath
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.HierarchyPaths.Delete>]
     [Cache]
-    public sealed class HierarchyPathDeleteFormFragment : FragmentControlDataFormDelete
+    public sealed class HierarchyPathDeleteFormFragment : HoldDeleteFormFragmentBase
     {
         /// <summary>
         /// The class marking the form. The form dialog keeps only the classes that begin with

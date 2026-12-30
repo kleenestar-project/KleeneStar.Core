@@ -158,7 +158,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Statuses
             var data = CoreHub.StatusManager.GetStatuses(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

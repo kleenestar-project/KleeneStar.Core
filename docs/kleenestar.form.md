@@ -455,13 +455,13 @@ Deleting a form is a critical operation handled via a dedicated modal to avoid a
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
 ║│ / Se║│ Delete Form                                                          │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
-║┌Forms║│ Are you sure you want to delete the form 'IncidentForm' in           │║─────┐║
-║│     ║│ class 'Incident'?                                                    │║     │║
-║│  - A║│ This action cannot be undone.                                        │║orm] │║
+║┌Forms║│ Delete "IncidentForm"?                                               │║─────┐║
+║│     ║│                                                                      │║     │║
+║│  - A║│                                                                      │║orm] │║
 ║│  - A║│                                                                      │║     │║
-║│  - A║│ To confirm, please type the form name 'IncidentForm' in the          │║     │║
-║│     ║│ box below:                                                           │║-----│║
-║│     ║│ [                                                                  ] │║ […] │║
+║│  - A║│ This cannot be undone. Hold the button down to delete.               │║     │║
+║│     ║│                                                                      │║-----│║
+║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║

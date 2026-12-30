@@ -378,7 +378,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             var data = CoreHub.ObjectManager.GetObjects(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, $"{data?.Key} {data?.Summary}".Trim());
         }
 
         /// <summary>
@@ -602,7 +602,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             DeriveReferences(fieldMap, newItem);
             PlaceBelowOpenDocument(fieldMap, newItem);
             RefuseAbstractWorkspace(newItem, request);
-            EnsureKey(newItem);
 
             var template = ResolveTemplate(fieldMap);
             var presets = template is null
@@ -637,6 +636,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             try
             {
+                // a key is given out for good, so a submission answered above takes none
+                EnsureKey(newItem);
+
                 // the object row, its field values and the presets of its template are one act
                 // of creation; the scope makes them one genesis commit rather than a create
                 // followed by a handful of edits nobody performed

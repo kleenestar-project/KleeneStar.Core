@@ -385,11 +385,11 @@ When the modal opens, the name of the status to be deleted is displayed clearly 
 ║│ / Se║│ Delete Status                                                        │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Statu║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete the status 'Review'?                 │║     │║
-║│  - A║│ This action cannot be undone. Active status cannot be deleted.       │║─────┤║
+║│     ║│ Delete "Review"?                                                     │║     │║
+║│  - A║│                                                                      │║─────┤║
 ║│  - T║│                                                                      │║     │║
-║│  - I║│ To confirm, please type 'Review' in the box below:                   │║atus]│║
-║│  - W║│ [                                                                  ] │║     │║
+║│  - I║│ This cannot be undone. Hold the button down to delete.               │║atus]│║
+║│  - W║│                                                                      │║     │║
 ║│  - D║│                                                                      │║     │║
 ║│     ║│                                                                      │║-----│║
 ║│     ║│                                                                      │║ […] │║
@@ -763,7 +763,7 @@ Copying a workflow enables quick reuse of proven process models within the same 
 
 Deleting a workflow is irreversible and requires confirmation. The dialog is opened from the workflow's page or from the list, names the workflow, and can be left via "Cancel" without making changes.
 
-An active workflow can be deleted as well as an archived one. As an additional safeguard the dialog shows a text - the id of the workflow; its name, as the mockup shows it, is planned - that must be typed before the *Delete* button is enabled. *Cancel* leaves the dialog without changes. The audit log keeps the record of the removal.
+An active workflow can be deleted as well as an archived one. The dialog is confirmed by holding the *Delete* button down. The audit log keeps the record of the removal.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -774,12 +774,12 @@ An active workflow can be deleted as well as an archived one. As an additional s
 ║│ / Wo║│ Delete Workflow                                                      │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Workf║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete the workflow                         │║     │║
-║│  - A║│ 'Incident Default' (version 'v3', Draft)?                            │║flow]│║
-║│  - D║│ This action cannot be undone. Active workflows cannot be deleted.    │║     │║
+║│     ║│ Delete "Incident Default"?                                           │║     │║
+║│  - A║│                                                                      │║flow]│║
+║│  - D║│                                                                      │║     │║
 ║│  - A║│                                                                      │║     │║
-║│  - A║│ To confirm, please type 'incident-default@v3' in the box below:      │║-----│║
-║│     ║│ [                                                                  ] │║ […] │║
+║│  - A║│ This cannot be undone. Hold the button down to delete.               │║-----│║
+║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║     │║

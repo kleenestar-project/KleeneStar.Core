@@ -181,7 +181,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Identities
             var data = CoreHub.IdentityManager.GetIdentities(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, Sanitize(data), data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, Sanitize(data)), request, data?.Name);
         }
 
         /// <summary>

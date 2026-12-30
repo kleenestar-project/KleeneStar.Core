@@ -1,6 +1,5 @@
 ﻿using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebControl;
-using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -17,7 +16,7 @@ namespace KleeneStar.Core.WebFragment.Object
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Delete>]
     [Cache]
-    public sealed class ObjectDeleteFormFragment : FragmentControlDataFormDelete
+    public sealed class ObjectDeleteFormFragment : HoldDeleteFormFragmentBase
     {
         /// <summary>
         /// Initializes a new instance of the class.

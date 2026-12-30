@@ -358,7 +358,7 @@ When copying, a new priority is created that adopts central properties of the or
 
 Deleting a priority in **KleeneStar**’s priority management is a security-critical process carried out via a dedicated modal. The aim is to prevent accidental deletions and clearly inform the user about the consequences.
 
-The dialog identifies the affected priority unambiguously, including its name and associated class. To confirm deletion, the exact name of the priority must be manually entered into an input field. Only when this input is correct does the "Delete" button become enabled.
+The dialog identifies the affected priority unambiguously, by its name. The deletion is confirmed by holding the "Delete" button down.
 
 The dialog clearly points out that this action cannot be undone. Deleting the priority removes all associated references, which may impact dependent structures such as workflows, SLA rules, or object fields.
 
@@ -372,13 +372,13 @@ The process can be canceled at any time via the "Cancel" button without applying
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
 ║│ / Se║│ Delete Priority                                                      │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
-║┌Prior║│ Are you sure you want to delete the priority 'Critical' in           │║─────┐║
-║│     ║│ class 'Incident'?                                                    │║     │║
-║│  - A║│ This action cannot be undone.                                        │║ity] │║
+║┌Prior║│ Delete "Critical"?                                                   │║─────┐║
+║│     ║│                                                                      │║     │║
+║│  - A║│                                                                      │║ity] │║
 ║│  - A║│                                                                      │║     │║
-║│  - A║│ To confirm, please type the priority name 'Critical' in the          │║     │║
-║│     ║│ box below:                                                           │║-----│║
-║│     ║│ [                                                                  ] │║ […] │║
+║│  - A║│ This cannot be undone. Hold the button down to delete.               │║     │║
+║│     ║│                                                                      │║-----│║
+║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║

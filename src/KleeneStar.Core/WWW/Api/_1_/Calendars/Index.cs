@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model;
+﻿using KleeneStar.Core.WebRestApi;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -163,7 +164,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars
             using var context = ModelHub.CreateDbContext();
             var data = CoreHub.CalendarManager.GetCalendars(query, context).FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

@@ -201,7 +201,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SavedSearches
             var data = CoreHub.SavedSearchManager.GetSavedSearches(Visible(query, request), context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Name);
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

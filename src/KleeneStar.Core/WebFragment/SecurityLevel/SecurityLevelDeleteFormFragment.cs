@@ -1,14 +1,9 @@
 using KleeneStar.Core.WebParameter;
-using System;
 using WebExpress.WebApp.WebControl;
-using WebExpress.WebApp.WebData;
-using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
-using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
-using WebExpress.WebIndex.Queries;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
 
@@ -25,7 +20,7 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.SecurityLevel._securitylevelid_.Delete>]
     [Cache]
-    public sealed class SecurityLevelDeleteFormFragment : FragmentControlDataFormDelete
+    public sealed class SecurityLevelDeleteFormFragment : HoldDeleteFormFragmentBase
     {
         /// <summary>
         /// Initializes a new instance of the class.
@@ -40,11 +35,6 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
                 var securityLevelId = renderContext.Request.GetParameter<SecurityLevelIdParameter>();
                 return securityLevelId?.Value?.ToString();
             };
-
-            // the standard confirmation says the record will be removed; what it cannot say is
-            // what happens to the objects the level guards, so the sentence is extended rather
-            // than replaced
-            Content.Text = renderContext => Describe(renderContext);
         }
 
         /// <summary>
@@ -56,40 +46,6 @@ namespace KleeneStar.Core.WebFragment.SecurityLevel
         public override IHtmlNode Render(IRenderControlFormContext renderContext, IVisualTreeControl visualTree)
         {
             return base.Render(renderContext, visualTree);
-        }
-
-        /// <summary>
-        /// States how many objects the level currently guards, so the confirmation says what
-        /// will be declassified rather than only what will be removed.
-        /// </summary>
-        /// <param name="renderContext">The context in which the control is rendered.</param>
-        /// <returns>The confirmation text.</returns>
-        private static string Describe(IRenderControlContext renderContext)
-        {
-            var standard = I18N.Translate(renderContext, "webexpress.webui:delete.description");
-            var parameter = renderContext?.Request?.GetParameter<SecurityLevelIdParameter>();
-            var securityLevelId = Guid.TryParse(parameter?.Value, out var id) ? id : Guid.Empty;
-
-            if (securityLevelId == Guid.Empty)
-            {
-                return standard;
-            }
-
-            // the count has to see every record, not only the ones the administrator reading
-            // the dialog happens to be cleared for
-            int count;
-
-            using (CoreHub.SecurityLevelManager.BeginUnrestricted())
-            {
-                count = CoreHub.ObjectManager.CountObjects
-                (
-                    new Query<Model.Entities.Object>().Where(x => x.SecurityLevelId == securityLevelId)
-                );
-            }
-
-            return count == 0
-                ? standard
-                : $"{standard} {I18N.Translate(renderContext, "kleenestar.core:securitylevel.delete.warning", count)}";
         }
     }
 }

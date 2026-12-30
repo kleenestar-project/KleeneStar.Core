@@ -439,9 +439,9 @@ The dialog carries the same fields as the edit dialog, pre-filled from the origi
 
 ### Insight Management - Delete (Modal)
 
-Deleting an insight is permanent and requires deliberate confirmation. It is handled by a small modal dialog (`WWW/Insight/{insightid}/Delete`, `InsightDeleteFormFragment`, the framework's `ControlDataFormDelete`), opened by *Delete* in the row menu of the overview.
+Deleting an insight is permanent and requires deliberate confirmation. It is handled by a small modal dialog (`WWW/Insight/{insightid}/Delete`, `InsightDeleteFormFragment`), opened by *Delete* in the row menu of the overview.
 
-The dialog asks whether the item should really be deleted and names the insight. As an additional safeguard the endpoint hands the insight's name to the dialog as the confirmation item (`RetrieveForDelete`), and the *Delete* button is enabled only once exactly that name has been typed. *Cancel* closes the dialog without a change. On deletion the insight, its tabs and all their board configurations are removed (see the lifecycle above).
+The dialog asks whether the insight should really be deleted, naming it, and is confirmed by holding the *Delete* button down ([object management](kleenestar.object.md), *Delete Object*). *Cancel* closes the dialog without a change. On deletion the insight, its tabs and all their board configurations are removed (see the lifecycle above).
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -452,10 +452,10 @@ The dialog asks whether the item should really be deleted and names the insight.
 ║│ / In║│ Delete Insight                                                       │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Side ║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete this item?                           │║     │║
+║│     ║│ Delete "Operations Overview"?                                        │║     │║
 ║│ - Al║│                                                                      │║ […] │║
-║│     ║│ To confirm, type 'Operations Overview' in the box below*:            │║rch] │║
-║│     ║│ [                                                                  ] │║     │║
+║│     ║│ This cannot be undone. Hold the button down to delete.               │║rch] │║
+║│     ║│                                                                      │║     │║
 ║│     ║│                                                                      │║---- │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║

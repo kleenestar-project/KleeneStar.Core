@@ -178,7 +178,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
             var data = CoreHub.FieldManager.GetFields(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

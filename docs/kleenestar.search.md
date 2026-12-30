@@ -280,7 +280,7 @@ Creating or editing a saved search is done in a focused modal opened from the se
 
 ### Saved Search — Delete (Modal)
 
-Deleting a saved search is confirmed in a small modal opened from the "…" menu beside the search. The dialog names the saved search and removes it on confirmation; it is offered to the owner only.
+Deleting a saved search is confirmed in a small modal opened from the "…" menu beside the search. The dialog names the saved search and removes it once the *Delete* button was held down; it is offered to the owner only.
 
 ## Sitemap
 

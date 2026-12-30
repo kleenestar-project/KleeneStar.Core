@@ -14,7 +14,7 @@ Classes bundle:
 
 Class management in **KleeneStar** follows a default lifecycle that includes the states active, archived, and deleted. This model simplifies administrative processes while ensuring stability and traceability. When created, a class is immediately initialized as active and available for productive use. It can be changed at any time; a change applies to its existing objects at once. Versions of a class and declarative migration paths between them are planned, not implemented.
 
-Archiving marks a class as no longer in use; it can be made active again, and its objects stay as they are. Write protection for archived classes is planned. Deleting a class is immediate and irreversible, from the active as well as from the archived state; there is no retention period.
+Archiving marks a class as no longer in use; it can be made active again, and its objects stay as they are. Write protection for archived classes is planned; the classes of an archived [workspace](kleenestar.workspace.md) take no new or changed objects. Deleting a class is immediate and irreversible, from the active as well as from the archived state; there is no retention period.
 
 The following state diagram visualizes this default lifecycle:
 
@@ -423,7 +423,7 @@ After confirmation, the new class is created and automatically integrated into t
 
 Deleting a class is a critical and irreversible process that requires explicit user confirmation. To prevent accidental deletions, a modal dialog is used. This modal is activated when the delete action is initiated from either the detail view or the class overview.
 
-The dialog names the class that is to be deleted. As an additional safeguard the dialog shows a text - the id of the class; its name, as the mockup shows it, is planned - that must be typed before the *Delete* button is enabled. *Cancel* leaves the dialog without changes.
+Deleting a class deletes all of its objects. Its name must therefore be typed before the *Delete* button is enabled; most other deletions are confirmed by holding the button down. *Cancel* leaves the dialog without changes.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -437,7 +437,7 @@ The dialog names the class that is to be deleted. As an additional safeguard the
 ║│     ║│ Are you sure you want to delete the class 'Incident'?                │║     │║
 ║│  - A║│ This action cannot be undone.                                        │║ass] │║
 ║│  - I║│                                                                      │║     │║
-║│  - S║│ To confirm, please type 'incident-001' in the box below*:            │║     │║
+║│  - S║│ To confirm, please type 'Incident' in the box below*:                │║     │║
 ║│  - H║│ [                                                                  ] │║---- │║
 ║│  - A║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
