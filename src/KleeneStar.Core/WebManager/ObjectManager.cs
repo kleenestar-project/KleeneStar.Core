@@ -94,13 +94,20 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            var query = new Query<Model.Entities.Object>()
+            // the key as it is written comes first: only that comparison is answered by the
+            // index. The one ignoring case reads every object of the installation, and a page
+            // about an object asks for it dozens of times
+            var exact = new Query<Model.Entities.Object>()
+                .WhereEquals(x => x.Key, key)
+                .WithPaging(0, 1);
+            var ignoringCase = new Query<Model.Entities.Object>()
                 .WhereEqualsIgnoreCase(x => x.Key, key)
                 .WithPaging(0, 1);
 
             // a former key (the object moved to another workspace) still leads to it - read
             // narrowed like the key itself
-            return GetObjects(query).FirstOrDefault()
+            return GetObjects(exact).FirstOrDefault()
+                ?? GetObjects(ignoringCase).FirstOrDefault()
                 ?? (ModelHub.GetObjectIdByAlias(key.Trim()) is Guid moved ? GetObject(moved) : null);
         }
 
