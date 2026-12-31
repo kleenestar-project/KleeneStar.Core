@@ -23,7 +23,7 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 |`ks-pagebreak` *Page break*            |block     |What follows begins on a new page, see [below](#on-paper).
 |`ks-orientation` *Page orientation*    |container |Its content stands on landscape pages, or on portrait ones, see [below](#on-paper).
 
-Plugins add their own: `ks-calendar` *Calendar* shows the coming entries of a workspace calendar, or those a WQL statement selects, and belongs to `KleeneStar.Calendar` (`kleenestar.calendar.md`). Sections as tabs (`tabs`), columns beside each other and tables the reader can sort and filter are the framework's.
+Plugins add their own: `ks-calendar` *Calendar* shows the coming entries of a workspace calendar, or those a WQL statement selects, and belongs to `KleeneStar.Calendar` (`kleenestar.calendar.md`); `ks-diagram` *Diagram* draws with the editor of draw.io and belongs to the optional plugin `KleeneStar.Diagram`, which is installed as a package (`kleenestar.diagram.md`). Sections as tabs (`tabs`), columns beside each other and tables the reader can sort and filter are the framework's.
 
 The framework migration delegates `ks-toc` and `ks-status` to WebExpress's `toc` and `status` definitions while preserving the identifiers in existing documents. The library offers the framework's names only; the old ones stay registered with a `parent`, which keeps them out of it. The legacy `ks-callout` definition remains available because stored notices use `variant`, including `tip`, whereas the framework notice uses `tone`. New documents can use the framework definitions directly. The compatibility registrations do not rewrite persisted content.
 
