@@ -1003,6 +1003,8 @@ The file is named `{key}.{extension}`.
 
 Deleting an object is a critical action that must be performed with particular care. A modal dialog names the object by its key and summary and is confirmed by holding the *Delete* button down for one and a half seconds, which no stray click or double click does. By keyboard the button is held the same way or pressed twice; the second press confirms.
 
+An object deleted from its own page takes that page along, so the browser goes on to the home page of the workspace (`/documents/{workspaceKey}`), which the endpoint names as `uri` (`RestApiDeletedResult`) and `kleenestar.core.object.refresh.js` follows. It takes the place of the deleted page in the history of the browser. An object deleted from a list or a preview pane leaves the reader there.
+
 Every dialog that deletes a record works like this. Its fragment derives from `WebFragment/HoldDeleteFormFragmentBase`, which brings the button (`WebControl/HoldSubmitButton`, the framework's hold button), and its endpoint words the question through `WebRestApi/DeletePrompt.Ask`, which also takes a consequence to name, such as the number of objects a deleted security level had guarded. Two deletions ask for a text to be typed instead, because they take all their objects along: a workspace asks for its key, a class for its name (`RetrieveForDelete` answers it as the item to confirm).
 
 As a rule, deleting objects is only recommended in exceptional cases. A better approach is to keep the object active and instead mark it as "Withdrawn", "Inactive", or "Obsolete" via a status field. This method offers several advantages: traceability is preserved, since historical data remains available, accidental deletions are avoided and there remains the option to reactivate objects or include them in reports if necessary. Using a status field enables transparent, audit-proof, and flexible management of objects without having to carry out irreversible deletion actions.
@@ -1131,7 +1133,7 @@ For programmatic interaction with object management, **KleeneStar** provides a R
 |`/api/1/objects?id={id}`                                                |GET         |Returns one object.
 |`/api/1/objects`                                                        |POST        |Creates an object from its class and the field values in the body.
 |`/api/1/objects?id={id}`                                                |PUT, PATCH  |Changes the object; a field the payload leaves out stays as it is.
-|`/api/1/objects?id={id}`                                                |DELETE      |Deletes the object.
+|`/api/1/objects?id={id}`                                                |DELETE      |Deletes the object; the answer names the home page of the workspace as `uri`.
 |`/api/1/objects/{workspaceKey}/table?kind={kind}`                       |GET         |Rows of an overview of the workspace; `list`, `tile`, `kanban`, `gantt`, `scheduler` and `dashboard` answer the other views.
 |`/api/1/transitions/{objectKey}?fieldid=&stateid=`                      |GET         |Moves the object into another state of its workflow.
 |`/api/1/operations/{workspaceKey}`                                      |GET, POST   |Archives, restores, deletes, copies or moves an object with its sub-objects ([hierarchy](kleenestar.hierarchy.md)).

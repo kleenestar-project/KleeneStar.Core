@@ -1818,7 +1818,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// The HTTP request providing additional context for the delete operation.
         /// </param>
         /// <returns>
-        /// A result object containing information about the delete operation.
+        /// A <see cref="RestApiDeletedResult"/> naming the home page of the workspace, which the
+        /// page of the deleted object goes on with.
         /// </returns>
         /// <exception cref="RestApiRefusal">
         /// The object still contains objects. The framework answers the refusal with its
@@ -1844,7 +1845,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 );
             }
 
-            return base.Delete(existingItem, request);
+            return new RestApiDeletedResult
+            {
+                Uri = PersonalWorkspaces.UriOf(CoreHub.WorkspaceManager.GetWorkspace(existingItem.WorkspaceId))?.ToString()
+            };
         }
     }
 }
