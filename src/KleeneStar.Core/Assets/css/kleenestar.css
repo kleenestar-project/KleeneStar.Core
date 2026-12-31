@@ -279,7 +279,8 @@
     font-size: 0.875em;
 }
 
-/* choices, priorities, yes/no and tags read as chips */
+/* choices, priorities, yes/no and tags read as chips. The color stands on the fill, the border
+   and the glyph, never on the text: a choice brings any color, and most are not readable */
 .ks-field-chips {
     display: flex;
     flex-wrap: wrap;
@@ -296,9 +297,13 @@
     font-size: 0.8125em;
     font-weight: 500;
     line-height: 1.5;
+    color: var(--wx-body-color);
+    background: color-mix(in srgb, var(--ks-chip-color) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ks-chip-color) 55%, transparent);
+}
+
+.ks-field-chip > i {
     color: var(--ks-chip-color);
-    background: color-mix(in srgb, var(--ks-chip-color) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--ks-chip-color) 30%, transparent);
 }
 
 .ks-field-chip::before {
@@ -1765,11 +1770,14 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     white-space: nowrap;
 }
 
+/* the color of a state stands on the fill and the border, not on the text, which most of these
+   colors would leave unreadable */
 .ks-co-chip {
     font-size: 0.75rem;
     padding: 0.05rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--ks-co-tone) 55%, transparent);
     border-radius: 999px;
-    color: var(--ks-co-tone);
+    color: var(--wx-body-color);
     background: color-mix(in srgb, var(--ks-co-tone) 14%, transparent);
     white-space: nowrap;
 }
@@ -2413,19 +2421,14 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     font-size: 0.7rem;
     font-weight: 600;
     --ks-status-color: var(--wx-secondary-color);
-    color: var(--ks-status-color);
-    background: color-mix(in srgb, var(--ks-status-color) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ks-status-color) 55%, transparent);
+    color: var(--wx-body-color);
+    background: color-mix(in srgb, var(--ks-status-color) 14%, transparent);
 }
 
 .ks-person-status-success { --ks-status-color: var(--wx-success); }
 .ks-person-status-danger { --ks-status-color: var(--wx-danger); }
 .ks-person-status-pending { --ks-status-color: var(--wx-warning); }
-
-/* yellow text on a yellow wash falls far short of 4.5:1; the pending chip darkens its text
-   towards the body colour and keeps the yellow wash */
-.ks-person-status-pending {
-    color: color-mix(in srgb, var(--wx-warning) 45%, var(--wx-body-color));
-}
 
 .ks-person-action {
     flex: 0 0 auto;
@@ -3441,8 +3444,9 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-left: auto;
     padding: 0.05rem 0.55rem;
     border-radius: 999px;
-    border: 1px solid var(--ks-transfer-tone);
-    color: var(--ks-transfer-tone);
+    border: 1px solid color-mix(in srgb, var(--ks-transfer-tone) 55%, transparent);
+    color: var(--wx-body-color);
+    background: color-mix(in srgb, var(--ks-transfer-tone) 14%, transparent);
     font-size: 0.75rem;
     font-weight: 600;
 }

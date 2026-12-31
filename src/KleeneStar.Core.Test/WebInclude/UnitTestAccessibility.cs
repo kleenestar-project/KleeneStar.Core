@@ -63,6 +63,30 @@ namespace KleeneStar.Core.Test.WebInclude
         }
 
         /// <summary>
+        /// The color of a state, a category or a choice colors the fill, the border and the glyph
+        /// of a chip, never its text: most of these colors are not readable as text.
+        /// </summary>
+        [Fact]
+        public void TextNeverTakesTheColorOfAState()
+        {
+            var css = Regex.Replace(Asset("css/kleenestar.css"), @"/\*.*?\*/", "", RegexOptions.Singleline);
+            var rules = Regex.Matches(css, @"([^{};]+)\{([^{}]*)\}").Select(x => (Selector: x.Groups[1].Value.Trim(), Body: x.Groups[2].Value)).ToList();
+            var wrong = rules
+                .Where(x => Regex.IsMatch(x.Body, @"(?<![-\w])color:[^;]*var\(--ks-[a-z-]*(tone|color)[,)]") && !x.Selector.EndsWith("> i", StringComparison.Ordinal))
+                .Select(x => x.Selector);
+
+            Assert.Empty(wrong);
+
+            foreach (var chip in new[] { ".ks-co-chip", ".ks-field-chip", ".ks-person-status", ".ks-transfer-state" })
+            {
+                var body = Assert.Single(rules, x => x.Selector == chip).Body;
+
+                Assert.Matches(@"(?<![-\w])color:\s*var\(--wx-body-color\);", body);
+                Assert.Matches(@"(?<![-\w])border:[^;]*var\(--ks-[a-z-]*(tone|color)\)", body);
+            }
+        }
+
+        /// <summary>
         /// The texts the script asks for exist in both languages.
         /// </summary>
         [Fact]

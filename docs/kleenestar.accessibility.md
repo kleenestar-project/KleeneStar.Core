@@ -142,7 +142,7 @@ A color is therefore never written as a value but taken from a token, and the to
 |Fill of buttons, chips, active rows  |`--wx-primary`, `--wx-success` and so on                                         |never used for text
 
 - **A fill and its text belong together.** A rule that sets `background: var(--wx-primary)` must set `color: var(--wx-primary-contrast)`. A fixed white is not permitted: the seasonal themes fill with pastels, on which white has a contrast below 2:1.
-- **The color of a state, a category or a class stands on a glyph, a border or a chip, never on text.** These colors are chosen freely, and most of them are not readable as text.
+- **The color of a state, a category or a class stands on a glyph, a border or a chip, never on text.** These colors are chosen freely, and most of them are not readable as text. A chip (`ks-co-chip`, `ks-field-chip`, `ks-person-status`, `ks-transfer-state`) is filled with 14 % of its color and framed with 55 % of it; its glyph has the color itself, its text is `--wx-body-color` (`UnitTestAccessibility.TextNeverTakesTheColorOfAState`).
 - **The text on a color from the data is calculated**, on the server by `AppearanceStyle.ContrastOn`, in scripts by `webexpress.webui.ContrastColor.style(fill)`, which returns the fill together with the black or white that reads on it.
 - **Color must never be the only sign** (1.4.1). A state carries its icon and its name, a chart its legend, an invalid field its message.
 - **Transparency must not lower a contrast.** Text is not made paler by `opacity`; the token for secondary text exists for that.
