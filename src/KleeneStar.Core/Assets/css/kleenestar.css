@@ -1962,6 +1962,308 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin: 0;
 }
 
+/* -------------------------------------------------------------- tiles (objects, pages, posts, days) */
+
+/* as many as fit side by side, each at least as wide as a title needs; the tiles of a row are of
+   one height. named with its host, because the reading view indents every list of the prose */
+:is(.ks-addon-list, .ks-addon-children, .ks-addon-related, .ks-addon-news) > ul.ks-addon-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0;
+}
+
+.ks-addon-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius-lg, 0.5rem);
+    background: var(--wx-body-bg);
+    color: var(--wx-body-color);
+    line-height: 1.4;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ks-addon-tile:hover {
+    border-color: color-mix(in srgb, var(--wx-primary) 45%, var(--wx-border-color));
+    box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+}
+
+/* the picture of the page; a tile without one shows the icon of its class in the same place */
+.ks-addon-tile-cover {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    max-height: 11rem;
+    overflow: hidden;
+    border-bottom: 1px solid var(--wx-border-color);
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--wx-primary) 22%, var(--wx-body-bg)),
+        color-mix(in srgb, var(--wx-primary) 5%, var(--wx-body-bg)));
+}
+
+.ks-addon-tile-cover > .ks-addon-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: var(--wx-border-radius-lg, 0.5rem);
+    font-size: 3rem;
+    line-height: 1;
+    text-align: center;
+    opacity: 0.6;
+}
+
+.ks-addon-tile-cover > .ks-addon-tile-picture {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.ks-addon-tile:hover > .ks-addon-tile-cover > .ks-addon-tile-picture {
+    transform: scale(1.04);
+}
+
+.ks-addon-tile-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.9rem 1rem;
+}
+
+.ks-addon-tile-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.ks-addon-tile-name {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+/* the key of an object, or the day of an entry, above the title */
+.ks-addon-tile-above {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+
+/* the icon of the class on a tinted square */
+.ks-addon-tile-emblem {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: var(--wx-border-radius, 0.375rem);
+    background: color-mix(in srgb, var(--wx-primary) 10%, var(--wx-body-bg));
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.ks-addon-tile-emblem > .ks-addon-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+    text-align: center;
+    vertical-align: 0;
+}
+
+/* the day of an entry as the leaf of a calendar */
+.ks-addon-tile-leaf {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    width: 3rem;
+    overflow: hidden;
+    border: 1px solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius, 0.375rem);
+    text-align: center;
+    line-height: 1.25;
+}
+
+.ks-addon-tile-leaf-month {
+    padding: 0.05rem 0;
+    background: color-mix(in srgb, var(--wx-primary) 14%, var(--wx-body-bg));
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.ks-addon-tile-leaf-day {
+    padding-top: 0.1rem;
+    font-size: 1.3rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ks-addon-tile-leaf-weekday {
+    padding-bottom: 0.1rem;
+    color: var(--wx-secondary-color);
+    font-size: 0.7rem;
+}
+
+.ks-addon-tile-leaf-today {
+    border-color: var(--wx-primary);
+}
+
+.ks-addon-tile-leaf-today > .ks-addon-tile-leaf-month {
+    background: var(--wx-primary);
+    color: var(--wx-primary-contrast);
+}
+
+.ks-addon-tile-title {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.ks-addon-tile-title:focus-visible {
+    outline: none;
+}
+
+.ks-addon-tile:hover .ks-addon-tile-title {
+    color: var(--wx-link-color);
+}
+
+/* the link covers the tile */
+.ks-addon-tile-title::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--wx-border-radius-lg, 0.5rem);
+}
+
+/* so the whole tile shows its focus: on the surface of the link, which lies above the picture,
+   and inside, because the last tile of a row ends where the page is cut */
+.ks-addon-tile-title:focus-visible::after {
+    outline: 3px solid var(--wx-focus-ring-color, var(--wx-link-color));
+    outline-offset: -3px;
+}
+
+/* cut in the line it stands on and not in the link, whose surface has to stay whole */
+.ks-addon-tile-title > span,
+.ks-addon-tile-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.ks-addon-tile-text {
+    -webkit-line-clamp: 3;
+    color: var(--wx-secondary-color);
+    font-size: 0.875rem;
+}
+
+.ks-addon-tile-below,
+.ks-addon-tile-meta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wx-secondary-color);
+    font-size: 0.8rem;
+}
+
+/* the chosen columns: the label beside its value */
+.ks-addon-tile-cells {
+    display: grid;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    gap: 0.3rem 0.75rem;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.ks-addon-tile-cells > dt {
+    color: var(--wx-secondary-color);
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+
+.ks-addon-tile-cells > dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* the links of a reference lead elsewhere than the tile and lie above its surface */
+.ks-addon-tile-cells a {
+    position: relative;
+    z-index: 1;
+}
+
+/* state and origin stand at the bottom, whatever is above them, under the line the framework's
+   tiles have there (webexpress.webui.tile.css) */
+.ks-addon-tile-foot {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--wx-border-color, #dee2e6);
+}
+
+.ks-addon-tile-foot > .ks-co-chip {
+    flex: none;
+}
+
+.ks-addon-tiles + .ks-addon-quiet {
+    display: block;
+    margin-top: 0.5rem;
+}
+
+.ks-addon-tiles-more {
+    margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ks-addon-tile,
+    .ks-addon-tile-cover > .ks-addon-tile-picture {
+        transition: none;
+    }
+
+    .ks-addon-tile:hover,
+    .ks-addon-tile:hover > .ks-addon-tile-cover > .ks-addon-tile-picture {
+        transform: none;
+    }
+}
+
+@media print {
+    .ks-addon-tile {
+        break-inside: avoid;
+        box-shadow: none;
+    }
+
+    .ks-addon-tiles-more {
+        display: none;
+    }
+}
+
 /* -------------------------------------------------------------- labels of a workspace */
 
 .ks-addon-labels > ul.ks-addon-label-list {

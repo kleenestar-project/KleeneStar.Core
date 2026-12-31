@@ -5,7 +5,8 @@ kleenestar.core = kleenestar.core || {}
  * Registers ks-news as an editor add-on: the latest blog posts, all or those a filter selects, as
  * the blog overview shows them. The posts are the blog overview's own feed
  * (webexpress.webapp.FeedCtrl) over /api/1/blogs/feed (meta kleenestar.editor.news), so a post
- * looks the same in a page as on the blog overview and the start page.
+ * looks the same in a page as on the blog overview and the start page. As tiles the posts are
+ * read like any other objects, the newest first.
  */
 webexpress.webui.EditorAddOns.register("ks-news", {
     label: kleenestar.core.EditorAddons.t("news.label"),
@@ -15,10 +16,11 @@ webexpress.webui.EditorAddOns.register("ks-news", {
     category: kleenestar.core.EditorAddons.category,
     properties: [
         kleenestar.core.EditorAddons.filterProperty("filter.wql.hint.posts"),
+        kleenestar.core.EditorAddons.layoutProperty(),
         { name: "count", label: kleenestar.core.EditorAddons.t("news.count"), type: "number", default: 3 }
     ],
     upgrade: (data) => kleenestar.core.EditorAddons.upgradeFilter(data),
-    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-news wx-kleenestar-addon-news", ...kleenestar.core.EditorAddons.filterAttributes(data), "data-count": data.count || 3 },
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-news wx-kleenestar-addon-news", ...kleenestar.core.EditorAddons.filterAttributes(data), ...kleenestar.core.EditorAddons.layoutAttributes(data), "data-count": data.count || 3 },
         kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
@@ -30,6 +32,11 @@ webexpress.webui.EditorAddOns.register("ks-news", {
  */
 kleenestar.core.NewsAddonCtrl = class extends webexpress.webui.Ctrl {
     /**
+     * The most posts the endpoint answers as tiles.
+     */
+    MAX_TILES = 50;
+
+    /**
      * Constructor
      * @param {HTMLElement} element - The DOM element associated with the instance.
      */
@@ -38,7 +45,59 @@ kleenestar.core.NewsAddonCtrl = class extends webexpress.webui.Ctrl {
 
         this._feed = null;
         this._destroyed = false;
-        this._load();
+
+        if (kleenestar.core.EditorAddons.showsTiles(element)) {
+            this._loadTiles(kleenestar.core.EditorAddons.number(element.dataset.count, 3, 20));
+        } else {
+            this._load();
+        }
+    }
+
+    /**
+     * Reads the newest posts and draws them as tiles, with a button for the ones that follow.
+     * @param {number} count - The number of posts.
+     * @param {number} [read] - The number of posts shown before; the first one after them takes
+     *     the focus of the button.
+     */
+    async _loadTiles(count, read = 0) {
+        const addons = kleenestar.core.EditorAddons;
+        const element = this._element;
+        const { workspace, wql } = addons.filterOf(element);
+
+        try {
+            const data = await addons.query({ workspace, wql, kind: "blog", newest: "1", tiles: "1", max: count });
+            const items = data.items || [];
+
+            if (this._destroyed) {
+                return;
+            }
+
+            if (items.length === 0) {
+                addons.quiet(element, addons.t("news.empty"));
+                return;
+            }
+
+            const rest = (data.total || 0) - items.length;
+            const next = Math.min(count + addons.number(element.dataset.count, 3, 20), this.MAX_TILES);
+            const more = rest > 0 && next > count
+                ? addons.el("button", { type: "button", class: "btn btn-outline-secondary ks-addon-tiles-more" }, addons.t("news.more"))
+                : rest > 0 ? addons.more(rest) : null;
+
+            more?.addEventListener("click", () => this._loadTiles(next, items.length));
+            element.replaceChildren(...[
+                addons.tiles(items, (item) => ({ meta: [addons.date(item.created), item.creator, item.workspace].filter(Boolean).join(" · ") })),
+                more
+            ].filter(Boolean));
+
+            if (read > 0) {
+                element.querySelectorAll(".ks-addon-tile-title")[read]?.focus();
+            }
+        } catch (error) {
+            // what is shown already stays, and the button with it to ask again
+            if (!this._destroyed && read === 0) {
+                addons.quiet(element, error && error.reason ? error.reason : addons.t("error"));
+            }
+        }
     }
 
     /**

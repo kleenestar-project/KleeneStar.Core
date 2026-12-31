@@ -12,8 +12,11 @@ webexpress.webui.EditorAddOns.register("ks-related", {
     icon: "diagram-project",
     type: "block",
     category: kleenestar.core.EditorAddons.category,
-    properties: [{ name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 5 }],
-    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-related wx-kleenestar-addon-related", "data-max": data.max || 5 },
+    properties: [
+        kleenestar.core.EditorAddons.layoutProperty(),
+        { name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 5 }
+    ],
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-related wx-kleenestar-addon-related", ...kleenestar.core.EditorAddons.layoutAttributes(data), "data-max": data.max || 5 },
         kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
@@ -47,7 +50,7 @@ kleenestar.core.RelatedAddonCtrl = class extends webexpress.webui.Ctrl {
         }
 
         try {
-            const data = await addons.query({ related: page, max });
+            const data = await addons.query({ related: page, tiles: addons.showsTiles(this._element) ? "1" : "", max });
             const items = data.items || [];
 
             if (items.length === 0) {
@@ -55,7 +58,7 @@ kleenestar.core.RelatedAddonCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
 
-            show(addons.rows(items));
+            show(addons.pages(this._element, items));
         } catch {
             show(addons.note(addons.t("error")));
         }

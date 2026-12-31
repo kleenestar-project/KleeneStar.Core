@@ -164,6 +164,147 @@ kleenestar.core.EditorAddons = new class {
     }
 
     /**
+     * Defines the setting whether an add-on shows its entries as a list or as tiles, for a
+     * plugin's add-on too. A document that holds none shows the list.
+     * @returns {object} The property definition.
+     */
+    layoutProperty() {
+        return {
+            name: "layout", label: this.t("layout"), type: "select", default: "list",
+            options: ["list", "tiles"].map((value) => ({ value, label: this.t("layout." + value) }))
+        };
+    }
+
+    /**
+     * Returns the layout as an attribute of the rendered element, where the controller finds it.
+     * @param {object} data - The properties.
+     * @returns {object} The data attribute; none for the list.
+     */
+    layoutAttributes(data) {
+        return { "data-layout": data?.layout === "tiles" ? "tiles" : null };
+    }
+
+    /**
+     * Returns whether an add-on shows tiles.
+     * @param {HTMLElement} element - The rendered add-on.
+     * @returns {boolean} True for tiles, false for a list.
+     */
+    showsTiles(element) {
+        return element.dataset.layout === "tiles";
+    }
+
+    /**
+     * Builds pages as the author chose to see them: rows with their titles, or tiles.
+     * @param {HTMLElement} element - The rendered add-on.
+     * @param {Array<object>} items - The pages.
+     * @returns {HTMLElement} The list.
+     */
+    pages(element, items) {
+        return this.showsTiles(element) ? this.tiles(items, (item) => ({ meta: this.meta(item) })) : this.rows(items);
+    }
+
+    /**
+     * Returns the quiet line of an object: its workspace and the day it was changed last.
+     * @param {object} item - The object.
+     * @returns {string} The line.
+     */
+    meta(item) {
+        return [item.workspace, this.date(item.updated)].filter(Boolean).join(" · ");
+    }
+
+    /**
+     * Builds the given objects as tiles, side by side as many as fit. As soon as one of them has
+     * a picture every tile has a place for it, so the titles stand on one line. A tree is told
+     * by the name of the parent on the tile; the parents that are there only for their branch
+     * are left out.
+     * @param {Array<object>} items - The objects.
+     * @param {function(object): object} [describe] - Returns what a tile shows beside picture,
+     *     icon, title and text: { emblem, above, text, cells, state, meta }. The emblem stands in
+     *     place of the icon, the text in place of the description, null for none; the cells are
+     *     pairs of a label and an array of what it names.
+     * @returns {HTMLElement} The tiles.
+     */
+    tiles(items, describe = () => ({})) {
+        const illustrated = items.some((item) => item.image);
+        const path = [];
+        const tiles = [];
+
+        for (const item of items) {
+            const depth = item.depth || 0;
+
+            path.length = depth;
+            path[depth] = item;
+
+            if (!item.context) {
+                tiles.push(this._tile(item, describe(item), path[depth - 1], illustrated));
+            }
+        }
+
+        // the pictures lead to their pages, not to the preview the reading view opens for others
+        return this.el("ul", { class: "ks-addon-tiles", "data-wx-preview": "off" }, ...tiles);
+    }
+
+    /**
+     * Builds the tile of an object. Its title is the one link, stretched over the whole tile.
+     * @param {object} item - The object.
+     * @param {object} parts - What the tile shows (tiles).
+     * @param {object} [parent] - The object above it in a tree.
+     * @param {boolean} illustrated - Whether the tile has a place for a picture.
+     * @returns {HTMLElement} The tile.
+     */
+    _tile(item, { emblem, above, text = item.description, cells = [], state, meta }, parent, illustrated) {
+        const part = (name, ...children) => children.some(Boolean)
+            ? this.el("div", { class: "ks-addon-tile-" + name }, ...children)
+            : null;
+
+        return this.el("li", { class: "ks-addon-tile" },
+            illustrated ? this._cover(item) : null,
+            this.el("div", { class: "ks-addon-tile-body" },
+                this.el("div", { class: "ks-addon-tile-head" },
+                    emblem ?? this.el("span", { class: "ks-addon-tile-emblem" }, this.icon(item)),
+                    this.el("div", { class: "ks-addon-tile-name" },
+                        part("above", above),
+                        this.el("a", { href: item.uri, class: "ks-addon-tile-title" }, this.el("span", {}, item.summary || item.key)),
+                        part("below", parent ? this.t("tiles.below").replace("{0}", () => parent.summary || parent.key) : null))),
+                part("text", text),
+                cells.length > 0
+                    ? this.el("dl", { class: "ks-addon-tile-cells" }, ...cells.flatMap(([label, content]) => [this.el("dt", {}, label), this.el("dd", {}, ...content)]))
+                    : null,
+                part("foot", this.chip(state), meta ? this.el("span", { class: "ks-addon-tile-meta" }, meta) : null)));
+    }
+
+    /**
+     * Builds the place of the picture of a tile. Without a picture, or with one that cannot be
+     * loaded, it shows the icon of the object on a tinted surface.
+     * @param {object} item - The object.
+     * @returns {HTMLElement} The place.
+     */
+    _cover(item) {
+        if (!item.image) {
+            return this.el("div", { class: "ks-addon-tile-cover" }, this.icon(item));
+        }
+
+        const picture = this.el("img", { class: "ks-addon-tile-picture", loading: "lazy", alt: "", src: item.image });
+        const cover = this.el("div", { class: "ks-addon-tile-cover" }, picture);
+
+        picture.addEventListener("error", () => cover.replaceChildren(this.icon(item)));
+
+        return cover;
+    }
+
+    /**
+     * Builds the leaf of a calendar, the emblem of a tile that is about a day. The day has to
+     * stand in the tile as text too: the leaf is not told to a screen reader.
+     * @param {object} date - The day ({ weekday, day, month }), as the reader writes it.
+     * @param {boolean} [today] - Whether the leaf is highlighted.
+     * @returns {HTMLElement} The leaf.
+     */
+    leaf(date, today) {
+        return this.el("span", { class: "ks-addon-tile-leaf" + (today ? " ks-addon-tile-leaf-today" : ""), "aria-hidden": "true" },
+            ...["month", "day", "weekday"].map((part) => this.el("span", { class: "ks-addon-tile-leaf-" + part }, date[part])));
+    }
+
+    /**
      * Builds the row of an object. In a tree the row is indented by its depth, which is also
      * told to a screen reader, and a parent shown only for its branch is muted.
      * @param {object} item - The object.

@@ -36,6 +36,7 @@ class Element extends Node {
     childNodes = [];
     attributes = {};
     style = {};
+    listeners = {};
 
     /**
      * Constructor
@@ -79,6 +80,14 @@ class Element extends Node {
 
     removeAttribute(name) {
         delete this.attributes[name];
+    }
+
+    addEventListener(name, listener) {
+        this.listeners[name] = listener;
+    }
+
+    focus() {
+        this.focused = true;
     }
 
     appendChild(node) {

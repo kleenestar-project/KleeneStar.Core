@@ -7,7 +7,7 @@ The WYSIWYG editor every document, blog entry and description is written in is t
 |Add-on                                 |Type      |What it shows
 |---------------------------------------|----------|------------------------------------------
 |`ks-object` *Object reference*         |inline    |An issue, asset or page, looked for by key or title: icon, key, title as a link, current state, and the opening of the description when the reader points at the title. [Pasting the link](#pasting-the-link-of-an-object) of an object creates one. A key the reader cannot open reads as struck through, *not found or not visible to you*.
-|`ks-list` *Object list*                |block     |A live list of the objects a [WQL statement](#the-filter-of-an-add-on) selects, up to a maximum, with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list).
+|`ks-list` *Object list*                |block     |A live list of the objects a [WQL statement](#the-filter-of-an-add-on) selects, up to a maximum, with state chips and "n more". With *Columns* it is a table, with *Hierarchy* a tree, see [below](#columns-and-hierarchy-of-a-list), and as [tiles](#list-or-tiles) the objects stand side by side.
 |`ks-count` *Key figure*                |block     |The number of objects a WQL statement selects, as a large figure with a caption.
 |`ks-attachments` *Attachment carousel* |block     |The pictures attached to the object, oldest first, as a carousel; no picture has to stand in the text (the framework's image carousel shows only the pictures laid into it). Property: the pace; *Automatic* (default) turns every 10 seconds and respects the reader's reduced motion, a chosen time turns regardless (the same holds for the framework's image carousel); alignment and width are the image carousel's, a block can stand left, centred, right or be flowed around by the text. Read from `/api/1/editor/media` (meta `kleenestar.editor.media`).
 |`ks-children` *Child pages*            |block     |The pages below the page it stands on, by title, each level indented. Properties: the depth (1 to 6, default 1) and the number of entries (default 50, at most 200); a note says when the list was cut.
@@ -40,7 +40,9 @@ The application definitions live in `Assets/js/editor/addons/` - written like th
 - `?key=SD-12` - one object;
 - `?parent=<key or id>&depth=&max=` - the documents below it (`EditorObjectQuery.Children`);
 - `?related=<key or id>&max=` - the documents related to it, the most relevant first (`EditorRelatedPages.Find`, default `EditorRelatedPages.DefaultMax`, 5);
-- `?wql=&columns=&hierarchy=1&max=` - a filter (`EditorObjectQuery.Run`); `workspace`, `class`, `kind`, `state=open|done` and `mine=1` narrow it further for [documents written before](#the-filter-of-an-add-on).
+- `?wql=&columns=&hierarchy=1&max=` - a filter (`EditorObjectQuery.Run`); `workspace`, `class`, `kind`, `state=open|done` and `mine=1` narrow it further for [documents written before](#the-filter-of-an-add-on). `newest=1` puts the objects created last first, whatever order the statement names.
+
+With `tiles=1` the last three also tell what a [tile](#list-or-tiles) shows of an object.
 
 The other add-ons read endpoints of their own beside it, named by a meta element each: `Include` (`kleenestar.editor.include`), `History` (`kleenestar.editor.history`), `Labels` (`kleenestar.editor.labels`) and `Plan` (`kleenestar.editor.plan`). What a setting can name is found at `Choices` (`kleenestar.editor.choices`), see [below](#settings-that-name-something). What they share - reading parameters, finding the page or the workspace, answering - is `WebRestApi/EditorAddonApi`, which a plugin's add-on uses too.
 
@@ -99,6 +101,24 @@ A WQL condition, titles and captions are still written.
 
 *Hierarchy* (off by default) arranges the objects as the dashboard widget `kleenestar_objects` does, through the same `ObjectWidgetTree`: children below their parents, in the order of the statement. A parent the filter did not select is shown muted and does not count. Both answer the same order and number for the same filter (`UnitTestEditorObjectQuery`). Without it the list stays ordered by the last change.
 
+## List or tiles
+
+`ks-list`, `ks-children`, `ks-related`, `ks-news` and `ks-calendar` have the setting *View* (`layout`): `list`, the default and what every document saved before shows, or `tiles`. The tiles stand side by side, as many as fit the width, and the whole tile leads to the page of its object.
+
+|Add-on        |What its tile shows beside icon and title
+|--------------|--------------------------------------------
+|`ks-list`     |picture, key, opening of the description, state, workspace and last change; with *Columns* the chosen columns in place of all but the picture, without those that are empty
+|`ks-children` |picture, opening of the page, workspace and last change
+|`ks-related`  |the same
+|`ks-news`     |picture, opening of the post, date, author and workspace; the newest first, with a button for the next ones (50 at most)
+|`ks-calendar` |the leaf of the day in place of the icon, *today* or *tomorrow*, time and place
+
+- **Picture**: the first one of the description that has an address (`EditorObjectTile`). As soon as one tile has a picture, all of them have a place for it; one without, or whose picture cannot be loaded, shows the icon of its class on a tinted surface. Without any picture there is no such place.
+- **Tree**: a tile is not indented. One below another names its parent (*Below …*), and a parent the filter did not select has no tile of its own.
+- Likes, comments, labels and the read marker of a post are shown in the list of `ks-news` alone.
+
+A plugin's add-on offers the setting through three members of `kleenestar.core.EditorAddons`: `layoutProperty()` among its properties, `layoutAttributes(data)` on its element, and `tiles(items, describe)` where `showsTiles(element)` says so. `describe` answers what a tile shows beside the title; `leaf(date, today)` is the emblem of a tile about a day.
+
 ## Child pages
 
 The depth is read level by level through `ObjectManager` (`EditorObjectQuery.Children`). A page the reader may not see is left out with everything below it, so its place in the tree does not show. The number of entries counts all levels, in the order of the tree.
@@ -143,5 +163,5 @@ The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps th
 
 - The portal (a second application) does not include the add-ons; a portal page showing a description with an add-on draws it as nothing, except an object reference, which is told by its key.
 - Searching the settings needs a WebExpress package whose property dialog knows the type `search`. With an older one of the same version the settings are plain text fields, which take the key or the name.
-- The live content of an add-on (lists, labels, schedules, included pages) is not part of the PDF; its place is empty there.
+- The live content of an add-on (lists, tiles, labels, schedules, included pages) is not part of the PDF; its place is empty there.
 - The server-side preview delegates to `EditorState.ToPlainText`. Stored titles, text properties and child content contribute words; live object query results are not fetched during extraction.

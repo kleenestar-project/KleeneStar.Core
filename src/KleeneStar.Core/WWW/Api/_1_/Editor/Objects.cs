@@ -30,7 +30,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
     /// <c>GET ?wql=&amp;max=&amp;hierarchy=1&amp;columns=Priority,Owner</c> - a filter. A WQL statement
     /// that does not parse is refused with 400 and the parser's reason. <c>workspace</c>,
     /// <c>class</c>, <c>kind</c>, <c>state=open|done</c> and <c>mine=1</c> narrow it further, as
-    /// documents written before the statement was the whole filter do.
+    /// documents written before the statement was the whole filter do. <c>newest=1</c> puts the
+    /// objects created last first.
+    /// </para>
+    /// <para>
+    /// With <c>tiles=1</c> every object also tells what a tile shows of it
+    /// (<see cref="EditorObjectTile"/>).
     /// </para>
     /// </remarks>
     [Title("kleenestar.core:editor.addon.api.title")]
@@ -52,6 +57,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         [Method(RequestMethod.GET)]
         public IResponse Get(IRequest request)
         {
+            var tiles = Parameter(request, "tiles") is "1" or "true";
             var key = Parameter(request, "key");
 
             if (key is not null)
@@ -71,7 +77,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
                 return Json(new
                 {
-                    items = children.Items.Select(x => Project(x, request)).ToArray(),
+                    items = children.Items.Select(x => Project(x, request, tile: tiles)).ToArray(),
                     total = children.Total,
                     truncated = children.Truncated
                 });
@@ -85,7 +91,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
                 return Json(new
                 {
-                    items = pages.Select(x => Project(new EditorObjectItem(x, null), request)).ToArray(),
+                    items = pages.Select(x => Project(new EditorObjectItem(x, null), request, tile: tiles)).ToArray(),
                     total = pages.Count,
                     truncated = false
                 });
@@ -108,7 +114,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
                 Mine: Parameter(request, "mine") is "1" or "true",
                 Wql: wql,
                 Max: Number(request, "max", 10, EditorObjectQuery.MaxItems),
-                Hierarchy: Parameter(request, "hierarchy") is "1" or "true"
+                Hierarchy: Parameter(request, "hierarchy") is "1" or "true",
+                Newest: Parameter(request, "newest") is "1" or "true"
             );
 
             var result = EditorObjectQuery.Run(filter, CoreHub.SessionManager.GetCurrentIdentityId(request));
@@ -118,7 +125,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
 
             return Json(new
             {
-                items = result.Items.Select(x => Project(x, request, columns)).ToArray(),
+                items = result.Items.Select(x => Project(x, request, columns, tile: tiles)).ToArray(),
                 total = result.Total,
                 truncated = result.Truncated,
                 columns = columns?.Columns
@@ -132,21 +139,26 @@ namespace KleeneStar.Core.WWW.Api._1_.Editor
         /// <param name="request">The request.</param>
         /// <param name="columns">The columns the author chose, or <see langword="null"/>.</param>
         /// <param name="description">Whether the opening of the description is told.</param>
-        private static object Project(EditorObjectItem item, IRequest request, EditorObjectColumns columns = null, bool description = false)
+        /// <param name="tile">Whether what a tile shows is told.</param>
+        private static object Project(EditorObjectItem item, IRequest request, EditorObjectColumns columns = null, bool description = false, bool tile = false)
         {
             var @object = item.Object;
             var category = item.Category;
+            var face = tile ? EditorObjectTile.Of(@object) : null;
 
             return new
             {
                 key = @object.Key,
                 summary = @object.Summary,
-                description = description ? ObjectWidgetText.Shorten(ProseText.ToPlainText(@object.Description)) : null,
+                description = description ? ObjectWidgetText.Shorten(ProseText.ToPlainText(@object.Description)) : face?.Text,
+                image = face?.Image,
                 uri = CoreHub.ObjectKindManager.ResolveDetailUri(@object)?.ToString(),
                 icon = ObjectIcon.Uri(@object),
                 kind = @object.Kind,
                 workspace = CoreHub.WorkspaceManager.GetWorkspace(@object.WorkspaceId)?.Name,
                 updated = @object.Updated.ToString("o", CultureInfo.InvariantCulture),
+                created = face?.Created,
+                creator = face?.Creator,
                 state = category is null ? null : new
                 {
                     label = ObjectBoardProjection.CategoryLabel(category),

@@ -29,6 +29,8 @@ namespace KleeneStar.Core.WebRestApi
     /// <param name="Max">The number of objects answered (1 to <see cref="EditorObjectQuery.MaxItems"/>).</param>
     /// <param name="Hierarchy">Whether the objects are arranged below their parents, as the
     /// dashboard widget <c>kleenestar_objects</c> does.</param>
+    /// <param name="Newest">Whether the objects created last come first, whatever the statement
+    /// says about the order, as the posts of a blog do.</param>
     public sealed record EditorObjectFilter
     (
         string Workspace = null,
@@ -38,7 +40,8 @@ namespace KleeneStar.Core.WebRestApi
         bool Mine = false,
         string Wql = null,
         int Max = 10,
-        bool Hierarchy = false
+        bool Hierarchy = false,
+        bool Newest = false
     );
 
     /// <summary>
@@ -366,6 +369,11 @@ namespace KleeneStar.Core.WebRestApi
             if (filter.State?.Trim().ToLowerInvariant() is "open" or "done")
             {
                 query = query.Where(WqlState.Condition(string.Equals(filter.State.Trim(), "done", StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (filter.Newest)
+            {
+                return Unpaged(query).OrderByDesc(x => x.Created);
             }
 
             return query.OrderBys.Count > 0 ? query : query.OrderByDesc(x => x.Updated);

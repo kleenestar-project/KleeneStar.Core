@@ -146,6 +146,33 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
+        /// The posts of a page come by their creation, the last one first, whatever was changed
+        /// since and whatever order the statement names.
+        /// </summary>
+        /// <param name="wql">The statement.</param>
+        [Theory]
+        [InlineData(null)]
+        [InlineData("Kind = \"issue\" order by Key")]
+        public void NewestComeByTheirCreation(string wql)
+        {
+            var database = nameof(NewestComeByTheirCreation) + wql;
+
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Objects.Single(x => x.Key == "EDQ-2").Created = DateTime.UtcNow.AddDays(1);
+                db.Objects.Single(x => x.Key == "EDQ-3").Created = DateTime.UtcNow.AddDays(-1);
+                db.SaveChanges();
+            }
+
+            var result = EditorObjectQuery.Run(new EditorObjectFilter(Workspace: "EDQ", Kind: "issue", Wql: wql, Max: 2, Newest: true), Guid.Empty);
+
+            Assert.Equal(["EDQ-2", "EDQ-1"], result.Items.Select(x => x.Object.Key));
+            Assert.Equal(3, result.Total);
+        }
+
+        /// <summary>
         /// A workspace or class that does not exist selects nothing rather than everything, and
         /// "assigned to the reader" selects nothing for nobody.
         /// </summary>

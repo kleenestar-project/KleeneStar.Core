@@ -388,3 +388,104 @@ test("a table of contents can be left out where another page shows its page", as
     assert.equal(include.querySelectorAll(".wx-document-toc").length, 1);
     assert.ok(!("data-hide-included" in include.querySelector(".wx-document-toc").attributes));
 });
+
+test("every add-on that lists something offers tiles, and shows the list until they are chosen", async () => {
+    const page = load({ answer: () => ({ items: [{ key: "A-1", summary: "First", uri: "/a" }], total: 1 }) });
+
+    for (const name of ["ks-list", "ks-children", "ks-related", "ks-news"]) {
+        const definition = page.addons.get(name);
+        const layout = definition.properties.find((x) => x.name === "layout");
+
+        assert.equal(layout.default, "list", name);
+        assert.deepEqual(Array.from(layout.options, (x) => x.value), ["list", "tiles"], name);
+        assert.ok(!("data-layout" in definition.build({}).attributes) && !("data-layout" in definition.build({ layout: "list" }).attributes), name);
+
+        const tiles = await page.draw(name, { layout: "tiles" });
+
+        assert.equal(page.requests.at(-1).searchParams.get("tiles"), "1", name);
+        assert.deepEqual(texts(tiles, ".ks-addon-tile-title"), ["First"], name);
+        assert.equal(tiles.querySelectorAll(".ks-addon-row").length, 0, name);
+    }
+
+    await page.draw("ks-children");
+    assert.ok(!page.requests.at(-1).searchParams.has("tiles"));
+});
+
+test("a tile shows key, title, text, state and origin, and a place for the picture where one has a picture", async () => {
+    const first = { key: "A-1", summary: "<b>First</b>", uri: "/a", workspace: "KB", description: "It begins.", state: { label: "Open", tone: "info" }, image: "/a.png" };
+    const second = { key: "A-2", summary: "Second", uri: "/b" };
+    const page = load({ answer: (uri) => ({ items: uri.searchParams.get("max") === "1" ? [second] : [first, second], total: 5 }) });
+    const list = await page.draw("ks-list", { layout: "tiles" });
+    const [one, two] = list.querySelectorAll("li");
+
+    assert.equal(one.querySelector(".ks-addon-key").textContent, "A-1");
+    assert.equal(one.querySelector(".ks-addon-tile-title").textContent, "<b>First</b>");
+    assert.equal(one.querySelectorAll("a").length, 1);
+    assert.equal(one.querySelector("a").attributes.href, "/a");
+    assert.equal(one.querySelector(".ks-addon-tile-text").textContent, "It begins.");
+    assert.equal(one.querySelector(".ks-addon-tile-foot").textContent, "OpenKB");
+    assert.equal(two.querySelectorAll(".ks-addon-tile-text").length + two.querySelectorAll(".ks-addon-tile-foot").length, 0);
+    assert.match(list.children.at(-1).textContent, /3/);
+
+    // the second tile shows its icon in the place of a picture, and so does one whose picture is gone
+    assert.equal(list.querySelectorAll(".ks-addon-tile-cover").length, 2);
+    assert.equal(two.querySelectorAll(".ks-addon-tile-picture").length, 0);
+    assert.ok(two.querySelector(".ks-addon-tile-cover").children[0].classes.includes("ks-addon-icon"));
+
+    const picture = one.querySelector(".ks-addon-tile-cover").children[0];
+
+    assert.deepEqual([picture.attributes.src, picture.attributes.alt, picture.attributes.loading], ["/a.png", "", "lazy"]);
+    picture.listeners.error();
+    assert.equal(one.querySelectorAll(".ks-addon-tile-picture").length, 0);
+    assert.ok(one.querySelector(".ks-addon-tile-cover").children[0].classes.includes("ks-addon-icon"));
+
+    assert.equal((await page.draw("ks-list", { layout: "tiles", max: 1 })).querySelectorAll(".ks-addon-tile-cover").length, 0);
+});
+
+test("the tiles of a list with columns name their values, without the empty ones", async () => {
+    const page = load({
+        answer: () => ({
+            columns: [{ label: "Price" }, { label: "State" }, { label: "Owner" }, { label: "Empty" }, { label: "Nope", unknown: true }],
+            items: [{ key: "A-1", summary: "First", uri: "/a", description: "It begins.", cells: [{ text: "12" }, { text: "Open", tone: "info" }, { links: [{ uri: "/x", summary: "X" }, { key: "Y-1" }] }, null, null] }],
+            total: 1
+        })
+    });
+    const list = await page.draw("ks-list", { layout: "tiles", columns: "Price, State, Owner, Empty, Nope" });
+
+    assert.equal(list.querySelectorAll("table").length, 0);
+    assert.deepEqual(texts(list, "dt"), ["Price", "State", "Owner", "Nope"]);
+    assert.deepEqual(texts(list, "dd"), ["12", "Open", "X, Y-1", page.texts["kleenestar.core:editor.addon.list.unknown"]]);
+    assert.equal(list.querySelectorAll(".ks-addon-tile-text").length, 0);
+});
+
+test("the tiles of a tree name the parent and leave out the ones that are there for their branch", async () => {
+    const page = load({
+        answer: () => ({
+            items: [{ key: "P-1", summary: "Parent $&", uri: "/p", context: true }, { key: "C-1", summary: "Child", uri: "/c", depth: 1 }, { key: "G-1", summary: "Grandchild", uri: "/g", depth: 2 }, { key: "R-1", summary: "Root", uri: "/r" }],
+            total: 3
+        })
+    });
+    const list = await page.draw("ks-list", { layout: "tiles", hierarchy: "true" });
+
+    assert.deepEqual(texts(list, ".ks-addon-tile-title"), ["Child", "Grandchild", "Root"]);
+    assert.deepEqual(texts(list, ".ks-addon-tile-below"), ["Below Parent $&", "Below Child"]);
+    assert.equal(list.children.length, 1);
+});
+
+test("the posts as tiles come newest first, and the button brings the next ones", async () => {
+    const page = load({
+        answer: (uri) => ({ items: Array.from({ length: Math.min(uri.searchParams.get("max"), 5) }, (_, i) => ({ key: "B-" + i, summary: "Post " + i, uri: "/b" + i, creator: "Ada", workspace: "KB" })), total: 5 })
+    });
+    const news = await page.draw("ks-news", { layout: "tiles", count: 3, wql: "Workspace.Key = \"KB\"" });
+
+    assert.deepEqual(["kind", "newest", "max", "wql"].map((x) => page.requests[0].searchParams.get(x)), ["blog", "1", "3", "Workspace.Key = \"KB\""]);
+    assert.equal(news.querySelector(".ks-addon-tile-meta").textContent, "Ada · KB");
+
+    news.querySelector("button").listeners.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(page.requests.at(-1).searchParams.get("max"), "6");
+    assert.equal(news.querySelectorAll("li").length, 5);
+    assert.equal(news.querySelectorAll("button").length, 0);
+    assert.deepEqual(news.querySelectorAll("a").map((x) => x.focused === true), [false, false, false, true, false]);
+});
