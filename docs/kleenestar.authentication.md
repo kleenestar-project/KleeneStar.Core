@@ -267,6 +267,14 @@ code of its own (`CreateTokenAction`, `MultiFactor`, single use), and a token ca
 another. An account without a second factor creates tokens as before. Tokens that exist keep
 working when the second factor is set up or demanded; whoever wants them gone revokes them.
 
+A token is never changed, neither its name nor its scopes nor its end: it is created, revoked and,
+once revoked or expired, deleted. The endpoint refuses every `PUT` and `PATCH` (`403`). One created
+without a date never expires (`AccessToken.Expires` is `null`) as long as
+`WebExpress:Authentication:MaximumPersonalAccessTokenLifetime` is a hundred years or more, which the
+shipped settings say; the signed token itself then carries an end a hundred years away, because
+WebExpress signs none without. With a shorter maximum (90 days where the setting is missing) such a
+token ends after it (`IAccessTokenManager.MaximumLifetime`), and the dialog says so.
+
 Every request that is no `GET` or `HEAD` is a write, and a write takes the scope of its area. The
 endpoint names it with `[WriteScope(AccessTokenScope.…)]` (`WebAttribute/WriteScopeAttribute`, on the
 sealed class: the framework does not read the attributes of its bases);

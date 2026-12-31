@@ -636,6 +636,11 @@
     user-select: all;
 }
 
+/* once the token exists, its form leaves only the message holding the secret */
+.wx-kleenestar-token-created .wx-restform-confirm ~ * {
+    display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ks-change-flash {
         animation: none;

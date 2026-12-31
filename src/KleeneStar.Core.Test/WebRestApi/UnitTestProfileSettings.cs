@@ -3,10 +3,15 @@ using KleeneStar.Core.WebManager;
 using KleeneStar.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Configuration;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
+using WebExpress.WebCore.WebEndpoint;
+using WebExpress.WebCore.WebLog;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebUI.WebControl;
@@ -308,26 +313,95 @@ namespace KleeneStar.Core.Test.WebRestApi
         }
 
         /// <summary>
-        /// Verifies that the date control preserves the original expiry time and refuses an extension.
+        /// Verifies that a token ends in the future and within the lifetime the server allows, and
+        /// that a maximum of a hundred years or more is none.
         /// </summary>
-        [Fact]
-        public void TokenExpiryCannotBeExtended()
+        /// <param name="maximum">The configured maximum, or null when the setting is missing.</param>
+        /// <param name="limit">The days the tokens are held to, or null for any number.</param>
+        [Theory]
+        [InlineData(null, 90)]
+        [InlineData("30.00:00:00", 30)]
+        [InlineData("36500.00:00:00", null)]
+        [InlineData("99999.00:00:00", null)]
+        public void TokenExpiryStaysWithinTheLimit(string maximum, int? limit)
         {
             // arrange
-            var limit = DateTime.UtcNow.Date.AddDays(10).AddHours(12);
-            var token = new AccessToken { Name = "Example", Expires = limit };
-            var unchanged = new RestApiCrudFormData { ["expires"] = limit.ToString("yyyy-MM-dd") };
-            var extended = new RestApiCrudFormData { ["expires"] = limit.AddDays(1).ToString("yyyy-MM-dd") };
-            var validate = typeof(TokenEndpoint).GetMethod("Validate", Instance, [typeof(AccessToken), typeof(RestApiCrudFormData), typeof(IRequest)]);
+            Seed();
+            var server = CoreHub.HttpServerContext;
 
+            try
+            {
+                SetServer(CreateServer(new Dictionary<string, string>
+                {
+                    ["WebExpress:Authentication:MaximumPersonalAccessTokenLifetime"] = maximum
+                }));
+
+                // act
+                var blank = ValidateToken(null);
+                var past = ValidateToken(DateTime.UtcNow.AddDays(-1));
+                var within = ValidateToken(DateTime.UtcNow.AddDays((limit ?? 1000) - 1));
+                var beyond = ValidateToken(DateTime.UtcNow.AddDays((limit ?? 1000) + 2));
+
+                // validation
+                Assert.Equal(limit, CoreHub.AccessTokenManager.MaximumLifetime?.TotalDays);
+                Assert.Empty(blank.Errors);
+                Assert.Empty(within.Errors);
+                Assert.Contains(past.Errors, error => error.Field == nameof(AccessToken.Expires));
+                Assert.Equal(limit is null, beyond.IsValid);
+            }
+            finally
+            {
+                SetServer(server);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a stored token cannot be changed.
+        /// </summary>
+        [Fact]
+        public void TokenIsNeverChanged()
+        {
             // act
-            var same = (IRestApiValidationResult)validate.Invoke(new TokenEndpoint(), [token, unchanged, CreateRequest()]);
-            var later = (IRestApiValidationResult)validate.Invoke(new TokenEndpoint(), [token, extended, CreateRequest()]);
+            var response = new TokenEndpoint().Update(CreateRequest());
 
             // validation
-            Assert.Empty(same.Errors);
-            Assert.Empty(unchanged);
-            Assert.Contains(later.Errors, error => error.Field == nameof(AccessToken.Expires));
+            Assert.Equal(403, response.Status);
+        }
+
+        /// <summary>
+        /// Validates the form of a new token.
+        /// </summary>
+        /// <param name="expires">The chosen date, or null for none.</param>
+        /// <returns>The result.</returns>
+        private static IRestApiValidationResult ValidateToken(DateTime? expires)
+        {
+            var payload = new RestApiCrudFormData { ["name"] = "Example", ["expires"] = expires?.ToString("yyyy-MM-dd") ?? "" };
+            var validate = typeof(TokenEndpoint).GetMethod("Validate", Instance, [typeof(AccessToken), typeof(RestApiCrudFormData), typeof(IRequest)]);
+
+            return (IRestApiValidationResult)validate.Invoke(new TokenEndpoint(), [null, payload, CreateRequest()]);
+        }
+
+        /// <summary>
+        /// Creates the context of a server with the given settings.
+        /// </summary>
+        /// <param name="settings">The settings.</param>
+        /// <returns>The context.</returns>
+        private static HttpServerContext CreateServer(Dictionary<string, string> settings)
+        {
+            var directory = Path.Combine(AppContext.BaseDirectory, nameof(UnitTestProfileSettings));
+
+            return new HttpServerContext(new RouteEndpoint("server"), [], directory, directory, directory, directory,
+                new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), CultureInfo.GetCultureInfo("en"),
+                new Log { LogMode = LogMode.Off }, null);
+        }
+
+        /// <summary>
+        /// Exchanges the server the core reads its settings from.
+        /// </summary>
+        /// <param name="server">The context of the server, or null for none.</param>
+        private static void SetServer(IHttpServerContext server)
+        {
+            typeof(CoreHub).GetProperty(nameof(CoreHub.HttpServerContext)).SetValue(null, server);
         }
 
         /// <summary>

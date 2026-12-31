@@ -6,7 +6,9 @@ kleenestar.core = kleenestar.core || {}
  *
  * The secret of a new token is shown a single time, as the message the form answers a
  * successful create with. As a plain message it is one long word that runs out of the dialog
- * and has to be selected by hand; it is shown in full here, with a button that copies it.
+ * and has to be selected by hand; it is shown in full here, with a button that copies it. The
+ * form has done its work by then: its fields and its submit button give way to the secret, so
+ * closing the dialog is all that is left and nothing creates a second token by accident.
  *
  * The list of the tokens is rendered by the server. The dialog stays open to show the secret,
  * so the page cannot be reloaded; the list alone is fetched again and exchanged behind it.
@@ -17,6 +19,12 @@ kleenestar.core.ProfileTokens = new class {
      * The form dialog keeps only the classes of a form that begin with "wx".
      */
     FORM_CLASS = "wx-kleenestar-token-add";
+
+    /**
+     * The class of a form whose token was created; the stylesheet leaves only the secret of it.
+     * It ends with the opening of the dialog, which loads the form anew each time.
+     */
+    CREATED_CLASS = "wx-kleenestar-token-created";
 
     /**
      * The id of the list the page shows.
@@ -47,6 +55,7 @@ kleenestar.core.ProfileTokens = new class {
 
         const secret = event.detail.response?.message;
         if (typeof secret === "string" && secret.length > 0) {
+            this._finish(form);
             this._showSecret(form, secret);
         }
 
@@ -54,8 +63,18 @@ kleenestar.core.ProfileTokens = new class {
     }
 
     /**
+     * Ends a form whose token was created: nothing of it can be submitted again.
+     * @param {HTMLElement} form - The form.
+     */
+    _finish(form) {
+        form.classList.add(this.CREATED_CLASS);
+        form.querySelectorAll("button[type='submit']").forEach((button) => button.remove());
+    }
+
+    /**
      * Replaces the message of the form by the field of the secret. The form renders its message
-     * after the event, so the message is waited for.
+     * after the event, so the message is waited for. The focus stood on the submit button, which
+     * is gone; it moves to the button that copies the secret.
      * @param {HTMLElement} form - The form.
      * @param {string} secret - The secret.
      * @param {number} [attempts=40] - How often the message is still looked for.
@@ -63,8 +82,10 @@ kleenestar.core.ProfileTokens = new class {
     _showSecret(form, secret, attempts = 40) {
         const banner = form.querySelector(".wx-restform-confirm");
         if (banner && banner.textContent.trim() === secret) {
-            banner.replaceChildren(...this._createField(secret));
+            const field = this._createField(secret);
+            banner.replaceChildren(...field);
             banner.scrollIntoView?.({ block: "nearest" });
+            field[field.length - 1].focus({ preventScroll: true });
             return;
         }
 

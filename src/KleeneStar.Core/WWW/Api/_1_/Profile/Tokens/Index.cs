@@ -14,13 +14,14 @@ using WebExpress.WebIndex.Queries;
 namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
 {
     /// <summary>
-    /// Serves the personal access tokens of the calling identity to the forms on the token page
-    /// and takes their creations and updates.
+    /// Serves the personal access tokens of the calling identity to the form on the token page
+    /// and takes their creations.
     /// </summary>
     /// <remarks>
     /// Reads and writes are confined to the caller's own tokens. Creating one is the single
     /// moment its secret exists in readable form: it is returned in the result message and
-    /// stored only as a hash, so it can never be shown again.
+    /// stored only as a hash, so it can never be shown again. A token is never changed: one that
+    /// has to be called, allow or last otherwise is revoked and created anew.
     /// </remarks>
     [Cache]
     public sealed class Index : RestApiCrud<AccessToken>
@@ -33,9 +34,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
         }
 
         /// <summary>
-        /// Checks the token name and expiry before a token is issued or updated.
+        /// Checks the token name and expiry before a token is issued.
         /// </summary>
-        /// <param name="existingItem">The stored token or null for a new token.</param>
+        /// <param name="existingItem">Always null: a stored token is never changed.</param>
         /// <param name="fieldMap">The submitted token fields.</param>
         /// <param name="request">The current request.</param>
         /// <returns>The validation errors for the token form.</returns>
@@ -43,23 +44,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
         {
             var result = base.Validate(existingItem, fieldMap, request);
             var name = fieldMap.TryRead<string>(nameof(AccessToken.Name));
-            if ((existingItem is null || name.State != RestApiFormFieldState.Missing)
-                && name.State != RestApiFormFieldState.Valid)
+            if (name.State != RestApiFormFieldState.Valid)
             {
                 result.Add(I18N.Translate(request, "kleenestar.core:profile.tokens.name.required"), nameof(AccessToken.Name));
             }
 
             var expires = fieldMap.TryRead<DateTime>(nameof(AccessToken.Expires));
-            if (existingItem?.Expires is DateTime limit && expires.State == RestApiFormFieldState.Valid
-                && expires.Value.Date == limit.Date)
-            {
-                // preserve the full timestamp when the date picker posts the unchanged day
-                fieldMap.Remove(nameof(AccessToken.Expires));
-            }
-            else if (expires.State == RestApiFormFieldState.Invalid
-                || (existingItem?.Expires is DateTime end && (expires.State == RestApiFormFieldState.Empty
-                    || (expires.State == RestApiFormFieldState.Valid && expires.Value > end)))
-                || (expires.State == RestApiFormFieldState.Valid && expires.Value <= DateTime.UtcNow.AddMinutes(1)))
+            if (expires.State == RestApiFormFieldState.Invalid
+                || (expires.State == RestApiFormFieldState.Valid && !IsAllowed(expires.Value)))
             {
                 result.Add(I18N.Translate(request, "kleenestar.core:profile.tokens.expires.invalid"), nameof(AccessToken.Expires));
             }
@@ -77,6 +69,20 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Determines whether a token may end at the given time: in the future, and within the
+        /// lifetime the server allows.
+        /// </summary>
+        /// <param name="expires">The end of the token.</param>
+        /// <returns><see langword="true"/> when it may.</returns>
+        private static bool IsAllowed(DateTime expires)
+        {
+            var now = DateTime.UtcNow;
+
+            return expires > now.AddMinutes(1)
+                && (CoreHub.AccessTokenManager.MaximumLifetime is not { } maximum || expires - now <= maximum);
         }
 
         /// <summary>
@@ -142,9 +148,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
         /// <remarks>
         /// The REST serializer reflects over every public property and does not honour
         /// <see cref="System.Text.Json.Serialization.JsonIgnoreAttribute"/>, so the hash would
-        /// otherwise reach the client on every read of the token list. Blanking it is safe for
-        /// the save path as well, because an update only ever writes the label, the scopes and
-        /// the dates — never the credential.
+        /// otherwise reach the client on every read of the token list. Nothing stores the blanked
+        /// instance, because a token is never changed.
         /// </remarks>
         /// <param name="token">The token about to be serialized. May be null.</param>
         /// <returns>The same instance with its hash cleared.</returns>
@@ -197,32 +202,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
         }
 
         /// <summary>
-        /// Renames a token or changes the scopes it grants. The secret is never touched — a
-        /// token that has to change its secret is revoked and created anew.
+        /// Refuses every change: a token is created, revoked or deleted, never edited.
         /// </summary>
-        /// <param name="existingItem">The currently persisted token.</param>
-        /// <param name="payload">The dynamic payload containing the edited fields.</param>
-        /// <param name="request">The HTTP request providing additional context.</param>
-        /// <returns>A result object containing information about the update operation.</returns>
-        protected override IRestApiCrudResultUpdate Update
-        (
-            AccessToken existingItem,
-            RestApiCrudFormData payload,
-            IRequest request
-        )
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The HTTP response.</returns>
+        [Method(RequestMethod.PUT)]
+        [Method(RequestMethod.PATCH)]
+        public override IResponse Update(IRequest request)
         {
-            var editable = new RestApiCrudFormData();
-
-            foreach (var entry in payload.Where(x => EditableFields.Contains(x.Key)))
-            {
-                editable[entry.Key] = entry.Value;
-            }
-
-            var res = base.Update(existingItem, editable, request);
-
-            CoreHub.AccessTokenManager.Update(existingItem);
-
-            return res;
+            return new ResponseForbidden();
         }
 
         /// <summary>
@@ -237,17 +225,5 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile.Tokens
 
             return base.Delete(existingItem, request);
         }
-
-        /// <summary>
-        /// The token fields the profile forms own, keyed the way the payload names them. The
-        /// prefix, the hash and the creation date describe what the token is and are not up
-        /// for editing.
-        /// </summary>
-        private static readonly HashSet<string> EditableFields = new(StringComparer.OrdinalIgnoreCase)
-        {
-            nameof(AccessToken.Name),
-            nameof(AccessToken.Scopes),
-            nameof(AccessToken.Expires)
-        };
     }
 }

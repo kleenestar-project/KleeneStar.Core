@@ -20,12 +20,13 @@ namespace KleeneStar.Core.WebFragment.Profile
 {
     /// <summary>
     /// The list of personal access tokens of the calling identity: what each one is called,
-    /// what it may do, when it was last used and when it runs out, plus the buttons that edit,
-    /// revoke and delete it.
+    /// what it may do, when it was last used and when it runs out, plus the menu that revokes or
+    /// deletes it.
     /// </summary>
     /// <remarks>
-    /// A token still in use is revoked rather than deleted, so the record of what existed and
-    /// what it was allowed to do survives; deleting is offered once it is revoked or expired.
+    /// A token is never changed. One still in use is revoked rather than deleted, so the record
+    /// of what existed and what it was allowed to do survives; deleting is offered once it is
+    /// revoked or expired.
     /// </remarks>
     [Section<SectionContentPrimary>]
     [Scope<global::KleeneStar.Core.WWW.Profile.Tokens.Index>]
@@ -92,7 +93,6 @@ namespace KleeneStar.Core.WebFragment.Profile
                     Striped = _ => TypeStripedTable.Row,
                     SuppressHeaders = _ => true
                 }
-                    .AddColumn("")
                     .AddColumn("");
 
                 foreach (var token in tokens)
@@ -116,7 +116,7 @@ namespace KleeneStar.Core.WebFragment.Profile
 
         /// <summary>
         /// Adds one token row: the label with its state badge, the prefix and dates, the scopes
-        /// it grants, and the buttons that act on it.
+        /// it grants, and the menu that acts on it.
         /// </summary>
         /// <param name="table">The table the row is added to.</param>
         /// <param name="renderContext">The render context used for translating and binding.</param>
@@ -166,58 +166,27 @@ namespace KleeneStar.Core.WebFragment.Profile
 
             details.Add(scopes);
 
-            var actions = new ControlPanel()
-            {
-                Styles = ["display: flex; gap: 0.35em;"]
-            };
+            var row = new ControlTableRow(null, new ControlTableCellPanel().Add(details));
 
-            actions.Add(new ControlButtonLink()
-            {
-                Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.tokens.edit"),
-                Icon = _ => new IconPen(),
-                Outline = _ => true,
-                Size = _ => TypeSizeButton.Small,
-                PrimaryAction = _ => new ActionModal
-                (
-                    "modal-form",
-                    Bind(CoreHub.GetUri<global::KleeneStar.Core.WWW.Profile.Tokens.Edit>()
-                        .Add(new UriQuery("id", token.Id.ToString())), renderContext),
-                    TypeModalSize.Large
-                )
-            });
-
-            if (token.State.IsActive())
-            {
-                actions.Add(new ControlButtonLink()
+            row.Add(token.State.IsActive()
+                ? new ControlDropdownItemLink()
                 {
-                    Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.tokens.revoke"),
+                    Text = _ => "kleenestar.core:profile.tokens.revoke",
                     Icon = _ => new IconBan(),
-                    Outline = _ => true,
-                    Size = _ => TypeSizeButton.Small,
-                    TextColor = _ => new PropertyColorText(TypeColorText.Danger),
+                    Color = _ => TypeColorText.Danger,
                     Uri = _ => Bind(CoreHub.GetUri<global::KleeneStar.Core.WWW.Profile.Tokens.Revoke>()
                         .Add(new UriQuery("id", token.Id.ToString())), renderContext)
-                });
-            }
-            else
-            {
-                actions.Add(new ControlButtonLink()
+                }
+                : new ControlDropdownItemLink()
                 {
-                    Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.tokens.delete"),
+                    Text = _ => "kleenestar.core:profile.tokens.delete",
                     Icon = _ => new IconTrashCan(),
-                    Outline = _ => true,
-                    Size = _ => TypeSizeButton.Small,
-                    TextColor = _ => new PropertyColorText(TypeColorText.Danger),
+                    Color = _ => TypeColorText.Danger,
                     Uri = _ => Bind(CoreHub.GetUri<global::KleeneStar.Core.WWW.Profile.Tokens.Delete>()
                         .Add(new UriQuery("id", token.Id.ToString())), renderContext)
                 });
-            }
 
-            table.AddRow
-            (
-                new ControlTableCellPanel().Add(details),
-                new ControlTableCellPanel().Add(actions)
-            );
+            table.AddRows(row);
         }
 
         /// <summary>
@@ -249,15 +218,14 @@ namespace KleeneStar.Core.WebFragment.Profile
                 )
                 : I18N.Translate(renderContext, "kleenestar.core:profile.tokens.neverused"));
 
-            if (token.Expires.HasValue)
-            {
-                parts.Add(string.Format
+            parts.Add(token.Expires.HasValue
+                ? string.Format
                 (
                     CultureInfo.CurrentCulture,
                     I18N.Translate(renderContext, "kleenestar.core:profile.tokens.expires"),
                     ProfileRegionalFormats.Format(renderContext.Request, token.Expires.Value, "d")
-                ));
-            }
+                )
+                : I18N.Translate(renderContext, "kleenestar.core:profile.tokens.neverexpires"));
 
             return string.Join(" · ", parts);
         }

@@ -51,6 +51,13 @@ namespace KleeneStar.Core.WebManager
         private const int VisibleLength = 8;
 
         /// <summary>
+        /// The lifetime a token without an expiry date is signed for. A signed token always
+        /// carries an end, so one that never expires gets an end nobody lives to see; a maximum
+        /// this long or longer is none.
+        /// </summary>
+        internal static readonly TimeSpan Unlimited = TimeSpan.FromDays(36500);
+
+        /// <summary>
         /// How often a token's last use is written at most.
         /// </summary>
         private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(5);
@@ -66,7 +73,7 @@ namespace KleeneStar.Core.WebManager
         public event EventHandler<AccessToken> AccessTokenAdded;
 
         /// <summary>
-        /// An event that fires when a token is updated or revoked.
+        /// An event that fires when a token is revoked.
         /// </summary>
         public event EventHandler<AccessToken> AccessTokenUpdated;
 
@@ -125,7 +132,8 @@ namespace KleeneStar.Core.WebManager
         /// <param name="name">The label the owner gave the token.</param>
         /// <param name="scopes">The scopes the token grants, separated by spaces.</param>
         /// <param name="lifetime">
-        /// How long the token is valid, or <see langword="null"/> when it never expires.
+        /// How long the token is valid, or <see langword="null"/> when it never expires - unless
+        /// the server sets a <see cref="MaximumLifetime"/>, which then applies.
         /// </param>
         /// <param name="secret">
         /// When the method returns, contains the token secret to hand to the owner.
@@ -145,9 +153,10 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            // the framework caps a personal token's lifetime; "never expires" is the longest
-            // it allows, and a longer wish is shortened to it rather than refused
-            var maximum = MaximumLifetime();
+            // the framework caps a personal token's lifetime; a longer wish is shortened to the
+            // maximum rather than refused
+            var limit = MaximumLifetime;
+            var maximum = limit ?? Unlimited;
             var effective = lifetime is null || lifetime.Value > maximum ? maximum : lifetime.Value;
 
             if (effective < TimeSpan.FromMinutes(1))
@@ -170,7 +179,7 @@ namespace KleeneStar.Core.WebManager
                 TokenHash = Hash(secret),
                 Scopes = scopes,
                 Created = DateTime.UtcNow,
-                Expires = jwt.ValidTo
+                Expires = lifetime is null && limit is null ? null : jwt.ValidTo
             };
 
             ModelHub.Add(token);
@@ -180,24 +189,6 @@ namespace KleeneStar.Core.WebManager
             CoreHub.AddNotification("kleenestar.core:notification.title.created", "kleenestar.core:notification.token.created", token);
 
             return token;
-        }
-
-        /// <summary>
-        /// Updates a token.
-        /// </summary>
-        /// <param name="token">The token to update.</param>
-        /// <returns>The current instance for method chaining.</returns>
-        public IAccessTokenManager Update(AccessToken token)
-        {
-            ArgumentNullException.ThrowIfNull(token);
-
-            ModelHub.Update(token);
-
-            AccessTokenUpdated?.Invoke(this, token);
-
-            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.token.updated", token);
-
-            return this;
         }
 
         /// <summary>
@@ -390,20 +381,32 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
-            var expires = token.Expires is { } at && at > DateTime.UtcNow ? at : DateTime.UtcNow.AddMinutes(1);
+            // the mark has to outlast the signed token, also one that never expires
+            var expires = token.Expires ?? DateTime.UtcNow + Unlimited;
+
+            if (expires <= DateTime.UtcNow)
+            {
+                expires = DateTime.UtcNow.AddMinutes(1);
+            }
 
             Hub?.IdentityTokenStoreManager?.GetStore(CoreHub.ApplicationContext)
                 ?.Revoke("pat:" + token.TokenId, new DateTimeOffset(DateTime.SpecifyKind(expires, DateTimeKind.Utc), TimeSpan.Zero));
         }
 
         /// <summary>
-        /// Reads the longest lifetime the framework allows a personal token.
+        /// Gets the longest lifetime the server allows a token, or <see langword="null"/> when a
+        /// token may be valid without end. A server that sets none is held to the framework's
+        /// ninety days.
         /// </summary>
-        /// <returns>The lifetime.</returns>
-        private static TimeSpan MaximumLifetime()
+        public TimeSpan? MaximumLifetime
         {
-            return CoreHub.HttpServerContext?.Configuration?.GetValue<TimeSpan?>("WebExpress:Authentication:MaximumPersonalAccessTokenLifetime")
-                ?? TimeSpan.FromDays(90);
+            get
+            {
+                var maximum = CoreHub.HttpServerContext?.Configuration?.GetValue<TimeSpan?>("WebExpress:Authentication:MaximumPersonalAccessTokenLifetime")
+                    ?? TimeSpan.FromDays(90);
+
+                return maximum >= Unlimited ? null : maximum;
+            }
         }
 
         /// <summary>
