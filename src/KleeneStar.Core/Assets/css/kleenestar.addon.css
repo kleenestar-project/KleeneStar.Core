@@ -1,0 +1,70 @@
+/* What an editor add-on needs in every application that shows a text: its notes, and what stands in for
+   an add-on without its plugin (missing.js). The portal embeds this sheet, it does not load
+   kleenestar.css. */
+
+/* ---- the notes of an add-on ---- */
+
+.ks-addon-quiet {
+    color: var(--wx-secondary-color);
+    font-size: 0.875rem;
+}
+
+/* ---- an add-on without its plugin ---- */
+
+/* the picture that stands for an add-on nobody can draw (missing.js) */
+.ks-addon-picture {
+    display: flex;
+}
+
+.ks-addon-picture[data-align="center"] {
+    justify-content: center;
+}
+
+.ks-addon-picture[data-align="right"] {
+    justify-content: flex-end;
+}
+
+/* the files are drawn on white, in the dark theme too */
+.ks-addon-picture > img {
+    align-self: flex-start;
+    background: #ffffff;
+    height: auto;
+    max-width: 100%;
+}
+
+/* the framework makes the block as wide as the setting says */
+.ks-addon-picture[data-width] > img {
+    width: 100%;
+}
+
+/* it has no rule for the full line, and a block the text flows around shrinks to its content */
+:is(.wx-addon-frame, .wx-content-addon)[data-image][data-width="100"] {
+    width: 100%;
+}
+
+/* the LaTeX that stands for a formula nobody can draw, with the lines its author broke */
+.ks-addon-latex {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.ks-addon-formula {
+    align-items: baseline;
+    display: flex;
+    gap: 1rem;
+}
+
+.ks-addon-formula[data-align="center"] {
+    justify-content: center;
+}
+
+.ks-addon-formula[data-align="right"] {
+    justify-content: flex-end;
+}
+
+/* read within a text it is part of the line and breaks with it */
+.wx-content-inline:has(.ks-addon-latex),
+.wx-content-inline:has(.ks-addon-latex) > .wx-addon-body-widget {
+    display: inline;
+    padding: 0 !important;
+}

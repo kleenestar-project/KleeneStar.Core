@@ -31,7 +31,7 @@ The framework migration delegates `ks-toc` and `ks-status` to WebExpress's `toc`
 
 The document stores an add-on as a node `{ type: "addon", attrs: { name, data, inline, container } }` - its **name and its properties, nothing it displays**. The editor and the reading view (`ControlContent`, client side) both draw it anew through the add-on's `renderer`, and a controller registered for the rendered element (`webexpress.webui.Controller.registerClass`) brings it to life. So a list in a page is as current as the issues it names, every time the page is opened, and a saved document never carries a stale copy of somebody else's data.
 
-The application definitions live in `Assets/js/editor/addons/` - written like the framework's own add-ons: `common.js` (the helpers singleton `kleenestar.core.EditorAddons`), then one file per add-on with its registration and its control (`object.js` `kleenestar.core.ObjectAddonCtrl`, `list.js` `ListAddonCtrl`, `count.js` `CountAddonCtrl`, `news.js` `NewsAddonCtrl`, `children.js` `ChildrenAddonCtrl`, `related.js` `RelatedAddonCtrl`, `include.js` `IncludeAddonCtrl`, `history.js` `HistoryAddonCtrl`, `labels.js` `LabelsAddonCtrl`, `gantt.js` `GanttAddonCtrl`, `print.js` the page break and the orientation, `legacy.js` the `ks-toc`/`ks-status` delegations, `callout.js`; `missing.js` stands in for [add-ons without their plugin](#without-its-plugin)) - included on every page of the application with the client translations it is labelled with (`IncludeEditorAddonsScript`: `Assets/js/i18n/en.js`, `de.js`, keys `kleenestar.core:editor.addon.*`) - every page, because documents are edited in dialogs and read in panes on pages that are no object page, and an add-on the registry does not know is drawn as nothing. The looks are in `kleenestar.css` under *editor add-ons*.
+The application definitions live in `Assets/js/editor/addons/` - written like the framework's own add-ons: `common.js` (the helpers singleton `kleenestar.core.EditorAddons`), then one file per add-on with its registration and its control (`object.js` `kleenestar.core.ObjectAddonCtrl`, `list.js` `ListAddonCtrl`, `count.js` `CountAddonCtrl`, `news.js` `NewsAddonCtrl`, `children.js` `ChildrenAddonCtrl`, `related.js` `RelatedAddonCtrl`, `include.js` `IncludeAddonCtrl`, `history.js` `HistoryAddonCtrl`, `labels.js` `LabelsAddonCtrl`, `gantt.js` `GanttAddonCtrl`, `print.js` the page break and the orientation, `legacy.js` the `ks-toc`/`ks-status` delegations, `callout.js`; `missing.js` stands in for [add-ons without their plugin](#without-its-plugin)) - included on every page of the application with the client translations it is labelled with (`IncludeEditorAddonsScript`: `Assets/js/i18n/en.js`, `de.js`, keys `kleenestar.core:editor.addon.*`) - every page, because documents are edited in dialogs and read in panes on pages that are no object page, and an add-on the registry does not know is drawn as nothing. The looks are in `kleenestar.css` under *editor add-ons*, those the portal needs too in `kleenestar.addon.css`.
 
 ## Where the data comes from
 
@@ -129,7 +129,7 @@ The address of an object's page - copied with the browser's *Copy link* or from 
 
 An address stays an address where it is meant as one: pasted onto selected text it links the text, in code it is text, and with a query or a fragment it leads to something within the page.
 
-**Where the add-on cannot be drawn** - the portal, the PDF, a mail, a line of plain text - the key stands in its place (`WebControl/ObjectReferences`), as a link where the reader may open the object. `ProseText.ToPlainText` and `ToNodes` do this themselves; whoever hands a stored document to a page outside the core or to the PDF calls `ObjectReferences.ToLinks`. The title is never told there. `UnitTestObjectReferences`, `editor.addon.test.mjs`.
+**Where the reference cannot be drawn** - the portal, the PDF, a mail, a line of plain text - the key stands in its place (`WebControl/ObjectReferences`), as a link where the reader may open the object. `ProseText.ToPlainText` and `ToNodes` do this themselves; whoever hands a stored document to a page outside the core or to the PDF calls `ObjectReferences.ToLinks`. The title is never told there. `UnitTestObjectReferences`, `editor.addon.test.mjs`.
 
 ## Pages within pages
 
@@ -168,6 +168,8 @@ A formula, as a block or within the text:
 |`align`|`left`, `center` or `right`, for a block
 |`tag`  |The number beside a block, without its brackets
 
+The portal embeds `common.js`, `missing.js` and `kleenestar.addon.css` (`IncludeEditorAddons`) and shows the same there. A plugin whose add-on is to be drawn in the portal as well names both applications, as KleeneStar.Math does; without that it is shown there as if its plugin were missing.
+
 A picture that was deleted or may not be seen reads *The picture is not available*; the PDF leaves it out. The document is not changed: saving it without the plugin keeps the add-on, and with the plugin it is itself again.
 
 ## Traps the implementation handles
@@ -182,7 +184,7 @@ A picture that was deleted or may not be seen reads *The picture is not availabl
 
 ## Known limits
 
-- The portal (a second application) does not include the add-ons; a portal page showing a description with an add-on draws it as nothing, except an object reference, which is told by its key.
+- The portal (a second application) does not include the add-ons of the core; a portal page showing a description with one draws it as nothing, except an object reference, which is told by its key. Add-ons of plugins are shown as described in [Without its plugin](#without-its-plugin).
 - Searching the settings needs a WebExpress package whose property dialog knows the type `search`. With an older one of the same version the settings are plain text fields, which take the key or the name.
 - The live content of an add-on (lists, tiles, labels, schedules, included pages) is not part of the PDF; its place is empty there.
 - The server-side preview delegates to `EditorState.ToPlainText`. Stored titles, text properties and child content contribute words; live object query results are not fetched during extraction.
