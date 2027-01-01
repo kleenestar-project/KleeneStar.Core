@@ -395,6 +395,43 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// A confirmed deletion takes exactly the objects and revisions it was confirmed for, and
+        /// never leaves a run to the worker.
+        /// </summary>
+        [Fact]
+        public void DeleteConfirmed_IsBoundToObjectsAndRevisions()
+        {
+            Seed(nameof(DeleteConfirmed_IsBoundToObjectsAndRevisions));
+
+            var property = typeof(CoreHub).GetProperty(nameof(CoreHub.HierarchySettings))!;
+            var previous = CoreHub.HierarchySettings;
+            var versions = new[] { SubId, DeepId, TaskCId }.ToDictionary(x => x, x => CoreHub.CommitManager.GetHeadNumber(x));
+
+            Assert.Throws<InvalidOperationException>(() => CoreHub.ObjectOperationManager.DeleteConfirmed(SubId, versions.Where(x => x.Key != TaskCId).ToDictionary(), Guid.Empty, _ => true));
+
+            property.SetValue(null, new HierarchySettings { InlineLimit = 2 });
+
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => CoreHub.ObjectOperationManager.DeleteConfirmed(SubId, versions, Guid.Empty, _ => true));
+                Assert.Equal(0, CoreHub.ObjectOperationManager.ProcessDue());
+            }
+            finally
+            {
+                property.SetValue(null, previous);
+            }
+
+            var stale = versions.ToDictionary(x => x.Key, x => x.Key == TaskCId ? x.Value + 1 : x.Value);
+
+            Assert.Throws<ObjectVersionConflictException>(() => CoreHub.ObjectOperationManager.DeleteConfirmed(SubId, stale, Guid.Empty, _ => true));
+            Assert.Throws<ObjectVersionConflictException>(() => CoreHub.ObjectManager.Remove(TaskCId, versions[TaskCId] + 1));
+            Assert.All(versions.Keys, x => Assert.NotNull(Read(x)));
+
+            Assert.Equal(ObjectOperationState.Completed, CoreHub.ObjectOperationManager.DeleteConfirmed(SubId, versions, Guid.Empty, _ => true).Operation.State);
+            Assert.All(versions.Keys, x => Assert.Null(Read(x)));
+        }
+
+        /// <summary>
         /// The options of a copy are stored with the run, so the worker continues a run too large
         /// for the request with the same rename below the same copy.
         /// </summary>

@@ -19,6 +19,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Asset._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WebScope.IScopeObjectKindDetail>]
+    [Scope<global::KleeneStar.Core.WebScope.IScopeObjectContext>]
     [Scope<global::KleeneStar.Core.WWW.Document._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Document._objectkey_.Edit>]
     [Scope<global::KleeneStar.Core.WWW.Blog._objectkey_.Index>]

@@ -101,7 +101,7 @@ namespace KleeneStar.Core.WebFragment.Object
             // render their prose; emitted as markup, the preview showed the serialization
             section.Add(new ControlContent("object-preview-description-body-" + id)
             {
-                Content = _ => @object.Description,
+                Content = _ => ProseText.ToDocument(@object.Description),
                 Format = _ => TypeFormatContent.RichText,
                 Classes = ["wx-kleenestar-prose"]
             });

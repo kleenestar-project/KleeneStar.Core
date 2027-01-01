@@ -53,6 +53,11 @@ namespace KleeneStar.Core.WebRestApi
                 return new IconFileWord();
             }
 
+            if (type.Contains("presentation") || type.Contains("powerpoint") || name.EndsWith(".ppt") || name.EndsWith(".pptx"))
+            {
+                return new IconFilePowerpoint();
+            }
+
             if (type.Contains("spreadsheet") || type.Contains("excel") || name.EndsWith(".xls") || name.EndsWith(".xlsx") || name.EndsWith(".csv"))
             {
                 return new IconFileExcel();

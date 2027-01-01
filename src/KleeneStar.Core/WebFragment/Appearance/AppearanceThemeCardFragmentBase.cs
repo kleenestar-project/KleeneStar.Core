@@ -110,7 +110,9 @@ namespace KleeneStar.Core.WebFragment.Appearance
                     new ControlText()
                     {
                         Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.appearance.theme.section"),
-                        Format = _ => TypeFormatText.H4
+                        // the page title is the level above; the look stays that of a card title
+                        Format = _ => TypeFormatText.H3,
+                        Classes = ["h4"]
                     },
                     new ControlText()
                     {

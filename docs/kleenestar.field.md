@@ -2,13 +2,12 @@
 
 # KleeneStar Field Management Concept
 
-Field management in **KleeneStar** complements the class concept with an independent, fine-grained administration of all fields within a class. Fields define the data type, cardinality, default values, validations, indexes, visibility, and semantic properties of an object attribute. The goal is a consistent, versionable, and traceable schema system that combines central governance with local extensibility, ensures data quality, and enables performant, context-sensitive queries.
+Field management in **KleeneStar** complements the class concept with an independent administration of all fields within a class. Fields define the data type, cardinality, default values, validations, visibility, and semantic properties of an object attribute. The goal is a consistent and traceable schema system that combines central governance with local extensibility and ensures data quality.
 
 The `FieldManager` is responsible for the entire lifecycle of field definitions within a workspace and a class. It ensures that:
-- Field definitions are consistent, valid, and compatible with existing data.
-- Changes are controlled, versioned, and, if necessary, secured via declarative migration paths.
-- Permissions at the field level are enforced in a differentiated way (read, write, masking, indexing, permission management).
-- Auditability and traceability of all field operations are guaranteed.
+- Field definitions are consistent and valid.
+- Changes are controlled and recorded in the audit log.
+- The values of the fields are shown and searched only where the class grants it (`field_read_values`).
 
 The `FieldManager` is complementary to the `ClassManager` and is integrated into its lifecycle. Classes provide the structural framework. Fields refine the semantic and technical design.
 
@@ -16,11 +15,11 @@ The `FieldManager` is complementary to the `ClassManager` and is integrated into
 
 Field management follows a default lifecycle analogous to classes, with the states active, archived, and deleted.
 
-- **active:** The field is usable in production. Only compatible changes or versioned migrations are permitted.
-- **archived:** The field is read-only. Serves for historicization and referencing in older object versions.
-- **deleted:** Final removal initiated. Actual deletion occurs after retention periods and dependency checks.
+- **active:** The field is in use. It can be changed at any time.
+- **archived:** The field is marked as no longer in use. It can be made active again; the values stay.
+- **deleted:** The definition is removed immediately, there is no retention period. A field that still carries values or stands in a form is not deleted: the database refuses it.
 
-State transitions occur in a controlled manner with validation, migration planning, and audit entries. Restoration (restore) is possible from archived to active, provided there are no irreconcilable conflicts.
+Every change of a field is recorded in the audit log. Write protection for archived fields and declarative migrations between versions of a field are planned, not implemented.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -47,7 +46,7 @@ State transitions occur in a controlled manner with validation, migration planni
 Fields are uniquely assigned to a class and affect objects of that class. The definition covers technical, semantic, and UI-related aspects:
 
 - Key attributes: id (stable), name (localizable), description (localizable), order/index, state, deprecated.
-- Typing: primitive types (String, Text, Integer, Float, Boolean, DateTime), structured types (Enum, JSON), references (link to class/object), computed fields.
+- Typing: one of the field types of the enumeration `FieldType` (see below), from text, number and date to references. Computed fields are planned, not implemented.
 - Cardinality: single, list, bounded list (min/max).
 - Validation: required, unique, pattern/regex, range/length, enum values, cross-field rules, custom validators.
 - Defaults: static default, dynamic default (e.g., now(), currentUser()).
@@ -89,13 +88,15 @@ Fields are uniquely assigned to a class and affect objects of that class. The de
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IField` = `Field`, `IFieldType` = `FieldType`, `IFieldTypes` = `FieldType`, `IPermissionsProfile` = `PermissionAssignment`).
+
 The application follows a modular, decoupled architectural principle. At the center of field administration is the `FieldManager`, which is exclusively responsible for lifecycle, consistency, and access to all fields within a class. It manages field definitions per class, provides a controlled interface for all interactions, and integrates closely with the `ClassManager`, which provides the structural framework. New fields are created exclusively via the `FieldManager` to ensure data integrity, compatibility checks, and consistent access rules.
 
 For a loosely coupled, reactive architecture, the `FieldManager` provides field-related events. Other components can subscribe to these and react to changes without directly depending on the manager. This event system fosters modularity and high cohesion.
 
-The `FieldManager` handles server-side tasks such as the persistent storage of all field definitions in a transactional, versioned store. At system startup, stored fields are loaded, field- and class-specific indexes are built, and event subscriptions are initialized.
+The `FieldManager` stores the field definitions in the database, in one transaction per change. Nothing is loaded ahead at start: a field is read when it is asked for, and reads are shared for the rest of a request (`RequestReadCache`).
 
-For each request, the `FieldManager` enforces authorization for the user. Access restrictions are governed by policies that can include context-dependent filters, time-limited rights, or audit requirements. This enables a flexible and fine-grained design of read, write, and administrative rights at the field level.
+For each request, the `FieldManager` enforces authorization for the user. Access is governed by the policies granted on the class and its workspace; a field carries no grants of its own.
 
 An integrated audit system documents all relevant actions around fields: accesses, changes, deprecations, context switches, and permission checks are logged with timestamp, user identity, class and field keys, and action type. These data serve analysis, troubleshooting, compliance checks, and the restoration of states.
 
@@ -199,29 +200,27 @@ An integrated audit system documents all relevant actions around fields: accesse
 
 The field model in **KleeneStar** enables the precise definition and maintenance of attributes within a class and supports both simple data types and complex structures and relationships. It covers primitive and structured types, referential links, computed fields, files and URIs, complemented by visibility and privacy aspects such as access modifiers, masking, and editorial rules. Cardinalities from single field to list and expressive validation rules with range, pattern, and cross-field checks form the basis for a modular, extensible, and semantically consistent field definition.
 
-The `IFieldType` interface provides the central link for consistent processing of field types in the **KleeneStar** model system. It defines, in a binding way, what kind of data a field contains, thus creating a clear and extensible foundation for the entire field logic. Thanks to its modular architecture, it enables clean decoupling and high extensibility. New field types can be integrated as plugins without having to adapt existing logic or UI components. Developers can implement their own derivations of `IFieldType` and register them system-wide.
+The type of a field is a value of the enumeration `FieldType`; it decides how the value is entered, checked and shown. Field types that plugins contribute are planned, not implemented.
 
-To illustrate the field types, the following table provides an overview of the basic types in **KleeneStar** and their typical use cases:
+|Field type                                      |Description
+|------------------------------------------------|----------------------------------------------------------------------------
+|`Text`, `Multiline`, `RichText`                 |A line of text, several lines, or a document of the prose editor.
+|`Number`, `Range`, `Slider`, `Rating`           |A number, entered freely, within limits, or as stars.
+|`Boolean`                                       |Yes or no.
+|`Date`, `DateRange`, `Calendar`, `CalendarRange`|A day or a span of days, entered in a field or in a calendar.
+|`Estimate`                                      |A time span, for example the expected effort.
+|`Selection`, `Choice`, `Radio`, `Tile`, `Move`  |One or several of the options the field defines, in different presentations.
+|`Cascading`, `CascadingReference`               |Options, or objects, whose offer depends on the choice above them.
+|`Reference`                                     |Other objects.
+|`User`                                          |Accounts, for example an assignee.
+|`Tag`                                           |Labels.
+|`Attachment`                                    |Files.
+|`Workflow`                                      |The state of the object in the workflow of the field.
+|`Priority`                                      |One of the priorities of the class.
+|`TrafficLight`, `Color`, `Avatar`               |A traffic light, a colour, a picture.
+|`Password`                                      |A secret that is not shown.
 
-|Field type               |Description
-|-------------------------|-----------------------------------------------------------
-|`StringFieldType`        |Single-line text, e.g., name, title
-|`TextFieldType`          |Multi-line free text, e.g., description, comment
-|`IntegerFieldType`       |Integer, e.g., count, priority
-|`FloatFieldType`         |Decimal number, e.g., price, rating
-|`BooleanFieldType`       |True/False, e.g., active, approved
-|`DateFieldType`          |Date without time, e.g., creation date, due date
-|`DateTimeFieldType`      |Timestamp with date and time, e.g., creation timestamp
-|`DurationFieldType`      |Time span, e.g., processing time, SLA
-|`EnumFieldType`          |Pick list with fixed values, e.g., status, category
-|`ObjectFieldType`        |Reference to other objects, e.g., user, issues, document
-|`EmailFieldType`         |Specialized string with email validation
-|`PhoneFieldType`         |Specialized string with phone number format
-|`UrlFieldType`           |Specialized string with URL validation
-|`IPFieldType`            |Specialized string with IP validation
-|`UserReferenceFieldType` |Reference to user objects, e.g., assignee, creator
-|`WorkflowFieldType`      |State field with defined lifecycle logic, e.g., Open, In Progress, Done
-|`PriorityFieldType`      |Predefined priority level, e.g., Low, Medium, High, Critical
+E-mail addresses, phone numbers, web addresses and the like have no type of their own: a `Text` field checks them with a pattern (`Field.RegexPattern`) or its validation rules.
 
 ## UI Concepts and Pages
 
@@ -364,7 +363,7 @@ When editing a field, all existing properties are prefilled. Adjustable items in
 
 The "Configure" modal in the **KleeneStar** web application provides a central interface for context-sensitive configuration of existing fields within a selected class. In the configuration, neither identity characteristics of a field (e.g., name) nor the base type are defined. These belong to the schema or creation phase. The modal focuses exclusively on the four configuration categories Cardinality, Validation, Options, and Filter objects. Which categories are visible and editable depends on the field type. Non-applicable areas are disabled or hidden.
 
-Configuration serves the precise control of value multiplicity, validation logic, selectable values, and referential constraints. Changes take effect in a controlled manner and, if necessary, are accompanied by reindexing or transformation rules. Not all settings are meaningful or available for every field type. The form therefore displays only the sections that are compatible in each case.
+Configuration serves the precise control of value multiplicity, validation logic, selectable values, and referential constraints. Changes take effect at once; stored values are not transformed. Not all settings are meaningful or available for every field type. The form therefore displays only the sections that are compatible in each case.
 
 #### Cardinality
 
@@ -410,7 +409,7 @@ Using minimum, maximum, and the "Unlimited" option, it is defined whether a fiel
 
 The "Validation" category defines the rules according to which field values are considered valid, thus preventing inadmissible entries already at capture time.
 
-For text and string fields, regex patterns can be stored. Validations are only displayed if they match the type. More complex, dependent validations (e.g., conditional rules) can be configured as advanced policies and may require reindexing.
+For text and string fields, regex patterns can be stored. Validations are only displayed if they match the type. More complex, dependent validations (e.g., conditional rules) are planned, not implemented.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -450,7 +449,7 @@ For text and string fields, regex patterns can be stored. Validations are only d
 
 The "Options" category is used to manage permissible selection values and is available for enumerable field types such as Enum, Select, or Flags.
 
-Value-label pairs can be maintained, optionally with stable keys, ordering, active/inactive status, and localizations. The list of options determines both capture and presentation (e.g., dropdown, checkbox group). Changes to options can trigger transformation steps (e.g., mapping old to new values) and require reindexing if necessary. For free text or numeric fields, this category is not relevant and is hidden.
+Value-label pairs can be maintained, optionally with stable keys, ordering, active/inactive status, and localizations. The list of options determines both capture and presentation (e.g., dropdown, checkbox group). Values already stored are not changed when an option changes; mapping old to new values is planned. For free text or numeric fields, this category is not relevant and is hidden.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -528,7 +527,7 @@ The WQL prompt offers completion and syntax validation against the object model.
 
 #### Workflow
 
-The Workflow category is used to assign an active workflow to a field of type `WorkflowFieldType`. It enables the direct linkage of a field to a specific process model that governs or visualizes the lifecycle of an object.
+The Workflow category is used to assign an active workflow to a field of type `Workflow`. It enables the direct linkage of a field to a specific process model that governs or visualizes the lifecycle of an object.
 
 Selection is limited to published (Active) workflows that are compatible with the class of the field. The assignment is binding and directly influences the field’s behavior, such as displaying status information, executing transitions, or integrating with UI components.
 
@@ -568,7 +567,7 @@ Selection is limited to published (Active) workflows that are compatible with th
 
 #### Priority
 
-The Priority category is used to assign a predefined priority level to a field of type `PriorityFieldType`. It enables the direct association of the field with a specific priority definition that reflects the urgency, importance, or processing order of an object.
+The Priority category is used to assign a predefined priority level to a field of type `Priority`. It enables the direct association of the field with a specific priority definition that reflects the urgency, importance, or processing order of an object.
 
 Selection is limited to published priority values that are defined and released within the current workspace. The assignment is binding and directly affects the field’s behavior (for example, in object sorting, automatic triggering of time-sensitive processes (such as SLA tracking), or visual highlighting of urgency and escalation levels in the user interface).
 
@@ -612,7 +611,7 @@ Automatic migration of existing values does not take place. Fields retain their 
 
 Copying a field enables the quick reuse of proven field definitions within the same class. The function is provided in a separate modal dialog, which can be opened from the class detail view (actions dropdown "Manage Fields") as well as from the class’s field overview. When copying, a new field is created whose central properties can be adopted from the original. System-critical characteristics such as the unique field key and, if applicable, permission-related assignments are newly generated or explicitly requested.
 
-In the modal, only the new name of the field can be adjusted. All other properties, such as validation rules, indexing options, default values, UI hints, and permissions, are fully inherited from the original field and must be modified manually afterward if needed.
+In the modal, only the new name of the field can be adjusted. All other properties, such as validation rules, default values and UI hints, are taken over from the original field and must be modified manually afterward if needed.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -650,7 +649,7 @@ In the modal, only the new name of the field can be adjusted. All other properti
 
 ### Field Management - Delete (Modal)
 
-Deleting a field is a critical and irreversible operation that requires explicit confirmation. To prevent unintentional deletions, a modal dialog is used, which can be opened from the class’s field overview or via the actions dropdown ("Manage Fields"). The dialog clearly states the field to be deleted and its class as well as the field key. As an additional safety measure, the exact field key must be entered. Only when it matches does the "Delete" button become active. The dialog points out the consequences (e.g., removal of existing values, update/removal of indexes, possible impacts on validation or cross-field rules). A "Cancel" option aborts the process without changes.
+Deleting a field is a critical and irreversible operation that requires explicit confirmation. To prevent unintentional deletions, a modal dialog is used, which can be opened from the class’s field overview or via the actions dropdown ("Manage Fields"). The dialog names the field to be deleted and is confirmed by holding the *Delete* button down. *Cancel* leaves the dialog without changes. A field that still carries values or stands in a form is not deleted.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -661,12 +660,12 @@ Deleting a field is a critical and irreversible operation that requires explicit
 ║│ / Se║│ Delete Field                                                         │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Field║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete the field 'Tags' in class 'Incident'?│║     │║
-║│  - A║│ This action cannot be undone. Field values and related indexes will  │║ild] │║
-║│  - R║│ be removed. Cross-field rules may be affected.                       │║     │║
+║│     ║│ Delete "Tags"?                                                       │║     │║
+║│  - A║│                                                                      │║ild] │║
+║│  - R║│                                                                      │║     │║
 ║│  - D║│                                                                      │║     │║
-║│  - A║│ To confirm, please type the field name 'Tags' in the box below:      │║---- │║
-║│     ║│ [                                                                  ] │║ […] │║
+║│  - A║│ This cannot be undone. Hold the button down to delete.               │║---- │║
+║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
@@ -687,6 +686,8 @@ Deleting a field is a critical and irreversible operation that requires explicit
 ```
 
 ### Field Management - Permissions Management (Modal)
+
+**Planned, not implemented:** fields follow the grants of their class today. The dialog is specified as follows.
 
 A modal dialog serves as the central interface for granting field-specific access rights by assigning appropriate permission policies to groups. This enables fine-grained control over which groups may read, write, or administratively manage a particular field (e.g., schema changes, reindexing, or permission assignment itself). It is invoked via the "Permissions" button within field management, either as a row action in the field list or from the field detail view. Display and use require the permission `field_manage_permissions`. In the dialog, groups can be selected and suitable field policies assigned. Existing assignments can be adjusted or removed at any time.
 
@@ -730,16 +731,16 @@ Assignments are displayed in tabular form and can be managed efficiently via sea
 
 The sitemap for field management describes the hierarchical structure and navigation paths within the user interface for managing fields in **KleeneStar**. It ensures a clear organization of the pages, forms the basis for routing in the web application, and is aligned with the system’s modular structure.
 
-|Path                                                                          |Page                |Description
-|------------------------------------------------------------------------------|--------------------|-------------------------------------------------------------
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields`                        |Field management    |Central overview and administration of all fields of a class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/add`                    |Field creation      |Form for creating a new field within the class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}`             |Field detail view   |Detail view of a single field with attributes and status.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/edit`        |Field editing       |Form for changing the field definition and properties.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/configure`   |Field configuration |Modal for context-sensitive adjustment of cardinality, validation, options, and filter objects.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/copy`        |Field copying       |Dialog for reusing an existing field definition.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/delete`      |Field deletion      |Modal for confirming and performing the final removal of a field.
-|`/workspaces/{workspaceKey}/classes/{classKey}/fields/{fieldKey}/permissions` |Field permissions   |Modal for managing group and policy assignments for a field.
+|Path                        |Page/View|Description
+|----------------------------|---------|--------------------------------------------------------
+|`/fields/{classId}`         |Overview |All fields of a class with search and filters.
+|`/fields/{classId}/add`     |Create   |Dialog that creates a field in the class.
+|`/field/{fieldId}`          |Detail   |Detail page of a field.
+|`/field/{fieldId}/edit`     |Edit     |Dialog that changes a field.
+|`/field/{fieldId}/copy`     |Copy     |Dialog that copies a field.
+|`/field/{fieldId}/delete`   |Delete   |Dialog that confirms the removal.
+|`/field/{fieldId}/configure`|Configure|Dialog for cardinality, validation, options and filters.
+|`/fields/{classId}/override`|Override |Dialog that changes an inherited field for the class.
 
 ## API Interfaces (REST Endpoints) - Field Management
 
@@ -747,46 +748,39 @@ For programmatic interaction, third-party integration, and automation, **KleeneS
 
 Field administration is performed via the following endpoints:
 
-|Endpoint                                                              |HTTP Method |Description
-|----------------------------------------------------------------------|------------|------------------------------------------------------------
-|`/api/1/classes/{classKey}/fields`                                    |GET         |Lists all fields of a class. Results are paginated and can be filtered by status, type, and name.
-|`/api/1/classes/{classKey}/fields`                                    |POST        |Creates a new field within the class. Requires at least a unique `key`, `name`, and `type` in the request body.
-|`/api/1/classes/{classKey}/fields/{fieldKey}`                         |GET         |Returns detailed information about a specific field by its key.
-|`/api/1/classes/{classKey}/fields/{fieldKey}`                         |PUT         |Updates the field definition and properties (e.g., name, type, cardinality, validations, indexes, privacy). The field key is immutable.
-|`/api/1/classes/{classKey}/fields/{fieldKey}`                         |DELETE      |Permanently deletes a field. Values and indexes are removed. Confirmation is required.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/archive`                 |POST        |Archives a field, setting it to a read-only state.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/restore`                 |POST        |Restores an archived or deleted field, setting the status to `active`.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/copy`                    |POST        |Creates a new field by copying an existing field definition. The request body can contain optional settings for validation, indexing, permissions, etc.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/configure`               |PUT         |Configures field-specific settings such as cardinality, validation rules, options, and filter objects.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/permissions`             |GET         |Lists all permission assignments (group-policy) for a field. Requires the permission field_manage_permissions.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/permissions`             |POST        |Creates a new permission assignment by assigning a policy to a group for the field. The request body requires groupId and policyId.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/permissions/{profileId}` |DELETE      |Removes a permission assignment from a field, thereby revoking the group’s rights.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/audit`                   |GET         |Returns the audit history for all actions around the field.
-|`/api/1/classes/{classKey}/fields/{fieldKey}/migrate`                 |POST        |Initiates a migration of the field schema, e.g., type change, backfill, transformation.
+|Endpoint                             |HTTP Method|Description
+|-------------------------------------|-----------|---------------------------------------------------------------
+|`/api/1/fields`                      |GET        |Lists, filters (`q`, `wql`) and pages.
+|`/api/1/fields?id={id}`              |GET        |Returns a field.
+|`/api/1/fields`                      |POST       |Creates a field.
+|`/api/1/fields?id={id}`              |PUT, PATCH |Changes a field; a field the payload leaves out stays as it is.
+|`/api/1/fields?id={id}`              |DELETE     |Removes a field.
+|`/api/1/fields/state`                |GET        |Selection list of the states.
+|`/api/1/fields/uniquename`           |GET        |Whether a name is still free in the class.
+|`/api/1/fields/wql`                  |GET        |Suggestions for a WQL expression.
+|`/api/1/fields/{classId}/table`      |GET        |Rows of the overview of a class.
+|`/api/1/fields/{classId}/quickfilter`|GET        |Quickfilters of that overview.
+|`/api/1/fields/fieldtype`            |GET        |Selection list of the field types.
+|`/api/1/fields/cardinality`          |GET        |Selection list of the cardinalities.
+|`/api/1/fields/accessmodifier`       |GET        |Selection list of the access modifiers.
+|`/api/1/fields/overrides`            |GET, PUT   |What a class overrides of an inherited field.
+
+Planned, not implemented: grants on a single field, the history of a field definition as an endpoint, and the migration of stored values when the type of a field changes.
 
 Standard error responses include `400 Bad Request` for validation errors (e.g., key already taken), `401 Unauthorized` for missing authentication, `403 Forbidden` for insufficient permissions, and `404 Not Found` if the resource does not exist. A successful creation (POST) is confirmed with `201 Created`, a successful deletion (DELETE) with `204 No Content`.
 
 ## Field Events
 
-Field management in **KleeneStar** relies on an event-driven architectural model to communicate state changes transparently and reactively throughout the system. Events are published via the **WebExpress** `EventManager`, which serves as the central backbone for events. This allows other modules, plugins, or external systems to subscribe to relevant changes without being directly coupled to the `FieldManager`.
+The `FieldManager` announces changes as ordinary .NET events of its interface `IFieldManager` (`EventHandler<Field>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`.
 
-The following events are published by the `FieldManager` via the **WebExpress** `EventManager`:
+|Event Name       |Description
+|-----------------|--------------------------------------------------------------
+|`FieldAdded`     |A field was added to a class, also by copying one.
+|`FieldUpdated`   |A field was changed, its configuration and its state included.
+|`FieldRemoved`   |A field was deleted.
+|`OverrideUpdated`|A class changed what it overrides of an inherited field.
 
-|Event Name                |Description
-|--------------------------|-----------------------------------------------------------------------------
-|`FieldAdded`              |Triggered when a new field has been successfully integrated into a class.
-|`FieldUpdated`            |Signals changes to the metadata or properties of an existing field.
-|`FieldRemoved`            |Indicates the permanent deletion of a field from a class.
-|`FieldArchived`           |Marks a field as archived and sets it to a read-only state.
-|`FieldRestored`           |Reports the restoration of a previously archived or deleted field.
-|`FieldCopied`             |Triggered when a field is successfully duplicated and inserted into the class.
-|`FieldConfigured`         |Indicates that a field’s configuration (e.g., validations, cardinality, options) has changed.
-|`FieldPermissionsUpdated` |Reports changes to the permission assignments of a field.
-|`FieldMigrated`           |Signals the execution of a field migration, e.g., for schema changes or backfill.
-
-Each field-related event includes a well-defined payload that provides all necessary context for system-wide processing. This payload contains the unique identifier of the field and its associated class, a timestamp marking when the event occurred, information about the user or system component that triggered the event, and metadata describing the nature and origin of the action. This structure ensures that events are traceable, actionable, and seamlessly integrated into reactive workflows and audit mechanisms across the platform.
-
-Through integration with the WebExpress EventManager, these events are available both within the application and to connected subsystems.
+Planned, not implemented: events of their own for archiving, restoring, copying and configuring a field and for changed grants.
 
 ## Field Management Permission Model
 

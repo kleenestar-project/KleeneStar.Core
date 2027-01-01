@@ -8,7 +8,7 @@ namespace KleeneStar.Core.WebPermission
 {
     /// <summary>
     /// The rules of sharing a personal resource (a hierarchy path, a saved search): two lists of
-    /// account and group ids, chosen in the two fields of the <i>Share</i> tab of its dialog -
+    /// account, group and organization ids, chosen in the two fields of the <i>Share</i> tab of its dialog -
     /// <b>view</b> and <b>edit</b>. Whoever may edit may also view.
     /// </summary>
     /// <remarks>
@@ -22,20 +22,14 @@ namespace KleeneStar.Core.WebPermission
     {
         /// <summary>
         /// Returns the ids a share must name to reach an identity: its groups, implicit ones
-        /// included, and - for a signed-in account - the account itself.
+        /// included, and - for a signed-in account - the account itself and the organizations it
+        /// belongs to. A grant reaches an identity by the same ids.
         /// </summary>
         /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
         /// <returns>The identifiers a share is matched against.</returns>
         public static IReadOnlySet<Guid> Principals(Guid identityId)
         {
-            var principals = PermissionManager.GroupsOf(identityId).ToHashSet();
-
-            if (principals.Contains(Group.AuthenticatedId))
-            {
-                principals.Add(identityId);
-            }
-
-            return principals;
+            return PermissionManager.PrincipalsOf(identityId);
         }
 
         /// <summary>
@@ -90,8 +84,8 @@ namespace KleeneStar.Core.WebPermission
         }
 
         /// <summary>
-        /// Keeps of the submitted recipients those that exist: accounts other than the owner, and
-        /// groups. The signed-in users are a group by definition (implicit membership), so they
+        /// Keeps of the submitted recipients those that exist: accounts other than the owner,
+        /// groups and organizations. The signed-in users are a group by definition (implicit membership), so they
         /// are kept without a lookup; the anonymous group is dropped.
         /// </summary>
         /// <param name="ids">The submitted ids.</param>
@@ -109,8 +103,7 @@ namespace KleeneStar.Core.WebPermission
                 }
 
                 if (id == Group.AuthenticatedId
-                    || CoreHub.GroupManager?.GetGroup(id) is not null
-                    || CoreHub.IdentityManager?.GetIdentity(id) is not null)
+                    || GrantHolder.Find(id) is not null)
                 {
                     result.Add(id);
                 }

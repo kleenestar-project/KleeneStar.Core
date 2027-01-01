@@ -199,6 +199,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Commits._objectkey_
                 parts.Add(author);
             }
 
+            if (commit.Origin == Model.Entities.AuditOrigin.Mcp)
+            {
+                parts.Add(I18N.Translate(request, "kleenestar.core:object.history.origin.mcp"));
+            }
+
             parts.Add(commit.Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
 
             return string.Join(" · ", parts);

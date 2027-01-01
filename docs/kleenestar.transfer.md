@@ -33,7 +33,8 @@ must reach the same node.
 The page scripts: `kleenestar.core.workspace.transfer.jobs.js` (starts, follows, draws the
 progress panel), `…export.js` (workspace cards, filter, download link), `…import.js` (drop zone;
 nothing runs until *Check* or *Import* is pressed; confirmation before an import that may
-overwrite, naming the workspaces when the same file was checked; report).
+overwrite, naming the workspaces when the same file was checked, its button held down to
+confirm (WebExpress's hold button); report).
 
 ## What is exported
 
@@ -46,7 +47,7 @@ classified):
 |`Root`    |the workspaces                                                                            |`Workspace`
 |`Content` |belongs to an export when one of its owners does; written in full                         |classes, fields, workflows, forms, templates, views, boards, objects, values, commits, comments, attachments, relations, grants, polls, appointments
 |`Shared`  |reference data of the installation; only referenced rows; reused by id or name on import, created otherwise |`Category`, `StatusCategory`, `ObjectRelationType`
-|`External`|never exported; only id and name of referenced rows (`references/*.json`) for mapping      |`Identity` (user name), `Group`, `Tenant`
+|`External`|never exported; only id and name of referenced rows (`references/*.json`) for mapping      |`Identity` (user name), `Group`, `Tenant`, `Organization`
 |`Excluded`|not part of a workspace                                                                   |sessions, tokens, notifications, watchers, visits, saved searches, audit log, job queues, path index, insights, branding
 
 Owners and references the database does not declare as foreign keys (`Commit.ObjectId`,
@@ -67,7 +68,7 @@ their existing semantics: overwriting a workspace with this archive removes its 
 - `manifest.json`: `format` (`kleenestar.workspaces`), `formatVersion`, `schema` (last
   migration), the workspaces, and per table its columns (property, column, type, reference).
 - `tables/<Entity>.json`: an array of rows, each an object keyed by **property name**.
-- `references/<Entity>.json`: id and name of the accounts, groups and tenants referred to.
+- `references/<Entity>.json`: id and name of the accounts, groups, tenants and organizations referred to.
 
 Values are written as the database stores them after the property's value converter (an icon as
 its address, a list as its JSON text), enumerations **by member name**, dates ISO 8601, binary
@@ -88,6 +89,9 @@ an unreferenced content-hashed image file, but cannot change a previously used p
 
 - unknown table or column: left out (note); a column the file lacks: stays empty (a required
   text becomes `""`, a column with a database default takes it);
+- a property renamed since is read from its former name (`Renamed` in the catalog), a single value
+  that became a list as a list of one: `AutomationRule.ClassId` → `ClassIds`, so a rule of an
+  older file keeps its class instead of acting on all of them;
 - a value that cannot be read (unknown enum member, malformed date): stays empty (note); numbers,
   booleans and enum members are also accepted as text, numbers as enum values;
 - a newer `formatVersion` is noted, not refused; a manifest of another `format` is refused;
@@ -95,8 +99,9 @@ an unreferenced content-hashed image file, but cannot change a previously used p
 - a reference to a row neither the file nor the database holds is cleared when it may be empty,
   and leaves the row out when it is required (`Requires` in the catalog keeps a row only with its
   reference: an `ObjectRelation` without its target would turn into an external relation);
-- accounts, groups and tenants are mapped by id, then by user name / name; unmatched ones are
-  never created;
+- accounts, groups, tenants and organizations are mapped by id, then by user name / name;
+  unmatched ones are never created, and a grant whose holder is unmatched is kept without one
+  (note `grant-unheld`): left out, the last grant of a resource would open it to everybody;
 - one transaction: everything or nothing. `dryrun=true` runs every check and writes nothing.
 
 ## Overwrite

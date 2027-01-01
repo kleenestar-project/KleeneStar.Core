@@ -65,6 +65,15 @@ namespace KleeneStar.Core.WebIdentity
             : null;
 
         /// <summary>
+        /// Gets the point in time the credential was issued, in UTC: that of the sign-in however
+        /// often its tokens were renewed since, or that of the personal access token.
+        /// <see langword="null"/> when the token does not say.
+        /// </summary>
+        public DateTime? Issued { get; init; } = Begin(Token?.IssuedAt, !Personal && Token is not null && Token.TryGetPayloadValue<long>("grant_exp", out var ends)
+            ? DateTimeOffset.FromUnixTimeSeconds(ends).UtcDateTime
+            : null);
+
+        /// <summary>
         /// Gets the point in time the token itself stops being accepted.
         /// </summary>
         public DateTime? Expires { get; init; } = Token?.ValidTo;
@@ -128,9 +137,38 @@ namespace KleeneStar.Core.WebIdentity
             {
                 GrantId = personal ? null : context.Grant,
                 GrantExpires = personal ? null : context.GrantExpiresAt?.UtcDateTime,
+                Issued = Begin(context.IssuedAt.UtcDateTime, personal ? null : context.GrantExpiresAt?.UtcDateTime),
                 Expires = context.ExpiresAt == default ? null : context.ExpiresAt.UtcDateTime,
                 TokenId = context.TokenId
             };
+        }
+
+        /// <summary>
+        /// Determines when a credential was issued.
+        /// </summary>
+        /// <remarks>
+        /// A token says when it was issued itself, and a renewed one is new although its sign-in
+        /// is not. The end of the sign-in never moves, so its begin is counted back from there by
+        /// the configured lifetime. After the lifetime was raised, an older sign-in seems to have
+        /// begun earlier than it did; at worst its user signs in once more.
+        /// </remarks>
+        /// <param name="issued">When the token was issued, or <see langword="null"/>.</param>
+        /// <param name="grantExpires">When its sign-in ends, or <see langword="null"/>.</param>
+        /// <returns>The point in time in UTC, or <see langword="null"/>.</returns>
+        private static DateTime? Begin(DateTime? issued, DateTime? grantExpires)
+        {
+            var known = issued > DateTime.MinValue ? issued : null;
+
+            if (grantExpires is not { } end)
+            {
+                return known;
+            }
+
+            var lifetime = CoreHub.HttpServerContext?.Configuration?.GetValue<TimeSpan?>("WebExpress:Authentication:RefreshTokenLifetime")
+                ?? new WebExpress.WebCore.WebSetting.AuthenticationSettings().RefreshTokenLifetime;
+            var begin = end - lifetime;
+
+            return known is null || begin < known ? begin : known;
         }
 
         /// <summary>

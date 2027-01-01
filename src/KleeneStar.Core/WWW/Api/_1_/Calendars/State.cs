@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
@@ -42,13 +43,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars
                 {
                     Id = CalendarState.Active.Id(),
                     Text = I18N.Translate(request, CalendarState.Active.Text()),
-                    Color = CalendarState.Active.Color()
+                    Color = CalendarState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(CalendarState.Active)
                 },
                 new()
                 {
                     Id = CalendarState.Archived.Id(),
                     Text = I18N.Translate(request, CalendarState.Archived.Text()),
-                    Color = CalendarState.Archived.Color()
+                    Color = CalendarState.Archived.Color(),
+                    Icon = ChoiceIcon.ClassOf(CalendarState.Archived)
                 }
             };
 

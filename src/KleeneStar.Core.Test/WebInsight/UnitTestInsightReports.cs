@@ -281,5 +281,76 @@ namespace KleeneStar.Core.Test.WebInsight
             Assert.True(InsightReports.BuildCreatedVsResolved(items, period, Now, Text, CultureInfo.InvariantCulture).Empty);
             Assert.True(InsightReports.BuildResolutionTime(items, period, Now, Text, CultureInfo.InvariantCulture).Empty);
         }
+
+        /// <summary>
+        /// Burndown and burnup of a running sprint: the work left and the scope at the end of
+        /// every day, nothing for the days still to come.
+        /// </summary>
+        [Fact]
+        public void BurndownAndBurnup_FollowTheRunningSprint()
+        {
+            var sprint = new InsightReportSprint(Guid.NewGuid(), "Sprint 2", Now.AddDays(-2), Now.AddDays(2), Completed: false, Active: true);
+
+            InsightReportItem Planned(int created, params (int, string)[] steps)
+            {
+                var item = Item(created, steps);
+
+                return new InsightReportItem { Id = item.Id, Created = item.Created, States = item.States, SprintId = sprint.Id };
+            }
+
+            var items = new[] { Planned(5, (5, "todo"), (1, "done")), Planned(5, (5, "todo")), Planned(0, (0, "todo")) };
+
+            var down = InsightReports.BuildBurndown(items, [sprint], Now, Text, CultureInfo.InvariantCulture);
+            var up = InsightReports.BuildBurnup(items, [sprint], Now, Text, CultureInfo.InvariantCulture);
+
+            Assert.Equal([3, 2, 2, null, null], down.Series.Single(x => x.Key == "remaining").Data);
+            Assert.Equal([3, 2.3, 1.5, 0.8, 0], down.Series.Single(x => x.Key == "ideal").Data);
+            Assert.Equal([2, 2, 3, null, null], up.Series.Single(x => x.Key == "scope").Data);
+            Assert.Equal([0, 1, 1, null, null], up.Series.Single(x => x.Key == "completed").Data);
+        }
+
+        /// <summary>
+        /// The cycle time runs from the start of the work, not from the creation; an object
+        /// done without having been in work has none.
+        /// </summary>
+        [Fact]
+        public void CycleTime_RunsFromTheStartOfWork()
+        {
+            var items = new[]
+            {
+                Item(10, (10, "todo"), (4, "inprogress"), (0, "done")),
+                Item(10, (10, "todo"), (0, "done"))
+            };
+
+            var period = InsightReportPeriod.Create(Now, 1, InsightReportInterval.Day);
+            var report = InsightReports.BuildCycleTime(items, period, Now, Text, CultureInfo.InvariantCulture);
+
+            Assert.Equal(4, report.Series.Single(x => x.Key == "average").Data[0]);
+            Assert.Equal("1", report.Summary[^1].Value);
+        }
+
+        /// <summary>
+        /// The workload counts the open objects per assignee, split by state.
+        /// </summary>
+        [Fact]
+        public void Workload_GroupsTheOpenObjects()
+        {
+            var assignee = Guid.NewGuid();
+
+            InsightReportItem Of(Guid? who, string category)
+            {
+                var item = Item(3, (3, category));
+
+                return new InsightReportItem { Id = item.Id, Created = item.Created, States = item.States, AssigneeId = who };
+            }
+
+            var report = InsightReports.BuildWorkload(
+                [Of(assignee, "todo"), Of(assignee, "inprogress"), Of(null, "todo"), Of(assignee, "done")],
+                Now, Categories, _ => "Alex", Text, CultureInfo.InvariantCulture);
+
+            Assert.Equal(["Alex", "kleenestar.core:insight.report.group.unassigned"], report.Labels);
+            Assert.DoesNotContain(report.Series, x => x.Key == "done");
+            Assert.Equal([1, 1], report.Series.Single(x => x.Key == "todo").Data);
+        }
     }
 }

@@ -69,6 +69,22 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that <c>GetObjectByKey</c> resolves a key that is written in another case.
+        /// </summary>
+        [Fact]
+        public void GetObjectByKey_IgnoresCase()
+        {
+            Seed(nameof(GetObjectByKey_IgnoresCase));
+
+            CoreHub.ObjectManager.Add(Sample("INC-42", "Outage"));
+
+            var loaded = CoreHub.ObjectManager.GetObjectByKey("inc-42");
+
+            Assert.NotNull(loaded);
+            Assert.Equal("INC-42", loaded.Key);
+        }
+
+        /// <summary>
         /// Verifies that <c>Update</c> writes scalar property changes back to the database.
         /// </summary>
         [Fact]

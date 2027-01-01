@@ -10,8 +10,14 @@ webexpress.webui.EditorAddOns.register("ks-count", {
     icon: "chart-column",
     type: "block",
     category: kleenestar.core.EditorAddons.category,
-    properties: [{ name: "caption", label: kleenestar.core.EditorAddons.t("count.caption"), type: "text", default: kleenestar.core.EditorAddons.t("list.label") }, ...kleenestar.core.EditorAddons.filterProperties()],
-    renderer: (data) => `<div class="ks-addon-count wx-kleenestar-addon-count" ${kleenestar.core.EditorAddons.filterAttributes(data)}><span class="ks-addon-count-value">…</span><span class="ks-addon-count-caption">${data.caption || ""}</span></div>`
+    properties: [
+        { name: "caption", label: kleenestar.core.EditorAddons.t("count.caption"), type: "text", default: kleenestar.core.EditorAddons.t("list.label") },
+        kleenestar.core.EditorAddons.filterProperty()
+    ],
+    upgrade: (data) => kleenestar.core.EditorAddons.upgradeFilter(data),
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-count wx-kleenestar-addon-count", ...kleenestar.core.EditorAddons.filterAttributes(data) },
+        kleenestar.core.EditorAddons.el("span", { class: "ks-addon-count-value" }, "…"),
+        kleenestar.core.EditorAddons.el("span", { class: "ks-addon-count-caption" }, data.caption))
 });
 
 /**

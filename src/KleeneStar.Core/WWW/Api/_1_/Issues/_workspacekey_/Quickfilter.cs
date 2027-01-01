@@ -89,6 +89,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Issues._workspacekey_
                 Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.archived")
             };
 
+            yield return global::KleeneStar.Core.WebRestApi.ObjectKindQuickfilter.PendingApproval(request);
+
             // the filters the users defined follow the ones the view ships with, so the familiar
             // chips keep their position as the personal ones come and go
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;

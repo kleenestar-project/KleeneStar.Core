@@ -71,9 +71,7 @@ namespace KleeneStar.Core.WebControl
                     .AddUserAttribute("data-reference-label", I18N.Translate(renderContext, TextPrefix + "reference"))
                     .AddUserAttribute("data-required", Required?.Invoke(renderContext) == true ? "true" : null)
                     .AddUserAttribute("data-disabled", Disabled?.Invoke(renderContext) == true ? "true" : null)
-                    .AddUserAttribute("data-search-label", I18N.Translate(renderContext, TextPrefix + "search"))
                     .AddUserAttribute("data-select-label", I18N.Translate(renderContext, TextPrefix + "select"))
-                    .AddUserAttribute("data-more-label", I18N.Translate(renderContext, TextPrefix + "more"))
                     .AddUserAttribute("data-unavailable-label", I18N.Translate(renderContext, TextPrefix + "unavailable"))
                     .AddUserAttribute("data-invalid-path", I18N.Translate(renderContext, TextPrefix + "path.invalid"))
                     .AddUserAttribute("data-load-error", I18N.Translate(renderContext, TextPrefix + "loaderror"));

@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebRestApi;
 using System;
-using System.Net;
+using System.Xml.Linq;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WebControl
@@ -27,6 +28,8 @@ namespace KleeneStar.Core.WebControl
     /// </remarks>
     public static class InitialsAvatar
     {
+        private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
+
         /// <summary>
         /// Returns the address of the picture of a record, or of its initials where it carries
         /// none or only its generated mark.
@@ -37,11 +40,24 @@ namespace KleeneStar.Core.WebControl
         /// <returns>The address of the picture to show.</returns>
         public static string Resolve(ImageIcon picture, Guid id, string name)
         {
+            return ResolveIcon(picture, id, name).Uri.ToString();
+        }
+
+        /// <summary>
+        /// Returns the picture of a record as an icon, or its initials where it carries none or
+        /// only its generated mark.
+        /// </summary>
+        /// <param name="picture">The picture of the record. May be null.</param>
+        /// <param name="id">The id of the record.</param>
+        /// <param name="name">The display name of the record.</param>
+        /// <returns>The icon to show.</returns>
+        public static ImageIcon ResolveIcon(ImageIcon picture, Guid id, string name)
+        {
             var uri = picture?.Uri?.ToString();
 
             return string.IsNullOrWhiteSpace(uri) || uri.EndsWith($"/{id}.svg", StringComparison.OrdinalIgnoreCase)
-                ? Of(id, name)
-                : uri;
+                ? new ImageIcon(new UriData(Of(id, name)))
+                : picture;
         }
 
         /// <summary>
@@ -54,17 +70,26 @@ namespace KleeneStar.Core.WebControl
         public static string Of(Guid id, string name)
         {
             var initials = ObjectBoardProjection.Initials(name);
-            var text = WebUtility.HtmlEncode(string.IsNullOrEmpty(initials) ? "?" : initials);
-            var color = ObjectBoardProjection.AvatarColor(id);
+            var svg = new XElement(Svg + "svg",
+                new XAttribute("width", 150),
+                new XAttribute("height", 150),
+                new XAttribute("viewBox", "0 0 150 150"),
+                new XElement(Svg + "rect",
+                    new XAttribute("width", 150),
+                    new XAttribute("height", 150),
+                    new XAttribute("fill", ObjectBoardProjection.AvatarColor(id))),
+                new XElement(Svg + "text",
+                    new XAttribute("x", 75),
+                    new XAttribute("y", 75),
+                    new XAttribute("dy", ".35em"),
+                    new XAttribute("text-anchor", "middle"),
+                    new XAttribute("fill", "#ffffff"),
+                    new XAttribute("font-family", "Segoe UI, Helvetica, Arial, sans-serif"),
+                    new XAttribute("font-size", 64),
+                    new XAttribute("font-weight", 600),
+                    string.IsNullOrEmpty(initials) ? "?" : initials));
 
-            var svg =
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"150\" height=\"150\" viewBox=\"0 0 150 150\">" +
-                $"<rect width=\"150\" height=\"150\" fill=\"{color}\"/>" +
-                "<text x=\"75\" y=\"75\" dy=\".35em\" text-anchor=\"middle\" fill=\"#ffffff\" " +
-                "font-family=\"Segoe UI, Helvetica, Arial, sans-serif\" font-size=\"64\" font-weight=\"600\">" +
-                $"{text}</text></svg>";
-
-            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg);
+            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg.ToString(SaveOptions.DisableFormatting));
         }
     }
 }

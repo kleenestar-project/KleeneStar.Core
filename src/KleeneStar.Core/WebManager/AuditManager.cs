@@ -90,6 +90,12 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Gets what set the current action in motion, or <see langword="null"/> when no activity
+        /// is open.
+        /// </summary>
+        public AuditOrigin? CurrentOrigin => _ambient.Value?.Origin;
+
+        /// <summary>
         /// Opens the context one action is audited under, or joins the one already open.
         /// </summary>
         /// <param name="origin">What is setting the action in motion.</param>
@@ -477,11 +483,16 @@ namespace KleeneStar.Core.WebManager
                 return AuditSnapshot.Diff(null, current);
             }
 
-            var projection = ModelHub.GetAuditTrail(target.Type, target.Id.Value);
+            var trail = ModelHub.GetAuditTrail(target.Type, target.Id.Value);
+            var projection = AuditProjection.Replay(target.Type, target.Id.Value, trail).Values;
 
+            // what an event noted beside the attributes of the record (a member of a group, the end
+            // of a reset link) is nothing the record could have lost
             return AuditSnapshot.Diff
             (
-                AuditProjection.Replay(target.Type, target.Id.Value, projection).Values,
+                projection
+                    .Where(x => AuditSnapshot.Knows(entity.GetType(), x.Key))
+                    .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase),
                 current
             );
         }

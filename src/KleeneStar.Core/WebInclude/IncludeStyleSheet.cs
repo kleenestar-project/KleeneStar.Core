@@ -12,6 +12,7 @@ namespace KleeneStar.Core.WebInclude
     /// it set the rhythm of a view the framework controls only the frame of.
     /// </remarks>
     [Asset("/assets/css/kleenestar.css")]
+    [Asset("/assets/css/kleenestar.secondfactor.css")]
     public sealed class IncludeStyleSheet : IInclude
     {
     }

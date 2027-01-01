@@ -21,6 +21,23 @@ namespace KleeneStar.Core.WebManager
         private bool _aborted;
         private bool _closed;
 
+        private readonly List<Action> _written = [];
+
+        /// <summary>
+        /// Gets or sets the revision the change is made on, or <c>null</c>.
+        /// </summary>
+        public int? ExpectedNumber { get; set; }
+
+        /// <summary>
+        /// Gets or sets the object row to write together with the commit.
+        /// </summary>
+        internal Model.Entities.Object PendingRow { get; set; }
+
+        /// <summary>
+        /// Gets what is to happen once the commit is written.
+        /// </summary>
+        internal List<Action> Written => _written;
+
         /// <summary>
         /// Gets the scope that was ambient when this one was opened, restored when it closes.
         /// </summary>
@@ -233,6 +250,8 @@ namespace KleeneStar.Core.WebManager
             _changes.Clear();
             _pendingUpserts.Clear();
             _pendingRemovals.Clear();
+            _written.Clear();
+            PendingRow = null;
         }
 
         /// <summary>

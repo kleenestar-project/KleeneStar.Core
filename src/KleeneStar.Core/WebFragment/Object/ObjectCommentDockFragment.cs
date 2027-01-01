@@ -20,7 +20,8 @@ namespace KleeneStar.Core.WebFragment.Object
 {
     /// <summary>
     /// The conversation of an object, docked at the foot of its page: the thread and the
-    /// composer, both folded until the reader opens them.
+    /// composer, both folded until the reader opens them. On a document or a blog post, whose
+    /// pages have no property column, the approvals stand above them.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -200,6 +201,12 @@ namespace KleeneStar.Core.WebFragment.Object
             {
                 Classes = ["ks-comment-dock"]
             };
+
+            if (@object.Kind is Model.Entities.ObjectKind.Document or Model.Entities.ObjectKind.Blog
+                && ObjectPropertyApprovalCardFragment.Section(@object, renderContext.Request, true) is { } approvals)
+            {
+                dock.Add(approvals);
+            }
 
             dock.Add(thread, composer);
 

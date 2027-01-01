@@ -164,6 +164,41 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that grants of a group, an account and an organization stand side by side,
+        /// each with its own holder, and are withdrawn one by one.
+        /// </summary>
+        [Fact]
+        public void AccountsAndOrganizationsHoldGrants()
+        {
+            // arrange
+            var name = nameof(AccountsAndOrganizationsHoldGrants);
+            Seed(name);
+            Grant(name, PermissionScope.Workspace, "ws-1", "workspace_view_policy");
+
+            var identity = new Identity { Id = Guid.NewGuid(), Name = "Holder", Email = "holder@kleenestar.org", PasswordHash = "$test$" };
+            var organization = new Organization { Name = "Customers" };
+
+            using (var db = CoreHubFixture.CreateDbContext(name))
+            {
+                db.Identities.Add(identity);
+                db.Organizations.Add(organization);
+                db.PermissionAssignments.Add(new PermissionAssignment(Guid.NewGuid()) { Scope = PermissionScope.Workspace, ScopeId = "ws-1", IdentityId = identity.Id, Policy = "workspace_view_policy", Created = DateTime.UtcNow });
+                db.PermissionAssignments.Add(new PermissionAssignment(Guid.NewGuid()) { Scope = PermissionScope.Workspace, ScopeId = "ws-1", OrganizationId = organization.Id, Policy = "workspace_view_policy", Created = DateTime.UtcNow });
+                db.SaveChanges();
+            }
+
+            // act
+            var held = CoreHub.PermissionManager.GetAssignments(PermissionScope.Workspace, "ws-1").Select(x => x.HolderId).ToList();
+            var revoked = CoreHub.PermissionManager.Revoke(PermissionScope.Workspace, "ws-1", identity.Id, "workspace_view_policy");
+            var left = CoreHub.PermissionManager.GetAssignments(PermissionScope.Workspace, "ws-1").Select(x => x.HolderId).ToList();
+
+            // validation
+            Assert.Equal([GroupId, organization.Id, identity.Id], held);
+            Assert.True(revoked);
+            Assert.Equal([GroupId, organization.Id], left);
+        }
+
+        /// <summary>
         /// Verifies that withdrawing a grant leaves the other grants on the resource alone.
         /// </summary>
         [Fact]

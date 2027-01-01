@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebInsight;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebRestApi;
 using System;
 using System.Collections.Concurrent;
@@ -21,6 +22,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     /// </remarks>
     [Title("kleenestar.core:insight.view.kanban.label")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Kanban : RestApiObjectKindKanban
     {
         /// <summary>

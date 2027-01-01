@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -144,7 +145,7 @@ namespace KleeneStar.Core.WebManager
             (
                 objectId,
                 summary,
-                description,
+                ProseText.ForStorage(description),
                 identityId == Guid.Empty ? null : identityId
             );
 

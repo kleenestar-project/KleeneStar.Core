@@ -166,7 +166,7 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
             // the status is what decides whether a clock runs, is stopped or is settled, so it
             // is resolved once for the whole section rather than per target
             var status = SlaClock.ResolveStatus(@object, _fieldManager, _valueManager, _workflowManager);
-            var moment = DateTime.Now;
+            var moment = DateTime.UtcNow;
             var rendered = false;
 
             foreach (var policy in policies)
@@ -239,6 +239,8 @@ namespace KleeneStar.Core.WebFragment.Object.Issues
                 // there is no per-object clock to write a pause or a settlement to, so the
                 // tile reports the agreement instead of offering to change it
                 ShowActions = _ => false,
+                // the stamps of an object are UTC, so the clock is read in UTC too
+                Now = _ => moment,
                 RefreshInterval = _ => RefreshIntervalSeconds
             };
 

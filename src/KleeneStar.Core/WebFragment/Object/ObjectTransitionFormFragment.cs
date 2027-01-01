@@ -137,8 +137,13 @@ namespace KleeneStar.Core.WebFragment.Object
             var values = ObjectFieldSheet.LoadValues(@object.Id)
                 .ToDictionary(x => x.Key, x => x.Value.Data);
 
-            foreach (var item in ObjectFormLayout.BuildItems(form, @object.ClassId, values: values,
-                workspaceId: @object.WorkspaceId, include: f => f.FieldType != FieldType.Workflow))
+            var inputs = new List<IControlFormItemInput>();
+            var items = ObjectFormLayout.BuildItems(form, @object.ClassId, inputs, values: values,
+                workspaceId: @object.WorkspaceId, include: f => f.FieldType != FieldType.Workflow).ToList();
+
+            CoreHub.AttachEditorMedia(inputs);
+
+            foreach (var item in items)
             {
                 yield return item;
             }

@@ -32,9 +32,10 @@ namespace KleeneStar.Core.WebManager
     /// in the framework's token store, so it stops working on every node sharing the store.
     /// </para>
     /// <para>
-    /// The scopes are coarse on purpose: a token without any <c>write:</c> scope is read-only -
-    /// it acts for its owner on reads and as nobody on writes. Which resource a <c>write:</c>
-    /// scope names is not checked yet.
+    /// Writing takes the scope of the area: an endpoint names it with
+    /// <see cref="WebAttribute.WriteScopeAttribute"/>, and a token without that very scope acts as
+    /// nobody there. An endpoint that names none is closed to the writes of every token. Reads are
+    /// not narrowed by the scopes.
     /// </para>
     /// </remarks>
     public sealed class AccessTokenManager : IAccessTokenManager
@@ -48,6 +49,13 @@ namespace KleeneStar.Core.WebManager
         /// header; the tail is signature.
         /// </summary>
         private const int VisibleLength = 8;
+
+        /// <summary>
+        /// The lifetime a token without an expiry date is signed for. A signed token always
+        /// carries an end, so one that never expires gets an end nobody lives to see; a maximum
+        /// this long or longer is none.
+        /// </summary>
+        internal static readonly TimeSpan Unlimited = TimeSpan.FromDays(36500);
 
         /// <summary>
         /// How often a token's last use is written at most.
@@ -65,7 +73,7 @@ namespace KleeneStar.Core.WebManager
         public event EventHandler<AccessToken> AccessTokenAdded;
 
         /// <summary>
-        /// An event that fires when a token is updated or revoked.
+        /// An event that fires when a token is revoked.
         /// </summary>
         public event EventHandler<AccessToken> AccessTokenUpdated;
 
@@ -124,7 +132,8 @@ namespace KleeneStar.Core.WebManager
         /// <param name="name">The label the owner gave the token.</param>
         /// <param name="scopes">The scopes the token grants, separated by spaces.</param>
         /// <param name="lifetime">
-        /// How long the token is valid, or <see langword="null"/> when it never expires.
+        /// How long the token is valid, or <see langword="null"/> when it never expires - unless
+        /// the server sets a <see cref="MaximumLifetime"/>, which then applies.
         /// </param>
         /// <param name="secret">
         /// When the method returns, contains the token secret to hand to the owner.
@@ -144,9 +153,10 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            // the framework caps a personal token's lifetime; "never expires" is the longest
-            // it allows, and a longer wish is shortened to it rather than refused
-            var maximum = MaximumLifetime();
+            // the framework caps a personal token's lifetime; a longer wish is shortened to the
+            // maximum rather than refused
+            var limit = MaximumLifetime;
+            var maximum = limit ?? Unlimited;
             var effective = lifetime is null || lifetime.Value > maximum ? maximum : lifetime.Value;
 
             if (effective < TimeSpan.FromMinutes(1))
@@ -169,7 +179,7 @@ namespace KleeneStar.Core.WebManager
                 TokenHash = Hash(secret),
                 Scopes = scopes,
                 Created = DateTime.UtcNow,
-                Expires = jwt.ValidTo
+                Expires = lifetime is null && limit is null ? null : jwt.ValidTo
             };
 
             ModelHub.Add(token);
@@ -179,24 +189,6 @@ namespace KleeneStar.Core.WebManager
             CoreHub.AddNotification("kleenestar.core:notification.title.created", "kleenestar.core:notification.token.created", token);
 
             return token;
-        }
-
-        /// <summary>
-        /// Updates a token.
-        /// </summary>
-        /// <param name="token">The token to update.</param>
-        /// <returns>The current instance for method chaining.</returns>
-        public IAccessTokenManager Update(AccessToken token)
-        {
-            ArgumentNullException.ThrowIfNull(token);
-
-            ModelHub.Update(token);
-
-            AccessTokenUpdated?.Invoke(this, token);
-
-            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.token.updated", token);
-
-            return this;
         }
 
         /// <summary>
@@ -214,16 +206,40 @@ namespace KleeneStar.Core.WebManager
                 return this;
             }
 
+            End(token);
+
+            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.token.revoked", token);
+
+            return this;
+        }
+
+        /// <summary>
+        /// Revokes every token of an account, because the account was locked or disabled.
+        /// </summary>
+        /// <param name="ownerId">The account.</param>
+        /// <returns>The current instance for method chaining.</returns>
+        public IAccessTokenManager RevokeAll(Guid ownerId)
+        {
+            foreach (var token in GetAccessTokens(ownerId).Where(x => !x.Revoked).ToList())
+            {
+                End(token);
+            }
+
+            return this;
+        }
+
+        /// <summary>
+        /// Revokes a token here and in the framework's token store.
+        /// </summary>
+        /// <param name="token">The token.</param>
+        private void End(AccessToken token)
+        {
             RevokeInStore(token);
 
             token.Revoked = true;
             ModelHub.Update(token);
 
             AccessTokenUpdated?.Invoke(this, token);
-
-            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.token.revoked", token);
-
-            return this;
         }
 
         /// <summary>
@@ -256,6 +272,28 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the personal access token a request is authenticated with.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The active token, or <see langword="null"/> when the request carries none
+        /// (it is anonymous, or signed in by the browser).</returns>
+        public AccessToken GetCurrentToken(IRequest request)
+        {
+            var credential = WebIdentity.SessionCredential.Read(request, Hub);
+
+            if (credential is not { Personal: true })
+            {
+                return null;
+            }
+
+            var token = ModelHub.GetAccessTokenByTokenId(credential.TokenId);
+
+            return token is not null && token.OwnerId == credential.Identity?.Id && token.State == AccessTokenState.Active
+                ? token
+                : null;
+        }
+
+        /// <summary>
         /// Decides whether a personal access token may act for its owner on this request, and
         /// records that it did.
         /// </summary>
@@ -271,7 +309,7 @@ namespace KleeneStar.Core.WebManager
                 return false;
             }
 
-            if (IsWrite(request) && !AllowsWrites(token))
+            if (IsWrite(request) && !IsTokenScoped(request) && !AllowsWrite(token, request))
             {
                 return false;
             }
@@ -296,15 +334,29 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Determines whether a token grants any write scope.
+        /// Determines whether a token grants the scope the endpoint of a request demands of a
+        /// write.
         /// </summary>
         /// <param name="token">The token.</param>
-        /// <returns><see langword="true"/> when it may write.</returns>
-        internal static bool AllowsWrites(AccessToken token)
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when it does; <see langword="false"/> also when the
+        /// endpoint is unknown or names no scope.</returns>
+        private static bool AllowsWrite(AccessToken token, IRequest request)
         {
-            return (token?.Scopes ?? string.Empty)
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Any(x => x.StartsWith("write:", StringComparison.OrdinalIgnoreCase));
+            var scope = request.EndpointContext?.Attributes?.OfType<WebAttribute.WriteScopeAttribute>().FirstOrDefault()?.Scope;
+
+            return !string.IsNullOrEmpty(scope)
+                && AccessTokenScope.Split(token.Scopes).Contains(scope, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Determines whether the endpoint of a request judges the scopes itself.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when it carries <see cref="WebAttribute.TokenScopedAttribute"/>.</returns>
+        private static bool IsTokenScoped(IRequest request)
+        {
+            return request?.EndpointContext?.Attributes?.OfType<WebAttribute.TokenScopedAttribute>().Any() == true;
         }
 
         /// <summary>
@@ -329,20 +381,32 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
-            var expires = token.Expires is { } at && at > DateTime.UtcNow ? at : DateTime.UtcNow.AddMinutes(1);
+            // the mark has to outlast the signed token, also one that never expires
+            var expires = token.Expires ?? DateTime.UtcNow + Unlimited;
+
+            if (expires <= DateTime.UtcNow)
+            {
+                expires = DateTime.UtcNow.AddMinutes(1);
+            }
 
             Hub?.IdentityTokenStoreManager?.GetStore(CoreHub.ApplicationContext)
                 ?.Revoke("pat:" + token.TokenId, new DateTimeOffset(DateTime.SpecifyKind(expires, DateTimeKind.Utc), TimeSpan.Zero));
         }
 
         /// <summary>
-        /// Reads the longest lifetime the framework allows a personal token.
+        /// Gets the longest lifetime the server allows a token, or <see langword="null"/> when a
+        /// token may be valid without end. A server that sets none is held to the framework's
+        /// ninety days.
         /// </summary>
-        /// <returns>The lifetime.</returns>
-        private static TimeSpan MaximumLifetime()
+        public TimeSpan? MaximumLifetime
         {
-            return CoreHub.HttpServerContext?.Configuration?.GetValue<TimeSpan?>("WebExpress:Authentication:MaximumPersonalAccessTokenLifetime")
-                ?? TimeSpan.FromDays(90);
+            get
+            {
+                var maximum = CoreHub.HttpServerContext?.Configuration?.GetValue<TimeSpan?>("WebExpress:Authentication:MaximumPersonalAccessTokenLifetime")
+                    ?? TimeSpan.FromDays(90);
+
+                return maximum >= Unlimited ? null : maximum;
+            }
         }
 
         /// <summary>

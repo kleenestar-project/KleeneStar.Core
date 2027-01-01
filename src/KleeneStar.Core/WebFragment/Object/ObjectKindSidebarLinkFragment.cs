@@ -1,7 +1,9 @@
+using KleeneStar.Core.WebApproval;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
 using System;
 using WebExpress.WebCore.WebFragment;
+using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
@@ -53,6 +55,23 @@ namespace KleeneStar.Core.WebFragment.Object
             // the kinds are the navigation of the workspace, so they stay in the collapsed
             // sidebar as icons; the lists below them (recent, tree, timeline) leave it
             Mode = _ => TypeSidebarMode.Icon;
+        }
+
+        /// <summary>
+        /// Renders the link. On the page of an approval, a reader who administers the workspace
+        /// gets the sidebar of the approvals list instead of the kinds.
+        /// </summary>
+        /// <param name="renderContext">The context of the page.</param>
+        /// <param name="visualTree">The visual tree.</param>
+        /// <returns>The link, or <see langword="null"/>.</returns>
+        public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
+        {
+            if (ApprovalView.IsApprovalPage(renderContext) && ApprovalView.Workspace(renderContext.Request) is not null)
+            {
+                return null;
+            }
+
+            return base.Render(renderContext, visualTree);
         }
 
         /// <summary>

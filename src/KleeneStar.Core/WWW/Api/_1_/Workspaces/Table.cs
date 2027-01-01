@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
-using System.Net;
 using KleeneStar.Core.WebRestApi;
 using WebExpress.WebApp.WebArrange;
 using WebExpress.WebApp.WebRestApi;
@@ -75,7 +74,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = "key",
                 Label = "Key",
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateChip("secondary", solid: true)
             };
 
             yield return new RestApiTableColumn()
@@ -104,7 +104,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = "state",
                 Label = "State",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<WorkspaceState>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
@@ -142,7 +143,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
             {
                 Id = "accessmodifier",
                 Label = "Access Modifier",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<WorkspaceAccessModifier>(request, x => x.Text())
             };
 
             yield return new RestApiTableColumn()
@@ -237,19 +239,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 badges.Add("kleenestar.core:workspace.personal.badge");
             }
 
-            if (badges.Count == 0)
-            {
-                return new RestApiTableCell { Content = workspace.Key };
-            }
-
-            var key = WebUtility.HtmlEncode(workspace.Key);
-            var markup = string.Concat(badges.Select(x =>
-                $"<span class=\"badge rounded-pill text-bg-secondary ms-2\">{WebUtility.HtmlEncode(I18N.Translate(request, x))}</span>"));
-
             return new RestApiTableCell
             {
-                Content = key + markup,
-                Html = true
+                Content = new RestApiTableCellChips
+                {
+                    Text = workspace.Key,
+                    Chips = badges.Select(x => I18N.Translate(request, x))
+                }
             };
         }
 

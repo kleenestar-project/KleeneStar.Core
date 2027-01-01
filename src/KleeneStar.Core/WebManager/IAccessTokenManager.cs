@@ -18,7 +18,7 @@ namespace KleeneStar.Core.WebManager
         event EventHandler<AccessToken> AccessTokenAdded;
 
         /// <summary>
-        /// An event that fires when a token is updated or revoked.
+        /// An event that fires when a token is revoked. Nothing else about a token changes.
         /// </summary>
         event EventHandler<AccessToken> AccessTokenUpdated;
 
@@ -26,6 +26,12 @@ namespace KleeneStar.Core.WebManager
         /// An event that fires when a token is deleted.
         /// </summary>
         event EventHandler<AccessToken> AccessTokenRemoved;
+
+        /// <summary>
+        /// Gets the longest lifetime the server allows a token, or <see langword="null"/> when a
+        /// token may be valid without end.
+        /// </summary>
+        TimeSpan? MaximumLifetime { get; }
 
         /// <summary>
         /// Returns the tokens of the identity the request is served for, newest first.
@@ -56,20 +62,14 @@ namespace KleeneStar.Core.WebManager
         /// <param name="name">The label the owner gave the token.</param>
         /// <param name="scopes">The scopes the token grants, separated by spaces.</param>
         /// <param name="lifetime">
-        /// How long the token is valid, or <see langword="null"/> when it never expires.
+        /// How long the token is valid, or <see langword="null"/> when it never expires - unless
+        /// the server sets a <see cref="MaximumLifetime"/>, which then applies.
         /// </param>
         /// <param name="secret">
         /// When the method returns, contains the token secret to hand to the owner.
         /// </param>
         /// <returns>The created token.</returns>
         AccessToken Create(IRequest request, string name, string scopes, TimeSpan? lifetime, out string secret);
-
-        /// <summary>
-        /// Updates a token.
-        /// </summary>
-        /// <param name="token">The token to update.</param>
-        /// <returns>The current instance for method chaining.</returns>
-        IAccessTokenManager Update(AccessToken token);
 
         /// <summary>
         /// Revokes the token with the given id, so it stops authenticating requests without
@@ -80,11 +80,26 @@ namespace KleeneStar.Core.WebManager
         IAccessTokenManager Revoke(Guid tokenId);
 
         /// <summary>
+        /// Revokes every token of an account, because the account was locked or disabled.
+        /// </summary>
+        /// <param name="ownerId">The account.</param>
+        /// <returns>The current instance for method chaining.</returns>
+        IAccessTokenManager RevokeAll(Guid ownerId);
+
+        /// <summary>
         /// Deletes the token with the given id.
         /// </summary>
         /// <param name="tokenId">The id of the token to delete.</param>
         /// <returns>The current instance for method chaining.</returns>
         IAccessTokenManager Remove(Guid tokenId);
+
+        /// <summary>
+        /// Returns the personal access token a request is authenticated with.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The active token, or <see langword="null"/> when the request carries none
+        /// (it is anonymous, or signed in by the browser).</returns>
+        AccessToken GetCurrentToken(IRequest request);
 
         /// <summary>
         /// Decides whether a personal access token may act for its owner on this request: it

@@ -398,7 +398,7 @@ kleenestar.core.FieldOptionsCtrl = class extends webexpress.webui.InputTagCtrl {
      * Creates a labeled action button with an icon from WebExpress.
      * @param {string} icon - The WebExpress icon name.
      * @param {string} label - The accessible name and tooltip.
-     * @param {string} style - The Bootstrap button style classes.
+     * @param {string} style - The button style classes.
      * @param {function():void} action - The callback invoked on activation.
      * @returns {HTMLButtonElement} The action button.
      */

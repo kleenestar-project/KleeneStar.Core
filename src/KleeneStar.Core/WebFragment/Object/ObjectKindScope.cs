@@ -87,11 +87,11 @@ namespace KleeneStar.Core.WebFragment.Object
 
             var query = new Query<Model.Entities.Object>()
                 .WhereEquals(x => x.WorkspaceId, workspaceId.Value)
-                .WhereEquals(x => x.Kind, kind);
+                .WhereEquals(x => x.Kind, kind)
+                .Where(x => x.State == WorkspaceState.Active);
 
-            return CoreHub.ObjectManager
-                .GetObjects(query)
-                .Count(x => x.State == WorkspaceState.Active);
+            // counted by the database: the sidebar asks for it on every page
+            return CoreHub.ObjectManager.CountObjects(query);
         }
 
         /// <summary>

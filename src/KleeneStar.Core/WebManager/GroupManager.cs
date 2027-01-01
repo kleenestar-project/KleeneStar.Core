@@ -35,6 +35,11 @@ namespace KleeneStar.Core.WebManager
         public event EventHandler<Group> GroupRemoved;
 
         /// <summary>
+        /// An event that fires when accounts were added to a group or taken out of it.
+        /// </summary>
+        public event EventHandler<GroupMembersChange> GroupMembersChanged;
+
+        /// <summary>
         /// Returns the collection of names that are reserved.
         /// </summary>
         public static IEnumerable<string> ReservedGroupNames =>
@@ -136,6 +141,37 @@ namespace KleeneStar.Core.WebManager
             CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.group.updated", groupEntity);
 
             return this;
+        }
+
+        /// <summary>
+        /// Adds accounts to a group and takes others out of it. The built-in groups whose
+        /// membership is implicit have no members to change.
+        /// </summary>
+        /// <param name="groupId">The group.</param>
+        /// <param name="add">The accounts to add, or <see langword="null"/>.</param>
+        /// <param name="remove">The accounts to take out, or <see langword="null"/>.</param>
+        /// <returns>What changed, or <see langword="null"/> when nothing did.</returns>
+        public GroupMembersChange ChangeMembers(Guid groupId, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove)
+        {
+            var group = Group.IsImplicit(groupId) ? null : GetGroup(groupId);
+
+            if (group is null)
+            {
+                return null;
+            }
+
+            var (added, removed) = ModelHub.ChangeGroupMembers(groupId, add, remove);
+
+            if (added.Count == 0 && removed.Count == 0)
+            {
+                return null;
+            }
+
+            var change = new GroupMembersChange(group, added, removed);
+
+            GroupMembersChanged?.Invoke(this, change);
+
+            return change;
         }
 
         /// <summary>

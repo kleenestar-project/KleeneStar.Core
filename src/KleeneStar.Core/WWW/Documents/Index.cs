@@ -13,6 +13,7 @@ namespace KleeneStar.Core.WWW.Documents
     /// no content of its own.
     /// </summary>
     [WebIcon<IconFileLines>]
+    [Title("kleenestar.core:object.kind.documents.label")]
     [SegmentHidden]
     [Scope<IScopeGeneral>]
     [Cache]

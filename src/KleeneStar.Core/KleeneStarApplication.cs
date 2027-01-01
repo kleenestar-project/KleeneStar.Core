@@ -63,10 +63,16 @@ namespace KleeneStar.Core
             // RecoverAccess), from the same section
             CoreHub.AdministratorSettings = AdministratorSettings.From(applicationContext.PluginContext?.Settings);
 
-            // the external sources an administrator configured (Authentication:OpenIdConnect in
-            // the same section); a source that cannot be built is logged and skipped, and its
-            // accounts cannot sign in until it is fixed
-            WebIdentity.OpenIdConnectAuthenticationSource.RegisterConfigured(applicationContext.PluginContext?.Settings, applicationContext, componentHub);
+            // the key the second factors are encrypted with (SecondFactor:SecretKey), from
+            // the same section; without one the key that signs the sign-ins
+            CoreHub.SecondFactorSettings = WebManager.SecondFactorSettings.From(applicationContext.PluginContext?.Settings, CoreHub.HttpServerContext?.Configuration);
+
+            // whether the accounts sign in at an identity provider only
+            // (Authentication:RequireIdentityProvider), from the same section
+            CoreHub.AuthenticationSettings = WebManager.AuthenticationSettings.From(applicationContext.PluginContext?.Settings);
+
+            // what the imports of the workspaces may read (Import), from the same section
+            CoreHub.ImportOptions = WebDataImport.ImportOptions.From(applicationContext.PluginContext?.Settings);
 
             // the theme, mode and adjustments each reader picked on the appearance page
             WebTheme.AppearanceRegistration.Register<WWW.Api._1_.Appearance.Theme, WWW.Api._1_.Appearance.Scheme>(applicationContext);
@@ -91,6 +97,8 @@ namespace KleeneStar.Core
         /// </remarks>
         public void Run()
         {
+            RegisterSignInSources();
+
             RunPluginSeeds();
 
             CoreHub.BrandingManager.Apply();
@@ -114,6 +122,39 @@ namespace KleeneStar.Core
             StartAutomation();
 
             RecoverAdministratorAccess();
+        }
+
+        /// <summary>
+        /// Registers the external sources an administrator configured
+        /// (<c>Authentication:OpenIdConnect</c> in the settings of the core). A source that cannot
+        /// be built is logged and skipped, and its accounts cannot sign in until it is fixed.
+        /// </summary>
+        /// <remarks>
+        /// Runs here and not in the constructor: WebExpress offers a plugin's managers only after
+        /// its application was constructed, so a source registered there reaches a registry nobody
+        /// asks later on, and its accounts could not sign in. It runs before the seeds, which take
+        /// a while on a new database.
+        /// </remarks>
+        private static void RegisterSignInSources()
+        {
+            try
+            {
+                var registered = WebIdentity.OpenIdConnectAuthenticationSource.RegisterConfigured(CoreHub.ApplicationContext?.PluginContext?.Settings, CoreHub.ApplicationContext, CoreHub.ComponentHub);
+
+                // the setting is not taken back for it: passwords an administrator closed do not
+                // open again because of a mistake in another entry
+                if (CoreHub.AuthenticationSettings.RequireIdentityProvider && registered.Count == 0)
+                {
+                    CoreHub.ComponentHub?.LogManager?.DefaultLog?.Warning
+                    (
+                        "Authentication:RequireIdentityProvider is set, but no OpenID Connect source is registered. Only the administrator account can sign in."
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                CoreHub.ComponentHub?.LogManager?.DefaultLog?.Exception(ex);
+            }
         }
 
         /// <summary>
@@ -372,19 +413,36 @@ namespace KleeneStar.Core
         }
 
         /// <summary>
-        /// Registers the WQL predicates and attributes of KleeneStar with the index manager
-        /// (<see cref="WebQuickfilter.WqlWithin.Register"/>, <see cref="WebQuickfilter.ObjectFieldAttributes.Register"/>),
-        /// so the REST endpoints and the WQL prompt over objects know <c>within("KEY")</c> and
-        /// the fields of the classes. A failure is logged and the start
+        /// Registers the WQL predicates, functions and attributes of KleeneStar with the index
+        /// manager (<see cref="WebQuickfilter.WqlWithin.Register"/>,
+        /// <see cref="WebQuickfilter.WqlApproval.Register"/>,
+        /// <see cref="WebQuickfilter.WqlSla.Register"/>,
+        /// <see cref="WebQuickfilter.WqlRelation.Register"/>,
+        /// <see cref="WebQuickfilter.WqlLabel.Register"/>,
+        /// <see cref="WebQuickfilter.WqlState.Register"/>,
+        /// <see cref="WebQuickfilter.WqlFulltext.Register"/>,
+        /// <see cref="WebQuickfilter.WqlObjectHistory.Register"/>,
+        /// <see cref="WebQuickfilter.WqlIdentityFunctions.Register"/>,
+        /// <see cref="WebQuickfilter.ObjectFieldAttributes.Register"/>), so the REST endpoints and
+        /// the WQL prompts know <c>within("KEY")</c>, <c>approvalPending()</c>, <c>slaBreached()</c>, <c>linkedTo("KEY")</c> and their siblings, <c>hasLabel("text")</c>, <c>isOpen()</c>, <c>isDone()</c>, <c>~ "text"</c>, <c>order by relevance</c>, <c>currentUser()</c>, <c>currentGroups()</c>
+        /// and the fields of the classes. A failure is logged and the start
         /// continues; the KleeneStar surfaces parse through
         /// <see cref="WebQuickfilter.WqlWithin.CreateParser{TIndexItem}"/>, which knows the
-        /// predicate in any case.
+        /// predicates and the functions in any case.
         /// </summary>
         private static void RegisterWqlPredicates()
         {
             try
             {
                 WebQuickfilter.WqlWithin.Register();
+                WebQuickfilter.WqlApproval.Register();
+                WebQuickfilter.WqlSla.Register();
+                WebQuickfilter.WqlRelation.Register();
+                WebQuickfilter.WqlLabel.Register();
+                WebQuickfilter.WqlState.Register();
+                WebQuickfilter.WqlFulltext.Register();
+                WebQuickfilter.WqlObjectHistory.Register();
+                WebQuickfilter.WqlIdentityFunctions.Register();
                 WebQuickfilter.ObjectFieldAttributes.Register();
             }
             catch (Exception ex)

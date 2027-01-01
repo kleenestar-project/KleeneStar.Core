@@ -13,7 +13,6 @@ namespace KleeneStar.Core.WWW.Session
     [SegmentHidden]
     [Title("kleenestar.core:login.title")]
     [Scope<IScopeGeneral>]
-    [Scope<IScopeAdmin>]
     [Scope<IScopeLogin>]
     [Cache]
     public sealed class Index : PageWebAppLogin, IScopeLogin
@@ -34,6 +33,8 @@ namespace KleeneStar.Core.WWW.Session
         public override void Process(IRenderContext renderContext, VisualTreeWebAppLogin visualTree)
         {
             visualTree.LoginUri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Session>();
+
+            WebIdentity.IdentityProviderSignIn.Announce(renderContext?.Request, visualTree);
         }
     }
 }

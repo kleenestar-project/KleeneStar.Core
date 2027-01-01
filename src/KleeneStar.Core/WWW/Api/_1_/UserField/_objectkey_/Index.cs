@@ -36,6 +36,7 @@ namespace KleeneStar.Core.WWW.Api._1_.UserField._objectkey_
     [Title("kleenestar.core:object.userfield.api.title")]
     [ObjectKeySegment]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiAssignment<ObjectEntity>
     {
         /// <summary>

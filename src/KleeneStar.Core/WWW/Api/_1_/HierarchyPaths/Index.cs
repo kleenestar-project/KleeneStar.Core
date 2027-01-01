@@ -64,13 +64,12 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
                 return new ResponseNotFound();
             }
 
-            // a delete dialog shows the prolog alone and hides its fields: it asks in the
-            // framework's general words, without naming the path
+            // a delete dialog shows the prolog alone and hides its fields
             if (string.Equals(request.GetParameter("mode")?.Value, "delete", StringComparison.OrdinalIgnoreCase))
             {
                 return JsonApi.Json(new
                 {
-                    prolog = I18N.Translate(request, "webexpress.webui:delete.description")
+                    prolog = DeletePrompt.Text(request, path.Name)
                 });
             }
 

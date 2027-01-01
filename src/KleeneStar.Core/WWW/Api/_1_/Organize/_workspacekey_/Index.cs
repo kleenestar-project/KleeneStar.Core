@@ -38,6 +38,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Organize._workspacekey_
     [WorkspaceKeySegment]
     [Title("kleenestar.core:workspace.organize.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiHierarchyEditor<ObjectEntity>
     {
         /// <summary>

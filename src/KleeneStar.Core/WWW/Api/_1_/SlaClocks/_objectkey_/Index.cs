@@ -110,7 +110,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SlaClocks._objectkey_
             }
 
             var status = SlaClock.ResolveStatus(@object, CoreHub.FieldManager, CoreHub.ValueManager, CoreHub.WorkflowManager);
-            var moment = DateTime.Now;
+            var moment = DateTime.UtcNow;
             var evaluation = SlaEvaluator.Evaluate(SlaClock.Derive(@object, policy, target, status, moment), moment);
 
             return Json(new

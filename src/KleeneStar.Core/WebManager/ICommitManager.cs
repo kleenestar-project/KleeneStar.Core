@@ -70,8 +70,12 @@ namespace KleeneStar.Core.WebManager
         /// <param name="changes">The field modifications the action produced. May be empty.</param>
         /// <param name="identityId">The identity performing the action, or <see cref="Guid.Empty"/>.</param>
         /// <param name="message">An optional message describing the intent of the change.</param>
+        /// <param name="expected">
+        /// The revision the object has to be at, compared in the transaction, or <c>null</c>.
+        /// </param>
         /// <returns>The appended commit, or <c>null</c> when the object does not exist.</returns>
-        Commit AddCommit(Guid objectId, CommitType type, IEnumerable<Change> changes, Guid identityId, string message = null);
+        /// <exception cref="ObjectVersionConflictException">The object is at another revision.</exception>
+        Commit AddCommit(Guid objectId, CommitType type, IEnumerable<Change> changes, Guid identityId, string message = null, int? expected = null);
 
         /// <summary>
         /// Records a single field modification against the ambient scope of the object, or — when

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebParameter;
 using System;
 using System.Collections.Generic;
@@ -18,6 +19,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     /// </summary>
     [Title("kleenestar.core:object.view.scrum.sprint.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class ScrumSprintKanban : global::KleeneStar.Core.WebRestApi.RestApiObjectKindKanban
     {
         /// <summary>

@@ -154,7 +154,8 @@ namespace KleeneStar.Core.WebFragment.Appearance
             var title = new ControlText()
             {
                 Text = _ => I18N.Translate(renderContext, "kleenestar.core:profile.appearance.adjust.section"),
-                Format = _ => TypeFormatText.H4,
+                Format = _ => TypeFormatText.H3,
+                Classes = ["h4"],
                 Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two, PropertySpacing.Space.None)
             };
 

@@ -108,7 +108,9 @@ namespace KleeneStar.Core.WebFragment.Object
                 Placeholder = _ => "kleenestar.core:object.description.placeholder",
                 Required = _ => false,
                 Format = _ => TypeEditTextFormat.Wysiwyg,
-                LinkLibraryUri = CoreHub.EditorLinkLibrary
+                LinkLibraryUri = CoreHub.EditorLinkLibrary,
+                ImageLibraryUri = CoreHub.EditorMedia,
+                ImageUploadUri = CoreHub.EditorMedia
             };
 
             var smartEdit = new ControlSmartEdit("attr-description")
@@ -121,7 +123,7 @@ namespace KleeneStar.Core.WebFragment.Object
 
             smartEdit.Add(input);
 
-            smartEdit.Initialize(args => args.SetValue(input, new ControlFormInputValueString(@object.Description)));
+            smartEdit.Initialize(args => args.SetValue(input, new ControlFormInputValueString(ProseText.ToDocument(@object.Description))));
 
             return smartEdit;
         }

@@ -233,7 +233,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
             var data = CoreHub.InsightManager.GetInsights(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Name);
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

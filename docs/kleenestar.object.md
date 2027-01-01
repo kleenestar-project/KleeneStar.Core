@@ -8,7 +8,7 @@ An object aggregates business data values, relationships to other objects, and a
 
 The object management is fully implemented server-side, multi-tenant, and audit-proof. The lifecycle of an object in **KleeneStar** essentially consists of the states "active" and "archived". Within the active state, however, an object can traverse various status values controlled by the workflow of the associated class. This workflow defines states, transitions, validation rules, and the business logic linked to them. This makes it possible to model and automate complex processes.
 
-Interaction with objects takes place via dynamically generated forms that ensure consistent, validated, and role-based data entry and presentation. The form logic takes into account both the structure of the class and the current object configuration and workflow state. In addition, REST APIs and event-based interfaces are available to integrate external systems and enable automated processes.
+Interaction with objects takes place via dynamically generated forms that ensure consistent, validated, and role-based data entry and presentation. The form logic takes into account both the structure of the class and the current object configuration and workflow state. In addition, a REST API, automations and webhooks are available to integrate external systems and enable automated processes.
 
 The object model in **KleeneStar** combines semantic modeling at the class level with operational data management at the instance level. It thereby creates a robust, rule-based system that ensures both business consistency and technical extensibility.
 
@@ -18,7 +18,7 @@ Object management in **KleeneStar** is based on a dual lifecycle model that cons
 
 An object in the "active" state is productively usable and passes through the status values defined in the workflow within this framework, such as "Open", "In Progress", or "Closed". These status values reflect the business dynamics of the object and enable regular operations as well as defined state transitions. The workflow allows flexible modeling of processes without altering the overarching lifecycle.
 
-If an object is no longer needed actively, it can be transferred to the "archived" state. In this mode, the object is write-protected and serves for historization. All data and relationships are retained and remain available for reporting or traceability. If required, an archived object can be restored and returned to the active state.
+If an object is no longer needed actively, it can be archived together with its sub-objects and restored later ([hierarchy](kleenestar.hierarchy.md), *operations*). An archived object leaves the lists and widgets that show active work; all data and relationships are retained. An archived object can still be changed; write protection for a single object is planned, not implemented. The objects of an archived [workspace](kleenestar.workspace.md) are read-only.
 
 Additionally, an object can be permanently deleted. This step can be performed from either the active or archived state and is irreversible. The deletion is executed immediately.
 
@@ -50,7 +50,7 @@ The object data model is a central component of the **KleeneStar** Core Data Mod
 
 The concrete values of an object are stored in so-called `Value` instances. These provide the link between an object and a specific field of its class and enable the storage and validation of data content. Relationships between individual objects (such as links, references, or hierarchies) are represented via `Link` instances, which define both the direction and the type of relationship.
 
-To improve traceability and documentation, objects can be enriched with additional metadata. These include comments (`Comment`) for content explanations, versions (`Version`) for change history, and file references (`FileReference`) to attach external or internal documents. These modular extensions make the data model not only transparent and auditable, but also flexible and extensible for complex application scenarios.
+To improve traceability and documentation, objects can be enriched with additional metadata. These include comments (`Comment`) for content explanations, commits (`Commit`) for the change history, and attachments (`Attachment`) for files. These modular extensions make the data model not only transparent and auditable, but also flexible and extensible for complex application scenarios.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -91,7 +91,7 @@ Every object in KleeneStar carries a set of built-in attributes that exist indep
 
 The most visible standard fields are **Summary** and **Description**. The summary is the title of the object (required, at most 64 characters) and is used throughout lists, searches, dashboards, menus and link dialogs. The description is the main content of the object. Like every description in KleeneStar it is an editor document: the prose editor stores its JSON (`{"version":1,"doc":…}`), plain text and markup are derived through `ProseText`, and an untouched editor counts as empty although it is no empty string. Which surface edits it (prose editor, structured form, spreadsheet) is decided by the class's [renderer](kleenestar.renderer.md).
 
-For identification every object has a database id (`RawId`, internal only), a globally unique identifier (`Id`) and a human-readable key (`Key`). The key is unique across all workspaces and is issued by `ObjectManager.NextObjectKey` as `{workspace key}-{number}` (for example `DEV-10000`). A key given up by an object moved to another workspace stays an alias of that object and is never issued again.
+For identification every object has a database id (`RawId`, internal only), a globally unique identifier (`Id`) and a human-readable key (`Key`). The key is unique across all workspaces and is issued by `ObjectManager.NextObjectKey` as `{workspace key}-{number}` (for example `DEV-10000`). Asking for it takes it: `ModelHub.ReserveObjectKey` writes the number behind the highest one ever used into `IssuedObjectKey`, whose unique index gives requests asking at the same moment a key each. It is therefore asked for right before the object is added, and a number whose object was never stored stays unused. The key of a deleted object is never issued again, nor is one given up by an object moved to another workspace: that stays an alias of the object.
 
 Each object belongs to exactly one workspace (`Workspace`) and is an instance of exactly one class (`Class`). The object kind (`Kind`) is not chosen per object: the `ObjectManager` stamps the kind of the class onto every add and update (see *Persistence*). The icon (`Icon`) is a copy written once at creation; the icon shown is always taken from the class (`ObjectIcon`).
 
@@ -105,7 +105,7 @@ Other information about an object is kept in separate tables and not on the obje
 
 |Attribute        |Type             |Description
 |-----------------|-----------------|------------------------------------------------------------------------------------------------
-|RawId            |int              |Internal database key (`[IndexIgnore]`, left out of the reverse index).
+|RawId            |int              |Internal database key (`[IndexIgnore]`).
 |Id               |Guid             |Globally unique identifier of the object.
 |Key              |string (≤ 64)    |Human-readable identifier `{workspace key}-{number}`, unique across all workspaces.
 |Summary          |string (≤ 64)    |Title of the object used throughout the user interface; required.
@@ -145,8 +145,9 @@ The UI-side counterpart of the persisted key is the `IObjectKind` descriptor (ke
 
 1. implementing `IObjectKind` — including `DetailUri`/`EditUri` — as a **public sealed** class with a public parameterless constructor, which the `ObjectKindManager` finds in the plugin's assembly (no registration; `Register` stays for a kind that is no type),
 2. contributing an overview page for the kind (a workspace-scoped page like `WWW/Documents/{workspacekey}`) and a detail page (an object-scoped page like `WWW/Document/{objectkey}`) that `DetailUri` returns,
-3. deriving a sidebar link from `ObjectKindSidebarLinkFragment` and scoping it to the kind overviews and the per-kind detail pages, and
-4. contributing the kind's view fragments scoped to its overview and detail pages.
+3. deriving a sidebar link from `ObjectKindSidebarLinkFragment` and scoping it to the kind overviews and the per-kind detail pages,
+4. contributing the kind's view fragments scoped to its overview and detail pages, and
+5. where an object of the kind needs more than its fields (an appointment its time, a poll its options), offering a **public sealed** `IObjectKindCreator` (`WebContent`), through which a caller without a form, the MCP server, creates one: `Prepare` checks the arguments before anything is written and answers what completes the created object.
 
 Because the sidebar links and views compose declaratively via Section/Scope attributes, no core code changes are needed. The catalog does not gate persistence — it is the lookup UI components use to resolve a key to its presentation. Registered kinds automatically appear as options in the "Object type" selection of the class forms.
 
@@ -164,13 +165,15 @@ Every per-kind detail page carries the **same sidebar as its kind overview** —
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IField` = `Field`, `IObject` = `Object`, `IPermissionsProfile` = `PermissionAssignment`, `IValue` = `Value`, `IWorkflowState` = `Status`, `IWorkspace` = `Workspace`).
+
 The architecture of object management follows a modular and decoupled principle. The central control element is the `ObjectManager`, which is responsible for the entire lifecycle and access to all objects within a workspace. It manages object instances, provides a controlled interface for all interactions, and is closely integrated with the `ClassManager`, `FieldManager`, and `WorkflowManager`.
 
-New objects are created exclusively through the `ObjectManager`. This process ensures that the object is correctly initialized, assigned to a class, and given an initial workflow status. For a reactive and loosely coupled architecture, the `ObjectManager` emits events such as `ObjectCreated`, `ObjectUpdated`, and `ObjectDeleted`. Other system components can subscribe to these events to react to changes without being directly dependent on the manager.
+New objects are created exclusively through the `ObjectManager`. This process ensures that the object is correctly initialized, assigned to a class, and given an initial workflow status. For a reactive and loosely coupled architecture, the `ObjectManager` raises the .NET events `ObjectAdded`, `ObjectUpdated`, `ObjectRemoved` and `ObjectMoved`. Other system components can subscribe to these events to react to changes without being directly dependent on the manager.
 
-The `ObjectManager` handles server-side tasks such as persistent, transactional, and versioned storage of all objects and their values. On every access, it checks the permissions of the calling user or module. Access control is governed by the consolidated permissions derived from workspace, class, and field.
+The `ObjectManager` stores the objects and their values in the database, in one transaction per change; the history of the changes is kept as commits ([commit](kleenestar.commit.md)). Every read is narrowed to what the caller may see: by the grants on workspace and class, and by the security level of the object ([security level](kleenestar.securitylevel.md)).
 
-An integrated audit system logs all relevant actions around objects: accesses, value changes, status transitions, and permission checks are recorded with timestamp, user identity, object ID, and action type. This data supports analytics, troubleshooting, compliance checks, and state restoration.
+Changes of field values, transitions and removals are recorded in the history of the object and in the audit log ([audit](kleenestar.audit.md)). Reads and permission checks are not recorded.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -256,11 +259,9 @@ An integrated audit system logs all relevant actions around objects: accesses, v
 
 The **KleeneStar**.Core model describes a modular, object-oriented architecture for managing structured data objects within a systematic and extensible framework. It is based on the principle of separation of concerns and clear definition of interfaces for key functions such as object management, data modeling, and access control.
 
-At the center is the `IComponentManager` interface, which serves as the overarching management unit. Derived from it is `IObjectManager`, a specialized interface that provides all essential operations for object lifecycle management. These include creating, fetching, updating, deleting, and transitioning objects. These operations are event-driven, meaning that corresponding events are triggered on each change, such as `ObjectCreated` or `ObjectUpdated`.
+At the center is the `IComponentManager` interface, which serves as the overarching management unit. Derived from it is `IObjectManager`, a specialized interface that provides all essential operations for object lifecycle management. These include creating, fetching, updating, deleting, and transitioning objects. Each change is announced by an event, such as `ObjectAdded` or `ObjectUpdated`.
 
-Objects themselves are described by the `IObject` interface. In addition to a unique key, they contain metadata such as class, workspace, and current state. The content data of an object is organized as `IValue` instances, each representing a field and its value. Additionally, objects can be equipped with permission profiles (`IPermissionsProfile`) to define granular access rights.
-
-The architecture also foresees a clear separation between interfaces and implementations. `IObject` is implemented by the concrete object class, which provides all defined properties and methods. This separation enables high flexibility and extensibility of the system.
+Objects themselves are the entity `Object` of `KleeneStar.Model`. In addition to a unique key, they contain metadata such as class, workspace, and current state. The content data of an object is organized as `Value` rows, each representing a field and its value. An object carries no grants of its own; what narrows the access to a single object is its security level.
 
 Beyond its class, every object carries a kind, a coarse subtype that decides how the object is presented and navigated. The kind partitions the objects of a workspace into content families with distinct overview experiences:
 
@@ -384,9 +385,11 @@ Workflow transitions are prominently offered as actions, enabling the user to ad
 
 A central component of the detail view is the comment area. Users can add new comments, reply to existing posts, and build a chronological communication history for the object. This supports transparent documentation of decisions, inquiries, and processing steps.
 
-Handling attachments is also user-friendly: files can be dragged and dropped directly into the window, where they are automatically associated with the object and displayed in the "Attachments" section. This makes it easy to quickly add screenshots, documents, or other relevant files without needing separate upload steps.
+Handling attachments is also user-friendly: files can be dragged and dropped directly into the window, where they are automatically associated with the object and displayed in the "Attachments" section. This makes it easy to quickly add screenshots, documents, or other relevant files without needing separate upload steps. The upload control posts every file on its own to `/issue/{objectKey}/attachments`, whatever the kind of the object: this is the one page that carries the upload for all of them, and a page without it would answer a success and store nothing. An upload that fails is named under the control.
 
 An attachment that is a **picture shows itself** in the list and on the tile instead of the file glyph. The lists read attachments without their payload, so a file is announced as a picture by its stored type or the extension of its name (`WebRestApi/AttachmentImage.IsAnnounced`; imported pictures are stored as `application/octet-stream`). The picture comes from `/attachments/preview?id={guid}` (`WWW/Attachments/Preview`), which reads the payload and serves it inline under the type its leading bytes declare (PNG, JPEG, GIF, WebP, BMP) - necessary because the server sends `nosniff`. Anything else, SVG included, is answered `404`, and the client falls back to the glyph. Visibility follows the object as for `/attachments/download`; the browser keeps a preview privately for an hour. The original is shown scaled down, there is no server-side thumbnail; the pictures load lazily.
+
+A click on a picture or a linked document of a text opens WebExpress's **file preview** (`webexpress.webui.FilePreview`: pictures, PDF, DOCX and PPTX as their sheets and slides, CSV and XLSX as a read-only spreadsheet; the attachment lists open it too). The editor's link dialog offers the object's attachments first (`/api/1/editor/links?object=`); their address carries the file name as `name`, by which the preview tells the type, and a PDF points to `/attachments/preview`, which serves pictures and PDF files inline.
 
 The **preview pane** (`WWW/Issue/{objectKey}/Preview`, the detail side of a list) carries its identity attributes itself (`ObjectPreviewPropertyFragment`). They are read-only except for the assignee: the pane shows the assignment row of the people card (`ObjectPropertyPeopleCardFragment.BuildAssignee`, `ControlDataAssignment`) with *assign to me*, *unassign* and the search for another assignee, written through `/api/1/assignee/{objectKey}` without reloading the pane.
 
@@ -394,7 +397,7 @@ An **asset carries a QR code** of the absolute address of its full reading view 
 
 For the **document** and **blog** kinds the detail view is deliberately reduced to prose. The **reading view** presents the object's title (in the headline) and its rich-text body — a blog post additionally shows a date/author line — without the form-driven field structure, comment thread, or attachment area of the issue view. An **Edit** button in the headline opens the **editing view as a fullscreen modal** (hosted by the object's `/…/edit` route): a focused form for just the title and body that persists through the same object REST endpoint and, like the issue edit modal, closes automatically on a successful save, returning to the reading view. The document reading page keeps the workspace's document tree in the sidebar (blogs keep their timeline), so navigation within the kind is preserved while reading.
 
-**Changes of other people while the page is open.** The page follows the data change channel and lays a commit of its object over the view (`kleenestar.core.object.refresh.js`). Beside that, the reader is told who changed the record: `ObjectRefreshFragment` writes the revision the page was rendered at (`kleenestar.object.revision`, the number of the head commit) and the address of `/api/1/objects/changes`; on an announcement `kleenestar.core.object.changes.js` asks that endpoint which commits came after the revision and hands the answer to WebExpress's popup notification control through `MessageQueue.dispatchLocal`. Each person gets one pinned warning (durability -1) with a warning triangle in front of the heading (`headingIcon`) and their picture: *{key} was updated! - The object was changed by {name}.* It stays until the reader closes it, a later change of the same person updates it (id per object and person), the reader's own commits raise none (also not from another tab), and a commit without an author is reported as an automatic change. The notices are not stored on the server and are gone with the page.
+**Changes of other people while the page is open.** The page follows the data change channel and lays a commit of its object over the view (`kleenestar.core.object.refresh.js`). What the reader is working in is not replaced: the change waits until the focus has left it, and until a field edited in place is saved or cancelled. Beside that, the reader is told who changed the record: `ObjectRefreshFragment` writes the revision the page was rendered at (`kleenestar.object.revision`, the number of the head commit) and the address of `/api/1/objects/changes`; on an announcement `kleenestar.core.object.changes.js` asks that endpoint which commits came after the revision and hands the answer to WebExpress's popup notification control through `MessageQueue.dispatchLocal`. Each person gets one pinned warning (durability -1) with a warning triangle in front of the heading (`headingIcon`) and their picture: *{key} was updated! - The object was changed by {name}.* It stays until the reader closes it, a later change of the same person updates it (id per object and person), the reader's own commits raise none (also not from another tab), and a commit without an author is reported as an automatic change. The notices are not stored on the server and are gone with the page.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -891,6 +894,31 @@ After the move, the object is displayed in the new class and/or workspace. Only 
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
+### Object Management - Share (Modal)
+
+The entry *Share* of the overflow menu (`ObjectItemShareMoreFragment`) on the issue, asset,
+document and blog pages, on the pages of the plugins' kinds and in the preview pane opens
+`WWW/Issue/{objectkey}/Share`; it is offered to signed-in callers who may change the object
+(`ContentAuthorization.MayShare`, which the dialog and the endpoint ask as well: a visitor never
+shares, even where anonymous callers may edit). The dialog names the people, groups and organizations the object is shared with and stores them
+through `POST /api/1/shares?object=<id>`.
+
+A share is an invitation, not a grant. In the portal it makes a request visible to whom it names;
+in the core, reading stays with the grants and the security level.
+
+- **Notification.** Accounts newly reached by a share (members of a group or an organization
+  included) find it in their notification center, if they may read the object. The topic is
+  *Sharing*.
+- **Comment.** An optional comment (at most 500 characters) goes to everyone named, those the object
+  was already shared with included: it stands in the details an entry of the notification bell
+  opens, in the notification center and in the mail; the entry itself only names whoever shares. It is no comment of the object's thread.
+- **E-mail.** With a mail server configured (`INotificationMailManager.IsAvailable`), *Notify by
+  e-mail* writes to everyone named, and *Further e-mail addresses* to addresses outside. Every
+  recipient gets a mail of their own with the title, the comment and the link, in the language of
+  their account. At most 100 recipients at a time; a wrong address refuses the whole request
+  before anything is shared. The mail never holds content, and of an object with a security level
+  only the key goes to a recipient who is not known to be cleared (`WebPortal/ObjectShareNotices`).
+
 ### Object Management - Export (Modal)
 
 The entry *Export* of the overflow menu (`ObjectItemExportMoreFragment`) on the issue, asset,
@@ -939,7 +967,7 @@ a detached manager that knows the core's formats. The core ships `WebReport/Form
 
 | Format | Content |
 |--------|---------|
-| PDF | `PdfDocument` (WebExpress `WebPdf`): heading `{key} {summary}`, attribute table, description (`EditorContent.ConvertToPdf`; a workbook as one table per visible sheet, at most `PdfObjectExportFormat.MaxSheetRows` 500 rows and `MaxSheetColumns` 26 columns, a formula without stored result as the formula), field table, a section each for relations (table) and comments (author, date, internal note and reply markers, content through `EditorContent.ConvertToPdf`), footer `object.export.pdf.footer` |
+| PDF | `PdfDocument` (WebExpress `WebPdf`): heading `{key} {summary}`, attribute table, description (`EditorContent.ConvertToPdf`: headings, paragraphs, lists, tables and columns are kept, the editor add-ons `ks-pagebreak` and `ks-orientation` begin and turn pages, see [editor add-ons](kleenestar.editoraddons.md#on-paper); a workbook as one table per visible sheet, at most `PdfObjectExportFormat.MaxSheetRows` 500 rows and `MaxSheetColumns` 26 columns, a formula without stored result as the formula), field table, a section each for relations (table) and comments (author, date, internal note and reply markers, content through `EditorContent.ConvertToPdf`), footer `object.export.pdf.footer` |
 | JSON | UTF-8, indented, camel case: the attributes as machine values, `description` as plain text, `fields` with `name`, `type`, `value` (stored value) and `text` (display text), `relations`, `comments`, `exported` |
 | CSV | `CsvDocument`: one header row (attribute labels, description, field names) and one value row, then a table block each for relations and comments (empty row, title row, header row, entries); the dialog address carries `delimiter=semicolon` when the request culture uses a comma as decimal separator |
 
@@ -973,7 +1001,11 @@ The file is named `{key}.{extension}`.
 
 ### Object Management - Delete Object (Modal)
 
-Deleting an object is a critical action that must be performed with particular care. To ensure this measure is not carried out accidentally, a modal dialog is displayed that prompts the user for explicit confirmation. In this dialog, the object to be deleted is clearly identified, for example by its key such as "INC-00123", and the user must manually enter this key into an input field. Only after correct entry is the delete function enabled. This safety measure protects against unintended data loss, since deletion cannot be undone.
+Deleting an object is a critical action that must be performed with particular care. A modal dialog names the object by its key and summary and is confirmed by holding the *Delete* button down for one and a half seconds, which no stray click or double click does. By keyboard the button is held the same way or pressed twice; the second press confirms.
+
+An object deleted from its own page takes that page along, so the browser goes on to the home page of the workspace (`/documents/{workspaceKey}`), which the endpoint names as `uri` (`RestApiDeletedResult`) and `kleenestar.core.object.refresh.js` follows. It takes the place of the deleted page in the history of the browser. An object deleted from a list or a preview pane leaves the reader there.
+
+Every dialog that deletes a record works like this. Its fragment derives from `WebFragment/HoldDeleteFormFragmentBase`, which brings the button (`WebControl/HoldSubmitButton`, the framework's hold button), and its endpoint words the question through `WebRestApi/DeletePrompt.Ask`, which also takes a consequence to name, such as the number of objects a deleted security level had guarded. Two deletions ask for a text to be typed instead, because they take all their objects along: a workspace asks for its key, a class for its name (`RetrieveForDelete` answers it as the item to confirm).
 
 As a rule, deleting objects is only recommended in exceptional cases. A better approach is to keep the object active and instead mark it as "Withdrawn", "Inactive", or "Obsolete" via a status field. This method offers several advantages: traceability is preserved, since historical data remains available, accidental deletions are avoided and there remains the option to reactivate objects or include them in reports if necessary. Using a status field enables transparent, audit-proof, and flexible management of objects without having to carry out irreversible deletion actions.
 
@@ -985,11 +1017,11 @@ As a rule, deleting objects is only recommended in exceptional cases. A better a
 ║┌Bread║┌Form──────────────────────────────────────────────────────────────────┐║─────┐║
 ║│ / Se║│ Delete object                                                        │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
-║┌Works║│ Are you sure you want to delete object 'INC-00123'?                  │║─────┐║
-║│[Name║│ This action cannot be undone.                                        │║     │║
+║┌Works║│ Delete "INC-00123 Mail server down"?                                 │║─────┐║
+║│[Name║│                                                                      │║     │║
 ║│     ║│                                                                      │║ […] │║
-║│     ║│ To confirm, please type 'INC-00123' into the field below*:           │║rch] │║
-║│     ║│ [                                                                  ] │║     │║
+║│     ║│ This cannot be undone. Hold the button down to delete.               │║rch] │║
+║│     ║│                                                                      │║     │║
 ║│     ║│                                                                      │║-----│║
 ║│ Issu║│                                                                      │║ […] │║
 ║│ ├─ I║│                                                                      │║ […] │║
@@ -1073,15 +1105,15 @@ The sitemap supports both technical integration and conceptual design of the use
 
 |Path                              |Page/View               |Description
 |----------------------------------|------------------------|--------------------------------------------------------------
-|`/objects`                        |Object overview         |Global, workspace-wide search for objects.
-|`/objects/{workspaceKey}`         |Object overview         |Workspace‑specific search for objects.
-|`/objects/{workspaceKey}/add`     |Object creation         |Opens the modal for selecting an object template to create a new object.
+|`/search`                         |Object search           |Search for objects across all workspaces.
+|`/objects/add`                    |Object creation         |Opens the modal for selecting an object template to create a new object.
 |`/issue/{objectKey}`              |Issue detail view       |Full, form-driven detail view of an issue (fields, workflow, comments, attachments).
 |`/issue/{objectKey}/edit`         |Issue editing           |Modal form for editing an issue's metadata.
 |`/issue/{objectKey}/copy`         |Issue copy              |Copy an issue.
 |`/issue/{objectKey}/delete`       |Issue deletion          |Confirmation and execution of the deletion process.
 |`/issue/{objectKey}/export`       |Issue export            |Export an issue in different formats.
-|`/issue/{objectKey}/permission`   |Permissions management  |Manage access rights for an issue.
+|`/issue/{objectKey}/securitylevel`|Security level          |Change the security level of an issue.
+|`/issue/{objectKey}/share`        |Share                   |Invite accounts, groups and organizations to an issue.
 |`/issue/{objectKey}/print`        |Issue print             |Printable rendering of an issue.
 |`/issue/{objectKey}/preview`      |Preview pane            |Reduced reading view a list opens beside itself (identity, assignment, description, fields; QR code for assets).
 |`/attachments/download?id={guid}` |Attachment download     |The stored file under its stored type, as an attachment.
@@ -1097,17 +1129,14 @@ For programmatic interaction with object management, **KleeneStar** provides a R
 
 |Endpoint                                                                |HTTP Method |Description
 |------------------------------------------------------------------------|------------|-----------
-|`/api/1/objects/`                                                       |GET         |Performs a cross-workspace search for objects using WQL.
-|`/api/1/objects/{workspaceKey}`                                         |GET         |Lists all objects in the workspace. Supports filtering (by class, fields) and pagination.
-|`/api/1/objects/{workspaceKey}`                                         |POST        |Creates a new object. Requires `classKey` and initial field values in the request body.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |GET         |Retrieves detailed information for a specific object.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |PUT         |Updates the field values of an existing object.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |DELETE      |Deletes an object. Requires appropriate permissions.
-|`/api/1/objects/{workspaceKey}?id={objectKey}`                          |POST        |Creates a duplicate of the specified object, including all fields and settings.
-|`/api/1/objects/{workspaceKey}/{objectKey}/archive`                     |POST        |Archives an object and puts it into a write-protected state.
-|`/api/1/objects/{workspaceKey}/{objectKey}/restore`                     |POST        |Restores a previously archived object.
-|`/api/1/objects/{workspaceKey}/{objectKey}/transitions`                 |GET         |Lists all available workflow transitions for the object.
-|`/api/1/objects/{workspaceKey}/{objectKey}/transitions/{transitionKey}` |POST        |Executes a workflow transition for the object. May include field values in the body.
+|`/api/1/objects`                                                        |GET         |Lists objects across all workspaces the caller may read; `wql` and `q` filter, the answer is paged.
+|`/api/1/objects?id={id}`                                                |GET         |Returns one object.
+|`/api/1/objects`                                                        |POST        |Creates an object from its class and the field values in the body.
+|`/api/1/objects?id={id}`                                                |PUT, PATCH  |Changes the object; a field the payload leaves out stays as it is.
+|`/api/1/objects?id={id}`                                                |DELETE      |Deletes the object; the answer names the home page of the workspace as `uri`.
+|`/api/1/objects/{workspaceKey}/table?kind={kind}`                       |GET         |Rows of an overview of the workspace; `list`, `tile`, `kanban`, `gantt`, `scheduler` and `dashboard` answer the other views.
+|`/api/1/transitions/{objectKey}?fieldid=&stateid=`                      |GET         |Moves the object into another state of its workflow.
+|`/api/1/operations/{workspaceKey}`                                      |GET, POST   |Archives, restores, deletes, copies or moves an object with its sub-objects ([hierarchy](kleenestar.hierarchy.md)).
 |`/api/1/objects/changes?id={objectId}&after={revision}`                 |GET         |Answers `{ revision, notifications }`: the head revision and, per person other than the caller who committed after `revision`, one pinned popup notification (WebExpress shape). `404` for an object the caller may not see.
 |`/api/1/exports/{objectKey}?format={key}`                               |GET         |Exports the object in a format of `IObjectExportManager` (core: `pdf`, `json`, `csv`) as an attachment `{objectKey}.{extension}`; CSV takes `delimiter=semicolon`. Without `format`: `{ "format": "<first key>" }`, the starting values of the export dialog. Unknown format `400`, unreadable object `404`.
 |`/api/1/exports/{objectKey}`                                            |POST        |Body `Format` (form data or JSON). Answers `{ "uri": … }`, the address of the matching `GET` with the parameters of the format.
@@ -1118,52 +1147,44 @@ Standard error responses include `400 Bad Request` for validation errors (e.g., 
 
 ## Events
 
-Object management is based on an event-driven architecture that communicates state changes system-wide transparently, traceably, and in real time. Every relevant action on an object, such as creation, update, deletion, or a workflow transition, triggers a specific event that is published via the central **WebExpress** `EventManager`.
+The `ObjectManager` announces changes as ordinary .NET events of its interface `IObjectManager` (`EventHandler<Object>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`. What a change consists of tells the commit: `CommitAdded` of the `ICommitManager` names every changed attribute, `TransitionExecuted` of the `IWorkflowManager` the change of a state, `RelationAdded` and `RelationRemoved` of the `IObjectRelationManager` the links.
 
-These events can be subscribed to and processed by other system components, integrations, or external services. Typical use cases include logging changes, triggering automated follow-up processes, synchronization with third-party systems, or sending notifications to users or systems.
-
-The architecture enables loose coupling between components, making the system flexibly extensible.
-
-|Event name          |Description
-|--------------------|--------------------------------------------------------------------
-|`ObjectCreated`     |Triggered when a new object has been created successfully.
-|`ObjectUpdated`     |Signals changes to field values of an existing object.
-|`ObjectDeleted`     |Indicates the permanent deletion of an object.
-|`ObjectArchived`    |Marks an object as archived and write-protected.
-|`ObjectRestored`    |Reports the restoration of a previously archived object.
-|`ObjectMoved`       |Triggered when an object is moved to another workspace or class.
-|`ObjectTransitioned`|Triggered when an object successfully undergoes a workflow transition.
-|`ObjectLinked`      |Signals that an object was linked to another object or an external resource.
-|`ObjectUnlinked`    |Signals that a link was removed from an object.
-|`ObjectCopied`      |Triggered when an object has been copied, and includes references to source and target objects.
+|Event Name     |Description
+|---------------|------------------------------------------------------------
+|`ObjectAdded`  |An object was created, also by copying one.
+|`ObjectUpdated`|An object was changed.
+|`ObjectRemoved`|An object was deleted.
+|`ObjectMoved`  |An object was given another parent (`ObjectMovedEventArgs`).
 
 ## Permissions Model
 
 The permissions model for object management in **KleeneStar** is based on a context-sensitive and derivative approach. Access rights to individual objects are not granted directly at the object level. Instead, they derive from permissions in the higher-level contexts, specifically the workspace, the object class, and the associated fields. This consolidated rights assignment ensures consistent, maintainable, and traceable access control throughout the system.
 
-In principle, a user only gains access to an object if they have the corresponding rights across all relevant levels. Read rights require that the user has read access to the workspace and the class, and can read at least one visible field of the object. Write rights additionally require permission to edit the affected fields. Creating new objects is only possible if the `class_create_objects` permission is present for the respective class. Similarly, object deletion is tied to the `class_delete_objects` permission. For workflow transitions, the `class_transition_execute` permission must be present, either globally for the workflow or specifically for individual transitions.
+Reading an object needs `object_read` on its class or workspace, and the clearance for its security level. Its field values are shown where `field_read_values` is granted. Creating, editing and deleting an object need `object_update`; a workflow transition needs `transition_execute`. The workspace permissions `workspace_read_content` and `workspace_write_content` imply them.
 
-In addition to these derived rights, object-specific restrictions can be defined at the object level, but exclusively for read and write access. These object-related restrictions are restrictive and allow fine-grained control, such as blocking access for certain groups or roles. They can restrict the rights derived from the contexts but never extend them.
+A single object carries no grants. What narrows the access to it is its security level, which names the groups that may see it ([security level](kleenestar.securitylevel.md)). It can restrict the rights derived from the contexts but never extend them.
 
-Object-related permissions control which actions a user may perform on individual objects within a workspace. They are derived from the higher-level contexts (workspace, class, field) but can be further reduced by object-specific restrictions on read and write access.
+Object-related permissions control which actions a user may perform on the objects of a workspace. They are granted on the workspace or the class.
 
 |Permission            |Description
 |----------------------|-------------------------------------------------------------------
-|`object_read`         |Grants read access to an object’s fields and metadata.
-|`object_update`       |Authorizes editing of existing objects (depending on field rights).
+|`object_read`         |Grants read access to an object and its metadata.
+|`object_update`       |Authorizes creating, editing and deleting objects.
 |`object_comment`      |Allows adding and editing comments on an object.
 |`object_attach`       |Enables uploading and managing attachments for an object.
-|`object_linking`      |Allows managing object links (e.g., to issues or external resources).
-|`object_manage_profiles`|Allows management of object policies and their assignment to groups.
+|`object_relation`     |Allows managing relations to other objects and links to external resources.
+|`object_read_history` |Allows reading the history of an object ([commit](kleenestar.commit.md)).
+|`object_restore_state`|Allows restoring an earlier state of an object.
+|`object_manage_profiles`|Declared for grants on a single object, which are planned; not asked today.
 
 Policies bundle individual permissions into meaningful role profiles and enable context-based assignment via workspace profiles. They define which actions users are allowed to perform on objects, depending on their group membership and the profile assigned in the respective workspace.
 
 |Policy                 |Description                                                       |Included permissions
 |-----------------------|------------------------------------------------------------------|-------------------------------
 |`object_admin_policy`  |Full administrative control over all objects in the workspace.    |All `object_*` permissions
-|`object_edit_policy`   |Entitled to actively edit and comment on objects.                 |`object_read`, `object_update`, `object_comment`, `object_attach`, `object_linking`
-|`object_view_policy`   |Grants read-only access to objects and their content.             |`object_read`
+|`object_edit_policy`   |Entitled to actively edit and comment on objects.                 |`object_read`, `object_read_history`, `object_update`, `object_comment`, `object_attach`, `object_relation`, `object_restore_state`
+|`object_view_policy`   |Grants read-only access to objects and their content.             |`object_read`, `object_read_history`
 
 ## Conclusion
 
-The object management concept defines the fundamental handling of data instances in **KleeneStar**. It integrates seamlessly with the existing concepts of workspaces, classes, fields, workflows, and forms, creating a coherent system as a whole. The `ObjectManager` serves as the central instance that governs CRUD operations, lifecycle management, and enforcement of business rules and permissions. The UI concepts and the REST API provide flexible and intuitive interfaces for users and external systems. For a complete implementation, technical details such as concurrent access, performance optimization for large data volumes, and caching strategies must be elaborated further.
+The object management concept defines the fundamental handling of data instances in **KleeneStar**. It integrates seamlessly with the existing concepts of workspaces, classes, fields, workflows, and forms, creating a coherent system as a whole. The `ObjectManager` serves as the central instance that governs CRUD operations, lifecycle management, and enforcement of business rules and permissions. The UI concepts and the REST API provide flexible and intuitive interfaces for users and external systems. How many objects and users an installation carries is measured in the [capacity report](../../KleeneStar/docs/kleenestar.capacity.md).

@@ -54,13 +54,9 @@ namespace KleeneStar.Core.WebFragment.Object
 
             var current = ObjectImpactDepth.Resolve(renderContext);
 
-            // the chooser is rebuilt per render rather than filled once in the constructor: the
-            // fragment is cached and serves every object and every depth from one instance, so a
-            // list built up front would mark the depth of whoever asked first
-            Clear();
-            Add(ObjectImpactDepth.Offered.Select(depth => Button(depth, current, renderContext)).ToArray<IControl>());
-
-            return base.Render(renderContext, visualTree);
+            // the entries belong to the request and are never added to the fragment: it is cached,
+            // so one instance serves every request, several of them at once
+            return Render(renderContext, visualTree, ObjectImpactDepth.Offered.Select(depth => Button(depth, current, renderContext)));
         }
 
         /// <summary>

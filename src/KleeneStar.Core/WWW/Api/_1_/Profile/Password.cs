@@ -125,10 +125,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Profile
 
             // a change made in between (another tab, an administrator) makes the current
             // password wrong again; the manager checks it in the same step as the change
+            var required = CoreHub.IdentityManager.GetIdentity(identityId)?.PasswordChangeRequired == true;
             var result = CoreHub.CredentialManager.ChangePassword(identityId, currentPassword, newPassword);
 
             if (result.Succeeded)
             {
+                // the replaced password was known to others - whoever gave it, or read it on the
+                // console - so nobody else who signed in with it stays
+                if (required)
+                {
+                    CoreHub.IdentitySessionManager.RevokeOthers(request);
+                }
+
                 CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:profile.security.password.changed");
             }
 

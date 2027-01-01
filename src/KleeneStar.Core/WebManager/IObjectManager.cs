@@ -77,8 +77,8 @@ namespace KleeneStar.Core.WebManager
         Object GetObjectByKey(ObjectKeyParameter objectKey);
 
         /// <summary>
-        /// Returns the next free object key of a workspace, e.g. <c>SD-18</c>, derived from the
-        /// keys already issued there.
+        /// Gives out the next free object key of a workspace, e.g. <c>SD-18</c>. The key belongs
+        /// to the caller from then on, so it is asked for right before an object is added.
         /// </summary>
         /// <remarks>
         /// Every caller that creates an object the user never named needs this - the create
@@ -152,6 +152,15 @@ namespace KleeneStar.Core.WebManager
         /// <param name="query">The query criteria. Paging must be left off.</param>
         /// <returns>The ids.</returns>
         IReadOnlyList<System.Guid> GetObjectIds(IQuery<Object> query);
+
+        /// <summary>
+        /// Returns the key, the title and the description of the objects that satisfy the
+        /// supplied filter criteria, without loading the objects. Narrowed like
+        /// <see cref="GetObjects(IQuery{Object})"/>.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The texts.</returns>
+        IReadOnlyList<KleeneStar.Model.ObjectText> GetTexts(IQuery<Object> query);
 
         /// <summary>
         /// Returns the distinct parent ids of the objects that satisfy the supplied filter
@@ -304,6 +313,16 @@ namespace KleeneStar.Core.WebManager
         /// says how many.
         /// </exception>
         IObjectManager Remove(System.Guid objectId);
+
+        /// <summary>
+        /// Removes an object, provided it is still at the revision the deletion was decided on.
+        /// </summary>
+        /// <param name="objectId">The object id to be removed.</param>
+        /// <param name="expected">The revision, compared in the transaction recording the deletion.</param>
+        /// <returns>The current instance to allow for method chaining.</returns>
+        /// <exception cref="HierarchyConflictException">The object still has children.</exception>
+        /// <exception cref="Model.ObjectVersionConflictException">The object was changed meanwhile.</exception>
+        IObjectManager Remove(System.Guid objectId, int expected);
 
         /// <summary>
         /// Returns the parent of the specified object, or <c>null</c> when none is set.

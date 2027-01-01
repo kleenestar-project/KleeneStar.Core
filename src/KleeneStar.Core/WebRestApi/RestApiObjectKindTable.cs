@@ -7,6 +7,7 @@ using KleeneStar.Core.WebReport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebAttribute;
@@ -27,7 +28,8 @@ namespace KleeneStar.Core.WebRestApi
     /// <summary>
     /// Project-wide base for the table endpoint of a kind's overview: the workspace's
     /// objects of the <see cref="Kind"/>, filtered by the search term and the personal
-    /// quickfilters (favorites, assigned to me, created by me, archived), sorted, and paged.
+    /// quickfilters (favorites, assigned to me, created by me, archived, pending approvals),
+    /// sorted, and paged.
     /// </summary>
     /// <remarks>
     /// The columns are not fixed. Every field of every class of the kind in the workspace is
@@ -63,6 +65,12 @@ namespace KleeneStar.Core.WebRestApi
     /// </remarks>
     public abstract class RestApiObjectKindTable : IRestApi
     {
+        /// <summary>
+        /// The expressions of the advanced search, kept as long as their request, which narrows
+        /// by them first and orders by them afterwards.
+        /// </summary>
+        private static readonly ConditionalWeakTable<IRequest, WqlReading<ObjectEntity>> _readings = new();
+
         /// <summary>
         /// The default page size used when the request carries no (or an invalid)
         /// <c>l</c> parameter.
@@ -169,6 +177,13 @@ namespace KleeneStar.Core.WebRestApi
             if (selected.Contains(CreatedId))
             {
                 objects = objects.Where(x => x.CreatorId == ownerId);
+            }
+
+            if (selected.Contains(ObjectKindQuickfilter.PendingApprovalId))
+            {
+                var pending = CoreHub.ApprovalManager.GetObjectIds(global::KleeneStar.Core.WebApproval.ApprovalCondition.Pending);
+
+                objects = objects.Where(x => pending.Contains(x.Id));
             }
 
             objects = Search(objects, request);
@@ -539,7 +554,8 @@ namespace KleeneStar.Core.WebRestApi
         /// <remarks>
         /// The objects are already in memory - the scope, the favorite and lifecycle chips are
         /// applied there - so the condition is evaluated exactly, the way the index reads it.
-        /// Only the condition is taken: the table sorts and pages by its own parameters. An
+        /// Only the condition is taken, and the order by relevance where no column is chosen
+        /// (<see cref="Sort"/>): the table sorts and pages by its own parameters. An
         /// expression that does not parse narrows nothing and is not recorded, as on the
         /// framework's tables.
         /// </remarks>
@@ -549,7 +565,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <returns>The narrowed objects.</returns>
         private static IEnumerable<ObjectEntity> FilterWql(string wql, IEnumerable<ObjectEntity> objects, IRequest request)
         {
-            var predicate = WqlFilter.Compile<ObjectEntity>(wql);
+            var predicate = ReadWql(request)?.Condition;
 
             if (predicate is null)
             {
@@ -562,9 +578,36 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Orders the objects by the column the client asked for, falling back to the most
-        /// recently updated first. The comparison runs over the cell content of the column,
-        /// so a table sorts by what it shows.
+        /// Reads the expression of the advanced search a request carries, once per request.
+        /// </summary>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The expression, or <see langword="null"/> without one.</returns>
+        private static WqlReading<ObjectEntity> ReadWql(IRequest request)
+        {
+            var wql = request?.GetParameter("wql")?.Value;
+
+            return string.IsNullOrWhiteSpace(wql) ? null : _readings.GetValue(request, _ => WqlFilter.Read<ObjectEntity>(wql));
+        }
+
+        /// <summary>
+        /// Orders the objects of a table no column is chosen in: by relevance where the advanced
+        /// search is ordered by it, else changed last first.
+        /// </summary>
+        /// <param name="objects">The filtered objects.</param>
+        /// <param name="request">The incoming request.</param>
+        /// <returns>The ordered objects.</returns>
+        public static IEnumerable<ObjectEntity> Order(IEnumerable<ObjectEntity> objects, IRequest request)
+        {
+            return ReadWql(request) is { IsRanked: true } reading
+                ? reading.Rank(objects)
+                : objects.OrderByDescending(x => x.Updated);
+        }
+
+        /// <summary>
+        /// Orders the objects by the column the client asked for, falling back to the relevance
+        /// where the advanced search is ordered by it, else to the most recently updated first.
+        /// The comparison runs over the cell content of the column, so a table sorts by what it
+        /// shows.
         /// </summary>
         /// <param name="objects">The filtered objects.</param>
         /// <param name="layout">The effective columns.</param>
@@ -586,7 +629,7 @@ namespace KleeneStar.Core.WebRestApi
 
             if (column is null)
             {
-                return objects.OrderByDescending(x => x.Updated);
+                return Order(objects, request);
             }
 
             // sorting reads the cell content, so the values of every object in scope are

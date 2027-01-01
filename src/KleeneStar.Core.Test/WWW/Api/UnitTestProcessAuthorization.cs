@@ -110,6 +110,31 @@ namespace KleeneStar.Core.Test.WWW.Api
         }
 
         /// <summary>
+        /// Verifies that the field picker hides the workflow catalog from an unsigned request.
+        /// </summary>
+        [Fact]
+        public void WorkflowSelectionHidesNamesFromAnonymousCallers()
+        {
+            // arrange
+            var name = nameof(WorkflowSelectionHidesNamesFromAnonymousCallers);
+            Seed(name);
+            using var db = CoreHubFixture.CreateDbContext(name);
+            db.Workflows.Add(new Model.Entities.Workflow { ClassId = ClassId, Name = "Private approval" });
+            db.SaveChanges();
+            var endpoint = new global::KleeneStar.Core.WWW.Api._1_.Workflows._classid_.Index();
+            var request = Request();
+            request.AddParameter(new Parameter(ClassIdParameter.Key, ClassId.ToString(), ParameterScope.Url));
+
+            // act
+            var response = endpoint.Retrieve(request);
+
+            // validation
+            var content = Assert.IsType<ResponseOK>(response).Content;
+            using var json = System.Text.Json.JsonDocument.Parse(Assert.IsType<byte[]>(content));
+            Assert.Empty(json.RootElement.GetProperty("items").EnumerateArray());
+        }
+
+        /// <summary>
         /// The configuration endpoints refuse an outsider and an anonymous caller with 403.
         /// </summary>
         [Fact]

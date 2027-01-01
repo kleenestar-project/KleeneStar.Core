@@ -193,6 +193,26 @@ namespace KleeneStar.Core.WebPermission
         }
 
         /// <summary>
+        /// Returns the classes whose objects' history the caller may not read, so a search for
+        /// former values leaves them out.
+        /// </summary>
+        /// <returns>The ids of the classes; empty when nothing narrows.</returns>
+        public static IReadOnlySet<Guid> ClassesWithoutHistory()
+        {
+            return Applies() ? Refused(Kind.Class, typeof(ObjectReadHistoryPermission)) : new HashSet<Guid>();
+        }
+
+        /// <summary>
+        /// Returns the classes whose field values the caller may not read, so a list or a search
+        /// that reads fields gives none of them away.
+        /// </summary>
+        /// <returns>The ids of the classes; empty when nothing narrows.</returns>
+        public static IReadOnlySet<Guid> ClassesWithoutFieldValues()
+        {
+            return Applies() ? Refused(Kind.Class, typeof(FieldReadValuesPermission)) : new HashSet<Guid>();
+        }
+
+        /// <summary>
         /// Forgets every remembered answer. Called when a grant is added or withdrawn.
         /// </summary>
         public static void Invalidate()
@@ -246,6 +266,7 @@ namespace KleeneStar.Core.WebPermission
                 typeof(Identity),
                 typeof(IdentityGroupMembership),
                 typeof(Group),
+                typeof(Organization),
                 typeof(Class),
                 typeof(Workspace));
         }

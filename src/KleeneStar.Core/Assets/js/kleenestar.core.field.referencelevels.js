@@ -64,13 +64,14 @@ kleenestar.core.ReferenceLevelsCtrl = class extends webexpress.webui.Ctrl {
      * Creates a button that belongs to the editor without submitting its form.
      * @param {string} label - The action label.
      * @param {Function} action - The click handler.
+     * @param {string} [icon] - The icon of the action.
      * @returns {HTMLButtonElement} The action button.
      */
-    button(label, action) {
+    button(label, action, icon = "plus") {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "btn btn-sm btn-outline-secondary text-nowrap";
-        button.textContent = label;
+        button.append(webexpress.webui.Icon.create(icon, "me-1"), label);
         button.addEventListener("click", action);
         return button;
     }
@@ -98,7 +99,7 @@ kleenestar.core.ReferenceLevelsCtrl = class extends webexpress.webui.Ctrl {
                     actions.append(this.button(labels.deleteLabel, () => {
                         this.levels.splice(index, 1);
                         this.render();
-                    }));
+                    }, "trash"));
                 }
             }
         });
@@ -134,17 +135,19 @@ kleenestar.core.ReferenceLevelsCtrl = class extends webexpress.webui.Ctrl {
     /**
      * Creates the selector for the object hierarchy, class inheritance or outgoing references.
      * @param {object} level - The level that receives the selected source.
-     * @returns {HTMLSelectElement} The source selector.
+     * @returns {HTMLElement} The source selector.
      */
     source(level) {
-        const select = document.createElement("select");
-        select.className = "form-select";
-        select.setAttribute("aria-label", this.host.dataset.sourceLabel);
-        select.add(new Option(this.host.dataset.sourceLabel, ""));
-        select.add(new Option(this.host.dataset.childrenLabel, "children"));
-        select.add(new Option(this.host.dataset.derivedClassesLabel, "derivedClasses"));
-        select.add(new Option(this.host.dataset.referenceLabel, "reference"));
-        select.value = level.source ?? (level.referenceFieldId ? "reference" : "");
+        const select = kleenestar.core.Choice.create({
+            label: this.host.dataset.sourceLabel,
+            optional: true,
+            choices: [
+                { value: "children", text: this.host.dataset.childrenLabel },
+                { value: "derivedClasses", text: this.host.dataset.derivedClassesLabel },
+                { value: "reference", text: this.host.dataset.referenceLabel }
+            ],
+            value: level.source ?? (level.referenceFieldId ? "reference" : "")
+        });
         select.addEventListener("change", () => {
             level.source = select.value || null;
             this.store();

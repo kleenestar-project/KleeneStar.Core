@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using WebExpress.WebCore.WebEmail;
 
 namespace KleeneStar.Core.WebManager
 {
@@ -36,27 +35,6 @@ namespace KleeneStar.Core.WebManager
             .ToDictionary(field => field, field => field.StartsWith("InApp", StringComparison.Ordinal));
 
         /// <summary>
-        /// Checks whether the default email profile has a registered provider and valid configuration.
-        /// </summary>
-        /// <param name="mail">The email service of the application.</param>
-        /// <returns>True when the default profile is available for delivery.</returns>
-        public static bool EmailAvailable(IEmailManager mail)
-        {
-            try
-            {
-                var status = mail?.GetStatus();
-
-                return status?.Enabled == true && status.Profiles?.Any(profile =>
-                    profile.ConfigurationValid && profile.ProviderRegistered
-                    && string.Equals(profile.Name, status.DefaultProfile, StringComparison.OrdinalIgnoreCase)) == true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
         /// Gets or sets whether interactive feedback also appears as a popup.
         /// </summary>
         public bool Popups
@@ -87,6 +65,12 @@ namespace KleeneStar.Core.WebManager
             if (title == "kleenestar.automation:automation.notification.title")
             {
                 return "Automation";
+            }
+
+            // a share carries the comment of whoever shares instead of a key
+            if (title == "kleenestar.core:notification.share.title")
+            {
+                return "Sharing";
             }
 
             const string prefix = "kleenestar.core:";

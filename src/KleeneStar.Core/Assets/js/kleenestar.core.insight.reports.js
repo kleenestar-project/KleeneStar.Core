@@ -52,10 +52,10 @@ kleenestar.core.InsightReportsCtrl = class extends webexpress.webui.Ctrl {
         const host = this._element;
 
         this._started = true;
-        this._report = host.querySelector(".ks-insight-reports-report");
-        this._range = host.querySelector(".ks-insight-reports-range");
-        this._interval = host.querySelector(".ks-insight-reports-interval");
-        this._sprints = host.querySelector(".ks-insight-reports-sprintcount");
+        this._report = this._picker(".ks-insight-reports-report");
+        this._range = this._picker(".ks-insight-reports-range");
+        this._interval = this._picker(".ks-insight-reports-interval");
+        this._sprints = this._picker(".ks-insight-reports-sprintcount");
         this._description = host.querySelector(".ks-insight-reports-description");
         this._plot = host.querySelector(".ks-insight-reports-chart");
         this._empty = host.querySelector(".ks-insight-reports-empty");
@@ -73,6 +73,23 @@ kleenestar.core.InsightReportsCtrl = class extends webexpress.webui.Ctrl {
         [this._report, this._range, this._interval, this._sprints].forEach((select) => select?.addEventListener("change", () => this.load()));
 
         this.load();
+    }
+
+    /**
+     * Turns the place the server rendered for a choice into the searchable selection.
+     * @param {string} selector - The selector of the place, which names its entries and its value.
+     * @returns {HTMLElement} The choice.
+     */
+    _picker(selector) {
+        const place = this._element.querySelector(selector);
+        const choice = kleenestar.core.Choice.create({
+            className: place.className,
+            label: place.dataset.label,
+            choices: JSON.parse(place.dataset.choices),
+            value: place.dataset.value
+        });
+        place.replaceWith(choice);
+        return choice;
     }
 
     /**
@@ -162,13 +179,15 @@ kleenestar.core.InsightReportsCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Shows the fields the picked report reads: the velocity chart is cut by sprints, the
-     * others by time.
+     * Shows the fields the picked report reads: the velocity chart is cut by the number of
+     * sprints, the burndown and burnup show one sprint, workload and distribution show the
+     * present; the others are cut by time.
      */
     _arrange() {
         const velocity = this._report.value === "velocity";
+        const timeless = velocity || ["burndown", "burnup", "workload", "distribution"].includes(this._report.value);
 
-        this._element.querySelectorAll(".ks-insight-reports-period").forEach((x) => { x.hidden = velocity; });
+        this._element.querySelectorAll(".ks-insight-reports-period").forEach((x) => { x.hidden = timeless; });
         this._element.querySelectorAll(".ks-insight-reports-sprints").forEach((x) => { x.hidden = !velocity; });
     }
 
@@ -200,12 +219,12 @@ kleenestar.core.InsightReportsCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Sets a select to a value when it offers it.
-     * @param {HTMLSelectElement} select - The select.
+     * Sets a choice to a value when it offers it.
+     * @param {HTMLElement} select - The choice.
      * @param {any} value - The value.
      */
     _choose(select, value) {
-        if (select && value != null && Array.from(select.options).some((o) => o.value === String(value))) {
+        if (select && value != null && select.choices.some((o) => o.value === String(value))) {
             select.value = String(value);
         }
     }

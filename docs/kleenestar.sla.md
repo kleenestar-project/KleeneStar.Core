@@ -284,6 +284,22 @@ A ticket is held to the active policies of its class **whose scope covers it** (
 
 A policy without rules covers every ticket of its class, and a ticket without a priority is held to no priority-scoped policy.
 
+### Finding Tickets by Their Service Levels
+
+**WQL** over objects (`WebQuickfilter/WqlSla`), everywhere WQL is written - advanced search, saved searches, insights, own quick filters, widgets, editor add-ons, rules. Each predicate takes the name of a policy or of a target as an optional argument, `slaBreached("First response")`, ignoring case, and is negated by `not`. The prompt offers the names of the active policies and their targets.
+
+|Predicate        |Holds for a ticket
+|-----------------|--------------------------------------------------------------
+|`hasSla()`       |held to at least one target of an active policy
+|`slaBreached()`  |with a target whose time is used up, while the ticket is not finished
+|`slaAtRisk()`    |with a target past its warning threshold (four fifths of its time) that still has time left
+|`slaPaused()`    |with a target whose clock a status of the policy's `PauseOn` list stops
+|`slaMet()`       |with a settled target, which is one of a finished ticket
+
+A ticket held to several targets meets a condition when **one** of them does, so `slaBreached()` and `slaAtRisk()` may both hold for it. A finished ticket counts as met however long it took, as on the card and in the compliance report: the settlement outranks the overrun. `slaBreached() and Assignee = currentUser()`, `slaAtRisk("Resolution") and Workspace.Key = "SD"`.
+
+The clocks are derived, so a call is bound to the ids of the tickets it holds for when the statement runs (`ISlaManager.GetObjectIds`, `SlaCondition`) and is never cached. `WebManager/SlaEvaluations` evaluates one ticket or many by the same code, for the predicates, the compliance report and the escalation rules alike, and reads the fields, workflows, priorities and tags once per class.
+
 ### SLA Display on the Ticket (Card)
 
 The ticket detail page (`/issue/{objectKey}`) carries an "Service Level Agreement" card rendered by the `IssueSlaCardFragment`. Every active policy of the ticket's class whose scope covers the ticket becomes one agreement group carrying its name, its severity bucket and the summary of how its targets are doing; every `SlaTarget` inside it becomes one `ControlDataSla` tile — a coloured status, a meter of the consumed budget and the time left until the deadline.
@@ -294,6 +310,7 @@ The tiles are rendered complete: the clock is derived and evaluated server-side 
 
 |Aspect      |Derivation
 |------------|-----------------------------------------------------------------------------
+|Moment      |UTC, like the stamps of the ticket. A clock read in the time of the server would run ahead by its offset.
 |Start       |`Object.Created`.
 |Budget      |`SlaTarget.TargetValue` in its `Unit`, as wall-clock time. A `BusinessDays` target counts as 8 hours per day.
 |Paused      |The ticket's current workflow status is named in the policy's `PauseOn` list. The stop is dated at `Object.Updated`, because the transition into that status is what stamped the ticket.
@@ -306,14 +323,14 @@ For the same reason the tiles carry no pause / resume / settle actions: a manual
 
 ## Sitemap SLA Management
 
-|Path                                                                       |Page              |Description
-|---------------------------------------------------------------------------|------------------|-------------------------------------------------------------
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas`                       |SLA mgmt          |Central overview of all SLA policies of a class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/add`                   |SLA creation      |Modal for creating a new SLA policy.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}`              |SLA detail        |Detail view of a single policy with targets, scope, escalations.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/edit`         |SLA edit          |Modal for changing scalar properties, targets, scope, escalations.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/copy`         |SLA copy          |Modal for duplicating an existing policy.
-|`/workspaces/{workspaceKey}/classes/{classKey}/slas/{slaKey}/delete`       |SLA delete        |Modal for confirming permanent removal.
+|Path                 |Page/View|Description
+|---------------------|---------|--------------------------------------------
+|`/slas/{classId}`    |Overview |All slas of a class with search and filters.
+|`/slas/{classId}/add`|Create   |Dialog that creates a policy in the class.
+|`/sla/{slaId}`       |Detail   |Detail page of a policy.
+|`/sla/{slaId}/edit`  |Edit     |Dialog that changes a policy.
+|`/sla/{slaId}/copy`  |Copy     |Dialog that copies a policy.
+|`/sla/{slaId}/delete`|Delete   |Dialog that confirms the removal.
 
 ## API Interfaces (REST Endpoints) - SLA Management
 
@@ -323,23 +340,23 @@ For programmatic interaction, automation, and form rendering, SLA policies are e
 |------------------------------------------------------|------------|------------------------------------------------------------
 |`/api/1/slas`                                         |GET         |Lists all policies, paginated and filterable.
 |`/api/1/slas`                                         |POST        |Creates a new policy. Requires `name`, `classId`, and (optionally) targets, scope, escalations.
-|`/api/1/slas/{slaKey}`                                |GET         |Returns detail of a policy including child collections and the resolved calendar.
-|`/api/1/slas/{slaKey}`                                |PUT         |Updates the policy in one transaction.
-|`/api/1/slas/{slaKey}`                                |DELETE      |Permanently deletes the policy and cascades to its children.
+|`/api/1/slas?id={id}`                                  |GET         |Returns detail of a policy including child collections and the resolved calendar.
+|`/api/1/slas?id={id}`                                  |PUT         |Updates the policy in one transaction.
+|`/api/1/slas?id={id}`                                  |DELETE      |Permanently deletes the policy and cascades to its children.
 |`/api/1/slas/state`                                   |GET         |REST selection of `SlaPolicyState` values.
 |`/api/1/slas/priority`                                |GET         |REST selection of `SlaPriority` values.
 |`/api/1/slas/uniquename`                              |GET         |Validates that a candidate name is available within the class.
 |`/api/1/slas/wql`                                     |GET         |WQL prompt suggestions for the SLA advanced search.
-|`/api/1/slas/{classKey}/calendar`                     |GET         |Class-scoped REST selection of the active `Calendar` entries belonging to the class. Used by the SLA Add/Edit/Copy calendar dropdown.
-|`/api/1/slas/{classKey}/table`                        |GET         |Table-row backing for the SLA view (class-scoped).
-|`/api/1/slas/{classKey}/quickfilter`                  |GET         |Quick-filter chips ("Active", "Draft", "Inactive", "Critical").
+|`/api/1/slas/{classId}/calendar`                     |GET         |Class-scoped REST selection of the active `Calendar` entries belonging to the class. Used by the SLA Add/Edit/Copy calendar dropdown.
+|`/api/1/slas/{classId}/table`                        |GET         |Table-row backing for the SLA view (class-scoped).
+|`/api/1/slas/{classId}/quickfilter`                  |GET         |Quick-filter chips ("Active", "Draft", "Inactive", "Critical").
 |`/api/1/slaclocks/{objectKey}?slatargetid={targetId}` |GET         |Returns the running clock of one target on one ticket — `status`, `target`, `elapsed`, `remaining`, `period`, `cycle`, `cycles`, `paused`, `settled` — in the shape the `ControlDataSla` tile adopts. The target must belong to an active policy of the ticket's class.
 
 Standard HTTP status codes apply: `200`/`201`/`204` for success, `400` for validation errors (e.g. duplicate name), `401` for unauthenticated, `403` for forbidden, `404` for unknown policy/class.
 
 ## SLA Events
 
-The `SlaManager` publishes the following events via the **WebExpress** `EventManager`. Other managers and UI components can subscribe to react to changes:
+The `SlaManager` announces changes as ordinary .NET events of its interface `ISlaManager` (`EventHandler<SlaPolicy>`). They are raised in the process that made the change, after it was stored; other processes and external systems do not receive them:
 
 |Event Name     |Description
 |---------------|----------------------------------------------------------------

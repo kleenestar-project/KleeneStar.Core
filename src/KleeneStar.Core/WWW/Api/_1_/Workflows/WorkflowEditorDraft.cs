@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -33,6 +34,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
     /// </para>
     /// </remarks>
     [Title("Workflow editor draft")]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteWorkflows)]
     public sealed class WorkflowEditorDraft : RestApiWorkflowDraft
     {
         /// <summary>
@@ -137,6 +139,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
 
             return [.. WorkflowEditor.AvailableStatuses(db, classId)
                 .AsNoTracking()
+                .Select(x => new { x.Id, x.Name })
+                // format GUIDs in .NET to match the state picker regardless of database casing
+                .AsEnumerable()
                 .Select(x => new RestApiWorkflowState { Id = x.Id.ToString(), Label = x.Name })];
         }
 

@@ -63,17 +63,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
         protected override IEnumerable<RestApiTableColumn> RetrieveDefaultColumns(IRequest request)
         {
             yield return new RestApiTableColumn { Id = "name", Label = "Name", Visible = true };
-            yield return new RestApiTableColumn { Id = "priority", Label = "Priority", Visible = true };
+            yield return new RestApiTableColumn { Id = "priority", Label = "Priority", Visible = true, Template = TableTemplates.Values<SlaPriority>
+            (
+                request,
+                x => $"kleenestar.core:sla.priority.{x.ToString().ToLowerInvariant()}.label",
+                x => x switch
+                {
+                    SlaPriority.Critical => "danger",
+                    SlaPriority.High => "warning",
+                    SlaPriority.Medium => "info",
+                    _ => "secondary"
+                }
+            ) };
             yield return new RestApiTableColumn { Id = "calendar", Label = "Calendar", Visible = true };
-            yield return new RestApiTableColumn { Id = "state", Label = "State", Visible = true };
-            yield return new RestApiTableColumn { Id = "targets", Label = "Targets", Visible = true };
-            yield return new RestApiTableColumn { Id = "updated", Label = "Updated", Visible = false };
+            yield return new RestApiTableColumn { Id = "state", Label = "State", Visible = true, Template = TableTemplates.Values<SlaPolicyState>(request, x => x.Text(), x => x.Color()) };
+            yield return new RestApiTableColumn { Id = "targets", Label = "Targets", Visible = true, Template = new RestApiTableColumnTemplateNumeric() };
+            yield return new RestApiTableColumn { Id = "updated", Label = "Updated", Visible = false, Template = TableTemplates.Moments(request) };
 
             yield return new RestApiTableColumn()
             {
                 Id = "definingclass",
                 Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
-                Visible = true
+                Visible = true,
+                Template = ClassStructureScope.DefiningClassTemplate()
             };
         }
 
@@ -119,11 +131,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas._classid_
                     [
                         new RestApiTableCell { Content = x.Name },
                         new RestApiTableCell { Content = x.Priority.ToString() },
-                        new RestApiTableCell { Content = x.Calendar.ToString() },
+                        new RestApiTableCell { Content = x.Calendar?.Name },
                         new RestApiTableCell { Content = x.State.ToString() },
                         new RestApiTableCell { Content = (x.Targets?.Count ?? 0).ToString() },
-                        new RestApiTableCell { Content = x.Updated.ToString("u") },
-                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
+                        new RestApiTableCell { Content = TableTemplates.Moment(x.Updated) },
+                        new() { Content = definingClasses[x.ClassId].Name }
                     ],
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()

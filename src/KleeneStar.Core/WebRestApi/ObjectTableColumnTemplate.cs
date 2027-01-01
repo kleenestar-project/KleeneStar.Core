@@ -1,6 +1,7 @@
+using KleeneStar.Core.WebFragment.Profile;
+using WebExpress.WebCore.WebMessage;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Text.Json;
 using WebExpress.WebApp.WebRestApi;
 
@@ -134,6 +135,33 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Gets the time zone a moment is shown in, or <see langword="null"/> for the browser's.
+        /// </summary>
+        public string TimeZone { get; private init; }
+
+        /// <summary>
+        /// Creates the read-only template of a moment, shown as the reader's profile says.
+        /// </summary>
+        /// <param name="request">The request, for the reader.</param>
+        /// <returns>The template.</returns>
+        public static ObjectTableColumnTemplate Moment(IRequest request)
+        {
+            var (zone, format) = ProfileRegionalFormats.Preferences(request);
+
+            return new ObjectTableColumnTemplate { Kind = "datetime", Editable = false, TimeZone = zone, Format = format };
+        }
+
+        /// <summary>
+        /// Creates the read-only template of a value shown as a chip.
+        /// </summary>
+        /// <param name="items">The values with their label and color.</param>
+        /// <returns>The template.</returns>
+        public static ObjectTableColumnTemplate Chip(IReadOnlyList<RestApiTableColumnTemplateItem> items)
+        {
+            return new ObjectTableColumnTemplate { Kind = "chip", Editable = false, Items = items ?? [] };
+        }
+
+        /// <summary>
         /// Creates a selection editor for fields that allow multiple choices.
         /// </summary>
         /// <param name="items">The selectable items in display order.</param>
@@ -157,11 +185,20 @@ namespace KleeneStar.Core.WebRestApi
                 ["editable"] = Editable,
                 ["format"] = Format
             };
-            if (Kind == "selection")
+            if (Kind == "datetime")
+            {
+                options["timeZone"] = TimeZone;
+            }
+            else if (Kind == "chip")
+            {
+                options["color"] = "secondary";
+                options["items"] = JsonSerializer.Serialize(Items.Select(item => new { id = item.Id, label = item.Text, color = item.Color }), _jsonOptions);
+            }
+            else if (Kind == "selection")
             {
                 options["multiselection"] = true;
                 options["options"] = JsonSerializer.Serialize(Items.Where(item => !string.IsNullOrEmpty(item.Id))
-                    .Select(item => new { id = item.Id, label = item.Text, content = WebUtility.HtmlEncode(item.Text) }), _jsonOptions);
+                    .Select(item => new { id = item.Id, label = item.Text }), _jsonOptions);
             }
             else if (Kind == "avatar")
             {

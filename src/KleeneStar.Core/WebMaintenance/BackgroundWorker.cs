@@ -52,6 +52,9 @@ namespace KleeneStar.Core.WebMaintenance
                     _nextSchedule = now + ScheduleInterval;
 
                     Guard(() => CoreHub.ApprovalManager.RaiseOverdue(now));
+
+                    // the due imports of the workspaces run on a worker of their own
+                    Guard(() => CoreHub.ImportManager.RunDue(now));
                 }
 
                 // the recursive operation runs too large for a request (archive, delete, copy of

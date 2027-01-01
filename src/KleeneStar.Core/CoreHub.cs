@@ -1,6 +1,8 @@
 ﻿using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebParameter;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -12,6 +14,7 @@ using WebExpress.WebCore.WebComponent;
 using WebExpress.WebCore.WebEndpoint;
 using WebExpress.WebCore.WebParameter;
 using WebExpress.WebCore.WebUri;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebNotification;
 using WebExpress.WebUI.WebPage;
@@ -40,8 +43,12 @@ namespace KleeneStar.Core
         private static DashboardWidgetManager _dashboardWidgetManagerDetached;
         private static ObjectExportManager _objectExportManager;
         private static ObjectExportManager _objectExportManagerDetached;
+        private static ImportSourceManager _importSourceManager;
+        private static ImportManager _importManager;
         private static HierarchyRuleManager _hierarchyRuleManager;
         private static HierarchyRuleManager _hierarchyRuleManagerDetached;
+        private static NotificationMailManager _notificationMailManager;
+        private static NotificationMailManager _notificationMailManagerDetached;
         private static DatabaseSeedManager _databaseSeedManager;
         private static FormManager _formManager;
         private static PriorityManager _priorityManager;
@@ -58,6 +65,8 @@ namespace KleeneStar.Core
         private static WorkspaceTransferManager _workspaceTransferManager;
         private static CustomQuickfilterManager _customQuickfilterManager;
         private static HierarchyPathManager _hierarchyPathManager;
+        private static ServicePortalManager _servicePortalManager;
+        private static OrganizationManager _organizationManager;
         private static PermissionManager _permissionManager;
         private static IdentityManager _identityManager;
         private static GroupManager _groupManager;
@@ -92,6 +101,7 @@ namespace KleeneStar.Core
         private static IdentitySessionManager _identitySessionManager;
         private static AccessTokenManager _accessTokenManager;
         private static CredentialManager _credentialManager;
+        private static SecondFactorManager _secondFactorManager;
         private static SavedSearchManager _savedSearchManager;
         private static SprintManager _sprintManager;
         private static AuditManager _auditManager;
@@ -123,6 +133,37 @@ namespace KleeneStar.Core
         /// Holds the defaults until the application binds the configured ones.
         /// </summary>
         public static Model.Settings.AdministratorSettings AdministratorSettings { get; internal set; } = new();
+
+        /// <summary>
+        /// Gets the settings of the second factor (<c>Plugins:kleenestar.core:SecondFactor</c>):
+        /// the key its secrets are encrypted with. Holds no key until the application binds the
+        /// configured one.
+        /// </summary>
+        public static WebManager.SecondFactorSettings SecondFactorSettings { get; internal set; } = new();
+
+        /// <summary>
+        /// Gets the settings of the sign-in (<c>Plugins:kleenestar.core:Authentication</c>):
+        /// whether the accounts sign in at an identity provider only. Holds the defaults until
+        /// the application binds the configured ones.
+        /// </summary>
+        public static WebManager.AuthenticationSettings AuthenticationSettings { get; internal set; } = new();
+
+        /// <summary>
+        /// Gets what the installation allows the imports of the workspaces
+        /// (<c>Plugins:kleenestar.core:Import</c>). Holds the defaults until the application
+        /// binds the configured ones.
+        /// </summary>
+        public static WebDataImport.ImportOptions ImportOptions { get; set; } = new();
+
+        /// <summary>
+        /// Gets the catalog of the sources the imports read from.
+        /// </summary>
+        public static IImportSourceManager ImportSourceManager => _importSourceManager ??= ComponentHub.GetComponentManager<ImportSourceManager>();
+
+        /// <summary>
+        /// Gets the manager of the imports of the workspaces.
+        /// </summary>
+        public static IImportManager ImportManager => _importManager ??= ComponentHub.GetComponentManager<ImportManager>();
 
         /// <summary>
         /// Gets the workspace manager responsible for managing workspaces within the application.
@@ -182,6 +223,11 @@ namespace KleeneStar.Core
         /// Gets the file formats a single object is exported in.
         /// </summary>
         public static IObjectExportManager ObjectExportManager => _objectExportManager ?? (_objectExportManager = ComponentHub?.GetComponentManager<ObjectExportManager>()) ?? (_objectExportManagerDetached ??= WebManager.ObjectExportManager.CreateDetached());
+
+        /// <summary>
+        /// Gets the delivery of notifications by mail.
+        /// </summary>
+        public static INotificationMailManager NotificationMailManager => _notificationMailManager ?? (_notificationMailManager = ComponentHub?.GetComponentManager<NotificationMailManager>()) ?? (_notificationMailManagerDetached ??= WebManager.NotificationMailManager.CreateDetached());
 
         /// <summary>
         /// Gets the relationships a hierarchy path can nest by.
@@ -271,6 +317,16 @@ namespace KleeneStar.Core
         /// Gets the manager of the hierarchy paths the users defined themselves.
         /// </summary>
         public static IHierarchyPathManager HierarchyPathManager => _hierarchyPathManager ??= ComponentHub.GetComponentManager<HierarchyPathManager>();
+
+        /// <summary>
+        /// Gets the organization manager.
+        /// </summary>
+        public static IOrganizationManager OrganizationManager => _organizationManager ??= ComponentHub.GetComponentManager<OrganizationManager>();
+
+        /// <summary>
+        /// Returns the manager of the service portals.
+        /// </summary>
+        public static IServicePortalManager ServicePortalManager => _servicePortalManager ??= ComponentHub.GetComponentManager<ServicePortalManager>();
 
         /// <summary>
         /// Gets the permission manager, which administers the group-to-policy grants on a resource.
@@ -481,6 +537,12 @@ namespace KleeneStar.Core
         /// source that authenticates it.
         /// </summary>
         public static ICredentialManager CredentialManager => _credentialManager ??= ComponentHub.GetComponentManager<CredentialManager>();
+
+        /// <summary>
+        /// Gets the manager responsible for the second factor of internal accounts: the codes
+        /// of an authenticator app, the recovery codes, and whether the installation demands it.
+        /// </summary>
+        public static ISecondFactorManager SecondFactorManager => _secondFactorManager ??= ComponentHub.GetComponentManager<SecondFactorManager>();
 
         /// <summary>
         /// Gets the saved-search manager responsible for the per-identity saved searches
@@ -908,6 +970,7 @@ namespace KleeneStar.Core
 
         /// <summary>
         /// Returns the address of the link library, for <c>ControlFormItemInputText.LinkLibraryUri</c>.
+        /// Where the request addresses an object, the library offers its attachments first.
         /// </summary>
         /// <param name="renderContext">The render context.</param>
         /// <returns>The address, or <see langword="null"/> where the sitemap does not know it.</returns>
@@ -915,9 +978,51 @@ namespace KleeneStar.Core
         {
             // without a running host there is no sitemap, and an editor without a library is
             // still an editor
-            return CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null
+            if (CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null)
+            {
+                return null;
+            }
+
+            var links = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
+            var key = renderContext?.Request?.GetParameter<ObjectKeyParameter>()?.Value;
+
+            return string.IsNullOrWhiteSpace(key) ? links : links?.Add(new UriQuery("object", key));
+        }
+
+        /// <summary>
+        /// Returns the address of the media of the object the request addresses, for
+        /// <c>ControlFormItemInputText.ImageLibraryUri</c> and <c>ImageUploadUri</c>: the image
+        /// dialog lists the object's pictures, and what is uploaded, pasted or dropped is
+        /// attached to it.
+        /// </summary>
+        /// <remarks>
+        /// Only for editors of an existing object. A copy or create dialog must not name it, its
+        /// uploads would be attached to the object the page shows.
+        /// </remarks>
+        /// <param name="renderContext">The render context carrying the object key.</param>
+        /// <returns>The address, or <see langword="null"/> without an object.</returns>
+        public static IUri EditorMedia(IRenderControlContext renderContext)
+        {
+            var key = renderContext?.Request?.GetParameter<ObjectKeyParameter>()?.Value;
+
+            return string.IsNullOrWhiteSpace(key) || CoreHub.ComponentHub?.SitemapManager is null || CoreHub.ApplicationContext is null
                 ? null
-                : CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Links>();
+                : CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Media>()?
+                    .Add(new UriQuery("object", key));
+        }
+
+        /// <summary>
+        /// Offers the pictures of the addressed object to every rich-text input among the given
+        /// ones (see <see cref="EditorMedia"/>).
+        /// </summary>
+        /// <param name="inputs">The inputs of a dialog that edits an existing object.</param>
+        public static void AttachEditorMedia(IEnumerable<IControlFormItemInput> inputs)
+        {
+            foreach (var input in inputs.OfType<ControlFormItemInputText>())
+            {
+                input.ImageLibraryUri = EditorMedia;
+                input.ImageUploadUri = EditorMedia;
+            }
         }
     }
 }

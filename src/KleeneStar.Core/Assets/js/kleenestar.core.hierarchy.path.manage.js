@@ -37,7 +37,7 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
     /**
      * The class marking the confirmation removing a path (HierarchyPathDeleteFormFragment.FormClass).
      */
-    static DELETE_FORM = "ks-hierarchypath-delete";
+    static DELETE_FORM = "wx-kleenestar-hierarchypath-delete";
 
     /**
      * The event announcing on the document that a path was moved (HierarchyPathMoveAction).
@@ -493,32 +493,14 @@ kleenestar.core.HierarchyPathManageCtrl = class extends webexpress.webui.Ctrl {
 
     /**
      * Tells whether a saved form was the confirmation removing a path. The page's form dialog
-     * keeps only the classes beginning with "wx" when it takes the form in, so the form is
-     * recognised by what it did: a deletion through the endpoint this dialog creates paths at.
+     * keeps only the classes beginning with "wx" when it takes the form in, as this one does.
      * @param {Event} event - The saved event.
      * @returns {boolean} True when a path was removed.
      */
     _isRemoval(event) {
         const form = event?.detail?.form || event?.target;
 
-        if (!form) {
-            return false;
-        }
-        if (form.classList?.contains(kleenestar.core.HierarchyPathManageCtrl.DELETE_FORM)) {
-            return true;
-        }
-
-        const ctrl = webexpress.webui.Controller.getInstanceByElement(form);
-        const path = (uri) => {
-            try {
-                return uri ? new URL(uri, window.location.origin).pathname.replace(/\/+$/, "").toLowerCase() : null;
-            } catch {
-                return null;
-            }
-        };
-        const api = path(ctrl?.options?.api);
-
-        return ctrl?.mode === "delete" && api !== null && api === path(this._createUri);
+        return form?.classList?.contains(kleenestar.core.HierarchyPathManageCtrl.DELETE_FORM) === true;
     }
 
     /**

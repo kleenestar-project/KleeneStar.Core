@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -144,8 +143,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             var name = latest.CreatedBy?.Name ?? latest.CreatedByName;
 
             var message = authorId == Guid.Empty || string.IsNullOrWhiteSpace(name)
-                ? WebUtility.HtmlEncode(I18N.Translate(request, "kleenestar.core:object.changed.message.system"))
-                : I18N.Translate(request, "kleenestar.core:object.changed.message", WebUtility.HtmlEncode(name));
+                ? I18N.Translate(request, "kleenestar.core:object.changed.message.system")
+                : I18N.Translate(request, "kleenestar.core:object.changed.message", name);
 
             return new
             {

@@ -55,6 +55,14 @@ namespace KleeneStar.Core.WebManager
         IIdentitySessionManager RevokeOthers(IRequest request);
 
         /// <summary>
+        /// Ends every session of an account, because what it was signed in with no longer
+        /// suffices.
+        /// </summary>
+        /// <param name="ownerId">The account.</param>
+        /// <returns>The current instance for method chaining.</returns>
+        IIdentitySessionManager RevokeAll(Guid ownerId);
+
+        /// <summary>
         /// Decides whether a sign-in may still act, and records that it did.
         /// </summary>
         /// <remarks>

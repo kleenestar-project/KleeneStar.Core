@@ -82,6 +82,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                 Name = I18N.Translate(request, "kleenestar.core:object.kind.issues.filter.favorites")
             };
 
+            yield return global::KleeneStar.Core.WebRestApi.ObjectKindQuickfilter.PendingApproval(request);
+
             var workspaceKey = request?.GetParameter<WorkspaceKeyParameter>()?.Value;
 
             foreach (var item in CustomQuickfilterSupport.Items(TabViewKey(request), workspaceKey, request))

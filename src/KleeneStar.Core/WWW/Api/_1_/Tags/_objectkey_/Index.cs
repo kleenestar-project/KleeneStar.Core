@@ -28,6 +28,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tags._objectkey_
     [ObjectKeySegment]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiTag
     {
         /// <summary>

@@ -1,3 +1,5 @@
+using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebSeed;
 using KleeneStar.Model.Entities;
 
 namespace KleeneStar.Core.Test.WebManager
@@ -56,6 +58,65 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(comment.Content, loaded.Content);
             Assert.NotNull(loaded.Author);
             Assert.Equal("Test Author", loaded.Author.Name);
+        }
+
+        /// <summary>
+        /// A tag typed into a comment is stored as text, by adding as well as by editing.
+        /// </summary>
+        [Fact]
+        public void TypedMarkup_IsStoredAsText()
+        {
+            Seed(nameof(TypedMarkup_IsStoredAsText));
+
+            const string typed = "<script>alert(1)</script>";
+            var comment = SampleComment(typed);
+
+            CoreHub.CommentManager.Add(comment);
+            var added = CoreHub.CommentManager.GetComment(comment.Id);
+            Assert.False(added.Content.StartsWith('<'));
+            Assert.Equal(typed, ProseText.ToPlainText(added.Content));
+
+            added.Content = "<b>edited</b>";
+            CoreHub.CommentManager.Update(added);
+            Assert.Equal("<b>edited</b>", ProseText.ToPlainText(CoreHub.CommentManager.GetComment(comment.Id).Content));
+        }
+
+        /// <summary>
+        /// Verifies that comments and descriptions stored as markup become documents once and that
+        /// every other text and the change date are left alone.
+        /// </summary>
+        [Fact]
+        public async Task StoredMarkup_IsConvertedOnce()
+        {
+            Seed(nameof(StoredMarkup_IsConvertedOnce));
+
+            var changed = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            Guid markup = Guid.NewGuid(), plain = Guid.NewGuid();
+
+            using (var db = CoreHubFixture.CreateDbContext(nameof(StoredMarkup_IsConvertedOnce)))
+            {
+                db.Comments.Add(new Comment { Id = markup, ObjectId = ObjectId, AuthorId = AuthorId, Content = "<p>Use <strong>A03</strong></p>", Updated = changed });
+                db.Comments.Add(new Comment { Id = plain, ObjectId = ObjectId, AuthorId = AuthorId, Content = "1 < 2", Updated = changed });
+                db.Objects.Single(x => x.Id == ObjectId).Description = "<h2>Welcome</h2>";
+                db.SaveChanges();
+            }
+
+            using (var db = CoreHubFixture.CreateDbContext(nameof(StoredMarkup_IsConvertedOnce)))
+            {
+                await new StoredMarkupSeed().SeedAsync(db);
+                await new StoredMarkupSeed().SeedAsync(db);
+            }
+
+            using (var db = CoreHubFixture.CreateDbContext(nameof(StoredMarkup_IsConvertedOnce)))
+            {
+                var converted = db.Comments.Single(x => x.Id == markup);
+
+                Assert.Equal("Use A03", ProseText.ToPlainText(converted.Content));
+                Assert.Contains("bold", converted.Content);
+                Assert.Equal(changed, converted.Updated);
+                Assert.Equal("1 < 2", db.Comments.Single(x => x.Id == plain).Content);
+                Assert.Equal("Welcome", ProseText.ToPlainText(db.Objects.Single(x => x.Id == ObjectId).Description));
+            }
         }
 
         /// <summary>

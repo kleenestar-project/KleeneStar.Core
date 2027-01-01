@@ -13,6 +13,7 @@ namespace KleeneStar.Core.WWW.Issues
     /// no content of its own.
     /// </summary>
     [WebIcon<IconListCheck>]
+    [Title("kleenestar.core:object.kind.issues.label")]
     [SegmentHidden]
     [Scope<IScopeGeneral>]
     [Cache]

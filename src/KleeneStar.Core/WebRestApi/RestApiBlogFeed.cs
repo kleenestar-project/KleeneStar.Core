@@ -46,19 +46,7 @@ namespace KleeneStar.Core.WebRestApi
         private const int MaxImages = 5;
 
         /// <summary>
-        /// Matches the source of a picture in the body of a post.
-        /// </summary>
-        [GeneratedRegex("<img\\b[^>]*?\\bsrc\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-        private static partial Regex ImageRegex();
-
-        /// <summary>
-        /// Matches any tag, so the teaser can be taken from the text under the markup.
-        /// </summary>
-        [GeneratedRegex("<[^>]*>")]
-        private static partial Regex TagRegex();
-
-        /// <summary>
-        /// Matches a run of whitespace, which is what dropping the tags leaves behind.
+        /// Matches a run of whitespace.
         /// </summary>
         [GeneratedRegex("\\s+")]
         private static partial Regex WhitespaceRegex();
@@ -158,9 +146,7 @@ namespace KleeneStar.Core.WebRestApi
         /// </summary>
         private static IEnumerable<string> BuildImages(Model.Entities.Object post)
         {
-            var images = ImageRegex().Matches(ProseText.ToHtml(post.Description) ?? string.Empty)
-                .Select(x => x.Groups[1].Value)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
+            var images = ProseText.Images(post.Description)
                 .Take(MaxImages)
                 .ToList();
 
@@ -203,14 +189,11 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Takes the teaser from the text under the markup of a post.
+        /// Takes the teaser from the words of a post.
         /// </summary>
         private static string BuildTeaser(string description)
         {
-            var text = TagRegex().Replace(ProseText.ToHtml(description) ?? string.Empty, " ")
-                .Replace("&nbsp;", " ", StringComparison.OrdinalIgnoreCase);
-
-            text = WhitespaceRegex().Replace(text, " ").Trim();
+            var text = WhitespaceRegex().Replace(ProseText.ToPlainText(description) ?? string.Empty, " ").Trim();
 
             if (text.Length <= TeaserLength)
             {

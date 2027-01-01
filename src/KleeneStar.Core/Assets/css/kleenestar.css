@@ -57,30 +57,32 @@
     margin-bottom: 0;
 }
 
-.wx-kleenestar-prose h1,
-.wx-kleenestar-prose h2,
-.wx-kleenestar-prose h3,
-.wx-kleenestar-object-prose h1,
-.wx-kleenestar-object-prose h2,
-.wx-kleenestar-object-prose h3 {
+/* headings look the same wherever a text is read or written: the reading view, the editor's
+   writing surface and its preview */
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) :is(h1, h2, h3, h4, h5, h6) {
     margin: 1.5em 0 0.5em 0;
     font-weight: 600;
     line-height: 1.3;
 }
 
-.wx-kleenestar-prose h1,
-.wx-kleenestar-object-prose h1 {
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) h1 {
     font-size: 1.4rem;
 }
 
-.wx-kleenestar-prose h2,
-.wx-kleenestar-object-prose h2 {
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) h2 {
     font-size: 1.2rem;
 }
 
-.wx-kleenestar-prose h3,
-.wx-kleenestar-object-prose h3 {
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) h3 {
     font-size: 1.05rem;
+}
+
+:is(.wx-kleenestar-prose, .wx-kleenestar-object-prose, .wx-editor-content, .wx-editor-form-preview) :is(h4, h5, h6) {
+    font-size: 1rem;
+}
+
+:is(.wx-editor-content, .wx-editor-form-preview) > :is(h1, h2, h3, h4, h5, h6):first-child {
+    margin-top: 0;
 }
 
 /* a quotation is the one place in the object view where a second vertical line is worth its
@@ -277,7 +279,8 @@
     font-size: 0.875em;
 }
 
-/* choices, priorities, yes/no and tags read as chips */
+/* choices, priorities, yes/no and tags read as chips. The color stands on the fill, the border
+   and the glyph, never on the text: a choice brings any color, and most are not readable */
 .ks-field-chips {
     display: flex;
     flex-wrap: wrap;
@@ -294,9 +297,13 @@
     font-size: 0.8125em;
     font-weight: 500;
     line-height: 1.5;
+    color: var(--wx-body-color);
+    background: color-mix(in srgb, var(--ks-chip-color) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ks-chip-color) 55%, transparent);
+}
+
+.ks-field-chip > i {
     color: var(--ks-chip-color);
-    background: color-mix(in srgb, var(--ks-chip-color) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--ks-chip-color) 30%, transparent);
 }
 
 .ks-field-chip::before {
@@ -318,6 +325,32 @@
 
 .ks-field-chip-tag::before {
     content: none;
+}
+
+/* a chip with an icon of its own needs no dot before it */
+.ks-field-chip:has(> i)::before {
+    content: none;
+}
+
+/* the many columns of the approvals would shrink to nothing on a narrow page; the rows keep a
+   readable width instead and the table scrolls sideways */
+#approval-approvals-table .wx-table :is(.wx-table-row, .wx-grid-row) {
+    min-width: 78rem;
+}
+
+#approval-policies-table .wx-table :is(.wx-table-row, .wx-grid-row) {
+    min-width: 64rem;
+}
+
+/* the mark of an unfinished block shows on unfinished blocks only; the icon font's own display
+   would show it on every one */
+.wx-blocks-head > .wx-blocks-missing {
+    display: none;
+}
+
+.wx-blocks-incomplete > .wx-blocks-head > .wx-blocks-missing,
+.wx-blocks-incomplete > .wx-blocks-head-wrap > .wx-blocks-head > .wx-blocks-missing {
+    display: inline-block;
 }
 
 .ks-field-color {
@@ -390,7 +423,7 @@
 }
 
 .ks-field-sheet-more-summary:focus-visible {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color, var(--wx-link-color));
     outline-offset: 1px;
 }
 
@@ -477,6 +510,17 @@
     color: var(--wx-secondary-color);
 }
 
+/* the section of the status wears the color of the state on its icon and guide line. the label is
+   text, and most of these colors do not read as text on a light page */
+#object-property-workflow-section > .wx-section-header .wx-section-title {
+    color: var(--wx-secondary-color);
+}
+
+/* the same in the menu of the states an object can move to: the glyph shows the color */
+.ks-workflow-target > i {
+    color: var(--ks-state-color, inherit);
+}
+
 #wx-content-property .wx-section-body > div:has(> span[id$="_name"]) > i {
     color: var(--wx-secondary-color);
     width: 1em;
@@ -548,7 +592,7 @@
     display: contents;
 }
 
-.ks-comment-dock #object-comments-section > .wx-section-wrapper > .wx-section-body {
+.ks-comment-dock :is(#object-comments-section, #object-approvals-dock-section) > .wx-section-wrapper > .wx-section-body {
     max-height: 40vh;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -577,6 +621,24 @@
 
 .ks-change-flash {
     animation: ks-change-flash 1s ease-out;
+}
+
+/* the secret of a new access token: one long word, shown in full and selected with a click */
+.ks-token-secret {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--wx-border-color, #dee2e6);
+    border-radius: 0.375rem;
+    background-color: var(--wx-body-bg, #ffffff);
+    color: var(--wx-body-color, #212529);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+/* once the token exists, its form leaves only the message holding the secret */
+.wx-kleenestar-token-created .wx-restform-confirm ~ * {
+    display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1303,7 +1365,7 @@ body:has(.ks-welcome) #wx-header-notifications {
     padding: 0 0.3rem;
     border-radius: 0.55rem;
     background: var(--wx-danger, #dc3545);
-    color: #fff;
+    color: var(--wx-danger-contrast);
     font-size: 0.7rem;
     font-weight: 600;
     line-height: 1.1rem;
@@ -1332,7 +1394,7 @@ body:has(.ks-welcome) #wx-header-notifications {
     padding: 0.2em 0.6em;
     border-radius: 1rem;
     background: var(--wx-danger, #dc3545);
-    color: #fff;
+    color: var(--wx-danger-contrast);
     font-size: 0.75em;
     font-weight: 600;
     line-height: 1.2;
@@ -1385,6 +1447,8 @@ body:has(.ks-welcome) #wx-header-notifications {
 
 .ks-notification-summary p {
     margin: 0;
+    /* the comment of a share keeps its lines */
+    white-space: pre-line;
 }
 
 .ks-notification-summary a {
@@ -1428,7 +1492,7 @@ body:has(.ks-welcome) #wx-header-notifications {
    glyph, so every title bar starts with an icon */
 dialog.modal > .modal-header:not(:has(> .wx-modal-icon))::before,
 dialog.modal > form > .modal-header:not(:has(> .wx-modal-icon))::before,
-.wx-graph-modal-header > span:first-child::before {
+.wx-graph-modal-header:not(:has(> .wx-modal-icon)) > span:first-child::before {
     content: "";
     display: inline-block;
     flex: 0 0 auto;
@@ -1440,7 +1504,7 @@ dialog.modal > form > .modal-header:not(:has(> .wx-modal-icon))::before,
     mask: url("../../webexpress.webui/assets/icons/control-modal.svg") center / contain no-repeat;
 }
 
-.wx-graph-modal-header > span:first-child::before {
+.wx-graph-modal-header:not(:has(> .wx-modal-icon)) > span:first-child::before {
     margin-inline-end: 0.5rem;
 }
 
@@ -1532,7 +1596,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     text-decoration: none;
 }
 
-:is(.ks-field-edit-wizard, dialog:has(.ks-field-edit-wizard)) .wx-restwizard-finish {
+:is(.wx-kleenestar-field-edit-wizard, dialog:has(.wx-kleenestar-field-edit-wizard)) .wx-restwizard-finish {
     --wx-btn-color: var(--wx-success-contrast);
     --wx-btn-bg: var(--wx-success);
     --wx-btn-border-color: var(--wx-success);
@@ -1711,11 +1775,14 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     white-space: nowrap;
 }
 
+/* the color of a state stands on the fill and the border, not on the text, which most of these
+   colors would leave unreadable */
 .ks-co-chip {
     font-size: 0.75rem;
     padding: 0.05rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--ks-co-tone) 55%, transparent);
     border-radius: 999px;
-    color: var(--ks-co-tone);
+    color: var(--wx-body-color);
     background: color-mix(in srgb, var(--ks-co-tone) 14%, transparent);
     white-space: nowrap;
 }
@@ -1741,7 +1808,10 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-addon-children,
 .ks-addon-related,
 .ks-addon-toc,
-.ks-addon-news {
+.ks-addon-news,
+.ks-addon-history,
+.ks-addon-labels,
+.ks-addon-gantt {
     white-space: normal;
 }
 
@@ -1856,6 +1926,372 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 
 .ks-addon-row > .ks-co-chip {
     flex: 0 0 auto;
+}
+
+/* a parent the filter did not select, there so its branch can be read */
+.ks-addon-context {
+    opacity: 0.6;
+}
+
+/* the list with columns: wider than the page it scrolls in its frame, not the page */
+.ks-addon-table-wrap {
+    overflow-x: auto;
+}
+
+.ks-addon-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ks-addon-table th,
+.ks-addon-table td {
+    padding: 0.35rem 0.5rem;
+    text-align: start;
+    vertical-align: baseline;
+    border-bottom: 1px solid var(--wx-border-color);
+}
+
+.ks-addon-table thead th {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--wx-secondary-color);
+    border-bottom-width: 2px;
+}
+
+.ks-addon-table-title {
+    font-weight: normal;
+}
+
+.ks-addon-history-latest {
+    margin: 0;
+}
+
+/* -------------------------------------------------------------- tiles (objects, pages, posts, days) */
+
+/* as many as fit side by side, each at least as wide as a title needs; the tiles of a row are of
+   one height. named with its host, because the reading view indents every list of the prose */
+:is(.ks-addon-list, .ks-addon-children, .ks-addon-related, .ks-addon-news) > ul.ks-addon-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0;
+}
+
+.ks-addon-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius-lg, 0.5rem);
+    background: var(--wx-body-bg);
+    color: var(--wx-body-color);
+    line-height: 1.4;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ks-addon-tile:hover {
+    border-color: color-mix(in srgb, var(--wx-primary) 45%, var(--wx-border-color));
+    box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+}
+
+/* the picture of the page; a tile without one shows the icon of its class in the same place */
+.ks-addon-tile-cover {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    max-height: 11rem;
+    overflow: hidden;
+    border-bottom: 1px solid var(--wx-border-color);
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--wx-primary) 22%, var(--wx-body-bg)),
+        color-mix(in srgb, var(--wx-primary) 5%, var(--wx-body-bg)));
+}
+
+.ks-addon-tile-cover > .ks-addon-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: var(--wx-border-radius-lg, 0.5rem);
+    font-size: 3rem;
+    line-height: 1;
+    text-align: center;
+    opacity: 0.6;
+}
+
+.ks-addon-tile-cover > .ks-addon-tile-picture {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.ks-addon-tile:hover > .ks-addon-tile-cover > .ks-addon-tile-picture {
+    transform: scale(1.04);
+}
+
+.ks-addon-tile-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.9rem 1rem;
+}
+
+.ks-addon-tile-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.ks-addon-tile-name {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+/* the key of an object, or the day of an entry, above the title */
+.ks-addon-tile-above {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+
+/* the icon of the class on a tinted square */
+.ks-addon-tile-emblem {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: var(--wx-border-radius, 0.375rem);
+    background: color-mix(in srgb, var(--wx-primary) 10%, var(--wx-body-bg));
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.ks-addon-tile-emblem > .ks-addon-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+    text-align: center;
+    vertical-align: 0;
+}
+
+/* the day of an entry as the leaf of a calendar */
+.ks-addon-tile-leaf {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    width: 3rem;
+    overflow: hidden;
+    border: 1px solid var(--wx-border-color);
+    border-radius: var(--wx-border-radius, 0.375rem);
+    text-align: center;
+    line-height: 1.25;
+}
+
+.ks-addon-tile-leaf-month {
+    padding: 0.05rem 0;
+    background: color-mix(in srgb, var(--wx-primary) 14%, var(--wx-body-bg));
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.ks-addon-tile-leaf-day {
+    padding-top: 0.1rem;
+    font-size: 1.3rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ks-addon-tile-leaf-weekday {
+    padding-bottom: 0.1rem;
+    color: var(--wx-secondary-color);
+    font-size: 0.7rem;
+}
+
+.ks-addon-tile-leaf-today {
+    border-color: var(--wx-primary);
+}
+
+.ks-addon-tile-leaf-today > .ks-addon-tile-leaf-month {
+    background: var(--wx-primary);
+    color: var(--wx-primary-contrast);
+}
+
+.ks-addon-tile-title {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.ks-addon-tile-title:focus-visible {
+    outline: none;
+}
+
+.ks-addon-tile:hover .ks-addon-tile-title {
+    color: var(--wx-link-color);
+}
+
+/* the link covers the tile */
+.ks-addon-tile-title::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--wx-border-radius-lg, 0.5rem);
+}
+
+/* so the whole tile shows its focus: on the surface of the link, which lies above the picture,
+   and inside, because the last tile of a row ends where the page is cut */
+.ks-addon-tile-title:focus-visible::after {
+    outline: 3px solid var(--wx-focus-ring-color, var(--wx-link-color));
+    outline-offset: -3px;
+}
+
+/* cut in the line it stands on and not in the link, whose surface has to stay whole */
+.ks-addon-tile-title > span,
+.ks-addon-tile-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.ks-addon-tile-text {
+    -webkit-line-clamp: 3;
+    color: var(--wx-secondary-color);
+    font-size: 0.875rem;
+}
+
+.ks-addon-tile-below,
+.ks-addon-tile-meta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wx-secondary-color);
+    font-size: 0.8rem;
+}
+
+/* the chosen columns: the label beside its value */
+.ks-addon-tile-cells {
+    display: grid;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    gap: 0.3rem 0.75rem;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.ks-addon-tile-cells > dt {
+    color: var(--wx-secondary-color);
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+
+.ks-addon-tile-cells > dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* the links of a reference lead elsewhere than the tile and lie above its surface */
+.ks-addon-tile-cells a {
+    position: relative;
+    z-index: 1;
+}
+
+/* state and origin stand at the bottom, whatever is above them, under the line the framework's
+   tiles have there (webexpress.webui.tile.css) */
+.ks-addon-tile-foot {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--wx-border-color, #dee2e6);
+}
+
+.ks-addon-tile-foot > .ks-co-chip {
+    flex: none;
+}
+
+.ks-addon-tiles + .ks-addon-quiet {
+    display: block;
+    margin-top: 0.5rem;
+}
+
+.ks-addon-tiles-more {
+    margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ks-addon-tile,
+    .ks-addon-tile-cover > .ks-addon-tile-picture {
+        transition: none;
+    }
+
+    .ks-addon-tile:hover,
+    .ks-addon-tile:hover > .ks-addon-tile-cover > .ks-addon-tile-picture {
+        transform: none;
+    }
+}
+
+@media print {
+    .ks-addon-tile {
+        break-inside: avoid;
+        box-shadow: none;
+    }
+
+    .ks-addon-tiles-more {
+        display: none;
+    }
+}
+
+/* -------------------------------------------------------------- labels of a workspace */
+
+.ks-addon-labels > ul.ks-addon-label-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ks-addon-label {
+    display: inline-block;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid var(--wx-border-color);
+    border-radius: 1rem;
+    text-decoration: none;
+}
+
+.ks-addon-label-count {
+    color: var(--wx-secondary-color);
+    font-size: 0.8em;
+    font-variant-numeric: tabular-nums;
 }
 
 /* -------------------------------------------------------------- key figure */
@@ -1979,6 +2415,53 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-bottom: 0;
 }
 
+/* -------------------------------------------------------------- page break and orientation */
+
+/* the editor marks the break with a line and its name; whoever reads the page sees nothing */
+.ks-addon-pagebreak {
+    align-items: center;
+    color: var(--wx-secondary-color);
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+}
+
+.ks-addon-pagebreak::before,
+.ks-addon-pagebreak::after {
+    border-top: 1px dashed var(--wx-border-color);
+    content: "";
+    flex: 1 1 auto;
+}
+
+.wx-content-addon > .ks-addon-pagebreak {
+    display: none;
+}
+
+@page ks-landscape {
+    size: landscape;
+}
+
+@page ks-portrait {
+    size: portrait;
+}
+
+@media print {
+    .wx-content-addon > .ks-addon-pagebreak {
+        break-after: page;
+        display: block;
+        height: 0;
+        overflow: hidden;
+    }
+
+    .wx-content-addon.ks-addon-orientation {
+        page: ks-landscape;
+    }
+
+    .wx-content-addon.ks-addon-orientation[data-orientation="portrait"] {
+        page: ks-portrait;
+    }
+}
+
 /* -------------------------------------------------------------- saved searches */
 
 /* the save and share buttons of the search page (SavedSearchAdvancedSearch), placed by the
@@ -2043,17 +2526,13 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     display: none;
 }
 
-.ks-insight-reports-field select {
+.ks-insight-reports-field .ks-choice {
     min-width: 11rem;
-    padding: 0.3rem 0.5rem;
     font-size: 0.875rem;
-    color: inherit;
-    background: var(--wx-body-bg);
-    border: 1px solid var(--wx-border-color);
-    border-radius: var(--wx-border-radius, 0.375rem);
+    color: var(--wx-body-color);
 }
 
-.ks-insight-reports-report {
+.ks-insight-reports-field .ks-insight-reports-report {
     min-width: 16rem;
 }
 
@@ -2131,8 +2610,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 
 @media (max-width: 40rem) {
     .ks-insight-reports-field,
-    .ks-insight-reports-field select,
-    .ks-insight-reports-report {
+    .ks-insight-reports-field .ks-choice {
         min-width: 0;
         width: 100%;
     }
@@ -2174,7 +2652,8 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     overflow: hidden;
     border-radius: 50%;
     background: color-mix(in srgb, var(--wx-primary) 18%, transparent);
-    color: var(--wx-primary);
+    /* the primary color itself does not read on its own tint */
+    color: var(--wx-primary-text-emphasis, var(--wx-primary));
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -2249,19 +2728,14 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     font-size: 0.7rem;
     font-weight: 600;
     --ks-status-color: var(--wx-secondary-color);
-    color: var(--ks-status-color);
-    background: color-mix(in srgb, var(--ks-status-color) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ks-status-color) 55%, transparent);
+    color: var(--wx-body-color);
+    background: color-mix(in srgb, var(--ks-status-color) 14%, transparent);
 }
 
 .ks-person-status-success { --ks-status-color: var(--wx-success); }
 .ks-person-status-danger { --ks-status-color: var(--wx-danger); }
 .ks-person-status-pending { --ks-status-color: var(--wx-warning); }
-
-/* yellow text on a yellow wash falls far short of 4.5:1; the pending chip darkens its text
-   towards the body colour and keeps the yellow wash */
-.ks-person-status-pending {
-    color: color-mix(in srgb, var(--wx-warning) 45%, var(--wx-body-color));
-}
 
 .ks-person-action {
     flex: 0 0 auto;
@@ -2887,7 +3361,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.04em;
-    color: var(--wx-primary);
+    color: var(--wx-primary-text-emphasis, var(--wx-primary));
 }
 
 .ks-transfer-card-body {
@@ -3124,7 +3598,10 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-transfer-drop-over {
     border-color: var(--wx-primary);
     background: var(--wx-primary-bg-subtle, var(--wx-tertiary-bg));
-    outline: none;
+}
+
+.ks-transfer-drop:focus-visible {
+    outline: 2px solid var(--wx-focus-ring-color, var(--wx-link-color));
 }
 
 .ks-transfer-drop-chosen {
@@ -3274,8 +3751,9 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-left: auto;
     padding: 0.05rem 0.55rem;
     border-radius: 999px;
-    border: 1px solid var(--ks-transfer-tone);
-    color: var(--ks-transfer-tone);
+    border: 1px solid color-mix(in srgb, var(--ks-transfer-tone) 55%, transparent);
+    color: var(--wx-body-color);
+    background: color-mix(in srgb, var(--ks-transfer-tone) 14%, transparent);
     font-size: 0.75rem;
     font-weight: 600;
 }
@@ -3717,7 +4195,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     margin-right: .375rem;
     border-radius: 50%;
     background: var(--wx-primary);
-    color: #fff;
+    color: var(--wx-primary-contrast);
     font-size: .75rem;
     font-weight: 600;
 }
@@ -3793,9 +4271,10 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     flex: 1 1 auto;
 }
 
-.ks-hierarchypath-entry-settings .form-select {
-    width: auto;
-    max-width: 100%;
+.ks-hierarchypath-entry-settings .ks-choice {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+    max-width: 24rem;
 }
 
 .ks-hierarchypath-entry-settings .form-check {
@@ -3978,7 +4457,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-dashboard-query {
     flex: 0 0 auto;
     padding: 0.75rem;
-    border-bottom: 1px solid var(--bs-border-color);
+    border-bottom: 1px solid var(--wx-border-color);
 }
 
 .ks-dashboard:not(:has(.wx-dashboard-queryable)) > .ks-dashboard-query {
@@ -4039,6 +4518,48 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 .ks-dw-item > .ks-co-chip {
     flex: none;
     margin-top: 0.1rem;
+}
+
+.ks-dw-table-wrap {
+    overflow-x: auto;
+}
+
+.ks-dw-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ks-dw-table th {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    color: var(--wx-secondary-color);
+    border-bottom: 2px solid var(--wx-border-color);
+}
+
+.ks-dw-table td {
+    padding: 0.35rem 0.5rem;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--wx-border-color-translucent, var(--wx-border-color));
+}
+
+.ks-dw-table td.ks-dw-table-title {
+    width: 100%;
+    max-width: 0;
+    min-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ks-dw-table-context {
+    opacity: 0.6;
+}
+
+.ks-dw-table-title .ks-dw-icon {
+    margin: 0 0.4rem 0 0;
+    vertical-align: -0.15rem;
 }
 
 .ks-dw-number {
@@ -4222,7 +4743,7 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 
 .wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite.active {
     opacity: 1;
-    color: var(--bs-warning);
+    color: var(--wx-warning);
 }
 
 .wx-sidebar .ks-sidebar-favorite-row > .ks-sidebar-favorite i {
@@ -4232,4 +4753,326 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
 /* folded to the rail the sidebar shows the initials only */
 .wx-sidebar .wx-sidebar-rail > .ks-sidebar-favorite {
     display: none;
+}
+
+/* -------------------------------------------------------------- heading numbering */
+
+/* #wx-content is left out throughout: the shell's page frame carries the class of a document
+   too, and the title of the page is no heading of the text */
+
+/* a table of contents with the option "number headings" numbers the headings of its document;
+   the numbers are counters only, the text stays untouched. The highest level the document
+   uses leads the number: a text whose first headings are h2 reads 1, 1.1 rather than 0.1 */
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) {
+    counter-reset: ks-h1 ks-h2 ks-h3 ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h1:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h1;
+    counter-reset: ks-h2 ks-h3 ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h2:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h2;
+    counter-reset: ks-h3 ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h3;
+    counter-reset: ks-h4 ks-h5 ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h4;
+    counter-reset: ks-h5 ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h5;
+    counter-reset: ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *) {
+    counter-increment: ks-h6;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h1:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h2:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h1) "." counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) "." counter(ks-h6) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h2:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h2) "." counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) "." counter(ks-h6) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) "." counter(ks-h4) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) " ";
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"]):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: counter(ks-h3) "." counter(ks-h4) "." counter(ks-h5) "." counter(ks-h6) " ";
+}
+
+/* the entries of the list carry the same numbers; the framework tells their level by the
+   indent alone */
+.wx-document-toc[data-numbered="yes"] ol {
+    counter-reset: ks-t1 ks-t2 ks-t3 ks-t4 ks-t5 ks-t6;
+    list-style: none;
+    padding-left: 0;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 0em"] {
+    counter-increment: ks-t1;
+    counter-reset: ks-t2 ks-t3 ks-t4 ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 1em"] {
+    counter-increment: ks-t2;
+    counter-reset: ks-t3 ks-t4 ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 2em"] {
+    counter-increment: ks-t3;
+    counter-reset: ks-t4 ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 3em"] {
+    counter-increment: ks-t4;
+    counter-reset: ks-t5 ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 4em"] {
+    counter-increment: ks-t5;
+    counter-reset: ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 5em"] {
+    counter-increment: ks-t6;
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 0em"]::before {
+    content: counter(ks-t1) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 1em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 2em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 3em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 4em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) " ";
+}
+
+.wx-document-toc[data-numbered="yes"] li[style*="margin-left: 5em"]::before {
+    content: counter(ks-t1) "." counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) "." counter(ks-t6) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 1em"]::before {
+    content: counter(ks-t2) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 2em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 3em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"]::before {
+    content: counter(ks-t2) "." counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) "." counter(ks-t6) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 2em"]::before {
+    content: counter(ks-t3) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 3em"]::before {
+    content: counter(ks-t3) "." counter(ks-t4) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 4em"]::before {
+    content: counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) " ";
+}
+
+.wx-document-toc[data-numbered="yes"]:not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"]::before {
+    content: counter(ks-t3) "." counter(ks-t4) "." counter(ks-t5) "." counter(ks-t6) " ";
+}
+
+/* without the numbering option the list carries no numbers: the framework's ordered list
+   would count its entries flat, whatever the headings are */
+:is(.wx-content:not(#wx-content), .wx-editor-content) .wx-document-toc ol,
+.wx-document-toc ol {
+    list-style: none;
+    padding-left: 0;
+}
+
+/* the levels option counts from the highest level the document uses: deeper entries leave the
+   list, deeper headings carry no number */
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 1em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 2em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 2em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 3em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 3em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="1"]:has(li[style*="margin-left: 4em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"], li[style*="margin-left: 3em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h2:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h3:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h3:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h3:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h4:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *), h3:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h4:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *), h3:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="1"]):has(h5:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *), h3:not(.ks-addon-news *, .ks-addon-include *), h4:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 2em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="2"]:has(li[style*="margin-left: 3em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"], li[style*="margin-left: 2em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h3:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h3:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h3:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="2"]):has(h4:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *), h3:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 3em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="3"]:has(li[style*="margin-left: 2em"]):not(:has(li[style*="margin-left: 0em"], li[style*="margin-left: 1em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h4:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="3"]):has(h3:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *), h2:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="4"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 4em"],
+.wx-document-toc[data-levels="4"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"],
+.wx-document-toc[data-levels="4"]:has(li[style*="margin-left: 1em"]):not(:has(li[style*="margin-left: 0em"])) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="4"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h5:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="4"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before,
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="4"]):has(h2:not(.ks-addon-news *, .ks-addon-include *)):not(:has(h1:not(.ks-addon-news *, .ks-addon-include *))) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+.wx-document-toc[data-levels="5"]:has(li[style*="margin-left: 0em"]) li[style*="margin-left: 5em"] {
+    display: none;
+}
+
+:is(.wx-content:not(#wx-content), .wx-editor-content):has(.wx-document-toc[data-numbered="yes"][data-levels="5"]):has(h1:not(.ks-addon-news *, .ks-addon-include *)) h6:not(.ks-addon-news *, .ks-addon-include *, .wx-editor-frame-toolbar *, .wx-document-toc *)::before {
+    content: none;
+}
+
+/* the slim form editor of a service request */
+.ks-portal-form-list {
+    counter-reset: none;
+    list-style: none;
+}
+
+.ks-portal-form-handle {
+    cursor: grab;
+}
+
+.ks-portal-form-mode {
+    min-width: 12rem;
 }

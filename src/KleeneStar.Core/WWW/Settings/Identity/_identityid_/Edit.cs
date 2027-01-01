@@ -10,7 +10,7 @@ namespace KleeneStar.Core.WWW.Settings.Identity._identityid_
     /// <summary>
     /// Represents a page for editing an identity.
     /// </summary>
-    [WebIcon<IconPlus>]
+    [WebIcon<IconPen>]
     [Title("kleenestar.core:setting.identity.edit.title")]
     [Scope<IScopeGeneral>]
     public sealed class Edit : IPage<VisualTreeWebApp>, IScope

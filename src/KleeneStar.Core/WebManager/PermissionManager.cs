@@ -13,7 +13,8 @@ using WebExpress.WebIndex.Queries;
 namespace KleeneStar.Core.WebManager
 {
     /// <summary>
-    /// Manages the group-to-policy grants the permission dialogs administer.
+    /// Manages the grants the permission dialogs administer: which group, account or organization
+    /// holds which policy on a resource.
     /// </summary>
     public sealed class PermissionManager : IPermissionManager
     {
@@ -47,7 +48,7 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="scope">The kind of resource.</param>
         /// <param name="scopeId">The identifier of the resource within its scope.</param>
-        /// <returns>The grants, ordered by group and then by policy.</returns>
+        /// <returns>The grants, those of groups first and by name, each holder's by policy.</returns>
         public IEnumerable<PermissionAssignment> GetAssignments(string scope, string scopeId)
         {
             if (string.IsNullOrWhiteSpace(scope) || string.IsNullOrWhiteSpace(scopeId))
@@ -62,7 +63,8 @@ namespace KleeneStar.Core.WebManager
             // the route makes, rather than whatever collation the store happens to use
             return [.. ModelHub.GetPermissionAssignments(query)
                 .Where(x => string.Equals(x.ScopeId, scopeId, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(x => x.Group?.Name, StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(x => x.GroupId is not null ? 0 : x.OrganizationId is not null ? 1 : 2)
+                .ThenBy(x => x.Group?.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(x => x.Policy, StringComparer.OrdinalIgnoreCase)];
         }
 
@@ -89,6 +91,12 @@ namespace KleeneStar.Core.WebManager
             var resolved = (resources ?? [])
                 .Where(x => x.IsResolved)
                 .ToList();
+
+            if (PermissionImplication.IsContentWrite(permission) && resolved.Any(IsArchivedWorkspace))
+            {
+                return false;
+            }
+
             var grants = resolved
                 .SelectMany(x => GetAssignments(x.Scope, x.ScopeId))
                 .ToList();
@@ -105,7 +113,7 @@ namespace KleeneStar.Core.WebManager
                 && Guid.TryParse(x.ScopeId, out var insightId)
                 && ownedInsights.Contains(insightId));
 
-            return Evaluate(GroupsOf(identityId), permission, grants, owner
+            return Evaluate(PrincipalsOf(identityId), permission, grants, owner
                 ? WorkspacePermissionDefaults.AdminPolicy
                 : insightOwner ? InsightPermissionDefaults.AdminPolicy : null);
         }
@@ -132,21 +140,23 @@ namespace KleeneStar.Core.WebManager
             }
 
             var grants = GetAllAssignments();
-            var groups = GroupsOf(identityId);
+            var principals = PrincipalsOf(identityId);
             var owned = OwnedWorkspacesOf(identityId);
             var administrative = PermissionImplication.IsAdministrative(permission);
+            var archived = ReadOnlyWorkspacesFor(permission);
             var refused = new HashSet<Guid>();
 
-            // nothing administered anywhere and nothing demanding an administrator: every class
-            // is open, and the class table need not be read at all
-            if (grants.Count == 0 && !administrative)
+            // nothing administered or archived anywhere and nothing demanding an administrator:
+            // every class is open, and the class table need not be read at all
+            if (grants.Count == 0 && archived.Count == 0 && !administrative)
             {
                 return refused;
             }
 
             foreach (var @class in CoreHub.ClassManager.GetClasses(new Query<Class>()))
             {
-                if (!Evaluate(groups, permission, ClassGrants(grants, @class), WorkspaceOwnerPolicy(owned.Contains(@class.WorkspaceId))))
+                if (archived.Contains(@class.WorkspaceId)
+                    || !Evaluate(principals, permission, ClassGrants(grants, @class), WorkspaceOwnerPolicy(owned.Contains(@class.WorkspaceId))))
                 {
                     refused.Add(@class.Id);
                 }
@@ -170,7 +180,7 @@ namespace KleeneStar.Core.WebManager
                 typeof(WebPermissions.ClassDeletePermission)
             ];
             var grants = GetAllAssignments();
-            var groups = GroupsOf(identityId);
+            var principals = PrincipalsOf(identityId);
             var owned = OwnedWorkspacesOf(identityId);
 
             return item =>
@@ -178,7 +188,7 @@ namespace KleeneStar.Core.WebManager
                 var chain = ClassGrants(grants, item);
                 var owner = WorkspaceOwnerPolicy(owned.Contains(item.WorkspaceId));
 
-                return permissions.Where(permission => Evaluate(groups, permission, chain, owner)).ToHashSet();
+                return permissions.Where(permission => Evaluate(principals, permission, chain, owner)).ToHashSet();
             };
         }
 
@@ -211,9 +221,9 @@ namespace KleeneStar.Core.WebManager
             }
 
             var grants = GetAllAssignments();
-            var groups = GroupsOf(identityId);
+            var principals = PrincipalsOf(identityId);
             var owned = OwnedWorkspacesOf(identityId);
-            var refused = new HashSet<Guid>();
+            var refused = ReadOnlyWorkspacesFor(permission);
 
             // an unadministered workspace refuses only an administrative permission, so the
             // workspace table is read only then; otherwise the administered ones are all there is
@@ -226,7 +236,7 @@ namespace KleeneStar.Core.WebManager
 
             foreach (var workspaceId in candidates.Distinct())
             {
-                if (!Evaluate(groups, permission, [.. Lookup(grants, PermissionScope.Workspace, workspaceId.ToString())], WorkspaceOwnerPolicy(owned.Contains(workspaceId))))
+                if (!Evaluate(principals, permission, [.. Lookup(grants, PermissionScope.Workspace, workspaceId.ToString())], WorkspaceOwnerPolicy(owned.Contains(workspaceId))))
                 {
                     refused.Add(workspaceId);
                 }
@@ -254,12 +264,12 @@ namespace KleeneStar.Core.WebManager
             }
 
             var grants = GetAllAssignments();
-            var groups = GroupsOf(identityId);
+            var principals = PrincipalsOf(identityId);
             var owned = OwnedResourcesOf(scope, identityId);
 
             foreach (var (key, chain) in grants.Where(x => x.Key.Scope == scope.ToLowerInvariant()))
             {
-                if (Guid.TryParse(key.ScopeId, out var id) && !Evaluate(groups, permission, chain, owned.Contains(id) ? InsightPermissionDefaults.AdminPolicy : null))
+                if (Guid.TryParse(key.ScopeId, out var id) && !Evaluate(principals, permission, chain, owned.Contains(id) ? InsightPermissionDefaults.AdminPolicy : null))
                 {
                     refused.Add(id);
                 }
@@ -286,14 +296,14 @@ namespace KleeneStar.Core.WebManager
             }
 
             var grants = GetAllAssignments();
-            var groups = GroupsOf(identityId);
+            var principals = PrincipalsOf(identityId);
             var owned = OwnedResourcesOf(scope, identityId);
 
             // every chain read here carries a grant, so Evaluate never takes its reading of an
             // unadministered chain as "open"
             foreach (var (key, chain) in grants.Where(x => x.Key.Scope == scope.ToLowerInvariant()))
             {
-                if (Guid.TryParse(key.ScopeId, out var id) && Evaluate(groups, permission, chain, owned.Contains(id) ? InsightPermissionDefaults.AdminPolicy : null))
+                if (Guid.TryParse(key.ScopeId, out var id) && Evaluate(principals, permission, chain, owned.Contains(id) ? InsightPermissionDefaults.AdminPolicy : null))
                 {
                     granted.Add(id);
                 }
@@ -305,14 +315,14 @@ namespace KleeneStar.Core.WebManager
         /// <summary>
         /// Judges a permission against the grants of one chain.
         /// </summary>
-        /// <param name="groups">The groups the caller is a member of, implicit ones included.</param>
+        /// <param name="principals">The ids a grant may name to reach the caller (<see cref="PrincipalsOf"/>).</param>
         /// <param name="permission">The permission type required.</param>
         /// <param name="grants">The grants anywhere on the chain.</param>
         /// <param name="ownerPolicy">The administrator policy the caller holds as the owner of the
         /// chain's resource - their personal workspace, or an insight they created - or null when
         /// they own none of it.</param>
         /// <returns><see langword="true"/> when the action may proceed.</returns>
-        private static bool Evaluate(IReadOnlySet<Guid> groups, Type permission, IReadOnlyCollection<PermissionAssignment> grants, string ownerPolicy)
+        private static bool Evaluate(IReadOnlySet<Guid> principals, Type permission, IReadOnlyCollection<PermissionAssignment> grants, string ownerPolicy)
         {
             // an owner administers what they own as if granted its administrator policy, whatever
             // the grants say: a grant made or removed by anybody cannot lock them out
@@ -327,7 +337,14 @@ namespace KleeneStar.Core.WebManager
             if (grants.Count == 0)
             {
                 return !PermissionImplication.IsAdministrative(permission)
-                    || groups.Contains(Group.AdministratorsId);
+                    || principals.Contains(Group.AdministratorsId);
+            }
+
+            // everybody the chain was granted to is gone. It stays closed, but somebody has to be
+            // able to grant it anew: the installation's administrators stand in for its owner
+            if (grants.All(x => x.HolderId == Guid.Empty))
+            {
+                return principals.Contains(Group.AdministratorsId);
             }
 
             // one policy can be granted several times over the chain, and resolving what it
@@ -335,7 +352,7 @@ namespace KleeneStar.Core.WebManager
             var accepted = PermissionImplication.Satisfying(permission).ToList();
 
             return grants
-                .Where(x => groups.Contains(x.GroupId))
+                .Where(x => principals.Contains(x.HolderId))
                 .Select(x => x.Policy)
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -372,6 +389,65 @@ namespace KleeneStar.Core.WebManager
             }
 
             return groups;
+        }
+
+        /// <summary>
+        /// Returns the ids a grant or a share may name to reach an identity: its effective groups
+        /// (<see cref="GroupsOf"/>) and - for an active account - the account itself and the
+        /// organizations it belongs to.
+        /// </summary>
+        /// <remarks>
+        /// The answer is shared for the rest of a reading request and follows changes of the
+        /// accounts, groups and organizations.
+        /// </remarks>
+        /// <param name="identityId">The account identifier or <see cref="Guid.Empty"/> for a visitor.</param>
+        /// <returns>The identifiers.</returns>
+        internal static IReadOnlySet<Guid> PrincipalsOf(Guid identityId)
+        {
+            return RequestReadCache.Get(
+                nameof(PrincipalsOf),
+                identityId,
+                () =>
+                {
+                    var principals = GroupsOf(identityId).ToHashSet();
+
+                    // the group of signed-in accounts tells an active account from everybody else
+                    if (principals.Contains(Group.AuthenticatedId))
+                    {
+                        principals.Add(identityId);
+                        principals.UnionWith((CoreHub.OrganizationManager?.GetOrganizationsOf(identityId) ?? []).Select(x => x.Id));
+                    }
+
+                    return (IReadOnlySet<Guid>)principals;
+                },
+                typeof(Identity),
+                typeof(IdentityGroupMembership),
+                typeof(Group),
+                typeof(Organization));
+        }
+
+        /// <summary>
+        /// Determines whether a resource of a chain is an archived workspace.
+        /// </summary>
+        /// <param name="resource">The resource.</param>
+        /// <returns><see langword="true"/> for an archived workspace.</returns>
+        private static bool IsArchivedWorkspace(PermissionResource resource)
+        {
+            return string.Equals(resource.Scope, PermissionScope.Workspace, StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(resource.ScopeId, out var workspaceId)
+                && WorkspaceArchive.IsArchived(workspaceId);
+        }
+
+        /// <summary>
+        /// Returns the workspaces that refuse a permission because they are archived.
+        /// </summary>
+        /// <param name="permission">The permission.</param>
+        /// <returns>The ids; none for a permission that writes no content.</returns>
+        private static HashSet<Guid> ReadOnlyWorkspacesFor(Type permission)
+        {
+            return PermissionImplication.IsContentWrite(permission)
+                ? [.. CoreHub.WorkspaceManager.GetWorkspaces(new Query<Workspace>().Where(x => x.State == WorkspaceState.Archived)).Select(x => x.Id)]
+                : [];
         }
 
         /// <summary>
@@ -566,14 +642,14 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Grants a group a policy on a resource.
+        /// Grants a group, an account or an organization a policy on a resource.
         /// </summary>
         /// <param name="scope">The kind of resource.</param>
         /// <param name="scopeId">The identifier of the resource within its scope.</param>
-        /// <param name="groupId">The group the policy is granted to.</param>
+        /// <param name="holderId">The group, account or organization the policy is granted to.</param>
         /// <param name="policy">The registered name of the policy.</param>
-        /// <returns>The grant, or null when the group or the policy is not known.</returns>
-        public PermissionAssignment Assign(string scope, string scopeId, Guid groupId, string policy)
+        /// <returns>The grant, or null when the holder or the policy is not known.</returns>
+        public PermissionAssignment Assign(string scope, string scopeId, Guid holderId, string policy)
         {
             if (string.IsNullOrWhiteSpace(scope) || string.IsNullOrWhiteSpace(scopeId))
             {
@@ -581,14 +657,14 @@ namespace KleeneStar.Core.WebManager
             }
 
             // a grant naming a policy no guard knows would never take effect, and a grant to a
-            // group that does not exist could never be read back with a name to show
-            if (!PolicyCatalog.IsKnown(policy, scope) || CoreHub.GroupManager.GetGroup(groupId) is null)
+            // holder that does not exist could never be read back with a name to show
+            if (!PolicyCatalog.IsKnown(policy, scope) || GrantHolder.Find(holderId) is not { } holder)
             {
                 return null;
             }
 
             var existing = GetAssignments(scope, scopeId)
-                .FirstOrDefault(x => x.GroupId == groupId && string.Equals(x.Policy, policy, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(x => x.HolderId == holderId && string.Equals(x.Policy, policy, StringComparison.OrdinalIgnoreCase));
 
             if (existing is not null)
             {
@@ -599,7 +675,9 @@ namespace KleeneStar.Core.WebManager
             {
                 Scope = scope.ToLowerInvariant(),
                 ScopeId = scopeId,
-                GroupId = groupId,
+                GroupId = holder.Kind == GrantHolderKind.Group ? holderId : null,
+                IdentityId = holder.Kind == GrantHolderKind.Identity ? holderId : null,
+                OrganizationId = holder.Kind == GrantHolderKind.Organization ? holderId : null,
                 Policy = policy,
                 Created = DateTime.UtcNow
             };
@@ -617,29 +695,34 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Withdraws a policy from a group on a resource.
+        /// Withdraws a policy from a group, an account or an organization on a resource.
         /// </summary>
         /// <param name="scope">The kind of resource.</param>
         /// <param name="scopeId">The identifier of the resource within its scope.</param>
-        /// <param name="groupId">The group the policy is withdrawn from.</param>
+        /// <param name="holderId">The group, account or organization the policy is withdrawn from.</param>
         /// <param name="policy">The registered name of the policy.</param>
         /// <returns>True when a grant was withdrawn; false when there was none.</returns>
-        public bool Revoke(string scope, string scopeId, Guid groupId, string policy)
+        public bool Revoke(string scope, string scopeId, Guid holderId, string policy)
         {
-            var assignment = GetAssignments(scope, scopeId)
-                .FirstOrDefault(x => x.GroupId == groupId && string.Equals(x.Policy, policy, StringComparison.OrdinalIgnoreCase));
+            // the grants of removed holders all read as held by Guid.Empty, so there can be several
+            var assignments = GetAssignments(scope, scopeId)
+                .Where(x => x.HolderId == holderId && string.Equals(x.Policy, policy, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-            if (assignment is null)
+            if (assignments.Count == 0)
             {
                 return false;
             }
 
-            ModelHub.Remove(assignment);
+            assignments.ForEach(ModelHub.Remove);
 
             // the reads narrowed by the grants remembered them per request
             ContentVisibility.Invalidate();
 
-            PermissionRevoked?.Invoke(this, assignment);
+            foreach (var assignment in assignments)
+            {
+                PermissionRevoked?.Invoke(this, assignment);
+            }
 
             return true;
         }

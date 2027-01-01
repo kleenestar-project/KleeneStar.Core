@@ -2,6 +2,8 @@ using KleeneStar.Core.WebQuickfilter;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 
@@ -13,7 +15,7 @@ namespace KleeneStar.Core.WebRestApi
 {
     /// <summary>
     /// The personal scopes the quickfilter bar of a kind overview offers — favorites, assigned to
-    /// me, created by me, archived — and their translation into a query.
+    /// me, created by me, archived, pending approvals — and their translation into a query.
     /// </summary>
     /// <remarks>
     /// The bar is one control per view while the rows come from several endpoints (the table, the
@@ -41,6 +43,24 @@ namespace KleeneStar.Core.WebRestApi
 
         /// <summary>Quickfilter id of the archived chip.</summary>
         public const string ArchivedId = IdPrefix + "archived";
+
+        /// <summary>Quickfilter id of the pending-approvals chip.</summary>
+        public const string PendingApprovalId = IdPrefix + "pendingapproval";
+
+        /// <summary>
+        /// Returns the chip that narrows a view to the objects with a pending approval, whoever
+        /// has to decide it.
+        /// </summary>
+        /// <param name="request">The request, for the reader's language.</param>
+        /// <returns>The chip.</returns>
+        public static RestApiQuickfilterItem PendingApproval(IRequest request)
+        {
+            return new RestApiQuickfilterItem()
+            {
+                Id = PendingApprovalId,
+                Name = I18N.Translate(request, "kleenestar.core:object.kind.filter.pendingapproval")
+            };
+        }
 
         /// <summary>
         /// Narrows a query by the chips the client reports as active, and by the quickfilters the
@@ -92,6 +112,14 @@ namespace KleeneStar.Core.WebRestApi
             if (selected.Contains(CreatedId))
             {
                 query = query.Where(x => x.CreatorId == ownerId);
+            }
+
+            if (selected.Contains(PendingApprovalId))
+            {
+                // an approval is kept about the object, not on it
+                var pending = CoreHub.ApprovalManager.GetObjectIds(global::KleeneStar.Core.WebApproval.ApprovalCondition.Pending).ToList();
+
+                query = query.Where(x => pending.Contains(x.Id));
             }
 
             if (!string.IsNullOrWhiteSpace(viewKey))

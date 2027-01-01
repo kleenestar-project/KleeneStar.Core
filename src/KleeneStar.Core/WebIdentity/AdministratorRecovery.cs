@@ -20,10 +20,12 @@ namespace KleeneStar.Core.WebIdentity
     /// The account is made active, internal, tenant-free and a member of the administrators
     /// group again, or created anew when it is gone
     /// (<see cref="KleeneStarDbSeeder.RestoreAdministrator"/>). Its password is left alone, so
-    /// whoever still knows it keeps signing in; the link is an ordinary reset link
-    /// (<see cref="WebManager.ICredentialManager.IssuePasswordReset"/>): it works once, for
-    /// <see cref="WebManager.ICredentialManager.ResetLifetime"/>, its issue is audited, and
-    /// issuing it spends the open link of an earlier start.
+    /// whoever still knows it keeps signing in; the link works like an ordinary reset link:
+    /// once, for <see cref="WebManager.ICredentialManager.ResetLifetime"/>, its issue is
+    /// audited, and issuing it spends the open link of an earlier start. Unlike an ordinary one
+    /// it also removes the second factor of the account
+    /// (<see cref="WebManager.ICredentialManager.IssueRecovery"/>) - when it is used, not when
+    /// the installation starts, so a setting somebody forgot weakens no sign-in.
     /// </para>
     /// <para>
     /// The link goes to the console only, never to the log file: the log says that the
@@ -91,7 +93,7 @@ namespace KleeneStar.Core.WebIdentity
 
             using (CoreHub.AuditManager.BeginActivity(AuditOrigin.System, Guid.Empty, "kleenestar.host"))
             {
-                result = CoreHub.CredentialManager.IssuePasswordReset(KleeneStarDbSeeder.AdministratorId, Guid.Empty, out secret);
+                result = CoreHub.CredentialManager.IssueRecovery(KleeneStarDbSeeder.AdministratorId, out secret);
             }
 
             if (!result.Succeeded)
@@ -116,6 +118,7 @@ namespace KleeneStar.Core.WebIdentity
                     ? $"  Open the page 'set password' with ?token={secret}"
                     : $"  Set a new password: {link}",
                 $"  The link works once, until {expires}. The current password keeps working until it is used.",
+                "  Using it also removes the second factor of the account, if it has one.",
                 $"  Remove {SettingName} now; every start with it issues a new link.",
                 "  Behind a proxy or in a container, keep the path and query and use the public address."
             );

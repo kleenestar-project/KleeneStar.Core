@@ -2,7 +2,8 @@ var kleenestar = kleenestar || {}
 kleenestar.core = kleenestar.core || {}
 
 /**
- * Registers ks-children as an editor add-on: the pages directly below the page it stands on.
+ * Registers ks-children as an editor add-on: the pages below the page it stands on, by default
+ * the ones directly below it.
  */
 webexpress.webui.EditorAddOns.register("ks-children", {
     label: kleenestar.core.EditorAddons.t("children.label"),
@@ -10,11 +11,21 @@ webexpress.webui.EditorAddOns.register("ks-children", {
     icon: "sitemap",
     type: "block",
     category: kleenestar.core.EditorAddons.category,
-    renderer: () => `<div class="ks-addon-children wx-kleenestar-addon-children"><span class="ks-addon-quiet">${kleenestar.core.EditorAddons.esc(kleenestar.core.EditorAddons.t("loading"))}</span></div>`
+    properties: [
+        {
+            name: "depth", label: kleenestar.core.EditorAddons.t("children.depth"), type: "select", default: "1",
+            options: [1, 2, 3, 4, 5, 6].map((depth) => ({ value: String(depth), label: String(depth) }))
+        },
+        kleenestar.core.EditorAddons.layoutProperty(),
+        { name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 50 }
+    ],
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-children wx-kleenestar-addon-children", "data-depth": data?.depth || 1, ...kleenestar.core.EditorAddons.layoutAttributes(data), "data-max": data?.max || 50 },
+        kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
 /**
- * The pages directly below the page the add-on stands on.
+ * The pages below the page the add-on stands on, each level indented below the one above. As
+ * tiles a page of a lower level names the one above.
  */
 kleenestar.core.ChildrenAddonCtrl = class extends webexpress.webui.Ctrl {
     /**
@@ -32,7 +43,7 @@ kleenestar.core.ChildrenAddonCtrl = class extends webexpress.webui.Ctrl {
      */
     async _load() {
         const addons = kleenestar.core.EditorAddons;
-        const parent = addons.currentObject();
+        const parent = addons.currentObject(this._element);
 
         if (!parent) {
             addons.quiet(this._element, addons.t("children.unsaved"));
@@ -40,7 +51,12 @@ kleenestar.core.ChildrenAddonCtrl = class extends webexpress.webui.Ctrl {
         }
 
         try {
-            const data = await addons.query({ parent, max: 50 });
+            const data = await addons.query({
+                parent,
+                depth: addons.number(this._element.dataset.depth, 1, 6),
+                tiles: addons.showsTiles(this._element) ? "1" : "",
+                max: addons.number(this._element.dataset.max, 50, 200)
+            });
             const items = data.items || [];
 
             if (items.length === 0) {
@@ -48,9 +64,8 @@ kleenestar.core.ChildrenAddonCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
 
-            this._element.innerHTML = "<ul class=\"ks-addon-rows\">"
-                + items.map((item) => `<li class="ks-addon-row">${addons.icon(item)}<a href="${addons.esc(item.uri)}" class="ks-addon-row-title">${addons.esc(item.summary)}</a></li>`).join("")
-                + "</ul>";
+            this._element.replaceChildren(addons.pages(this._element, items),
+                ...(data.truncated ? [addons.note(addons.t("children.truncated").replace("{0}", String(items.length)))] : []));
         } catch {
             addons.quiet(this._element, addons.t("error"));
         }

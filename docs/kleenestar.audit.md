@@ -34,7 +34,8 @@ Every event is classified along five independent axes. They are independent beca
 ║   Origin      ┌─ System      the installation acting on itself                       ║
 ║   who set it  ├─ User        a person through the interface                          ║
 ║   in motion   ├─ Automation  a scheduled process, possibly in a user's name          ║
-║               └─ External    the REST API, the portal, a webhook                     ║
+║               ├─ External    the REST API, the portal, a webhook                     ║
+║               └─ Mcp         an AI client, in the name of the token's owner          ║
 ║                                                                                      ║
 ║   Category    Lifecycle · Security · Identity · Authorization ·                      ║
 ║   what area   Configuration · Content · Workflow · Integration                       ║

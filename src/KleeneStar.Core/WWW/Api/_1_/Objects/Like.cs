@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebManager;
 using System.Text;
 using System.Text.Json;
@@ -33,6 +34,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// </remarks>
     [Title("kleenestar.core:object.like.api.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Like : IRestApi
     {
         /// <summary>

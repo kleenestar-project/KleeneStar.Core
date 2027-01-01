@@ -99,6 +99,15 @@ namespace KleeneStar.Core.WebManager
         ICommentManager SoftDelete(Guid commentId);
 
         /// <summary>
+        /// Soft-deletes a comment, provided nobody changed it since it was read.
+        /// </summary>
+        /// <param name="commentId">The id of the comment to soft-delete.</param>
+        /// <param name="expected">The <see cref="Comment.Updated"/> the caller read.</param>
+        /// <returns>The current instance to allow chaining.</returns>
+        /// <exception cref="InvalidOperationException">The comment was changed meanwhile.</exception>
+        ICommentManager SoftDelete(Guid commentId, DateTime expected);
+
+        /// <summary>
         /// Hard-removes the comment identified by the supplied id from the data store.
         /// Use <see cref="SoftDelete(Guid)"/> instead when the comment has replies.
         /// </summary>

@@ -77,42 +77,48 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_
             {
                 Id = "clearance",
                 Label = I18N.Translate(request, "kleenestar.core:securitylevel.clearance.label"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Names()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "rank",
                 Label = I18N.Translate(request, "kleenestar.core:securitylevel.rank.label"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateNumeric()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "default",
                 Label = I18N.Translate(request, "kleenestar.core:securitylevel.isdefault.label"),
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "usage",
                 Label = I18N.Translate(request, "kleenestar.core:securitylevel.usage.label"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateNumeric()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "state",
                 Label = I18N.Translate(request, "kleenestar.core:securitylevel.state.label"),
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<SecurityLevelState>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "definingclass",
                 Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
-                Visible = true
+                Visible = true,
+                Template = ClassStructureScope.DefiningClassTemplate()
             };
         }
 
@@ -165,15 +171,15 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_
                             Content = x.Rank.ToString()
                         },
                         new() {
-                            Content = I18N.Translate(request, x.IsDefault ? "kleenestar.core:answer.yes" : "kleenestar.core:answer.no")
+                            Content = x.IsDefault
                         },
                         new() {
                             Content = (usage.TryGetValue(x.Id, out var count) ? count : 0).ToString()
                         },
                         new() {
-                            Content = I18N.Translate(request, x.State.Text())
+                            Content = x.State.ToString()
                         },
-                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
+                        new() { Content = definingClasses[x.ClassId].Name }
                     ],
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = null
@@ -255,7 +261,7 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_
         /// <param name="groups">The known groups, by id.</param>
         /// <param name="request">The request, for the culture of the message.</param>
         /// <returns>The clearance as a readable list.</returns>
-        private static string Clearance(SecurityLevelEntity level, IReadOnlyDictionary<Guid, string> groups, IRequest request)
+        private static IReadOnlyList<string> Clearance(SecurityLevelEntity level, IReadOnlyDictionary<Guid, string> groups, IRequest request)
         {
             var names = (level.PermittedGroupIds ?? [])
                 .Select(x => groups.TryGetValue(x, out var name) ? name : null)
@@ -264,8 +270,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels._classid_
                 .ToList();
 
             return names.Count == 0
-                ? I18N.Translate(request, "kleenestar.core:securitylevel.clearance.none")
-                : string.Join(", ", names);
+                ? [I18N.Translate(request, "kleenestar.core:securitylevel.clearance.none")]
+                : names;
         }
 
         /// <summary>

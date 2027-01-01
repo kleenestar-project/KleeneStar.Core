@@ -110,8 +110,12 @@ namespace KleeneStar.Core.WebManager
         /// <param name="changes">The field modifications the action produced. May be empty.</param>
         /// <param name="identityId">The identity performing the action, or <see cref="Guid.Empty"/>.</param>
         /// <param name="message">An optional message describing the intent of the change.</param>
+        /// <param name="expected">
+        /// The revision the object has to be at, compared in the transaction, or <c>null</c>.
+        /// </param>
         /// <returns>The appended commit, or <c>null</c> when the object cannot be identified.</returns>
-        public Commit AddCommit(Guid objectId, CommitType type, IEnumerable<Change> changes, Guid identityId, string message = null)
+        /// <exception cref="ObjectVersionConflictException">The object is at another revision.</exception>
+        public Commit AddCommit(Guid objectId, CommitType type, IEnumerable<Change> changes, Guid identityId, string message = null, int? expected = null)
         {
             var commit = Build(objectId, type, changes, identityId, message);
 
@@ -120,7 +124,7 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            return Persist(commit, null, null);
+            return Persist(commit, null, null, null, expected);
         }
 
         /// <summary>
@@ -609,7 +613,51 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            return Persist(commit, scope.PendingUpserts, scope.PendingRemovals.Select(x => x.Id));
+            var written = Persist(commit, scope.PendingUpserts, scope.PendingRemovals.Select(x => x.Id), scope.PendingRow, scope.ExpectedNumber);
+
+            foreach (var action in scope.Written)
+            {
+                action();
+            }
+
+            return written;
+        }
+
+        /// <summary>
+        /// Hands the row of an object to the scope open for it, when that scope is bound to a
+        /// revision and therefore writes everything in one transaction.
+        /// </summary>
+        /// <param name="object">The object row.</param>
+        /// <returns><see langword="true"/> when the scope writes the row, <see langword="false"/>
+        /// when the caller has to.</returns>
+        internal bool TryStageRow(Model.Entities.Object @object)
+        {
+            if (Find(@object.Id) is not { ExpectedNumber: not null } scope)
+            {
+                return false;
+            }
+
+            scope.PendingRow = @object;
+
+            return true;
+        }
+
+        /// <summary>
+        /// Announces a change of an object once it is written: now, or when the scope bound to a
+        /// revision closed without a conflict.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <param name="action">The announcement.</param>
+        internal void WhenWritten(Guid objectId, Action action)
+        {
+            if (Find(objectId) is { ExpectedNumber: not null } scope)
+            {
+                scope.Written.Add(action);
+
+                return;
+            }
+
+            action();
         }
 
         /// <summary>
@@ -618,10 +666,12 @@ namespace KleeneStar.Core.WebManager
         /// <param name="commit">The commit to append.</param>
         /// <param name="upserts">The value rows to write. May be <c>null</c>.</param>
         /// <param name="removals">The ids of the value rows to delete. May be <c>null</c>.</param>
+        /// <param name="row">The object row to write with it. May be <c>null</c>.</param>
+        /// <param name="expected">The revision the change was made on. May be <c>null</c>.</param>
         /// <returns>The appended commit.</returns>
-        private Commit Persist(Commit commit, IEnumerable<Value> upserts, IEnumerable<Guid> removals)
+        private Commit Persist(Commit commit, IEnumerable<Value> upserts, IEnumerable<Guid> removals, Model.Entities.Object row = null, int? expected = null)
         {
-            ModelHub.AddCommit(commit, upserts, removals);
+            ModelHub.AddCommit(commit, upserts, removals, row, expected);
 
             Hydrate(commit);
 
@@ -686,6 +736,7 @@ namespace KleeneStar.Core.WebManager
                 Type = type,
                 CreatedById = identityId == Guid.Empty ? null : identityId,
                 CreatedByName = identity?.Name,
+                Origin = CoreHub.AuditManager?.CurrentOrigin,
                 Created = DateTime.UtcNow,
                 Message = string.IsNullOrWhiteSpace(message) ? null : message.Trim(),
                 Changes = [.. (changes ?? []).Where(x => x is not null)]

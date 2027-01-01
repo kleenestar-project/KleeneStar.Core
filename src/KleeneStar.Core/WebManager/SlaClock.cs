@@ -1,6 +1,7 @@
 ﻿using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebUI.WebControl;
 
@@ -9,7 +10,6 @@ namespace KleeneStar.Core.WebManager
     // The entity types Object/Field/Status collide with System.Object and the
     // KleeneStar.Core.WWW.* namespace segments of the same name; alias them inside the
     // namespace block (see the Calendar namespace-collision note).
-    using Field = KleeneStar.Model.Entities.Field;
     using ObjectEntity = KleeneStar.Model.Entities.Object;
     using Status = KleeneStar.Model.Entities.Status;
 
@@ -83,7 +83,7 @@ namespace KleeneStar.Core.WebManager
         /// <param name="target">The target being measured.</param>
         /// <param name="status">The workflow status the object currently carries, or
         /// <c>null</c> when it carries none.</param>
-        /// <param name="moment">The moment the clock is read at.</param>
+        /// <param name="moment">The moment the clock is read at, in UTC like the stamps of the object.</param>
         /// <returns>The definition, or <c>null</c> when there is no object or no target.</returns>
         public static SlaDefinition Derive(ObjectEntity @object, SlaPolicy policy, SlaTarget target, Status status, DateTime moment)
         {
@@ -180,48 +180,48 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            var fields = fieldManager
-                .GetFields(new ClassIdParameter(@object.ClassId))
-                .Where(f => !f.Deprecated
-                    && f.State == FieldState.Active
-                    && f.FieldType == FieldType.Workflow
-                    && f.WorkflowId.HasValue);
-
-            foreach (var field in fields)
-            {
-                var status = ResolveStatus(@object, field, valueManager, workflowManager);
-
-                if (status is not null)
-                {
-                    return status;
-                }
-            }
-
-            return null;
+            return ResolveStatus
+            (
+                GetWorkflows(@object.ClassId, fieldManager, workflowManager),
+                workflowManager,
+                fieldId => valueManager.GetValue(@object.Id, fieldId)?.Data
+            );
         }
 
         /// <summary>
-        /// Resolves the status a single workflow-backed field carries on the object.
+        /// Returns the workflows that drive the objects of a class, each with the field that holds
+        /// its state, in the order of the fields.
         /// </summary>
-        /// <param name="object">The object whose value is read.</param>
-        /// <param name="field">The workflow-backed field.</param>
-        /// <param name="valueManager">The value manager used to read the field value.</param>
-        /// <param name="workflowManager">The workflow manager used to resolve the value.</param>
-        /// <returns>The status, or <c>null</c>.</returns>
-        private static Status ResolveStatus(ObjectEntity @object, Field field, IValueManager valueManager, IWorkflowManager workflowManager)
+        /// <param name="classId">The class.</param>
+        /// <param name="fieldManager">The field manager used to enumerate the class fields.</param>
+        /// <param name="workflowManager">The workflow manager used to read the workflows.</param>
+        /// <returns>The workflows with their states, by the id of the field.</returns>
+        internal static IEnumerable<(Guid FieldId, Workflow Workflow)> GetWorkflows(Guid classId, IFieldManager fieldManager, IWorkflowManager workflowManager)
         {
             // the states are needed to resolve the payload, so the structural load is used
             // rather than the shallow header read
-            var workflow = workflowManager.GetWorkflowWithStructure(field.WorkflowId.Value);
+            return fieldManager
+                .GetFields(new ClassIdParameter(classId))
+                .Where(f => !f.Deprecated
+                    && f.State == FieldState.Active
+                    && f.FieldType == FieldType.Workflow
+                    && f.WorkflowId.HasValue)
+                .Select(f => (f.Id, workflowManager.GetWorkflowWithStructure(f.WorkflowId.Value)))
+                .Where(x => x.Item2 is not null);
+        }
 
-            if (workflow is null)
-            {
-                return null;
-            }
-
-            var value = valueManager.GetValue(@object.Id, field.Id);
-
-            return workflowManager.ResolveStatus(workflow, value?.Data);
+        /// <summary>
+        /// Resolves the status an object carries from the values of its workflow-backed fields.
+        /// </summary>
+        /// <param name="workflows">The workflows of its class (<see cref="GetWorkflows"/>).</param>
+        /// <param name="workflowManager">The workflow manager used to resolve a value.</param>
+        /// <param name="read">Returns the value of the object for the id of a field.</param>
+        /// <returns>The status of the first field that resolves, or <c>null</c>.</returns>
+        internal static Status ResolveStatus(IEnumerable<(Guid FieldId, Workflow Workflow)> workflows, IWorkflowManager workflowManager, Func<Guid, string> read)
+        {
+            return workflows
+                .Select(x => workflowManager.ResolveStatus(x.Workflow, read(x.FieldId)))
+                .FirstOrDefault(x => x is not null);
         }
 
         /// <summary>

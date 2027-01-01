@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using System.Collections.Generic;
 using System.Globalization;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.Internationalization;
@@ -82,16 +83,18 @@ namespace KleeneStar.Core.WebFragment.Object
                 return null;
             }
 
-            Clear();
+            // the controls belong to the request and are never added to the fragment: it is cached,
+            // so one instance serves every request, several of them at once
+            var content = new List<IControl>();
 
-            Add(new ControlText()
+            content.Add(new ControlText()
             {
                 Text = _ => "kleenestar.core:object.progress.label",
                 TextColor = _ => new PropertyColorText(TypeColorText.Secondary),
                 Format = _ => TypeFormatText.Small
             });
 
-            Add(new ControlProgress("object-progress")
+            content.Add(new ControlProgress("object-progress")
             {
                 Value = _ => (uint)progress.Percent,
                 Format = _ => TypeFormatProgress.Striped,
@@ -99,7 +102,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 Text = _ => progress.Percent.ToString(CultureInfo.InvariantCulture) + " %"
             });
 
-            Add(new ControlText()
+            content.Add(new ControlText()
             {
                 Text = _ => string.Format
                 (
@@ -113,7 +116,7 @@ namespace KleeneStar.Core.WebFragment.Object
 
             // the summary of a decomposed order: how much is under way and how much has not
             // started, which the done count alone does not say
-            Add(new ControlText()
+            content.Add(new ControlText()
             {
                 Text = _ => string.Format
                 (
@@ -130,7 +133,7 @@ namespace KleeneStar.Core.WebFragment.Object
             // without anything that names them
             if (progress.Hidden > 0)
             {
-                Add(new ControlText()
+                content.Add(new ControlText()
                 {
                     Text = _ => string.Format
                     (
@@ -142,7 +145,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 });
             }
 
-            return base.Render(renderContext, visualTree);
+            return Render(renderContext, visualTree, content);
         }
     }
 }

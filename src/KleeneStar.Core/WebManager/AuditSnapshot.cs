@@ -168,6 +168,17 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Determines whether a type has an attribute the log captures.
+        /// </summary>
+        /// <param name="type">The type of the record.</param>
+        /// <param name="attribute">The attribute, in any case.</param>
+        /// <returns><see langword="true"/> when it has.</returns>
+        internal static bool Knows(Type type, string attribute)
+        {
+            return Properties(type).Any(x => string.Equals(x.Name, attribute, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Serializes one value into its audit payload and the kind that says how to read it
         /// back.
         /// </summary>

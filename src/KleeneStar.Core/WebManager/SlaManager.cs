@@ -142,6 +142,38 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Returns the objects whose service level targets meet a condition now, for a filter that
+        /// narrows what the caller may read by them.
+        /// </summary>
+        /// <param name="condition">The condition.</param>
+        /// <param name="name">The name of the policy or of the target that has to meet it, ignoring
+        /// case, or <see langword="null"/> for any.</param>
+        /// <returns>The ids of the objects.</returns>
+        public IReadOnlySet<Guid> GetObjectIds(SlaCondition condition, string name = null)
+        {
+            bool Named(SlaPolicy policy, SlaTarget target) => name is null
+                || string.Equals(policy.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(target.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase);
+
+            var policies = GetSlas(new Query<SlaPolicy>().Where(x => x.State == SlaPolicyState.Active))
+                .Where(x => (x.Targets ?? []).Any(target => Named(x, target)))
+                .ToLookup(x => x.ClassId);
+
+            if (policies.Count == 0)
+            {
+                return new HashSet<Guid>();
+            }
+
+            var classIds = policies.Select(x => x.Key).ToList();
+            var objects = ModelHub.GetObjectStamps(new Query<Model.Entities.Object>().Where(x => classIds.Contains(x.ClassId)));
+
+            return SlaEvaluations.For(objects, policies, DateTime.UtcNow)
+                .Where(x => Named(x.Evaluation.Policy, x.Evaluation.Target) && x.Evaluation.Meets(condition))
+                .Select(x => x.Object.Id)
+                .ToHashSet();
+        }
+
+        /// <summary>
         /// Adds the supplied policy to the database (together with its targets, scope
         /// rules, and escalation levels), raises <see cref="SlaAdded"/>, and emits a UI
         /// notification. Returns the manager instance to allow chaining.

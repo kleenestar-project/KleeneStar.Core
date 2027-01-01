@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -16,6 +17,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
     /// Provides CRUD operations for form items via a REST API.
     /// </summary>
     [Cache]
+    [WriteScope(AccessTokenScope.WriteForms)]
     public sealed class Index : global::KleeneStar.Core.WebRestApi.RestApiCrudClassStructure<Model.Entities.Form>
     {
         /// <summary>
@@ -156,7 +158,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Forms
             var data = CoreHub.FormManager.GetForms(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

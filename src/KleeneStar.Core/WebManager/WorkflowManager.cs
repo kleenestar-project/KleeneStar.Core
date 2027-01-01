@@ -572,7 +572,17 @@ namespace KleeneStar.Core.WebManager
                 }
             }
 
-            TransitionExecuted?.Invoke(this, result);
+            void Raise() => TransitionExecuted?.Invoke(this, result);
+
+            // a move bound to a revision is announced once it is written, not before
+            if (CoreHub.CommitManager is CommitManager commits)
+            {
+                commits.WhenWritten(result.ObjectId, Raise);
+            }
+            else
+            {
+                Raise();
+            }
         }
 
         /// <summary>

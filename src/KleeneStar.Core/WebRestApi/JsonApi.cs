@@ -64,6 +64,28 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
+        /// Tells the load of a page form apart from a read: WebExpress's data form asks its
+        /// endpoint for the record it opens on with <c>?mode</c> (<c>new</c>, <c>edit</c>,
+        /// <c>delete</c>) before it is used.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns><see langword="true"/> when the request loads a form.</returns>
+        public static bool IsFormLoad(IRequest request)
+        {
+            return request?.GetParameter("mode") is not null;
+        }
+
+        /// <summary>
+        /// Answers the load of a form that only acts (delete, run again, send): it opens on no
+        /// record, and its hidden inputs keep what the page wrote into them.
+        /// </summary>
+        /// <returns>The response.</returns>
+        public static IResponse EmptyForm()
+        {
+            return Json(new { data = new { } });
+        }
+
+        /// <summary>
         /// Answers a refusal with a message the client shows (400).
         /// </summary>
         /// <param name="message">The message.</param>

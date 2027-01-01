@@ -232,7 +232,7 @@ namespace KleeneStar.Core.WWW.Api._1_.NavigatorLinks
             var data = CoreHub.NavigatorLinkManager.GetNavigatorLinks(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

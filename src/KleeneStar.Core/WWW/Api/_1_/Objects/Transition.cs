@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Core.WebWorkflow;
 using KleeneStar.Model;
@@ -36,6 +37,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// </para>
     /// </remarks>
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Transition : RestApiCrud<Model.Entities.Object>
     {
         /// <summary>

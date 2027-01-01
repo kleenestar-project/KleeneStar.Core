@@ -18,11 +18,6 @@ namespace KleeneStar.Core.WebDashboard.Widgets
     public sealed class NewsWidget : IDashboardWidget
     {
         /// <summary>
-        /// The length the opening of a post is cut to.
-        /// </summary>
-        private const int TeaserLength = 180;
-
-        /// <summary>
         /// Gets the type id of the widget.
         /// </summary>
         public string Key => "kleenestar_news";
@@ -72,7 +67,7 @@ namespace KleeneStar.Core.WebDashboard.Widgets
                     Uri = context.Link(post),
                     Icon = ObjectIcon.Uri(post),
                     Meta = string.Join(" · ", new[] { author, workspace }.Where(x => !string.IsNullOrWhiteSpace(x))),
-                    Teaser = teaser ? Shorten(ProseText.ToPlainText(post.Description)) : null,
+                    Teaser = teaser ? ObjectWidgetText.Shorten(ProseText.ToPlainText(post.Description)) : null,
                     Date = post.Created,
                     DateStyle = "relative"
                 };
@@ -83,30 +78,6 @@ namespace KleeneStar.Core.WebDashboard.Widgets
             data.Paging = DashboardWidgetPaging.Of(offset, limit, total);
 
             return data;
-        }
-
-        /// <summary>
-        /// Cuts a text after a word near the teaser length.
-        /// </summary>
-        /// <param name="text">The plain text.</param>
-        /// <returns>The opening, or <see langword="null"/> when the text is blank.</returns>
-        private static string Shorten(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return null;
-            }
-
-            var flat = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
-
-            if (flat.Length <= TeaserLength)
-            {
-                return flat;
-            }
-
-            var cut = flat.LastIndexOf(' ', TeaserLength);
-
-            return flat[..(cut > TeaserLength / 2 ? cut : TeaserLength)].TrimEnd(',', ';', ':', '.', ' ') + " …";
         }
     }
 }

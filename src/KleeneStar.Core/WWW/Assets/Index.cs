@@ -14,6 +14,7 @@ namespace KleeneStar.Core.WWW.Assets
     /// the literal <c>/assets/icons</c> sub-route.
     /// </summary>
     [WebIcon<IconCubes>]
+    [Title("kleenestar.core:object.kind.assets.label")]
     [SegmentHidden]
     [Scope<IScopeGeneral>]
     [Cache]

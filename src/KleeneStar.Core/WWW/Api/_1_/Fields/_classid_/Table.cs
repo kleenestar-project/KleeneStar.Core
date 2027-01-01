@@ -84,49 +84,56 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
             {
                 Id = "fieldtype",
                 Label = "Type",
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Values<Model.Entities.FieldType>(request, x => x.Text())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "forms",
                 Label = I18N.Translate(request, "kleenestar.core:field.table.forms"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateNumeric()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "cardinality",
                 Label = "Cardinality",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<FieldCardinality>(request, x => x.Text())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "required",
                 Label = "Required",
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateCheck()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "accessmodifier",
                 Label = "Access",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<Model.Entities.AccessModifier>(request, x => x.Text())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "state",
                 Label = "State",
-                Visible = false
+                Visible = false,
+                Template = TableTemplates.Values<FieldState>(request, x => x.Text(), x => x.Color())
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "definingclass",
                 Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
-                Visible = true
+                Visible = true,
+                Template = ClassStructureScope.DefiningClassTemplate()
             };
         }
 
@@ -182,13 +189,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
                         [
                             CreateNameCell(x.DisplayName ?? x.Name, editAction),
                             new() { Content = ProseText.ToPlainText(x.Description) },
-                            new() { Content = I18N.Translate(request, x.FieldType.Text()) },
+                            new() { Content = x.FieldType.ToString() },
                             new() { Content = placements.GetValueOrDefault(x.Id).ToString() },
                             new() { Content = x.Cardinality.ToString() },
-                            new() { Content = x.Required ? "Yes" : "No" },
+                            new() { Content = x.Required },
                             new() { Content = x.AccessModifier.ToString() },
                             new() { Content = x.State.ToString() },
-                            ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
+                            new() { Content = definingClasses[x.ClassId].Name }
                         ],
                         Options = GetOptions(x, request, inherited, editAction).Select(o => o.ToJson()),
                         Uri = GetUri(x, request)?.ToString()
@@ -314,27 +321,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields._classid_
         }
 
         /// <summary>
-        /// Renders the field name as a button that opens its edit dialog when available.
+        /// Returns the field name, a button that opens its edit dialog when available.
         /// </summary>
         /// <param name="name">The displayed field name.</param>
         /// <param name="editAction">The modal action associated with the button.</param>
         /// <returns>The table cell containing the field name.</returns>
         private static RestApiTableCell CreateNameCell(string name, ActionModal editAction)
         {
-            if (editAction is null)
-            {
-                return new RestApiTableCell { Content = name };
-            }
-
-            var button = new HtmlElementFieldButton(name)
-            {
-                Class = "btn btn-link text-decoration-none p-0 border-0 align-baseline",
-                Type = "button"
-            };
-            button.AddUserAttribute("aria-haspopup", "dialog");
-            editAction.ApplyUserAttributes(button, TypeAction.Primary);
-
-            return new RestApiTableCell { Content = button.ToString(), Html = true };
+            return new RestApiTableCell { Content = name, PrimaryAction = editAction?.ToJson() };
         }
 
         /// <summary>

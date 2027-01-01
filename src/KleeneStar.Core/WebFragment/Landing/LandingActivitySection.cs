@@ -93,7 +93,7 @@ namespace KleeneStar.Core.WebFragment.Landing
         public static IQuery<AuditEvent> WorkQuery()
         {
             return new Query<AuditEvent>()
-                .Where(x => x.Origin == AuditOrigin.User)
+                .Where(x => x.Origin == AuditOrigin.User || x.Origin == AuditOrigin.Mcp)
                 .Where(x => x.TargetType == AuditTargetType.Object)
                 .Where(x => x.Category == AuditCategory.Content || x.Category == AuditCategory.Workflow)
                 .OrderByDesc(x => x.Sequence);
@@ -108,7 +108,7 @@ namespace KleeneStar.Core.WebFragment.Landing
         public static bool IsWork(AuditEvent @event)
         {
             return @event is not null
-                && @event.Origin == AuditOrigin.User
+                && @event.Origin is AuditOrigin.User or AuditOrigin.Mcp
                 && @event.TargetType == AuditTargetType.Object
                 && @event.Category is AuditCategory.Content or AuditCategory.Workflow;
         }

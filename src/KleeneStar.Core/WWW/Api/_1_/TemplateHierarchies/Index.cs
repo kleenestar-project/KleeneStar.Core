@@ -119,7 +119,7 @@ namespace KleeneStar.Core.WWW.Api._1_.TemplateHierarchies
             using var context = ModelHub.CreateDbContext();
             var data = CoreHub.TemplateHierarchyManager.GetHierarchies(query, context).FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Name);
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

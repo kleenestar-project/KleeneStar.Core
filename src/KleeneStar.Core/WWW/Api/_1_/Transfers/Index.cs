@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
@@ -21,6 +22,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Transfers
     /// </remarks>
     [Title("kleenestar.core:transfer.api.title")]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : IRestApi
     {
         /// <summary>

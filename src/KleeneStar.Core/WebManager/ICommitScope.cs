@@ -51,6 +51,14 @@ namespace KleeneStar.Core.WebManager
         Commit Commit { get; }
 
         /// <summary>
+        /// Gets or sets the revision the change is made on, or <c>null</c> to append on whatever
+        /// is the newest. With a revision the object row, the values and the commit are written
+        /// in one transaction when the scope closes, and refused with an
+        /// <see cref="KleeneStar.Model.ObjectVersionConflictException"/> when the object moved on.
+        /// </summary>
+        int? ExpectedNumber { get; set; }
+
+        /// <summary>
         /// Discards everything the scope collected, including the value writes. The scope writes
         /// nothing when it is disposed afterwards.
         /// </summary>

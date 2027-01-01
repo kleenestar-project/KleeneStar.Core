@@ -7,6 +7,7 @@ using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
 {
@@ -54,6 +55,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
         /// <returns>The selection items.</returns>
         protected override IQueryable<RestApiSelectionItem> RetrieveItems(IQuery<Group> query, IQueryContext context, IRequest request)
         {
+            var icon = new IconUsers().Class;
+
             return CoreHub.GroupManager
                 .GetGroups(query)
                 .Where(x => x.State == GroupState.Active)
@@ -61,7 +64,8 @@ namespace KleeneStar.Core.WWW.Api._1_.SecurityLevels
                 .Select(x => new RestApiSelectionItem()
                 {
                     Id = x.Id,
-                    Text = x.Name
+                    Text = x.Name,
+                    Icon = icon
                 })
                 .AsQueryable();
         }

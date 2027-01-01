@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -16,6 +17,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
     /// Provides CRUD operations for workflow items via a REST API.
     /// </summary>
     [Cache]
+    [WriteScope(AccessTokenScope.WriteWorkflows)]
     public sealed class Index : global::KleeneStar.Core.WebRestApi.RestApiCrudClassStructure<Model.Entities.Workflow>
     {
         /// <summary>
@@ -156,7 +158,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Workflows
             var data = CoreHub.WorkflowManager.GetWorkflows(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

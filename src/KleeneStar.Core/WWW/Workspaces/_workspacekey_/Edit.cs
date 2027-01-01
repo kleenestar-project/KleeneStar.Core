@@ -14,7 +14,7 @@ namespace KleeneStar.Core.WWW.Workspaces._workspacekey_
     /// Represents the page for editing a workspace within the web application. 
     /// Provides access to the workspace edit form and handles form processing and rendering.
     /// </summary>
-    [WebIcon<IconPencil>]
+    [WebIcon<IconPen>]
     [Title("kleenestar.core:workspace.edit.title")]
     [Scope<IScopeGeneral>]
     public sealed class Edit : IPage<VisualTreeWebApp>, IScope

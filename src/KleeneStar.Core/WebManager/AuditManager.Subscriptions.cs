@@ -1,4 +1,4 @@
-using KleeneStar.Model.Entities;
+﻿using KleeneStar.Model.Entities;
 using Calendar = KleeneStar.Model.Entities.Calendar;
 using System;
 using System.Collections.Generic;
@@ -95,6 +95,8 @@ namespace KleeneStar.Core.WebManager
             // access decision rather than an edit
             CoreHub.ShareManager.ShareAdded += (_, x) => RecordChange(AuditCategory.Authorization, AuditAction.PermissionGranted, x, AuditSeverity.Notice);
             CoreHub.ShareManager.ShareRemoved += (_, x) => RecordChange(AuditCategory.Authorization, AuditAction.PermissionRevoked, x, AuditSeverity.Notice);
+            CoreHub.ShareManager.AudienceShareAdded += (_, x) => RecordChange(AuditCategory.Authorization, AuditAction.PermissionGranted, x, AuditSeverity.Notice);
+            CoreHub.ShareManager.AudienceShareRemoved += (_, x) => RecordChange(AuditCategory.Authorization, AuditAction.PermissionRevoked, x, AuditSeverity.Notice);
 
             CoreHub.SprintManager.SprintAdded += (_, x) => RecordChange(AuditCategory.Content, AuditAction.Created, x);
             CoreHub.SprintManager.SprintUpdated += (_, x) => RecordChange(AuditCategory.Content, AuditAction.Updated, x);
@@ -118,6 +120,8 @@ namespace KleeneStar.Core.WebManager
             Configuration<Field>(h => CoreHub.FieldManager.FieldAdded += h, h => CoreHub.FieldManager.FieldUpdated += h, h => CoreHub.FieldManager.FieldRemoved += h);
             Configuration<SecurityLevel>(h => CoreHub.SecurityLevelManager.SecurityLevelAdded += h, h => CoreHub.SecurityLevelManager.SecurityLevelUpdated += h, h => CoreHub.SecurityLevelManager.SecurityLevelRemoved += h);
             Configuration<Form>(h => CoreHub.FormManager.FormAdded += h, h => CoreHub.FormManager.FormUpdated += h, h => CoreHub.FormManager.FormRemoved += h);
+            Configuration<Organization>(h => CoreHub.OrganizationManager.OrganizationAdded += h, h => CoreHub.OrganizationManager.OrganizationUpdated += h, h => CoreHub.OrganizationManager.OrganizationRemoved += h);
+            Configuration<ServicePortal>(h => CoreHub.ServicePortalManager.ServicePortalAdded += h, h => CoreHub.ServicePortalManager.ServicePortalUpdated += h, h => CoreHub.ServicePortalManager.ServicePortalRemoved += h);
             Configuration<Template>(h => CoreHub.TemplateManager.TemplateAdded += h, h => CoreHub.TemplateManager.TemplateUpdated += h, h => CoreHub.TemplateManager.TemplateRemoved += h);
             Configuration<TemplateHierarchy>(h => CoreHub.TemplateHierarchyManager.HierarchyAdded += h, h => CoreHub.TemplateHierarchyManager.HierarchyUpdated += h, h => CoreHub.TemplateHierarchyManager.HierarchyRemoved += h);
             Configuration<Priority>(h => CoreHub.PriorityManager.PriorityAdded += h, h => CoreHub.PriorityManager.PriorityUpdated += h, h => CoreHub.PriorityManager.PriorityRemoved += h);
@@ -143,6 +147,9 @@ namespace KleeneStar.Core.WebManager
             CoreHub.MaintenanceManager.MaintenanceUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
 
             // a workspace that left or entered the installation as a file
+            CoreHub.ImportManager.ImportAdded += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Created, x, AuditSeverity.Notice);
+            CoreHub.ImportManager.ImportUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
+            CoreHub.ImportManager.ImportRemoved += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Deleted, x, AuditSeverity.Notice);
             CoreHub.WorkspaceTransferManager.WorkspaceExported += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Exported, x, AuditSeverity.Notice);
             CoreHub.WorkspaceTransferManager.WorkspaceImported += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Imported, x, AuditSeverity.Notice);
         }
@@ -159,6 +166,20 @@ namespace KleeneStar.Core.WebManager
             CoreHub.GroupManager.GroupAdded += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Created, x, AuditSeverity.Notice);
             CoreHub.GroupManager.GroupUpdated += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Updated, x, AuditSeverity.Notice);
             CoreHub.GroupManager.GroupRemoved += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Deleted, x, AuditSeverity.Critical);
+
+            // a membership is a grant of everything the group may do; the log names each account
+            CoreHub.GroupManager.GroupMembersChanged += (_, x) => Record
+            (
+                AuditCategory.Identity,
+                AuditAction.Updated,
+                AuditTarget.Describe(x.Group),
+                [
+                    .. x.Added.Select(i => AuditDelta.Added("member", i.UserName ?? i.Name)),
+                    .. x.Removed.Select(i => AuditDelta.Removed("member", i.UserName ?? i.Name))
+                ],
+                AuditOutcome.Succeeded,
+                AuditSeverity.Critical
+            );
 
             CoreHub.TenantManager.TenantAdded += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Created, x, AuditSeverity.Notice);
             CoreHub.TenantManager.TenantUpdated += (_, x) => RecordChange(AuditCategory.Identity, AuditAction.Updated, x, AuditSeverity.Notice);
@@ -206,12 +227,40 @@ namespace KleeneStar.Core.WebManager
                 AuditSeverity.Notice
             );
 
+            // the actor says who did it: the owner, an administrator, or nobody when the
+            // recovery link of the administrator account did
+            CoreHub.SecondFactorManager.SecondFactorActivated += (_, x) => RecordSecondFactor(AuditAction.SecondFactorActivated, x, AuditSeverity.Notice);
+            CoreHub.SecondFactorManager.SecondFactorRemoved += (_, x) => RecordSecondFactor(AuditAction.SecondFactorRemoved, x, AuditSeverity.Critical);
+            CoreHub.SecondFactorManager.RecoveryCodesIssued += (_, x) => RecordSecondFactor(AuditAction.RecoveryCodesIssued, x, AuditSeverity.Notice);
+            CoreHub.SecondFactorManager.RecoveryCodeUsed += (_, x) => RecordSecondFactor(AuditAction.RecoveryCodeUsed, x, AuditSeverity.Warning);
+            CoreHub.SecondFactorManager.PolicyChanged += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Critical);
+
             // the confirmations of privileged actions (WebExpress's elevation, like UAC); a
             // challenge and every use of a confirmation are only logged by the framework
             if (CoreHub.ComponentHub?.ElevationManager is { } elevationManager)
             {
                 elevationManager.Audited += (_, x) => RecordElevation(x);
             }
+        }
+
+        /// <summary>
+        /// Records what happened to the second factor of an account; neither secret nor code
+        /// reaches the log.
+        /// </summary>
+        /// <param name="action">What happened.</param>
+        /// <param name="account">The account.</param>
+        /// <param name="severity">How much it matters.</param>
+        private void RecordSecondFactor(AuditAction action, Identity account, AuditSeverity severity)
+        {
+            Record
+            (
+                AuditCategory.Security,
+                action,
+                new AuditTarget(AuditTargetType.Identity, account.Id, account.UserName ?? account.Name),
+                [],
+                AuditOutcome.Succeeded,
+                severity
+            );
         }
 
         /// <summary>

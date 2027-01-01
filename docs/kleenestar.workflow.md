@@ -2,41 +2,36 @@
 
 # KleeneStar Managed Workflow Concept
 
-The Managed Workflow concept in **KleeneStar** describes the modeled, versioned, and server-side controlled management of object life cycles within a class. A workflow defines which states, transitions, conditions, validations, and follow-up actions are permitted for objects. The goal is to ensure consistent, safe, and traceable process execution, from capture through processing to closure. Workflows are auditable, multi-tenant capable, and closely tied to fields (e.g., status). Workflows are versionable, strictly enforced server-side (including validations and post functions), can be integrated on the UI side, and extended via plugins. This creates a robust, rule-based control system for object-related processes.
+The workflow concept in **KleeneStar** describes the modeled, server-side controlled management of object life cycles within a class. A workflow defines which states, transitions, conditions, validations, and follow-up actions are permitted for objects. The goal is to ensure consistent, safe, and traceable process execution, from capture through processing to closure. Workflows are closely tied to fields: a field of type `Workflow` names the workflow whose states it holds. The rules are enforced server-side, wherever the transition is started: on the object page, on a board, by an automation or over the REST API. Plugins add guards, validators and post functions of their own (`IWorkflowGuardManager`, `IWorkflowValidatorManager`, `IWorkflowPostFunctionManager`).
 
 A workflow’s authorization is directly coupled to the authorization structure of the associated class. This eliminates a separate authorization management on the workflow level. Access and execution rights automatically follow from the existing class permissions and remain consistent across all states and transitions.
 
-Transitions connect two states and contain metadata (e.g., keys). They can be supplemented by additional elements such as guards, validators, and post functions. A guard is a condition that must be met for a transition to be executed (for example, certain roles, field values, or time windows). A validator checks before execution whether all required rules are met, for instance whether required fields are filled or field values match certain patterns. After a successful transition, post functions can be executed to trigger side effects such as setting field values, creating links, or sending notifications.
+Transitions connect two states and contain metadata (e.g., keys). They can be supplemented by additional elements such as guards, validators, and post functions. A guard is a condition that must be met for a transition to be executed (for example, that the object has an assignee or that no open object blocks it). A validator checks before execution whether all required rules are met, for instance whether the description is filled or an attachment is present. After a successful transition, post functions can be executed to trigger side effects such as assigning the object, adding a comment, or watching it.
 
-Each workflow exists in a versioned form and can move between the states "Draft", "Active", "Archived", and "Deleted". Versioning enables traceable evolution of workflows and comparison of changes over time. When switching to a new version that impacts existing objects, the previous workflow version is retained for each object until it is actively processed. A special identifier marks whether an object still relies on an outdated workflow version. If an object is in a state that no longer exists in the new version, it is automatically reset to the defined initial state of the new version. The user is transparently informed about this process.
+A workflow is active or archived. Changes to its graph are drafted beside it and take effect when they are published. Only the published graph is stored: earlier graphs are not kept, objects carry no workflow version, and an object always follows the published workflow of its class. Versions that can be compared and restored are planned, not implemented.
 
 ## Lifecycle of the Workflow
 
-A workflow follows a clearly defined, versioned life cycle enabling controlled and traceable evolution. Every change starts in the draft state, in which states, transitions, validators, and post functions can be freely modeled. This draft has no effect and does not impact running objects. During this phase, validation and simulation functions are available that check structural consistency and compatibility, such as reachability of end states or uniqueness of keys. Every save operation creates a new revision with timestamp and author, facilitating collaboration.
+A new workflow is active at once. Its graph - states, transitions, guards, validators and post functions - is changed in the editor, which keeps the changes as one shared draft per workflow (see *Workflow Designer*). The draft has no effect on running objects.
 
-When a draft is published, it transitions to the active state and becomes the binding basis for all new object transactions of the affected class. In the active state, the workflow is enforced server-side. Object transitions validate against the published state machine, and post functions are executed as configured. Changes never occur directly but always through new drafts, ensuring the active version remains stable until a new version is deliberately activated.
+Publishing replaces the graph of the workflow and removes the draft in the same transaction. The draft is validated like the publication, so an inconsistent graph is refused with a message. From then on every transition is judged by the new graph. Name, description and state of a workflow are no part of the draft; the edit dialog changes them directly.
 
-Non-active versions are archived. They are read-only, referenceable, and can be reactivated if needed. Archived versions remain available as long as operational or regulatory requirements demand and serve traceability and historical analysis.
+An archived workflow offers no transitions: its objects keep the state they have until the workflow is made active again.
 
-Versions that should be permanently removed are deleted immediately and irrevocably. There is no retention period or downstream review. Removal is final. Before deletion, it is ensured that no active objects still reference the respective version. At the same time, all relevant audit information remains to ensure transparency and traceability. This mechanism selectively relieves the configuration and prevents outdated or superseded drafts from hindering further model maintenance.
+A deleted workflow is removed immediately and irrevocably together with its transitions and its draft; there is no retention period. The audit log keeps the record of the removal.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
-║                           Workflow Definition Lifecycle                              ║
+║                                Workflow Lifecycle                                    ║
 ╠══════════════════════════════════════════════════════════════════════════════════════╣
 ║                                                                                      ║
-║                      new  ╔═══════╗                                                  ║
-║                        ───► draft ║                                                  ║
-║                           ╚═══════╝                                                  ║
-║                               │ publish                                              ║
-║                               │                                                      ║
-║                           ┌───▼────┐         ┌──────────┐                            ║
-║                           │ active │         │ archived │                            ║
-║                           └─┬──┬──▲┘         └─┬─▲────┬─┘                            ║
-║                             │  │  │  restore   │ │    │                              ║
-║                             │  │  └────────────┘ │    │                              ║
-║                             │  └─────────────────┘    │                              ║
-║                             │        archive          │                              ║
+║                                 ┌──────────────────┐                                 ║
+║                                 │     archive      │                                 ║
+║                      new  ╔═════╧══╗         ┌─────▼────┐                            ║
+║                        ───► active ║         │ archived │                            ║
+║                           ╚═╤════▲═╝         └─┬──────┬─┘                            ║
+║                             │    │   restore   │      │                              ║
+║                             │    └─────────────┘      │                              ║
 ║                             │      ╔═════════╗        │                              ║
 ║                             └──────► deleted ◄────────┘                              ║
 ║                                    ╚═════════╝                                       ║
@@ -83,13 +78,15 @@ The data model of Managed Workflows in **KleeneStar** is anchored locally at the
 
 ## Software Architecture
 
-The application follows a modular, decoupled architectural principle. At its center is the `WorkflowManager`, exclusively responsible for the life cycle and management of all workflows. It manages a collection of versioned workflow instances and provides a controlled interface for all interactions.
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IScreen` = `Form`, `IStatus` = `Status`, `ITransition` = `Transition`, `IWorkflow` = `Workflow`).
 
-Each workflow instance contains central characteristics such as name, associated class, versioning status and access modifiers. New workflows are created exclusively through the `WorkflowManager` to ensure data integrity and consistent access rules.
+The application follows a modular, decoupled architectural principle. At its center is the `WorkflowManager`, exclusively responsible for the life cycle and management of all workflows. It provides a controlled interface for all interactions.
 
-The `WorkflowManager` performs server-side tasks such as persistent storage of all workflows. At system startup, stored workflows are loaded, state machines initialized, and event subscriptions activated. For every request, the `WorkflowManager` enforces an authorization check for the user. Access is governed by policies that may include context-sensitive filters, time-limited permissions, or audit requirements. This creates a flexible and fine-grained implementation of differentiated read and write rights.
+Each workflow instance contains central characteristics such as name, description, associated class and state. New workflows are created exclusively through the `WorkflowManager` to ensure data integrity and consistent access rules.
 
-An integrated audit system logs all relevant actions around workflows: accesses, changes, context switches, and permission checks are recorded with timestamp, user ID, workflow ID, and action type. These data support analysis, troubleshooting, compliance review, and state restoration.
+The `WorkflowManager` stores the workflows in the database, in one transaction per change. Nothing is loaded ahead at start: a workflow is read when it is asked for, and reads are shared for the rest of a request (`RequestReadCache`). Access is governed by the grants on the class and its workspace.
+
+Every change of a workflow is recorded in the audit log ([audit](kleenestar.audit.md)) with time, account and the changed values. Reads and permission checks are not recorded.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -191,13 +188,11 @@ An integrated audit system logs all relevant actions around workflows: accesses,
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-The workflow management architecture in **KleeneStar.Core** is based on a component-oriented model that enables a clear separation of responsibilities and high extensibility. At its center is the `IWorkflowManager`, which as part of the `IComponentManager` forms the central interface for managing workflows. It controls the creation, update, removal, and querying of workflows and provides events such as `StatusAdded`, `StatusUpdated`, `StatusRemoved`, `WorkflowAdded`, `WorkflowUpdated`, and `WorkflowRemoved` to enable reactive and loosely coupled system integration.
+The workflow management architecture in **KleeneStar.Core** is based on a component-oriented model that enables a clear separation of responsibilities and high extensibility. At its center is the `IWorkflowManager`, which as part of the `IComponentManager` forms the central interface for managing workflows. It controls the creation, update, removal, and querying of workflows and announces changes through the events `WorkflowAdded`, `WorkflowUpdated`, `WorkflowRemoved` and `TransitionExecuted`. The states of a class have a manager of their own, `IStatusManager`, with `StatusAdded`, `StatusUpdated` and `StatusRemoved`.
 
-A workflow is modeled through the IWorkflow interface and contains key properties such as a unique ID, name, status (`TypeWorkflowState`), associated class (`IClass`), timestamps for creation and update, and access control via AccessModifier. Access levels such as Private, Protected, Internal, or Public govern visibility and usability of the workflow within and across tenants.
+A workflow is the entity `Workflow` of `KleeneStar.Model` with a unique ID, name, description, state (`WorkflowState`: `Active`, `Archived`), associated class, and timestamps for creation and update. It has no access modifier of its own; who sees and uses it follows from its class.
 
-Each workflow consists of a set of states (`IStatus`) and transitions (`ITransition`). States are defined by an ID, a name, and a category (`TypeStatusCategory`) such as "ToDo", "InProgress", "Waiting", or "Done". Transitions connect two states and include, besides source and target, a collection of conditions (Guards), validation rules (Validators), follow-up actions (PostFunctions), and optional UI elements (Form). This structure enables precise control of the object life cycle within a workflow.
-
-Workflows are versionable and follow defined states such as "Draft", "Active", or "Archived".
+Each workflow consists of a set of states (`Status`) and transitions (`Transition`). States are defined by an ID, a name, and a category (`StatusCategory`) such as "ToDo", "InProgress", "Waiting", or "Done". Transitions connect two states and include, besides source and target, a collection of conditions (Guards), validation rules (Validators), follow-up actions (PostFunctions), and optional UI elements (Form). This structure enables precise control of the object life cycle within a workflow.
 
 ## UI Concepts and Pages
 
@@ -205,13 +200,13 @@ The following UI mockups show how the complex structures and rules of workflow m
 
 The user interface consistently follows the established design principles of the **KleeneStar** web application. This creates a familiar user experience with clear procedures and recognizable elements. Onboarding remains short, and typical tasks such as creating, editing, or activating workflows can be performed quickly and reliably.
 
-The mockups serve as visual templates for the final UI design. They show how navigation is structured, where central controls are placed, and how different workflow states (e.g., "Draft") are represented. Concrete procedures illustrate how workflows are created, versioned, published, archived, or deleted. Particular emphasis is placed on clarity and visual feedback for actions, e.g., when accessing transitions, states, or configuration functions.
+The mockups are design sketches: they show the arrangement, not every detail of the pages as they are. Where a mockup shows more than the text around it describes, the text holds. In particular, versions of a workflow, their comparison and the simulation of a transition appear in mockups and are planned, not implemented.
 
 ### Class Management (Page)
 
 The Class Management page forms the central administrative interface for all class types within a workspace and is closely integrated with **KleeneStar**'s Workflow Manager. In addition to structured class maintenance, including functions such as create, edit, copy, archive and delete, it serves as the starting point for assigning and controlling versioned workflows.
 
-The tabular overview displays important attributes per class such as name, description and status. Additionally, there is direct access to each class’s associated workflows: via the options menu, the Manage Workflows function is available to create, version, activate or archive workflows.
+The tabular overview displays important attributes per class such as name, description and status. Additionally, there is direct access to each class’s associated workflows: via the options menu, the Manage Workflows function is available to create, edit, copy, archive or delete workflows.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -254,7 +249,7 @@ The tabular overview displays important attributes per class such as name, descr
 
 Status Management forms the central interface for maintaining all states used within workflows of a class. Each status describes a phase in an object’s life cycle and serves as the target or starting point for transitions. The page allows the creation of new status values, the editing of existing entries, and the safe deletion of no longer needed states.
 
-For each status, properties such as name, description, and category can be defined. Changes directly affect workflow modeling and are versionable. The page provides a tabular overview of all status values in a class, including usage proof in active workflows.
+For each status, properties such as name, description, and category can be defined. Changes directly affect workflow modeling. The page provides a tabular overview of all status values in a class.
 
 Status maintenance is accessed directly from Class Management via the "Manage Status" menu item. New statuses can be added using the "Add Status" button. Existing entries can be edited or deleted via action menus, provided they are no longer referenced. This achieves a consistent, traceable, and flexibly expandable state logic for all object-related processes.
 
@@ -390,11 +385,11 @@ When the modal opens, the name of the status to be deleted is displayed clearly 
 ║│ / Se║│ Delete Status                                                        │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Statu║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete the status 'Review'?                 │║     │║
-║│  - A║│ This action cannot be undone. Active status cannot be deleted.       │║─────┤║
+║│     ║│ Delete "Review"?                                                     │║     │║
+║│  - A║│                                                                      │║─────┤║
 ║│  - T║│                                                                      │║     │║
-║│  - I║│ To confirm, please type 'Review' in the box below:                   │║atus]│║
-║│  - W║│ [                                                                  ] │║     │║
+║│  - I║│ This cannot be undone. Hold the button down to delete.               │║atus]│║
+║│  - W║│                                                                      │║     │║
 ║│  - D║│                                                                      │║     │║
 ║│     ║│                                                                      │║-----│║
 ║│     ║│                                                                      │║ […] │║
@@ -418,9 +413,9 @@ When the modal opens, the name of the status to be deleted is displayed clearly 
 
 ### Workflow Management (Page)
 
-This page provides the central administration view for all workflows assigned to a class. It offers a comprehensive overview of all workflow definitions of a class, including version, status (e.g. "Draft), and relevant metadata. For efficient model maintenance, targeted functions are available: creating new drafts, editing existing drafts in the graphical designer, simulating transitions, publishing reviewed versions, and archiving obsolete workflows.
+This page provides the central administration view for all workflows assigned to a class with name, description and state. From here workflows are created, opened in the graphical designer, edited, copied, archived and deleted.
 
-Search and filter functions facilitate navigation, especially for classes with multiple workflow variants or extensive version histories. New workflows (e.g., for alternative process paths or special cases) can be conveniently created via the "Add Workflow" button. Access to this page occurs directly from Class Management via the "Manage Workflows" menu.
+Search and filters facilitate navigation. New workflows (e.g., for alternative process paths or special cases) are created via the "Add Workflow" button. The page is reached from Class Management via the "Manage Workflows" menu.
 
 Published workflows directly affect the process control of the associated objects. Drafts, on the other hand, remain without consequence for ongoing operations until explicitly published and enable risk-free evolution. The page thus supports both operational control and the controlled evolution of workflows within the class context.
 
@@ -604,7 +599,7 @@ The modal for creating and editing transitions in workflow management is used to
 
 #### Workflow Management - Guard Management (Modal)
 
-In the Workflow Designer, the Guard Management modal provides a targeted way to add conditions to transitions that control their executability. Guards define under which prerequisites a transition may be triggered within a workflow, e.g., based on user roles, group memberships, field values, or custom attributes. The modal opens when an existing transition is to be supplemented with a guard condition or an existing one adjusted.
+In the Workflow Designer, the Guard Management modal provides a targeted way to add conditions to transitions that control their executability. Guards define under which prerequisites a transition may be triggered within a workflow, as an expression over the guards the core ships: the object has an assignee (`assignee.set`), the caller is its assignee or creator (`actor.is.assignee`, `actor.is.creator`), nothing open blocks it (`relations.unblocked`), its sub-objects are done (`children.completed`). The modal opens when an existing transition is to be supplemented with a guard condition or an existing one adjusted.
 
 Configuration is carried out via a structured interface that supports both simple conditions and complex logical combinations. AND and OR branches can be used to combine multiple criteria. Integrated validation checks the syntax and consistency of inputs, while a description documents the condition’s logic. The modal aims at precise, traceable, and safe control of transition logic that meets the requirements of complex workflows.
 
@@ -686,7 +681,7 @@ Within the modal, simple validation rules can be defined, such as whether a part
 
 #### Workflow Management - Postfunction Management (Modal)
 
-In the Workflow Designer, the Postfunction Management modal enables targeted configuration of actions that run automatically after a successful transition. Post functions are used to trigger follow-up processes, change data, or initiate system interactions, e.g., setting a field value, sending a notification, or creating a linked object. The modal opens when an existing transition is to be supplemented with a new post function or an existing one adjusted.
+In the Workflow Designer, the Postfunction Management modal enables targeted configuration of actions that run automatically after a successful transition. The core ships four: assigning the object to the caller (`assign.to.actor`), clearing the assignee (`assignee.clear`), storing the note of the transition's form as a comment (`screen.note.comment`) and watching the object (`actor.watch`). Anything beyond that, such as setting a field, notifying somebody or creating an object, is done by an automation that listens to the transition (`KleeneStar.Automation`). The modal opens when an existing transition is to be supplemented with a new post function or an existing one adjusted.
 
 Within the modal, simple actions can be selected and configured directly, for example automatically setting a status or adding a comment. For more complex sequences, multiple post functions can be combined and ordered. The interface supports both standard functions and custom extensions, with a description to facilitate traceability of the configuration.
 
@@ -727,7 +722,7 @@ Within the modal, simple actions can be selected and configured directly, for ex
 
 ### Workflow Management - Copying (Modal)
 
-Copying a workflow enables quick reuse of proven process models within the same class. Copying always creates a new workflow definition in the "Draft" state. Published versions remain unaffected. States and transitions, including guards, validators, and post functions, are taken over. System-critical identity characteristics such as the internal version identifier and publication metadata are newly generated. The wizard supports renaming and optional target class selection. Once confirmed, the new draft is integrated into the class’s workflow list. The copied definition only becomes effective after successful validation and publication.
+Copying a workflow enables quick reuse of proven process models within the same class. States and transitions, including guards, validators, and post functions, are taken over; the copy receives an identity and a name of its own and is independent of its original.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -766,9 +761,9 @@ Copying a workflow enables quick reuse of proven process models within the same 
 
 ### Workflow Management - Deletion (Modal)
 
-Deleting a workflow definition is a critical and irreversible operation and requires explicit confirmation. The workflow is started via its own modal dialog, either from the workflow detail view or via the workflow list. To prevent unintentional deletions, the dialog clearly identifies which workflow and, if applicable, which version ("Draft" or "Archived") is affected. For security reasons, the workflow definition key must be typed into an input field. For version-specific deletion, input in the format key@version is required (e.g., incident-default@v3). Only when the input exactly matches the expected key will the "Delete" button be enabled. The action can be canceled at any time via "Cancel" without making changes.
+Deleting a workflow is irreversible and requires confirmation. The dialog is opened from the workflow's page or from the list, names the workflow, and can be left via "Cancel" without making changes.
 
-Active workflows (Active) cannot be deleted directly. They must first be archived or replaced by another published version to ensure no running objects depend on the definition. For drafts and archived versions, deletion leads to permanent removal of the draft. Audit data and publication histories remain according to governance requirements.
+An active workflow can be deleted as well as an archived one. The dialog is confirmed by holding the *Delete* button down. The audit log keeps the record of the removal.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -779,12 +774,12 @@ Active workflows (Active) cannot be deleted directly. They must first be archive
 ║│ / Wo║│ Delete Workflow                                                      │║     │║
 ║└─────║├──────────────────────────────────────────────────────────────────────┤║─────┘║
 ║┌Workf║│                                                                      │║─────┐║
-║│     ║│ Are you sure you want to delete the workflow                         │║     │║
-║│  - A║│ 'Incident Default' (version 'v3', Draft)?                            │║flow]│║
-║│  - D║│ This action cannot be undone. Active workflows cannot be deleted.    │║     │║
+║│     ║│ Delete "Incident Default"?                                           │║     │║
+║│  - A║│                                                                      │║flow]│║
+║│  - D║│                                                                      │║     │║
 ║│  - A║│                                                                      │║     │║
-║│  - A║│ To confirm, please type 'incident-default@v3' in the box below:      │║-----│║
-║│     ║│ [                                                                  ] │║ […] │║
+║│  - A║│ This cannot be undone. Hold the button down to delete.               │║-----│║
+║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║     │║
@@ -809,92 +804,64 @@ Active workflows (Active) cannot be deleted directly. They must first be archive
 
 The sitemap defines navigation paths and visibility logic for workflow management within the application. It forms the basis for routing in the context of workspace and class and allows deep-linkable addresses for list views, detail/edit views (designer or table view), publication, versioning, as well as archiving and deletion. Additionally, status maintenance, transition detail routes, permission and trigger management, and validation/simulation are addressable.
 
-|Path                                                                                                          |Page/View                       |Description
-|--------------------------------------------------------------------------------------------------------------|--------------------------------|---------------------------------------------
-|`/workspaces/{workspaceKey}/classes`                                                                          |Class Management                |Overview of all classes in a workspace.
-|`/workspaces/{workspaceKey}/classes/{classKey}`                                                               |Class Detail                    |Detail/entry page of a class incl. actions.
-|`/workspaces/{workspaceKey}/classes/{classKey}/status`                                                        |Status Management               |List and administration of all statuses of a class.
-|`/workspaces/{workspaceKey}/classes/{classKey}/status/new`                                                    |Status New (Modal)              |Create a new status value.
-|`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/edit`                                        |Status Edit (Modal)             |Edit an existing status value.
-|`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/copy`                                        |Status Copy (Modal)             |Duplicate a status as a template.
-|`/workspaces/{workspaceKey}/classes/{classKey}/status/{statusId}/delete`                                      |Status Delete (Modal)           |Final removal of a non-referenced status.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow`                                                      |Workflow Management             |Designer, lists, matrix, versions; filter/searchable.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow?filter={draft|active|archived}`                       |Workflow Management             |Filtered list view by status.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}`                                         |Workflow Designer               |Detail view of a workflow with graphical modeling.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/designer`                                |Workflow Designer               |Explicit designer route (default).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/designer?mode=visual`                    |Workflow Designer (Visual)      |Visual canvas mode.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/designer?mode=table`                     |Workflow Designer (Tabular)     |Table/list mode for states/transitions.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/edit`                                    |Workflow Edit                   |Edit workflow metadata and settings.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/transitions`                             |Transitions List                |Overview of all transitions of a workflow.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/transitions/{transitionId}`              |Transition Edit                 |Edit label/description/form.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/transitions/{transitionId}/guards`       |Guard Management (Modal)        |Add/edit guard conditions.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/transitions/{transitionId}/validators`   |Validator Management (Modal)    |Add/edit validation rules.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/transitions/{transitionId}/postfunctions`|Postfunction Management (Modal) |Configure follow-up actions.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/permissions`                             |Permissions Management          |Workflow-wide/transition-specific permissions.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/simulate`                                |Workflow Simulation             |Simulation/what-if view, optionally with object context.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/validate`                                |Workflow Validate               |Validation/output of report (synchronous).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/publish`                                 |Workflow Publish                |Publication, mappings, report; sync/async.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/versions`                                |Workflow Versions               |List versions (Active, Archive, Draft history).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/versions/{version}`                      |Workflow Version Detail         |Show a specific version incl. states/transitions.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/archive`                                 |Workflow Archive                |Archive an active version incl. checks.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/restore`                                 |Workflow Restore                |Restore an archived version (compatible).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/copy`                                    |Workflow Copy                   |Duplicate an existing workflow as draft.
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/{workflowId}/delete`                                  |Workflow Delete                 |Remove a workflow (after archiving).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/import`                                               |Class Import                    |Import external workflow definitions (dry run, conflict strategy).
-|`/workspaces/{workspaceKey}/classes/{classKey}/workflow/export`                                               |Class Export                    |Export definitions/versions (selection via parameters).
+|Path                       |Page/View|Description
+|---------------------------|---------|------------------------------------------------
+|`/statuses/{classId}`      |Overview |All statuses of a class with search and filters.
+|`/statuses/{classId}/add`  |Create   |Dialog that creates a status in the class.
+|`/status/{statusId}`       |Detail   |Detail page of a status.
+|`/status/{statusId}/edit`  |Edit     |Dialog that changes a status.
+|`/status/{statusId}/copy`  |Copy     |Dialog that copies a status.
+|`/status/{statusId}/delete`|Delete   |Dialog that confirms the removal.
+
+|Path                           |Page/View|Description
+|-------------------------------|---------|----------------------------------------------------------------------------------------------
+|`/workflows/{classId}`         |Overview |All workflows of a class with search and filters.
+|`/workflows/{classId}/add`     |Create   |Dialog that creates a workflow in the class.
+|`/workflow/{workflowId}`       |Detail   |Detail page of a workflow.
+|`/workflow/{workflowId}/edit`  |Edit     |Dialog that changes a workflow.
+|`/workflow/{workflowId}/copy`  |Copy     |Dialog that copies a workflow.
+|`/workflow/{workflowId}/delete`|Delete   |Dialog that confirms the removal.
+|`/workflow/{workflowId}/flow`  |Designer |The graphical editor of the graph with its transitions, guards, validators and post functions.
+
+Planned, not implemented: pages for the versions of a workflow, for simulating a transition, and for importing and exporting single workflows.
 
 ## API Interfaces (REST Endpoints)
 
-For programmatic access, integration of external systems, and process automation, **KleeneStar** provides a standardized REST API. This interface enables workflow management at the class level and adheres to REST principles. JSON is used as the data exchange format. Authentication and authorization are handled by **KleeneStar**. The status of each request is communicated using standardized HTTP status codes, including successful execution, validation errors, access issues, or missing resources. In addition to direct, synchronous operations such as reading or saving drafts, the API also supports asynchronous processes.
+For programmatic access, integration of external systems, and process automation, **KleeneStar** provides a standardized REST API. This interface enables workflow management at the class level and adheres to REST principles. JSON is used as the data exchange format. Authentication and authorization are handled by **KleeneStar**. The status of each request is communicated using standardized HTTP status codes, including successful execution, validation errors, access issues, or missing resources.
 
 Workflow management is performed via the following endpoints:
 
-|Endpoint                                                                                                                              |HTTP Method |Description
-|--------------------------------------------------------------------------------------------------------------------------------------|------------|----------------------------------------------------------------------
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/statuses`                                                                          |GET         |Lists all statuses of a class; filter by category/usage.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/statuses`                                                                          |POST        |Creates a status (name, category, description); checks uniqueness.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/statuses/{statusKey}`                                                              |GET         |Details for a status.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/statuses/{statusKey}`                                                              |PUT         |Updates name/category/description; denies incompatible changes when in use.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/statuses/{statusKey}`                                                              |DELETE      |Deletes a non-referenced status.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/statuses/{statusKey}/usage`                                                        |GET         |Usage proof (referencing workflows/versions/transitions).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows`                                                                         |GET         |Lists all workflows of a class in the workspace. Supports filters (status, version) and pagination.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows`                                                                         |POST        |Creates a new workflow definition in Draft state. Requires at least `name` and a class-unique `name`.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}`                                                           |GET         |Returns metadata and state (Draft/Active/Archived) of a workflow definition; optionally with embedded states/transitions via `?include=states,transitions`.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}`                                                           |PUT         |Updates the draft definition (states, transitions, guards, validators, post functions). The workflow key is immutable. Uses ETag for concurrent changes.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}`                                                           |DELETE      |Deletes a workflow definition in Draft or Archived state. Active workflows must be archived or replaced first.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/copy`                                                      |POST        |Creates a new workflow draft by copying an existing definition. Optional scope: rules, permissions, triggers, screen overrides.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/validate`                                                  |POST        |Validates the current draft definition (graph consistency, key uniqueness, reference integrity, screen/field compatibility) and returns a report.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/publish`                                                   |POST        |Publishes the reviewed draft to the active version. Supports optional status mappings in the request body for incompatible changes. May respond synchronously (200) or asynchronously (202).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/versions`                                                  |GET         |Lists versions (Active, Archive, Draft history) with diff metadata.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/versions/{version}`                                        |GET         |Retrieves a specific version of the workflow definition with associated states/transitions.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/archive`                                                   |POST        |Archives an active workflow version. Requires security-relevant checks regarding running dependencies.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/restore`                                                   |POST        |Restores an archived workflow version as active (if compatible).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/permissions`                                               |GET         |Lists all permission assignments (group-policy) workflow-wide and optionally per transition (`?scope=workflow|transition`).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/import`                                                                  |POST        |Imports one or more workflow definitions (e.g., JSON/YAML). Supports dry run (`?dryRun=true`) and conflict strategy.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/export`                                                                  |GET         |Exports workflow definition(s) for backup or reuse; supports selection via `workflowKey`/`version`.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions`                                               |GET         |Lists all transitions of a workflow (draft context).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions`                                               |POST        |Creates a transition (label, source, target, optional form/description).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}`                                |GET         |Details for a transition; `include=guards,validators,postfunctions` optional.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}`                                |PUT         |Updates label, description, form, and references (draft).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}`                                |DELETE      |Removes a transition (draft).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/guards`                         |GET         |Lists all guards of a transition.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/guards`                         |POST        |Adds a guard (type, expression/parameters, description).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/guards/{guardId}`               |PUT         |Updates a guard.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/guards/{guardId}`               |DELETE      |Deletes a guard.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/validators`                     |GET         |Lists all validators of a transition.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/validators`                     |POST        |Adds a validator (type, rules, logical combination).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/validators/{validatorId}`       |PUT         |Updates a validator.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/validators/{validatorId}`       |DELETE      |Deletes a validator.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/postfunctions`                  |GET         |Lists all post functions of a transition.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/postfunctions`                  |POST        |Adds a post function (type, parameters, order).
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/postfunctions/{postFunctionId}` |PUT         |Updates a post function including order.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/{workflowKey}/transitions/{transitionId}/postfunctions/{postFunctionId}` |DELETE      |Deletes a post function.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/import?dryRun=true|false`                                                |POST        |Imports one or more workflows; dry run returns a report without persistence.
-|`/api/workspaces/{workspaceKey}/classes/{classKey}/workflows/export?keys=a,b&versions=v2`                                             |GET         |Exports selected workflows/versions as a bundle (JSON/YAML).
+|Endpoint                                          |HTTP Method     |Description
+|--------------------------------------------------|----------------|------------------------------------------------------------------
+|`/api/1/statuses`                                 |GET             |Lists, filters (`q`, `wql`) and pages.
+|`/api/1/statuses?id={id}`                         |GET             |Returns a status.
+|`/api/1/statuses`                                 |POST            |Creates a status.
+|`/api/1/statuses?id={id}`                         |PUT, PATCH      |Changes a status; a field the payload leaves out stays as it is.
+|`/api/1/statuses?id={id}`                         |DELETE          |Removes a status.
+|`/api/1/statuses/state`                           |GET             |Selection list of the states.
+|`/api/1/statuses/uniquename`                      |GET             |Whether a name is still free in the class.
+|`/api/1/statuses/wql`                             |GET             |Suggestions for a WQL expression.
+|`/api/1/statuses/{classId}/table`                 |GET             |Rows of the overview of a class.
+|`/api/1/statuses/{classId}/quickfilter`           |GET             |Quickfilters of that overview.
+|`/api/1/statuses/category`                        |GET             |Selection list of the status categories.
+|`/api/1/workflows`                                |GET             |Lists, filters (`q`, `wql`) and pages.
+|`/api/1/workflows?id={id}`                        |GET             |Returns a workflow.
+|`/api/1/workflows`                                |POST            |Creates a workflow.
+|`/api/1/workflows?id={id}`                        |PUT, PATCH      |Changes a workflow; a field the payload leaves out stays as it is.
+|`/api/1/workflows?id={id}`                        |DELETE          |Removes a workflow.
+|`/api/1/workflows/state`                          |GET             |Selection list of the states.
+|`/api/1/workflows/uniquename`                     |GET             |Whether a name is still free in the class.
+|`/api/1/workflows/wql`                            |GET             |Suggestions for a WQL expression.
+|`/api/1/workflows/{classId}/table`                |GET             |Rows of the overview of a class.
+|`/api/1/workflows/{classId}/quickfilter`          |GET             |Quickfilters of that overview.
+|`/api/1/workflows/graph`                          |GET             |The graph of a workflow for a reading view.
+|`/api/1/workflows/workfloweditor?id={id}`         |GET, PUT        |The graph for the editor; the PUT publishes it.
+|`/api/1/workflows/workfloweditordraft?id={id}`    |GET, PUT, DELETE|The shared draft of a workflow.
+|`/api/1/transitions/{objectKey}?fieldid=&stateid=`|GET             |Moves an object into another state, see the next section.
 
-The API communicates the outcome of each request using standardized HTTP status codes. In case of errors, common responses include **400 Bad Request**, which indicates issues such as invalid definitions, incorrect mappings, or missing required attributes. A **401 Unauthorized** response signals missing or invalid authentication credentials, while **403 Forbidden** denotes insufficient permissions, for example when required roles like `workflow_update` or `workflow_publish` are not granted. If a requested workflow, class, or workspace cannot be found, the API returns **404 Not Found**. A **409 Conflict** may occur due to version mismatches (e.g., ETag conflicts), attempts to delete active workflows, or publication actions that interfere with the current state. Additionally, **422 Unprocessable Entity** is used when rule violations, guard conditions, validator failures, or unresolvable status mappings prevent successful processing.
+The endpoints answer `200 OK` for a read or a change, `201 Created` for a new entry, `400 Bad Request` with the messages of the validation, `401 Unauthorized` without an account, `403 Forbidden` without the permission and `404 Not Found` for an unknown id.
 
-For successful operations, the API returns **201 Created** when new resources are generated via POST requests, such as drafts, copies, or triggers. A **200 OK** response confirms successful execution of GET, PUT, or POST requests, including validation or simulation reports. When an operation is initiated for asynchronous processing, such as publishing workflows in large environments, the API responds with **202 Accepted**. Finally, **204 No Content** is returned when DELETE operations complete successfully or when no response body is required.
+Planned, not implemented: endpoints for the versions of a workflow, for validating without saving, and for the import and export of single workflows. Workflows travel with the export of a workspace ([transfer](kleenestar.transfer.md)).
 
 ## Transitions on the Object Page
 
@@ -920,64 +887,43 @@ The Kanban board of the issue and asset overviews is a second place to execute a
 
 ## Workflow Events
 
-Workflow management follows an event-driven architectural principle to communicate state changes transparently and reactively within the system. Events are published via the central **WebExpress** `EventManager` and allow modules, plugins, and external systems to react to changes without being tightly coupled to the `WorkflowManager`. This deterministically and traceably triggers UI updates, auditing, integrations, and synchronizations.
+The `WorkflowManager` announces changes as ordinary .NET events of its interface `IWorkflowManager` (`EventHandler<Workflow>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`.
 
-|Event                        |Description
-|-----------------------------|--------------------------------------------------------------------------------------------------------------
-|`StatusCreated`              |Emitted when a new status is created within a class.
-|`StatusUpdated`              |Signals changes to an existing status (name, category, description).
-|`StatusCopied`               |Emitted when a status is duplicated from an existing status.
-|`StatusDeleted`              |Signals the final removal of a status, provided it is no longer referenced.
-|`WorkflowCreated`            |Emitted when a new workflow definition (Draft) is created within a class.
-|`WorkflowUpdated`            |Signals changes to an existing draft definition (states, transitions, guards, validators, post functions).
-|`WorkflowValidated`          |Emitted after a draft definition has been successfully reviewed; contains the validation report.
-|`WorkflowValidationFailed`   |Emitted when validation fails; contains validation errors and affected elements.
-|`WorkflowPublished`          |Emitted when a reviewed draft is published as the active version; includes version information and status mappings.
-|`WorkflowArchived`           |Marks a previously active workflow version as archived; subsequently read-only.
-|`WorkflowRestored`           |Reports restoration of an archived version as active, if compatible.
-|`WorkflowDeleted`            |Signals final removal of a draft or archived workflow definition after retention and dependency checks.
-|`WorkflowCopied`             |Emitted when a workflow definition is successfully copied and created as a draft.
-|`WorkflowPermissionsChanged` |Indicates that permission assignments have changed workflow-wide or transition-specific.
-|`WorkflowTriggerAdded`       |Emitted when a time/event-based trigger (e.g., SLA) is created.
-|`WorkflowTriggerRemoved`     |Emitted when a trigger is deleted.
-|`WorkflowTriggerFired`       |Reports execution of a trigger (including referenced transition/action).
-|`WorkflowPostFunctionFailed` |Signals an error during execution of a post function; contains context for retry/error analysis.
+|Event Name                                     |Description
+|-----------------------------------------------|---------------------------------------------------------------------------------------------------------------
+|`WorkflowAdded`                                |A workflow was created, also by copying one.
+|`WorkflowUpdated`                              |A workflow was changed, a publication of its graph and a change of its state included.
+|`WorkflowRemoved`                              |A workflow was deleted.
+|`TransitionExecuted`                           |An object changed its state (`WorkflowTransitionResult`: the object, the transition, both states, the account).
+|`StatusAdded`, `StatusUpdated`, `StatusRemoved`|A status was created, changed or deleted (`IStatusManager`).
 
-Each event contains a structured payload with at least the following information:
-- Workflow key, associated class key, and workspace key
-- Version information (e.g., `v3`) and state of the definition (Draft, Active, Archived)
-- Timestamp of the event
-- Triggering user or module context
-- Action type and source (e.g., API, UI, Scheduler)
-- Optional delta summary (e.g., number of changed states/transitions)
-
-Events are available both within the application and to connected subsystems and enable reactive UI updates, revision-safe audit logs, plugin hooks, as well as external synchronization with downstream systems.
+Planned, not implemented: events of their own for validating, publishing, archiving, restoring and copying a workflow, for changed grants and for failed post functions. Triggers are the matter of the automations (`KleeneStar.Automation`), not of a workflow.
 
 ## Permissions Model
 
-**KleeneStar** manages workflow-related permissions context-specifically at the class level. Global groups are bound via profiles to workflow-wide policies or transition-specific rights. This model enables precise control over who may read, design, validate, simulate, publish, archive, or delete workflow definitions and who may execute specific transitions on objects. Assignments can apply workflow-wide or be explicitly stored for individual transitions, optionally with conditions (e.g., segregation of duties, role- or field-value-based expressions). Enforcement is performed server-side in the `WorkflowManager` and consolidated with class, field, and object permissions. All changes are auditable.
+**KleeneStar** grants workflow-related permissions on the class and its workspace: they hold for every workflow of the class. Grants on a single workflow or a single transition are planned, not implemented; who may take a transition is narrowed by its guards. The rules are enforced server-side. Every change is recorded in the audit log.
 
-- **Assignment logic:** A user inherits the rights of a policy if they belong to a group for which an active profile exists in the context (Workspace → Class → Workflow or Transition). Transition rights can additionally be conditional and are evaluated in the guard check.
-- **Granularity:** Policies distinguish reading/editing workflow definitions, validation/simulation, publication/archive/restore, copying/import/export, trigger management, as well as execution of individual transitions.
-- **Delegation:** Workflow administrators (e.g., via `workflow_admin_policy`) manage profiles and assignments for workflow-wide and transition-specific rights.
+- **Assignment logic:** A user inherits the rights of a policy if they belong to a group for which a profile exists in the context (Workspace → Class).
+- **Granularity:** `transition_execute` decides who may move an object; it also comes with `workspace_write_content`. Every other permission below is declared and can be granted through its policies. What the pages and endpoints ask today is coarser: reading workflows and statuses comes with reading the content of the class, and every change of workflows and statuses asks for `class_update` on the class, which `workspace_update` on its workspace implies. Asking the finer permissions one by one is planned.
+- **Delegation:** Workflow administrators (e.g., via `workflow_admin_policy`) manage the profiles of the class.
 
 The following table lists fine-grained permissions for workflow management:
 
 |Permission                    |Description
 |------------------------------|----------------------------------------------------------------------------------
-|`workflow_read`               |Read workflow metadata, states/transitions, and version history.
+|`workflow_read`               |Read workflow metadata, states and transitions.
 |`workflow_update`             |Edit drafts (states, transitions, guards, validators, post functions).
 |`workflow_validate`           |Run consistency check for a draft; access validation reports.
-|`workflow_publish`            |Publish a reviewed draft as the active version (incl. mappings).
-|`workflow_archive`            |Archive an active workflow version.
-|`workflow_restore`            |Restore an archived workflow version.
-|`workflow_copy`               |Copy an existing workflow definition as a draft.
-|`workflow_delete`             |Permanently delete draft or archived definitions.
-|`workflow_versions_read`      |Read version list, diffs, and history.
-|`workflow_import`             |Import external workflow definitions (incl. dry run).
-|`workflow_export`             |Export definitions/versions.
+|`workflow_publish`            |Publish a draft.
+|`workflow_archive`            |Archive an active workflow.
+|`workflow_restore`            |Restore an archived workflow.
+|`workflow_copy`               |Copy an existing workflow.
+|`workflow_delete`             |Permanently delete a workflow.
+|`workflow_versions_read`      |Read the versions (planned, there are none).
+|`workflow_import`             |Import workflow definitions (planned).
+|`workflow_export`             |Export workflow definitions (planned).
 |`workflow_manage_permissions` |Assign/update/remove permissions (workflow/transition-specific).
-|`transition_execute`          |Execute a transition on objects (workflow-wide or transition-specific).
+|`transition_execute`          |Execute a transition on objects.
 |`status_read`                 |Read the status catalog of a class.
 |`status_create`               |Create a status.
 |`status_update`               |Edit a status (name, category, description).
@@ -999,10 +945,8 @@ These permissions are bundled into typical roles in policies:
 
 ## Conclusion
 
-The Managed Workflow concept in **KleeneStar** describes a server-side controlled, versioned state model for object-related processes at the class level. States, transitions, and associated control mechanisms such as guards, validators, and post functions form the business logic and are directly linked to fields via a local data model. The life cycle of a workflow definition goes through the phases "Draft", "Active", "Archived", and "Deleted". Versions are traceable, continue per object, and can be reset to defined initial states in case of conflicts.
+A workflow in **KleeneStar** is a server-side controlled state model for the objects of a class. States, transitions, guards, validators and post functions form the business logic and are linked to objects through a field of type `Workflow`. A workflow is active or archived; its graph is changed in a shared draft and takes effect when it is published.
 
-At its center is the `WorkflowManager`, which acts as the orchestrating and validating instance and enables loose coupling to other components via events. Modeling is supported by visual and tabular UI tools, while a comprehensive REST API provides functions such as administration, versioning, validation, publication, archiving, copying, as well as import and export.
+At its center is the `WorkflowManager`, which stores the workflows, judges and runs the transitions, and announces changes through its events. The designer and the REST API serve the same operations.
 
-Important technical foundations are still needed for a stable and scalable implementation: these include a consistent model for transactions and concurrency (incl. idempotency and conflict resolution), a well-thought-out strategy for persistence and migration, clear performance and scaling goals. Further necessary building blocks are rules for API and event versioning, security and compliance requirements (e.g., tenant isolation, encryption, audit integrity), a complete OpenAPI specification, defined trigger and scheduler semantics, extensibility via SDKs with sandbox boundaries, UI/UX guidelines for accessibility and collaboration, as well as operational standards for logging, monitoring, and recovery.
-
-The concept should be rounded off with example workflows, documentation of edge cases, and migration scenarios to reliably and traceably support implementation, operations, and further development.
+Planned beyond the present state are versions of a workflow that can be compared and restored, grants on single transitions, the simulation of a transition, and the import and export of single workflows.

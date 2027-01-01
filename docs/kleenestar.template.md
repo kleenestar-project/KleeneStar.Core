@@ -6,7 +6,7 @@ In **KleeneStar**, a "Template" is a predefined, reusable blueprint for creating
 
 The goal of the template management system is to empower workspace administrators to create guided, error-resistant, and efficient data entry experiences for end-users, without needing to duplicate or fragment the underlying class structure.
 
-The `TemplateManager` is responsible for the lifecycle of these templates. It ensures that templates remain compatible with their underlying class definitions, manages their categorization, and controls which templates are exposed to which user groups based on permissions.
+The `TemplateManager` is responsible for the lifecycle of these templates. It ensures that templates remain compatible with their underlying class definitions, and manages their categorization.
 
 ## Data Model and Relationships
 
@@ -17,7 +17,7 @@ Templates are bound to a workspace and serve one or several classes of it. They 
 - **Further classes**: `TemplateClass` rows (`TemplateId`, `ClassId`, unique pair, cascading from both sides) name the other classes of the same workspace the template serves. The owning class is never stored as a further class. `ITemplateManager.GetClassIds` answers the owning class first, then the further classes; `GetFurtherTemplateIds(classId)` answers the templates serving a class as a further class; `SetFurtherClasses` replaces them.
 - **Structure**: a template describes one object. Work structures of several objects are template hierarchies (see *Template hierarchies*), which reference templates.
 - **Presets**: A JSON object mapping field names to values in storage form (the form a value row holds: dates round trip, booleans `true`, tags comma separated), plus `Summary` for the title. One preset reaches every served class that has a field of that name.
-- **Permissions**: Like classes and fields, templates can have specific permission profiles (e.g., restricting a "VIP Support Request" template to specific user groups).
+- **Permissions**: A template follows the grants of its class (see *Permissions*). Grants on a single template are planned, not implemented.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -39,7 +39,7 @@ Templates are bound to a workspace and serve one or several classes of it. They 
 
 ## Software Architecture
 
-The `TemplateManager` follows the established pattern of component managers in KleeneStar. It handles CRUD operations for templates, enforces security policies, and integrates with the `EventManager` to broadcast lifecycle changes (`TemplateAdded`, `TemplateUpdated`, `TemplateRemoved`).
+The `TemplateManager` follows the established pattern of component managers in KleeneStar. It handles CRUD operations for templates, enforces security policies, and announces changes through its .NET events `TemplateAdded`, `TemplateUpdated` and `TemplateRemoved`.
 
 When a user initiates the object creation process, the system queries the `TemplateManager` for all `Active` templates available in the target workspace that the user has permission to see. 
 
@@ -84,7 +84,7 @@ A template hierarchy (`TemplateHierarchy`, managed by `ITemplateHierarchyManager
 
 A node is a sub-object, linked or both; a node that is neither counts as a sub-object. A sub-object the parent's class does not allow in the same workspace is created as a linked object only where the node names links, and skipped otherwise. A node referencing an archived template creates nothing, nor do the nodes below it, and links naming it are left out. Every created object starts in the entry state of its workflows. The links are drawn once every object of the structure exists (`CreateStructure` of `/api/1/objects`), so a target may sit anywhere in the tree; a relation named from both ends is drawn once.
 
-The links replaced the former single link to the parent and the sibling a node waited for (migration `TemplateHierarchyNodeLinks`): a former link becomes a link to the parent node or the root with its direction turned, since a link reads from the node now, and a former predecessor becomes an *is blocked by* link of the first active blocking relation type.
+The links replaced the former single link to the parent and the sibling a node waited for (migration `TemplateHierarchyNodeLinks`, since squashed into `InitialCreate`): a former link becomes a link to the parent node or the root with its direction turned, since a link reads from the node now, and a former predecessor becomes an *is blocked by* link of the first active blocking relation type.
 
 **Creating from a hierarchy.** The object creation wizard offers every active hierarchy whose root template is active under the class of its root object, after the templates of that class (`ObjectAddFormFragment.CreateHierarchyCard`): the card names the root template and the number of nodes and carries the chip *Hierarchy*; its value is `hierarchy:{hierarchyId}` (`TemplateChoice.HierarchyValue`). `/api/1/objects/form` fills the later steps from the presets of the root template; `/api/1/objects` creates the root object from the root template and then the nodes depth first (`CreateNodes`).
 
@@ -202,22 +202,31 @@ The templates and the hierarchies of a workspace have separate overviews: the te
 
 **Categories** (`WebControl/TemplateCategories`): `Template.Category` holds the categories separated by `;`, the value format of the tag input (wizard and copy dialog). `/api/1/templates` stores them trimmed, each once ignoring case, `null` for none, and refuses a text longer than the column (128 characters). A single category without separator, as seeds and workspace templates write it, is one category. Readers split the text: the sidebar lists every category once, its filter (`TemplateCategoryFilter`) matches a whole category (`Category = c`, starting with `c;`, ending with `;c` or containing `;c;`), the table shows the column as tags, the template cards of the object wizard name the categories joined by ` · `.
 
+## Service Requests
+
+A template marked `ServiceRequest` is offered by the customer portal under the request types of its classes and is maintained there by class administrators (`KleeneStar.Portal/docs/kleenestar.portal.md`, *Service Requests*).
+
 ## Permissions
 
-Template permissions mirror field and class permissions:
-- `template_create`, `template_read`, `template_update`, `template_delete`
-- Standard policies: `template_admin_policy`, `template_edit_policy`, `template_view_policy`
+A template has no permissions of its own: whoever may create objects of its class is offered it, and whoever administers the class (`class_update`, implied by `workspace_update`) creates, changes and removes it.
 
-By assigning `template_view_policy` to specific groups in a template's profile, administrators can hide internal or sensitive templates from regular users, even if those users have permission to create objects of the underlying class.
+Planned, not implemented: the permissions `template_create`, `template_read`, `template_update` and `template_delete` with the policies `template_admin_policy`, `template_edit_policy` and `template_view_policy`, granted on a single template, so that a sensitive template can be hidden from people who may create objects of its class.
 
 ## API Interfaces
 
-|Endpoint                                                  |Method         |Description
-|----------------------------------------------------------|---------------|-------------
-|`/api/1/workspaces/{workspaceKey}/templates`              |GET            |List templates
-|`/api/1/workspaces/{workspaceKey}/templates`              |POST           |Create template
-|`/api/1/workspaces/{workspaceKey}/templates/{templateId}` |GET/PUT/DELETE |Read/Update/Delete template
-|`/api/1/workspaces/{workspaceKey}/templates/categories`   |GET            |List distinct categories used in templates
+|Endpoint                                     |HTTP Method|Description
+|---------------------------------------------|-----------|------------------------------------------------------------------
+|`/api/1/templates`                           |GET        |Lists, filters (`q`, `wql`) and pages.
+|`/api/1/templates?id={id}`                   |GET        |Returns a template.
+|`/api/1/templates`                           |POST       |Creates a template.
+|`/api/1/templates?id={id}`                   |PUT, PATCH |Changes a template; a field the payload leaves out stays as it is.
+|`/api/1/templates?id={id}`                   |DELETE     |Removes a template.
+|`/api/1/templates/state`                     |GET        |Selection list of the states.
+|`/api/1/templates/uniquename`                |GET        |Whether a name is still free.
+|`/api/1/templates/wql`                       |GET        |Suggestions for a WQL expression.
+|`/api/1/templates/{workspaceKey}/table`      |GET        |Rows of the overview of a workspace.
+|`/api/1/templates/{workspaceKey}/quickfilter`|GET        |Quickfilters of that overview.
+|`/api/1/templates/{workspaceKey}/classes`    |GET        |The classes of the workspace a template can serve.
 
 ## Conclusion
 

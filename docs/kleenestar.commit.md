@@ -72,7 +72,13 @@ The versioning data model attaches to the existing core data model. The object r
 
 The `Commit` entity carries a unique identifier and a reference to its predecessor commit, which together form a stable, human‑readable revision reference (for example `INC-00123#4`) in addition to the commit’s own id. The `CommitType` enumeration distinguishes `Created`, `Updated`, `Transitioned`, `Archived`, `Restored`, and `Deleted`. An optional `Message` allows the initiating user to describe the intent of the change, analogous to a commit message in source control. The genesis commit (with no predecessor) contains a `Change` entry for every populated field, ensuring that the chain is self‑contained and replayable from the start. The `Change` entity references the `Field` and stores the previous and new value of exactly one field modification.
 
+`Origin` says what set the change in motion (`AuditOrigin`); the history marks a commit made *via MCP*.
+
+A scope can be bound to the version it was based on: `ICommitScope.ExpectedNumber` is compared with the head **in the transaction that writes** the commit, the values and the object row. When somebody was faster, nothing is written, no event is raised and `ObjectVersionConflictException` names both numbers. `WebManager/ObjectWriter` writes objects this way for callers without a form; the web interface binds no version.
+
 ## Software Architecture
+
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IChange` = `Change`, `ICommit` = `Commit`, `IField` = `Field`, `IObject` = `Object`, `IUser` = `Identity`).
 
 The versioning architecture follows the modular, decoupled principle of the **KleeneStar** platform. At its center is the `CommitManager`, which is exclusively responsible for the lifecycle and access to all commits. It manages commit chains per object and provides a controlled interface for all versioning interactions. New commits are created exclusively via the `CommitManager` to ensure data integrity and consistent access rules; no mutation of an object can bypass it.
 
@@ -162,7 +168,11 @@ An integrated audit system documents all relevant actions around commits: access
 ╚══════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
-The `ICommit` interface derives from `IModel` and defines the contract for a single commit: a unique identifier, the referenced object, the identifier of its predecessor commit, the commit type, the author, the timestamp, the optional message, and the ordered set of changes. The concrete `Commit` class implements `ICommit`. `IChange` describes a single field modification with its field reference, old value, and new value. The `Commits` collection of the `ICommitManager` exposes all managed commits, while the query methods provide object‑scoped access.
+A commit is the entity `Commit` of `KleeneStar.Model`: a unique identifier, the object, its predecessor commit, the commit type, the author, the timestamp, the optional message, and the ordered set of changes. A `Change` describes a single modification with its field or system property, old value, and new value. The query methods of the `ICommitManager` provide object-scoped access.
+
+### Searching the History
+
+WQL asks the chains of all objects at once: `Assignee was "Max Power"`, `State changed after "2026-01-01"` (`WebQuickfilter/WqlObjectHistory`, described in [search](kleenestar.search.md)). `ModelHub.GetAttributeChanges` reads the changes of one attribute, a class field by `FieldId` or a system property by `Name`, supported by an index on both columns. `Change.Name` is therefore bounded to 400 characters.
 
 ## UI Concepts and Pages
 
@@ -290,13 +300,13 @@ Standard error responses follow the object API conventions: `400 Bad Request` fo
 
 ## Events
 
-Versioning events are published by the `CommitManager` via the **WebExpress** `EventManager`. These events allow other modules, plugins, or external systems to subscribe to relevant changes without being directly coupled to the `CommitManager`.
+The `CommitManager` announces its work as ordinary .NET events of its interface `ICommitManager`, raised in the process that did it; other processes and external systems do not receive them:
 
 |Event name        |Description
 |------------------|------------------------------------------------------------------------
-|`CommitAdded`     |Signals that a new commit has been appended to an object's history. The payload contains the object key, the commit number, the change type, the changed field keys, the timestamp, and the initiating user or module.
-|`CommitRestored`  |Indicates that a historical state was restored as a new commit. The payload contains the object key, the new commit number, the restored commit number, the timestamp, and the initiating user or module.
-|`CommitDiffed`    |Triggered when a diff between two commits is computed. The payload contains the object key, the commit numbers, the differing field keys, and the requesting user or module.
+|`CommitAdded`     |A new commit has been appended to an object's history (`Commit`: object, number, type, changes, time, account).
+|`CommitRestored`  |A historical state was restored as a new commit (`CommitRestoreResult`).
+|`CommitDiffed`    |A diff between two commits was computed (`CommitDiff`).
 
 ## Permissions Model
 

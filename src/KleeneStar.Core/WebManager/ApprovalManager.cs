@@ -85,6 +85,29 @@ namespace KleeneStar.Core.WebManager
             return ModelHub.GetApprovalPolicy(policyId);
         }
 
+        /// <summary>
+        /// Returns the policies that reach a workspace: its own and the inherited ones their
+        /// access modifiers let through.
+        /// </summary>
+        /// <param name="workspaceId">The workspace.</param>
+        /// <returns>The policies, the workspace's own first.</returns>
+        public IReadOnlyList<ApprovalPolicy> GetReachingPolicies(Guid workspaceId)
+        {
+            return ApprovalInheritance.Reaching(CoreHub.WorkspaceManager.GetWorkspace(workspaceId));
+        }
+
+        /// <summary>
+        /// Returns the policies that apply to an object: those of its class and the inherited ones
+        /// of the classes it derives from. A policy replaces the inherited one of the same name.
+        /// Disabled policies are part of the answer.
+        /// </summary>
+        /// <param name="object">The object.</param>
+        /// <returns>The policies.</returns>
+        public IReadOnlyList<ApprovalPolicy> GetPoliciesFor(ObjectEntity @object)
+        {
+            return @object is null ? [] : ApprovalInheritance.For(CoreHub.WorkspaceManager.GetWorkspace(@object.WorkspaceId), @object.ClassId);
+        }
+
         /// <inheritdoc/>
         public IReadOnlyList<string> Validate(ApprovalPolicy policy)
         {
@@ -187,6 +210,43 @@ namespace KleeneStar.Core.WebManager
             return ModelHub.GetApprovals(objectId);
         }
 
+        /// <summary>
+        /// Returns the objects whose approvals meet a condition, for a filter that narrows what the
+        /// caller may read by them.
+        /// </summary>
+        /// <param name="condition">The condition; <see cref="ApprovalCondition.Awaiting"/> asks for the acting account.</param>
+        /// <param name="policy">The name of the policy the approvals follow, ignoring case, or
+        /// <see langword="null"/> for every policy.</param>
+        /// <returns>The ids of the objects.</returns>
+        public IReadOnlySet<Guid> GetObjectIds(ApprovalCondition condition, string policy = null)
+        {
+            switch (condition)
+            {
+                case ApprovalCondition.Pending:
+                    return ModelHub.GetApprovalObjectIds(ApprovalState.Pending, policy);
+                case ApprovalCondition.Approved:
+                    return ModelHub.GetApprovalObjectIds(ApprovalState.Approved, policy);
+                case ApprovalCondition.Rejected:
+                    return ModelHub.GetApprovalObjectIds(ApprovalState.Rejected, policy);
+                case ApprovalCondition.Cancelled:
+                    return ModelHub.GetApprovalObjectIds(ApprovalState.Cancelled, policy);
+            }
+
+            // who decides and how long a step may take is kept in the frozen steps
+            var callerId = condition == ApprovalCondition.Awaiting ? CoreHub.SessionManager.GetCurrentIdentityId(null) : Guid.Empty;
+
+            if (condition == ApprovalCondition.Awaiting && callerId == Guid.Empty)
+            {
+                return new HashSet<Guid>();
+            }
+
+            return ModelHub.GetApprovals(ApprovalState.Pending, int.MaxValue)
+                .Where(x => policy is null || string.Equals(x.PolicyName, policy, StringComparison.OrdinalIgnoreCase))
+                .Where(x => condition == ApprovalCondition.Awaiting ? IsApprover(x, callerId) : ApprovalView.IsOverdue(x))
+                .Select(x => x.ObjectId)
+                .ToHashSet();
+        }
+
         /// <inheritdoc/>
         public Approval GetApproval(Guid approvalId)
         {
@@ -216,7 +276,7 @@ namespace KleeneStar.Core.WebManager
                 @object = CoreHub.ObjectManager.GetObject(objectId);
             }
 
-            if (@object is null || @object.ClassId != policy.ClassId)
+            if (!GetPoliciesFor(@object).Any(x => x.Id == policy.Id))
             {
                 throw new ApprovalRefusedException("The policy does not approve objects of this class.");
             }
@@ -265,8 +325,25 @@ namespace KleeneStar.Core.WebManager
             return ModelHub.GetApproval(approval.Id);
         }
 
-        /// <inheritdoc/>
-        public Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason)
+        /// <summary>
+        /// Records the decision of an approver on the step awaiting decisions.
+        /// </summary>
+        /// <param name="approvalId">The approval.</param>
+        /// <param name="identityId">The approver.</param>
+        /// <param name="verdict">The verdict.</param>
+        /// <param name="reason">The reason; required for a rejection.</param>
+        /// <param name="expected">
+        /// The <see cref="Approval.Version"/> the decision is made on, or <see langword="null"/> to
+        /// decide whatever step awaits decisions by now.
+        /// </param>
+        /// <param name="objectVersion">
+        /// The revision of the object the decision is made on, compared in the transaction storing
+        /// it, or <see langword="null"/> for any.
+        /// </param>
+        /// <returns>The approval after the decision.</returns>
+        /// <exception cref="ApprovalRefusedException">The decision is not possible.</exception>
+        /// <exception cref="ObjectVersionConflictException">The object was changed meanwhile.</exception>
+        public Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason, Guid? expected = null, int? objectVersion = null)
         {
             if (verdict == ApprovalVerdict.Reject && string.IsNullOrWhiteSpace(reason))
             {
@@ -283,6 +360,12 @@ namespace KleeneStar.Core.WebManager
                 if (approval.State != ApprovalState.Pending)
                 {
                     throw new ApprovalRefusedException("The approval has already been decided.");
+                }
+
+                // the write below compares the version once more, so this holds until then
+                if (expected is Guid version && approval.Version != version)
+                {
+                    throw new ApprovalRefusedException("The approval was changed meanwhile.");
                 }
 
                 if (!IsApprover(approval, identityId))
@@ -327,7 +410,7 @@ namespace KleeneStar.Core.WebManager
                     }
                 }
 
-                if (!ModelHub.UpdateApproval(approval, decision))
+                if (!ModelHub.UpdateApproval(approval, decision, objectVersion))
                 {
                     continue;
                 }
@@ -406,7 +489,9 @@ namespace KleeneStar.Core.WebManager
 
             var step = steps[approval.CurrentStep];
 
-            return step.Identities.Contains(identityId) || GroupsOf(identityId).Overlaps(step.Groups);
+            // nobody decides about an object whose workspace is archived: it is read-only
+            return (step.Identities.Contains(identityId) || GroupsOf(identityId).Overlaps(step.Groups))
+                && !(ReadObject(approval.ObjectId) is { } @object && WorkspaceArchive.IsArchived(@object.WorkspaceId));
         }
 
         /// <inheritdoc/>
@@ -473,8 +558,16 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
-            foreach (var policy in ModelHub.GetApprovalPolicies(@object.WorkspaceId)
-                .Where(x => x.State == ApprovalPolicyState.Active && x.ClassId == @object.ClassId && x.RequestStatusId == result.Target.Id))
+            var policies = GetPoliciesFor(@object).Where(x => x.State == ApprovalPolicyState.Active && x.RequestStatusId is not null).ToList();
+
+            if (policies.Count == 0)
+            {
+                return;
+            }
+
+            var workflowId = CoreHub.FieldManager.GetField(result.FieldId)?.WorkflowId;
+
+            foreach (var policy in policies.Where(x => ApprovalInheritance.StateIn(x.RequestStatusId, workflowId) == result.Target.Id))
             {
                 try
                 {
@@ -551,11 +644,17 @@ namespace KleeneStar.Core.WebManager
                 return "The class has no workflow field.";
             }
 
+            // the state of an inherited policy belongs to the workflow of the base class
+            if (ApprovalInheritance.StateIn(statusId, field.WorkflowId) is not Guid targetId)
+            {
+                return $"The workflow has no state '{CoreHub.StatusManager.GetStatus(statusId)?.Name}'.";
+            }
+
             try
             {
                 using var unrestricted = CoreHub.SecurityLevelManager?.BeginUnrestricted();
 
-                var result = CoreHub.WorkflowManager.ExecuteTransition(@object.Id, field.Id, statusId, actorId);
+                var result = CoreHub.WorkflowManager.ExecuteTransition(@object.Id, field.Id, targetId, actorId);
 
                 return result?.Outcome == WorkflowTransitionOutcome.Executed
                     ? null

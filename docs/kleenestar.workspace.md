@@ -18,8 +18,8 @@ The functional scope of workspace management covers the entire lifecycle of a wo
 - **View and Navigate**: Clear presentation and quick switching between available workspaces.
 - **Edit**: Adjusting the metadata and configurations of an existing workspace.
 - **Copy**: Creating a copy of a workspace as a template.
-- **Archive and Restore**: Temporarily decommissioning and reactivating workspaces to preserve data without cluttering the active work environment.
-- **Delete**: Secure and traceable removal of no-longer-needed workspaces, taking into account retention periods.
+- **Archive and Restore**: Marking a workspace as no longer in use and making it active again. An archived workspace leaves the quick access lists (favorites, recently opened, start page); its contents stay readable, but nobody changes them (see *Permissions Model*).
+- **Delete**: Immediate and irreversible removal of a workspace with everything in it; there is no retention period. The audit log keeps the record of the removal.
 
 The following state diagram visualizes these transitions:
 
@@ -45,7 +45,7 @@ The following state diagram visualizes these transitions:
 
 ## Data Model
 
-The **KleeneStar** Core Data Model forms the structural foundation for managing identities, roles, and permissions. It is based on a clearly modular architecture that distinguishes between type definitions, concrete instances, and semantic extensions. The components of the permission model (e.g., Position, Role, Resource, Policy) can be defined as Classes. Their specific manifestations (e.g., "Head of Marketing", "Admin") are Objects with corresponding Values (e.g., description, assigned group). Relationships such as "Position → Role" or "Role → Resource" are modeled via Links. Comments, versioning, and file references enable additional documentation and traceability.
+The **KleeneStar** Core Data Model forms the structural foundation for managing identities, roles, and permissions. It is based on a clearly modular architecture that distinguishes between type definitions, concrete instances, and semantic extensions. Comments, versioning, and attachments enable additional documentation and traceability.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -82,19 +82,21 @@ The **KleeneStar** Core Data Model forms the structural foundation for managing 
 
 ## Software Architecture
 
-The application's architecture follows a modular, decoupled design. At its core is the `WorkspaceManager`, which is exclusively responsible for the lifecycle and access to all workspaces. Through the `IWorkspaceManager` interface, it manages a collection of `IWorkspace` instances.
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IObject` = `Object`, `IPermissionsProfile` = `PermissionAssignment`, `ITenant` = `Tenant`, `IWorkspace` = `Workspace`).
 
-The data structure of a workspace is defined by the `IWorkspace` interface and its concrete implementation in the `Workspace` class. These objects contain central attributes such as `Key`, `Name`, `Description`, and lifecycle information. New workspace instances are created exclusively by the `WorkspaceManager`. The system does not allow direct access to internal data structures. Instead, all interactions are routed through a controlled interface that serves as an intermediary, ensuring consistent enforcement of data integrity.
+The application's architecture follows a modular, decoupled design. At its core is the `WorkspaceManager`, which is exclusively responsible for the lifecycle and access to all workspaces. Through the `IWorkspaceManager` interface, it manages the workspaces.
 
-For reactive, loosely coupled communication, the `WorkspaceManager` provides the `WorkspaceAdded`, `WorkspaceUpdated` and `WorkspaceRemoved` events. Other components can subscribe to these events and react to changes without creating a direct dependency on the manager. This event-driven mechanism promotes high cohesion while maintaining modularity. Additionally, the events are made available system-wide via the `WebExpress-EventManager`.
+A workspace is the entity `Workspace` of `KleeneStar.Model`. It contains central attributes such as `Key`, `Name`, `Description`, and lifecycle information. New workspace instances are created exclusively by the `WorkspaceManager`. The system does not allow direct access to internal data structures. Instead, all interactions are routed through a controlled interface that serves as an intermediary, ensuring consistent enforcement of data integrity.
 
-The `WorkspaceManager` also handles several server-side tasks that are essential for scalability, security, and traceability. This includes the persistent storage of all workspaces in a transaction-safe, versioned repository. At system startup, all stored workspaces are loaded, and all indexes and event subscriptions are initialized.
+For reactive, loosely coupled communication, the `WorkspaceManager` provides the `WorkspaceAdded`, `WorkspaceUpdated` and `WorkspaceRemoved` events. Other components can subscribe to these events and react to changes without creating a direct dependency on the manager. This event-driven mechanism promotes high cohesion while maintaining modularity. The events are ordinary .NET events, raised in the process that made the change.
 
-To support high-performance full-text and metadata searches, a server-side reverse index is created for each workspace. This index includes keywords from the `Name`, `Description`, user-defined tags, and structured metadata such as creation date and status. The index is continuously updated and enables fast, context-aware searches across the entire workspace inventory.
+The `WorkspaceManager` stores the workspaces in the database, in one transaction per change. Nothing is loaded ahead at start: a workspace is read when it is asked for, and reads are shared for the rest of a request (`RequestReadCache`).
 
-Another central aspect is access control. The `WorkspaceManager` checks the permissions of the calling module or user with every request. Access restrictions can be defined via policies. The context itself can contain temporary rights, audit trails, or context-dependent filters. This allows for the implementation of time-limited write permissions or differentiated read permissions.
+Workspaces are searched and filtered by the database; there is no search index beside it.
 
-To ensure transparency and traceability, every relevant action related to workspaces is logged by an integrated audit system. It documents accesses, changes, context switches, and permission checks in a structured format. The logs contain timestamps, user identities, affected workspace keys, and the type of action (e.g., creation, modification). This data is used for analysis, error diagnosis, compliance auditing, and state restoration.
+Another central aspect is access control: reads are narrowed to what the caller may see (`ContentVisibility`), and pages and endpoints check the permission before they act (see *Permissions Model*). Grants that end at a point in time are planned, not implemented.
+
+Every change of a workspace is recorded in the audit log ([audit](kleenestar.audit.md)) with time, account and the changed values. Reads and permission checks are not recorded.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -542,9 +544,9 @@ The dialog window clearly indicates which workspace is intended for deletion by 
 
 ### Workspace Management - Permissions Management (Modal)
 
-To manage the access rights of a workspace, a modal dialog window is used, which serves as the central interface for assigning groups to context-specific policies. This modal allows for granular control over which groups may act with which roles and permissions within a workspace.
+To manage the access rights of a workspace, a modal dialog window is used, which serves as the central interface for assigning groups, organizations and single accounts to context-specific policies. This modal allows for granular control over who may act with which roles and permissions within a workspace.
 
-Access to the modal is granted via the "Permissions" button in the workspace management view. Displaying and using the dialog requires the `workspace_manage_profiles` permission. Within the modal, administrators can select groups and assign them suitable policies, for instance, for read access, editing, or administrative control.
+Access to the modal is granted via the "Permissions" button in the workspace management view. Displaying and using the dialog requires the `workspace_manage_profiles` permission. Within the modal, administrators can select groups, organizations and people and assign them suitable policies, for instance, for read access, editing, or administrative control.
 
 Assignments are displayed in a tabular overview and can be adjusted or removed at any time.
 
@@ -600,8 +602,8 @@ The sitemap defines the hierarchical structure and navigation paths of the user 
 |`/workspaces/{workspaceKey}/copy`        |Workspace Copying     |Dialog for replicating an existing workspace with customizable fields.
 |`/workspaces/{workspaceKey}/delete`      |Workspace Deletion    |Modal for confirming and executing the irreversible deletion of a workspace.
 |`/workspaces/{workspaceKey}/permissions` |Workspace Permissions |Modal for managing profiles (group-policy assignments) for a specific workspace.
-|`/workspaces/{workspaceKey}/import`      |Workspace Import      |Import of external workspace schemas.
-|`/workspaces/{workspaceKey}/export`      |Workspace Export      |Export of the current workspace schema for reuse or transfer.
+
+Export and import of workspaces stand in the settings of the installation (*Settings → General*, administrators only), see [transfer](kleenestar.transfer.md).
 
 
 ## API Interfaces (REST Endpoints)
@@ -616,51 +618,36 @@ The management of workspaces is handled via the following endpoints:
 |`/api/1/workspaces`                                     |POST        |Creates a new workspace. Requires at least a `name` and a system-wide unique `key` in the request body.
 |`/api/1/workspaces/personal`                            |GET         |Answers the caller's personal workspace (`key`, `name`, `exists`, `uri`) or the key and name it would be created with; `403` for a visitor.
 |`/api/1/workspaces/personal`                            |POST        |Creates the caller's personal workspace, or finds the existing one, and answers `{ id, key, uri }`; `403` for a visitor.
-|`/api/1/workspaces/{workspaceKey}`                      |GET         |Retrieves the detailed information of a specific workspace by its key.
-|`/api/1/workspaces/{workspaceKey}`                      |PUT         |Updates the metadata (e.g., `name`, `description`) of an existing workspace. The key is immutable.
-|`/api/1/workspaces/{workspaceKey}`                      |DELETE      |Deletes a workspace.
-|`/api/1/workspaces/{workspaceKey}/archive`              |POST        |Archives a workspace, placing it in a read-only state.
-|`/api/1/workspaces/{workspaceKey}/restore`              |POST        |Restores an archived or temporarily deleted workspace, setting its status to `active`.
-|`/api/1/workspaces/{workspaceKey}/profiles`             |GET         |Lists all profiles (group-policy assignments) for the specified workspace. Requires the workspace:manage_profiles permission.
-|`/api/1/workspaces/{workspaceKey}/profiles`             |POST        |Creates a new profile, assigning a group to a policy within the workspace. The request body must contain groupId and policyId.
-|`/api/1/workspaces/{workspaceKey}/profiles/{profileId}` |DELETE      |Deletes a profile for a specific group from the workspace, thereby revoking the group's permissions.
-|`/api/1/workspaces/{workspaceKey}/import`               |POST        |Imports one or more workspace definitions from an external schema (e.g., JSON or YAML).
-|`/api/1/workspaces/{workspaceKey}/export`               |GET         |Exports the current workspace schema for backup or reuse.
+|`/api/1/workspaces?id={id}`                             |GET         |Retrieves the detailed information of a specific workspace.
+|`/api/1/workspaces?id={id}`                             |PUT, PATCH  |Updates the metadata (e.g., `name`, `description`, `state`) of an existing workspace. The key is immutable.
+|`/api/1/workspaces?id={id}`                             |DELETE      |Deletes a workspace.
+|`/api/1/workspaces/{workspaceKey}/permission`           |GET, POST, PUT, DELETE|Lists, adds, changes and revokes the profiles of the workspace. Requires the `workspace_manage_profiles` permission.
+|`/api/1/workspaces/transfer`                            |GET, POST   |Starts an export or import of workspaces and answers the progress of the job ([transfer](kleenestar.transfer.md)).
 
 Standard error responses include `400 Bad Request` for validation errors (e.g., a key that is already taken), `401 Unauthorized` for missing authentication, `403 Forbidden` for insufficient permissions, and `404 Not Found` if the requested resource does not exist. A successful creation (POST) is acknowledged with `201 Created`, while a successful deletion (DELETE) results in a `204 No Content` response.
 
 ## Workspace Events
 
-Workspace management utilizes an event-driven architecture model to communicate state changes transparently and reactively throughout the system. Events are published via the `WebExpress-EventManager`, which acts as the central event backbone. This allows other modules, plugins, or external systems to subscribe to relevant changes without being directly coupled to the `WorkspaceManager`.
+The `WorkspaceManager` announces changes as ordinary .NET events of its interface `IWorkspaceManager` (`EventHandler<Workspace>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`.
 
-The following events are published by the `WorkspaceManager` via the `WebExpress-EventManager`:
+|Event Name                              |Description
+|----------------------------------------|-------------------------------------------------------------------
+|`WorkspaceAdded`                        |A workspace was created, also by copying one.
+|`WorkspaceUpdated`                      |A workspace was changed, its state included.
+|`WorkspaceRemoved`                      |A workspace was deleted.
+|`WorkspaceExported`, `WorkspaceImported`|A workspace was exported or imported (`IWorkspaceTransferManager`).
 
-|Event Name          |Description
-|--------------------|-----------------------------------------------------------------------------
-|`WorkspaceAdded`    |Triggered when a new workspace has been successfully created.
-|`WorkspaceUpdated`  |Signals changes to the metadata of an existing workspace.
-|`WorkspaceRemoved`  |Indicates the permanent deletion of a workspace.
-|`WorkspaceArchived` |Marks a workspace as archived, placing it in a passive state.
-|`WorkspaceRestored` |Reports the restoration of a previously archived or deleted workspace.
-|`WorkspaceCopied`   |Triggered when a workspace has been successfully duplicated.
-
-The events contain a structured payload, including:
-- The unique workspace key
-- Timestamp of the action
-- User or module context
-- Type and source of the action
-
-Through integration with the `WebExpress-EventManager`, these events are available both within the application and to connected subsystems.
+Planned, not implemented: events of their own for archiving, restoring and copying a workspace.
 
 ## Permissions Model
 
 The permissions model of **KleeneStar** is applied context-specifically to individual workspaces. The connection between the globally defined groups and policies is established through a Profile, which is valid exclusively within a specific workspace.
 
-A profile defines which policy a global group receives within a specific workspace. It functions as a context-aware role assignment and enables granular and flexible rights management.
+A profile defines which policy a holder - a global group, an organization or a single account - receives within a specific workspace. It functions as a context-aware role assignment and enables granular and flexible rights management.
 
-- **Principle:** A user receives the rights defined by a policy for a workspace if they are a member of a group for which a corresponding profile (Group → Policy) exists in that workspace.
+- **Principle:** A user receives the rights defined by a policy for a workspace if a corresponding profile (Holder → Policy) names their account, a group they are a member of or an organization they belong to in that workspace.
 - **Flexibility:** The same global group (e.g., "Marketing") can be assigned the `workspace_view_policy` (read-only access) in Workspace A and the `workspace_edit_policy` (write access) in Workspace B.
-- **Management:** Users with administrative rights for a workspace (e.g., through the `workspace_admin_policy`) can create, edit, and delete profiles. This means they can manage the assignment of policies to groups for their workspace.
+- **Management:** Users with administrative rights for a workspace (e.g., through the `workspace_admin_policy`) can create, edit, and delete profiles. This means they can manage the assignment of policies to groups, organizations and accounts for their workspace.
 
 The following table lists the granular permissions required for comprehensive control of workspace management.
 
@@ -677,7 +664,7 @@ The following table lists the granular permissions required for comprehensive co
 |`workspace_read_content`    |Grants read access to the contents of a workspace (entities, attributes, etc.).
 |`workspace_write_content`   |Allows the creation, editing, and deletion of content within a workspace.
 
-These permissions are bundled into logical policies to represent typical use cases and responsibilities. The policies can be assigned to global groups within a c profile.
+These permissions are bundled into logical policies to represent typical use cases and responsibilities. The policies can be assigned within a profile.
 
 |Policy                     |Description                                                 |Included Permissions
 |---------------------------|------------------------------------------------------------|-------------------------
@@ -691,11 +678,14 @@ These permissions are bundled into logical policies to represent typical use cas
 - **Built-in groups.** Besides the groups an administrator creates, two exist in every installation and nobody is a stored member of them: *Signed-in users* (`Group.AuthenticatedId`), which every caller that resolves to an account belongs to, and *Anonymous* (`Group.AnonymousId`), which every caller belongs to, signed in or not. A profile naming *Anonymous* is how a workspace is made public; a profile naming *Signed-in users* is how it is opened to every account. Neither can be deleted.
 - **Default profiles.** A workspace created from a template - and every demo workspace of a fresh installation - starts with two profiles: *Admin* → `workspace_admin_policy`, *Signed-in users* → `workspace_edit_policy`. Nothing is granted to *Anonymous*, so an anonymous visitor is excluded.
 - **A workspace profile reaches its contents.** `workspace_read_content` reads the objects and the structure they are drawn with, `workspace_write_content` changes the objects (edit, comment, attach, relate, transition, restore), and `workspace_update` - held by `workspace_admin_policy` alone - administers the structure of the classes: the class pages, fields, forms, workflows, priorities, statuses, agreements, calendars, security levels and templates. A profile on the class itself (`class_…`, `object_…`) still counts.
-- **Effective access.** An active account receives the combined grants of its active groups. Revoking a workspace profile leaves independent class grants in effect. Structural inheritance through a base workspace or class does not copy its profiles to the derived resource.
+- **Holders.** A grant (`PermissionAssignment`) names one group, organization or account (`GroupId`, `OrganizationId`, `IdentityId`; `HolderId` answers whichever is set). `PermissionManager.PrincipalsOf` answers the ids that reach an account - its groups, itself, its organizations and those above them - for grants and for shares (`ShareRecipients`) alike, and `GrantHolderDirectory` is the list the dialogs offer. An organization stands for its active members: accounts, tenants and active groups, those of its sub-organizations included.
+- **A removed holder leaves its grant behind.** Removing a group, an account or an organization empties the holder of its grants instead of deleting them: a resource whose last grant vanished would count as unadministered and be open to everyone. An import does the same with a grant whose holder this installation does not know. The dialog shows such a grant as *Removed group, account or organization*, and it can be revoked there. Where no grant on the chain has a holder any more, the members of the *Admin* group hold every permission on it, as its owner does, so that somebody can grant it anew; everybody else stays refused.
+- **Effective access.** An active account receives the combined grants of its active groups, its organizations and the account itself. Revoking a workspace profile leaves independent class grants in effect. Structural inheritance through a base workspace or class does not copy its profiles to the derived resource.
 - **Profile administration.** The dialog and its API require `workspace_manage_profiles` for a workspace or `class_manage_permissions` for a class. A workspace administrator inherits permission to manage class profiles. These operations require no additional global role. Individual checks and list filters compare scope names and identifiers without regard to case.
 - **Unadministered is open for use, closed for administration.** A workspace without any profile refuses nobody its content, but its administration belongs to the members of the *Admin* group until a profile says otherwise.
+- **An archived workspace is read-only.** `PermissionManager` refuses every permission that writes content (`PermissionImplication.IsContentWrite`) to everybody, the owner and the *Admin* group included: its objects are not created, edited, commented, moved through their workflow or deleted. Reading stays as it was, and so does administration, so that the workspace can be restored or deleted. What acts without asking for a permission follows the same rule through `WebManager/WorkspaceArchive`: automation rules skip the workspace, jobs already queued included, imports into it stop, nobody decides an approval in it, and the portal offers no request types of it and shows its requests without actions. A single archived object or class is only marked as such.
 - **Enforced everywhere.** Every page guards the route it names (`RouteAuthorization`, applied by `PageGuardFragment`), every object read and every workspace list is narrowed to what the caller may read (`ContentVisibility`, in the object manager), and every endpoint that writes asks before it writes (`ContentAuthorization`, `RestApiCrudClassStructure`) and answers `403`. Creating a workspace needs a signed-in caller.
 
 ## Conclusion
 
-The document "KleeneStar Workspace Management" provides the conceptual foundation for a reference implementation. It outlines core functional requirements across data modeling, architecture, and user interfaces, and defines the lifecycle of a workspace including a flexible permissions model based on context-specific profiles. As a high-level blueprint, it intentionally omits technical detail in key areas. Concurrent access handling is left open and must be defined during implementation, and so are long-running operations like copying or archiving large workspaces, asynchronous processing, and the retention logic from the state diagram. The focus lies on core functional flows. The other gaps have since been closed by the reference implementation and are no longer open: **persistent storage** is EF Core through `KleeneStarDbContext`; **validation** is the gate of `/api/1/workspaces`, which demands key and name on a create, refuses the reserved keys and refuses duplicates of either (see *The required fields are actually required* in [kleenestar.workspacetemplate.md](kleenestar.workspacetemplate.md)); **user notifications** are raised by the `WorkspaceManager` on every change through `CoreHub.AddNotification`; and the **audit system** is the installation-wide, hash-chained log of [kleenestar.audit.md](kleenestar.audit.md), which subscribes to the workspace manager's events centrally.
+The document "KleeneStar Workspace Management" provides the conceptual foundation for a reference implementation. It outlines core functional requirements across data modeling, architecture, and user interfaces, and defines the lifecycle of a workspace including a flexible permissions model based on context-specific profiles. As a high-level blueprint, it intentionally omits technical detail in key areas. Concurrent access handling is left open, and so are write protection for archived workspaces and retention periods. The focus lies on core functional flows. The other gaps have since been closed by the reference implementation and are no longer open: **persistent storage** is EF Core through `KleeneStarDbContext`; **validation** is the gate of `/api/1/workspaces`, which demands key and name on a create, refuses the reserved keys and refuses duplicates of either (see *The required fields are actually required* in [kleenestar.workspacetemplate.md](kleenestar.workspacetemplate.md)); **user notifications** are raised by the `WorkspaceManager` on every change through `CoreHub.AddNotification`; and the **audit system** is the installation-wide, hash-chained log of [kleenestar.audit.md](kleenestar.audit.md), which subscribes to the workspace manager's events centrally.

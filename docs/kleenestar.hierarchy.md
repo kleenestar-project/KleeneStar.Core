@@ -65,6 +65,8 @@ larger subtrees; up to `Hierarchy:InlineLimit` (200) objects run in the request,
 progress) and record one summary in the starter's notification center. Processing holds the
 workspace's hierarchy lock, acts as the starting identity, reads unrestricted and silences
 notifications; a failing object stops the run as `Failed`, what is done stays done.
+`DeleteConfirmed` deletes a subtree exactly as somebody confirmed it (the same objects at the same
+revisions) and always within the request; a larger tree is refused before a run is recorded.
 
 **REST** `/api/1/operations/{workspacekey}`: `GET ?kind=&object=&mode=` answers the plan,
 `POST { kind, object, mode?, key?, rename? }` starts a run (`rename`, a copy only:

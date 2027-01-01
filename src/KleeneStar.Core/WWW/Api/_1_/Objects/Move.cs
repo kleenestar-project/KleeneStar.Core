@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebAttribute;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -33,6 +34,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// </remarks>
     [Title("kleenestar.core:object.move.api.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Move : IRestApi
     {
         /// <summary>

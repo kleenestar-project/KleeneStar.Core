@@ -1,6 +1,5 @@
 using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebControl;
-using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
@@ -16,7 +15,7 @@ namespace KleeneStar.Core.WebFragment.Identity
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Settings.Identity._identityid_.Delete>]
     [Cache]
-    public sealed class IdentityDeleteFormFragment : FragmentControlDataFormDelete
+    public sealed class IdentityDeleteFormFragment : HoldDeleteFormFragmentBase
     {
         /// <summary>
         /// Initializes a new instance of the class.

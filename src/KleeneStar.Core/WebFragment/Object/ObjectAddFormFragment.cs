@@ -49,11 +49,14 @@ namespace KleeneStar.Core.WebFragment.Object
     ///   the template are named in a note rather than asked for here: the wizard opens an object,
     ///   the object's own form completes it.</item>
     /// </list>
+    /// <para>
+    /// The fragment is not cached: its cards are those the reader of the request may see, and one
+    /// instance serving several requests at once would show them to each other.
+    /// </para>
     /// </remarks>
     [Title("kleenestar.core:object.add.title")]
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Objects.Add>]
-    [Cache]
     public sealed class ObjectAddFormFragment : FragmentControlDataWizard
     {
         private const string StepWorkspace = "step-workspace";
@@ -309,17 +312,12 @@ namespace KleeneStar.Core.WebFragment.Object
         }
 
         /// <summary>
-        /// Rebuilds the workspace cards from the workspaces currently registered.
+        /// Adds the workspace cards from the workspaces currently registered.
         /// </summary>
         /// <param name="renderContext">The context in which the control is rendered.</param>
         /// <param name="catalog">The data the wizard is built from.</param>
         private void PopulateWorkspaceSelection(IRenderControlContext renderContext, Catalog catalog)
         {
-            foreach (var existing in WorkspaceSelection.Items.ToList())
-            {
-                WorkspaceSelection.Remove(existing);
-            }
-
             foreach (var workspace in catalog.Workspaces)
             {
                 var classes = catalog.Classes.Count(x => x.WorkspaceId == workspace.Id);
@@ -353,18 +351,13 @@ namespace KleeneStar.Core.WebFragment.Object
         }
 
         /// <summary>
-        /// Rebuilds the class cards from the concrete classes. Each card carries the workspace
+        /// Adds the class cards from the concrete classes. Each card carries the workspace
         /// of its class, so the list narrows to the workspace chosen in the first step.
         /// </summary>
         /// <param name="renderContext">The context in which the control is rendered.</param>
         /// <param name="catalog">The data the wizard is built from.</param>
         private void PopulateClassSelection(IRenderControlContext renderContext, Catalog catalog)
         {
-            foreach (var existing in ClassSelection.Items.ToList())
-            {
-                ClassSelection.Remove(existing);
-            }
-
             foreach (var @class in catalog.Classes)
             {
                 var fields = catalog.FieldCount(@class.Id);
@@ -405,7 +398,7 @@ namespace KleeneStar.Core.WebFragment.Object
         }
 
         /// <summary>
-        /// Rebuilds the template cards: the active templates of every class, plus the single
+        /// Adds the template cards: the active templates of every class, plus the single
         /// "no template" card that carries no class of its own and therefore stays offered
         /// whichever class was chosen — including a class nobody has written a template for.
         /// </summary>
@@ -413,11 +406,6 @@ namespace KleeneStar.Core.WebFragment.Object
         /// <param name="catalog">The data the wizard is built from.</param>
         private void PopulateTemplateSelection(IRenderControlContext renderContext, Catalog catalog)
         {
-            foreach (var existing in TemplateSelection.Items.ToList())
-            {
-                TemplateSelection.Remove(existing);
-            }
-
             TemplateSelection.Add(CreateNoTemplateCard(renderContext));
 
             foreach (var @class in catalog.Classes)

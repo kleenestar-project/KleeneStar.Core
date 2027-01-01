@@ -13,7 +13,7 @@ kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.In
         super(element);
         element.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, (event) => {
             if (event.target === element && this.value.some(id => !this.options.some(item => item.id === id))) {
-                this.receiveData(this._filter?.value ?? "");
+                this.receiveData(this._filterInput?.value ?? "");
             }
         });
     }

@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -6,7 +7,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
 using WebExpress.WebIndex.Queries;
@@ -93,13 +93,20 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            var query = new Query<Model.Entities.Object>()
+            // the key as it is written comes first: only that comparison is answered by the
+            // index. The one ignoring case reads every object of the installation, and a page
+            // about an object asks for it dozens of times
+            var exact = new Query<Model.Entities.Object>()
+                .WhereEquals(x => x.Key, key)
+                .WithPaging(0, 1);
+            var ignoringCase = new Query<Model.Entities.Object>()
                 .WhereEqualsIgnoreCase(x => x.Key, key)
                 .WithPaging(0, 1);
 
             // a former key (the object moved to another workspace) still leads to it - read
             // narrowed like the key itself
-            return GetObjects(query).FirstOrDefault()
+            return GetObjects(exact).FirstOrDefault()
+                ?? GetObjects(ignoringCase).FirstOrDefault()
                 ?? (ModelHub.GetObjectIdByAlias(key.Trim()) is Guid moved ? GetObject(moved) : null);
         }
 
@@ -116,14 +123,14 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Returns the next free object key of a workspace, e.g. <c>SD-18</c>.
+        /// Gives out the next free object key of a workspace, e.g. <c>SD-18</c>.
         /// </summary>
         /// <remarks>
         /// The key is the human-readable handle an object is addressed by, so it has to exist
-        /// before the record is written, and no form asks for one. The next free number is
-        /// derived from the keys already issued in the workspace. Two creates racing each other
-        /// could derive the same number; the surrounding code is likewise single-writer, so the
-        /// sequence is not guarded any further here.
+        /// before the record is written, and no form asks for one. The key is recorded as given
+        /// out before it is returned: creates at the same moment each get their own, and a key
+        /// nobody uses in the end leaves a gap. It is therefore asked for right before the
+        /// object is added, never to show one.
         /// <para>
         /// It lives on the manager rather than at a call site because more than one caller
         /// creates objects the user never named - the create endpoint, and the setup a workspace
@@ -143,26 +150,7 @@ namespace KleeneStar.Core.WebManager
                 return null;
             }
 
-            var query = new Query<Model.Entities.Object>()
-                .WhereEquals(x => x.WorkspaceId, workspaceId);
-            var pattern = new Regex($"^{Regex.Escape(prefix)}-(\\d+)$", RegexOptions.IgnoreCase);
-
-            // the numbering has to see the keys of the classified objects too - a key derived
-            // from what the caller happens to be cleared for would be handed out twice
-            using var unrestricted = CoreHub.SecurityLevelManager?.BeginUnrestricted();
-
-            // a key given up by an object that moved to another workspace stays its alias, so it
-            // is never handed out again (transfer)
-            var next = GetObjects(query)
-                .Select(x => x.Key)
-                .Concat(ModelHub.GetAliasKeysWithPrefix(prefix))
-                .Select(x => pattern.Match(x ?? string.Empty))
-                .Where(m => m.Success)
-                .Select(m => int.TryParse(m.Groups[1].Value, out var number) ? number : 0)
-                .DefaultIfEmpty(0)
-                .Max() + 1;
-
-            return $"{prefix}-{next.ToString(CultureInfo.InvariantCulture)}";
+            return ModelHub.ReserveObjectKey(prefix);
         }
 
         /// <summary>
@@ -214,6 +202,17 @@ namespace KleeneStar.Core.WebManager
         public IReadOnlyList<Guid> GetObjectIds(IQuery<Model.Entities.Object> query)
         {
             return ModelHub.GetObjectIds(Restrict(query));
+        }
+
+        /// <summary>
+        /// Returns the key, the title and the description of the objects that satisfy the
+        /// supplied filter criteria, without loading the objects.
+        /// </summary>
+        /// <param name="query">The query criteria. Paging must be left off.</param>
+        /// <returns>The texts.</returns>
+        public IReadOnlyList<ObjectText> GetTexts(IQuery<Model.Entities.Object> query)
+        {
+            return ModelHub.GetObjectTexts(Restrict(query));
         }
 
         /// <summary>
@@ -277,25 +276,17 @@ namespace KleeneStar.Core.WebManager
         /// (<see cref="WebPermission.ContentVisibility"/>), lifted by the same unrestricted
         /// scope.
         /// </para>
+        /// <para>
+        /// What a condition or an ordering reaches from an object, such as its parent, counts
+        /// as absent where the caller may not read it
+        /// (<see cref="WebPermission.ObjectReferenceGuard"/>).
+        /// </para>
         /// </remarks>
         /// <param name="query">The query to narrow.</param>
         /// <returns>The narrowed query.</returns>
         private static IQuery<Model.Entities.Object> Restrict(IQuery<Model.Entities.Object> query)
         {
-            query = WebPermission.ContentVisibility.Restrict(query);
-
-            var securityLevelManager = CoreHub.SecurityLevelManager;
-
-            if (securityLevelManager is null)
-            {
-                return query;
-            }
-
-            // the request is not threaded through the manager, and the session manager answers
-            // the current identity without one
-            var identityId = CoreHub.SessionManager?.GetCurrentIdentityId(null) ?? Guid.Empty;
-
-            return securityLevelManager.Restrict(query, identityId);
+            return WebPermission.ObjectReferenceGuard.Restrict(query);
         }
 
         /// <summary>
@@ -511,6 +502,11 @@ namespace KleeneStar.Core.WebManager
                 throw new InvalidOperationException(AbstractWorkspace);
             }
 
+            if (!WorkspaceSetup.Active && WorkspaceArchive.IsArchived(objectEntity.WorkspaceId))
+            {
+                throw new InvalidOperationException(WorkspaceArchive.ReadOnly);
+            }
+
             var parent = objectEntity.ParentId is Guid parentId ? ObjectHierarchy.Read(parentId) : null;
 
             // the home page is not part of the page tree: no object is created below it
@@ -531,6 +527,8 @@ namespace KleeneStar.Core.WebManager
                 CommitType.Created,
                 objectEntity.CreatorId ?? Guid.Empty
             );
+
+            objectEntity.Description = ProseText.ForStorage(objectEntity.Description);
 
             ModelHub.Add(objectEntity);
 
@@ -591,7 +589,13 @@ namespace KleeneStar.Core.WebManager
                 objectEntity.UpdaterId ?? Guid.Empty
             );
 
-            ModelHub.Update(objectEntity);
+            objectEntity.Description = ProseText.ForStorage(objectEntity.Description);
+
+            // a scope bound to a revision writes the row together with its commit, or not at all
+            if ((CoreHub.CommitManager as CommitManager)?.TryStageRow(objectEntity) != true)
+            {
+                ModelHub.Update(objectEntity);
+            }
 
             // a changed parent moves the object's row and its subtree's in the path index
             if (previousParentId != objectEntity.ParentId)
@@ -601,12 +605,12 @@ namespace KleeneStar.Core.WebManager
 
             RecordProperties(objectEntity.Id, previous, objectEntity);
 
-            ObjectUpdated?.Invoke(this, objectEntity);
+            Announce(objectEntity.Id, () => ObjectUpdated?.Invoke(this, objectEntity));
 
             ObjectChangeNotices.Notify(objectEntity.Id);
 
             // create notification
-            CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.object.updated", objectEntity);
+            Announce(objectEntity.Id, () => CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.object.updated", objectEntity));
 
             return this;
         }
@@ -633,6 +637,28 @@ namespace KleeneStar.Core.WebManager
         /// <exception cref="HierarchyConflictException">The object still has children.</exception>
         public IObjectManager Remove(Guid objectId)
         {
+            return RemoveAt(objectId, null);
+        }
+
+        /// <summary>
+        /// Removes an object, provided it is still at the revision the deletion was decided on.
+        /// </summary>
+        /// <param name="objectId">The object id to be removed.</param>
+        /// <param name="expected">The revision, compared in the transaction recording the deletion.</param>
+        /// <returns>The current instance to allow for method chaining.</returns>
+        public IObjectManager Remove(Guid objectId, int expected)
+        {
+            return RemoveAt(objectId, expected);
+        }
+
+        /// <summary>
+        /// Removes an object.
+        /// </summary>
+        /// <param name="objectId">The object id to be removed.</param>
+        /// <param name="expected">The revision it has to be at, or <see langword="null"/> for any.</param>
+        /// <returns>The current instance to allow for method chaining.</returns>
+        private ObjectManager RemoveAt(Guid objectId, int? expected)
+        {
             var objectEntry = GetObject(objectId);
 
             if (objectEntry is not null)
@@ -654,7 +680,7 @@ namespace KleeneStar.Core.WebManager
                 // just as the audit log names the actor from the session
                 var actor = CoreHub.SessionManager?.GetCurrentIdentityId(null) ?? Guid.Empty;
 
-                CoreHub.CommitManager.AddCommit(objectId, CommitType.Deleted, [], actor);
+                CoreHub.CommitManager.AddCommit(objectId, CommitType.Deleted, [], actor, expected: expected);
 
                 ModelHub.Remove(objectEntry);
                 ObjectRemoved?.Invoke(this, objectEntry);
@@ -1130,6 +1156,23 @@ namespace KleeneStar.Core.WebManager
             }
 
             return height;
+        }
+
+        /// <summary>
+        /// Runs an announcement once the change it is about is written.
+        /// </summary>
+        /// <param name="objectId">The changed object.</param>
+        /// <param name="action">The announcement.</param>
+        private static void Announce(System.Guid objectId, System.Action action)
+        {
+            if (CoreHub.CommitManager is CommitManager commits)
+            {
+                commits.WhenWritten(objectId, action);
+            }
+            else
+            {
+                action();
+            }
         }
 
         /// <summary>

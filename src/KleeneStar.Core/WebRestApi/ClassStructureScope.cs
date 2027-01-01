@@ -5,8 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
-using System.Text.RegularExpressions;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebMessage;
@@ -21,13 +19,12 @@ namespace KleeneStar.Core.WebRestApi
     public static class ClassStructureScope
     {
         /// <summary>
-        /// Renders the defining class name as a badge.
+        /// Returns the template that shows the name of the defining class as a badge.
         /// </summary>
-        /// <param name="name">The name of the class that defines the row.</param>
-        /// <returns>The table cell containing the class badge.</returns>
-        internal static RestApiTableCell CreateDefiningClassCell(string name)
+        /// <returns>The template of the column.</returns>
+        internal static IRestApiTableColumnTemplate DefiningClassTemplate()
         {
-            return new RestApiTableCell { Content = CreateSourceBadge(name).ToString(), Html = true };
+            return new RestApiTableColumnTemplateChip("info", solid: true);
         }
 
         /// <summary>
@@ -100,20 +97,16 @@ namespace KleeneStar.Core.WebRestApi
         }
 
         /// <summary>
-        /// Returns the text a cell shows, without markup.
+        /// Returns the text a cell shows.
         /// </summary>
         /// <param name="cell">The cell, or null.</param>
         /// <returns>The plain text.</returns>
         private static string SortText(RestApiTableCell cell)
         {
-            var content = cell?.Content?.ToString() ?? string.Empty;
+            // a cell of chips carries several names
+            var text = cell?.Content is IEnumerable<string> names ? string.Join(", ", names) : cell?.Content?.ToString();
 
-            if (cell?.Html == true || content.Contains('<'))
-            {
-                content = WebUtility.HtmlDecode(Regex.Replace(content, "<[^>]*>", string.Empty));
-            }
-
-            return content.Trim();
+            return (text ?? string.Empty).Trim();
         }
 
         /// <summary>

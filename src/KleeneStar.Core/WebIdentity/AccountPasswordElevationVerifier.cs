@@ -98,10 +98,8 @@ namespace KleeneStar.Core.WebIdentity
                 return (null, null);
             }
 
-            var source = CoreHub.AuthenticationSourceManager?.Resolve(account);
-
-            return source is not null && source.AcceptsPassword
-                ? (account, source)
+            return CoreHub.AuthenticationSourceManager is { } sources && sources.AcceptsPassword(account)
+                ? (account, sources.Resolve(account))
                 : (null, null);
         }
     }

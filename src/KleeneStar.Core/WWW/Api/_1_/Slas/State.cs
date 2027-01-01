@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,25 +42,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Slas
                 {
                     Id = SlaPolicyState.Draft.Id(),
                     Text = I18N.Translate(request, SlaPolicyState.Draft.Text()),
-                    Color = SlaPolicyState.Draft.Color()
+                    Color = SlaPolicyState.Draft.Color(),
+                    Icon = ChoiceIcon.ClassOf(SlaPolicyState.Draft)
                 },
                 new()
                 {
                     Id = SlaPolicyState.Active.Id(),
                     Text = I18N.Translate(request, SlaPolicyState.Active.Text()),
-                    Color = SlaPolicyState.Active.Color()
+                    Color = SlaPolicyState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(SlaPolicyState.Active)
                 },
                 new()
                 {
                     Id = SlaPolicyState.Inactive.Id(),
                     Text = I18N.Translate(request, SlaPolicyState.Inactive.Text()),
-                    Color = SlaPolicyState.Inactive.Color()
+                    Color = SlaPolicyState.Inactive.Color(),
+                    Icon = ChoiceIcon.ClassOf(SlaPolicyState.Inactive)
                 },
                 new()
                 {
                     Id = SlaPolicyState.Archived.Id(),
                     Text = I18N.Translate(request, SlaPolicyState.Archived.Text()),
-                    Color = SlaPolicyState.Archived.Color()
+                    Color = SlaPolicyState.Archived.Color(),
+                    Icon = ChoiceIcon.ClassOf(SlaPolicyState.Archived)
                 }
             };
 

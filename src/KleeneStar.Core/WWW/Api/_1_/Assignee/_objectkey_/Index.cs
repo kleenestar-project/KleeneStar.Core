@@ -31,6 +31,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_
     [Title("kleenestar.core:object.assignee.api.title")]
     [ObjectKeySegment]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiAssignment<Model.Entities.Object>
     {
         /// <summary>
@@ -112,7 +113,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_
                 return false;
             }
 
-            Write(item, identityId);
+            Write(item, identityId, request);
 
             return true;
         }
@@ -127,7 +128,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_
         {
             if (MayChange(item, request))
             {
-                Write(item, null);
+                Write(item, null, request);
             }
         }
 
@@ -174,9 +175,12 @@ namespace KleeneStar.Core.WWW.Api._1_.Assignee._objectkey_
         /// </summary>
         /// <param name="item">The object.</param>
         /// <param name="assigneeId">The account, or <see langword="null"/> to clear it.</param>
-        private static void Write(Model.Entities.Object item, Guid? assigneeId)
+        /// <param name="request">The request, whose caller the change is recorded under.</param>
+        private static void Write(Model.Entities.Object item, Guid? assigneeId, IRequest request)
         {
             item.AssigneeId = assigneeId;
+            // the commit takes its author from here; both callers are past the sign-in check
+            item.UpdaterId = CoreHub.SessionManager.GetCurrentIdentityId(request);
             item.Updated = DateTime.UtcNow;
 
             CoreHub.ObjectManager.Update(item);

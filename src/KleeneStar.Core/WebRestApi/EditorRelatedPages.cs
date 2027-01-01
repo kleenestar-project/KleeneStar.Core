@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -29,7 +30,7 @@ namespace KleeneStar.Core.WebRestApi
     /// Equal relevance is ordered by the order of the references in the page, then by title.
     /// Only active documents count, never the page itself or its children (a chapter lists
     /// those with <c>ks-children</c>). The tree, the referencing pages and the labels are read
-    /// within the workspace of the page, bounded by <see cref="EditorObjectQuery.ScanLimit"/>;
+    /// within the workspace of the page, bounded by <see cref="ScanLimit"/>;
     /// a reference and a relation reach any workspace. Every candidate is read through the
     /// object manager, so a reader sees only the pages they may open.
     /// </para>
@@ -40,6 +41,11 @@ namespace KleeneStar.Core.WebRestApi
         /// The number of pages the add-on lists unless it is told otherwise.
         /// </summary>
         public const int DefaultMax = 5;
+
+        /// <summary>
+        /// The number of pages of the workspace read at most.
+        /// </summary>
+        public const int ScanLimit = 2000;
 
         /// <summary>
         /// The relevance of a page the page references.
@@ -69,7 +75,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <summary>
         /// The name of the object reference add-on in a stored document.
         /// </summary>
-        private const string ReferenceAddon = "ks-object";
+        private const string ReferenceAddon = ObjectReferences.AddonName;
 
         /// <summary>
         /// Returns the pages related to a page, the most relevant first.
@@ -130,7 +136,7 @@ namespace KleeneStar.Core.WebRestApi
                 .Where(x => x.WorkspaceId == workspaceId)
                 .Where(x => x.State == WorkspaceState.Active)
                 .WhereEquals(x => x.Kind, ObjectKind.Document)
-                .WithPaging(0, EditorObjectQuery.ScanLimit))
+                .WithPaging(0, ScanLimit))
                 .ToList();
 
             foreach (var document in documents)

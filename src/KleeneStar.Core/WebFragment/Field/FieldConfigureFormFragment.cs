@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
+using System;
 using System.Collections.Generic;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
@@ -7,6 +8,7 @@ using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
 
@@ -19,6 +21,11 @@ namespace KleeneStar.Core.WebFragment.Field
     /// </summary>
     public sealed class FieldConfigureFormFragment : FragmentControlDataFormEdit
     {
+        /// <summary>
+        /// Gets or sets the class that owns the field in the current wizard step.
+        /// </summary>
+        internal Guid? WorkflowClassId { get; set; }
+
         private readonly FieldOptionsInput _options = new()
         {
             Name = _ => nameof(Model.Entities.Field.Options),
@@ -90,8 +97,7 @@ namespace KleeneStar.Core.WebFragment.Field
             Name = _ => nameof(Model.Entities.Field.WorkflowId),
             Label = _ => "kleenestar.core:field.configure.workflow.label",
             Placeholder = _ => "kleenestar.core:field.configure.workflow.placeholder",
-            Help = _ => "kleenestar.core:field.configure.workflow.help",
-            ServiceFactory = _ => DataServiceDescriptor.QueryData(CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workflows.Index>().ToString())
+            Help = _ => "kleenestar.core:field.configure.workflow.help"
         };
 
         /// <summary>
@@ -128,6 +134,11 @@ namespace KleeneStar.Core.WebFragment.Field
             : base(fragmentContext)
         {
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Fields.Index>();
+            WorkflowSelection.ServiceFactory = context => DataServiceDescriptor.QueryData(
+                CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Workflows._classid_.Index>()
+                    .BindParameters(WorkflowClassId is Guid id
+                        ? new ClassIdParameter(id)
+                        : context.Request.GetParameter<ClassIdParameter>()).ToString());
             ItemId = renderContext =>
             {
                 var fieldId = renderContext.Request.GetParameter<FieldIdParameter>();
@@ -162,6 +173,7 @@ namespace KleeneStar.Core.WebFragment.Field
             var param = renderContext.Request.GetParameter<FieldIdParameter>();
             var field = param is not null ? CoreHub.FieldManager.GetField(param) : null;
 
+            WorkflowClassId = field?.ClassId;
             return base.Render(renderContext, visualTree, BuildItems(field?.FieldType, field?.Wql, field?.OptionParents, field?.ReferenceLevels));
         }
 

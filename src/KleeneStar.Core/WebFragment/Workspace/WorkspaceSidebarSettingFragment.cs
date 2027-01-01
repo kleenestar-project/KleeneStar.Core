@@ -29,9 +29,12 @@ namespace KleeneStar.Core.WebFragment.Workspace
     [Scope<global::KleeneStar.Core.WWW.Classes._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Templates._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Templates._workspacekey_.Hierarchies>]
+    // the administration pages of a workspace an add-on contributes (automation, integrations)
+    [Scope<global::KleeneStar.Core.WebScope.IScopeWorkspaceAdministration>]
     [Scope<global::KleeneStar.Core.WWW.Issue._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Asset._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WebScope.IScopeObjectKindDetail>]
+    [Scope<global::KleeneStar.Core.WebScope.IScopeObjectContext>]
     [Scope<global::KleeneStar.Core.WWW.Document._objectkey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Blog._objectkey_.Index>]
     // the class administration pages carry the same sidebar and offer the workspace's menu too;

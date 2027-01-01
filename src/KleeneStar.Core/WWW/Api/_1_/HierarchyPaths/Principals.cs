@@ -3,21 +3,20 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using KleeneStar.Core.WebRestApi;
+using KleeneStar.Core.WebPermission;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
-using WebExpress.WebUI.WebIcon;
 using WebExpress.WebIndex.Wql;
 
 namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
 {
     /// <summary>
-    /// Serves whom a hierarchy path or a saved search can be shared with: the groups, then the
-    /// accounts with their avatars, each under a heading.
+    /// Serves whom a hierarchy path or a saved search can be shared with: the groups, the
+    /// organizations, then the accounts with their avatars, each under a heading
+    /// (<see cref="GrantHolderDirectory"/>).
     /// </summary>
     /// <remarks>
     /// The groups come first: they are few, the group of signed-in accounts heads them, and the
@@ -25,7 +24,7 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
     /// long list of accounts they were cut off. An account is found by typing its name.
     /// <para>
     /// The value the dialog submits is the id list the path stores, so the recipients are a
-    /// selection over both tables rather than a grant. The built-in group of signed-in accounts
+    /// selection over the three tables rather than a grant. The built-in group of signed-in accounts
     /// is among the groups and stands for everyone; the anonymous group is not offered, because a
     /// path is a setting of signed-in users. The caller is left out, since the owner needs no
     /// share. Nobody signed in shares nothing and is offered nobody.
@@ -58,8 +57,8 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
         protected override WqlQueryMode QueryMode => WqlQueryMode.Translatable;
 
         /// <summary>
-        /// Leaves the group query alone: the typed term narrows groups and accounts alike, so it
-        /// is applied to both lists in <see cref="RetrieveItems"/>.
+        /// Leaves the group query alone: the typed term narrows every kind of recipient alike,
+        /// so it is applied to all lists in <see cref="RetrieveItems"/>.
         /// </summary>
         /// <param name="search">The typed term.</param>
         /// <param name="query">The query.</param>
@@ -71,9 +70,10 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
         }
 
         /// <summary>
-        /// Returns the active groups and the accounts matching the typed term, each ordered by
-        /// name (the signed-in group first) and listed under a heading of its own, so a group and an account sharing a name
-        /// are told apart. An account shows its avatar, a group the group icon.
+        /// Returns the active groups, the organizations and the accounts matching the typed term,
+        /// each ordered by name (the signed-in group first) and listed under a heading of its
+        /// own, so a group and an account sharing a name are told apart. An account shows its
+        /// avatar, the others their icon.
         /// </summary>
         /// <param name="query">The query parameters.</param>
         /// <param name="context">The query context.</param>
@@ -91,68 +91,15 @@ namespace KleeneStar.Core.WWW.Api._1_.HierarchyPaths
             var term = request?.GetParameter("q")?.Value;
             term = string.IsNullOrWhiteSpace(term) || term == "null" ? null : term.Trim();
 
-            bool Matches(params string[] texts)
-            {
-                return term is null || texts.Any(x => (x ?? string.Empty).Contains(term, StringComparison.CurrentCultureIgnoreCase));
-            }
-
-            var people = I18N.Translate(request, "kleenestar.core:hierarchypath.share.people");
-            var groupHeading = I18N.Translate(request, "kleenestar.core:hierarchypath.share.groups");
-            var groupIcon = new IconUsers().Class;
-
-            var identities = CoreHub.IdentityManager
-                .GetIdentities(new Query<Identity>())
-                .Where(x => x.State == IdentityState.Active && x.Id != identityId && Matches(x.Name, x.Email))
-                .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            return [.. GrantHolderDirectory.List(term, anonymous: false, except: identityId)
                 .Select(x => new RestApiSelectionItem
                 {
-                    Id = x.Id,
-                    Text = x.Name,
-                    Image = Picture(x),
-                    Group = people
-                });
-
-            var groups = CoreHub.GroupManager
-                .GetGroups(new Query<Group>())
-                .Where(x => x.State == GroupState.Active && x.Id != Group.AnonymousId && Matches(x.Name))
-                .OrderBy(x => x.Id == Group.AuthenticatedId ? 0 : 1)
-                .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(x => new RestApiSelectionItem
-                {
-                    Id = x.Id,
-                    Text = x.Name,
-                    Icon = groupIcon,
-                    Group = groupHeading
-                });
-
-            return [.. groups, .. identities];
-        }
-
-        /// <summary>
-        /// Returns the picture an account is listed with: its portrait, or its initials on its
-        /// accent colour. The mark generated at creation is no portrait and would give everybody
-        /// the same star, so it is replaced by the initials as on the boards and in the header.
-        /// </summary>
-        /// <param name="identity">The account.</param>
-        /// <returns>The address of the picture, a data address for the initials.</returns>
-        internal static string Picture(Identity identity)
-        {
-            var portrait = ObjectBoardProjection.AvatarImage(identity);
-
-            if (portrait is not null)
-            {
-                return portrait;
-            }
-
-            var initials = WebUtility.HtmlEncode(ObjectBoardProjection.Initials(identity.Name));
-            var color = WebUtility.HtmlEncode(CoreHub.AccentColor(identity.Id));
-            var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
-                + $"<circle cx='16' cy='16' r='16' fill='{color}'/>"
-                + "<text x='16' y='16' dy='.35em' text-anchor='middle' font-family='sans-serif' font-size='13' font-weight='600' fill='#fff'>"
-                + initials
-                + "</text></svg>";
-
-            return "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg);
+                    Id = x.Holder.Id,
+                    Text = x.Holder.Name,
+                    Icon = x.Icon,
+                    Image = x.Image,
+                    Group = I18N.Translate(request, x.Heading)
+                })];
         }
     }
 }

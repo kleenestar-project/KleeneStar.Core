@@ -1,11 +1,10 @@
 using KleeneStar.Core.WebApproval;
 using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebParameter;
-using KleeneStar.Model.Entities;
-using System.Linq;
+using KleeneStar.Core.WebScope;
+using KleeneStar.Core.WebUri;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
-using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebPage;
 using WebExpress.WebCore.WebUri;
@@ -15,18 +14,22 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
 {
     /// <summary>
-    /// The approval policies of a workspace, and the templates a new one starts from.
+    /// The approval policies of a workspace: search, filters in the sidebar, table or list with
+    /// the policy beside it, pager (<see cref="ApprovalView"/>). The approvals under way are the
+    /// tab beside them (<see cref="Approvals.Index"/>).
     /// </summary>
     /// <remarks>
-    /// The page is workspace administration (<c>RouteAuthorization</c>, area
-    /// <c>approvalpolicies</c>).
+    /// The page is workspace administration (<c>RouteAuthorization</c>, area <c>approvalpolicies</c>).
+    /// Without a policy the page explains what one does; the templates to start from are in the menu
+    /// of the add button.
     /// </remarks>
     [WebIcon<IconStamp>]
     [Title("kleenestar.core:approval.manage.title")]
     [Description("kleenestar.core:approval.manage.description")]
     [WorkspaceKeySegment]
     [Scope<IScopeGeneral>]
-    public sealed class Index : IPage<VisualTreeWebApp>, IScopeGeneral
+    [Scope<IScopeWorkspaceAdministration>]
+    public sealed class Index : IPage<VisualTreeWebApp>, IScopeGeneral, IScopeWorkspaceAdministration
     {
         /// <summary>
         /// Initializes a new instance of the class.
@@ -42,11 +45,9 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
         /// <param name="visualTree">The visual tree of the web application.</param>
         public void Process(IRenderContext renderContext, VisualTreeWebApp visualTree)
         {
-            string Translate(string key) => I18N.Translate(renderContext, key);
-
             var keyParameter = renderContext.Request.GetParameter<WorkspaceKeyParameter>();
             var workspace = CoreHub.WorkspaceManager.GetWorkspaceByKey(keyParameter?.Value);
-
+            visualTree.BreadcrumbUri = WorkspaceBreadcrumb.For(renderContext, workspace, CoreHub.GetUri<global::KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Index>()?.BindParameters(keyParameter));
             visualTree.Content.MainPanel.Headline.Title = "kleenestar.core:approval.manage.title";
 
             if (workspace is null)
@@ -54,81 +55,77 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_
                 return;
             }
 
-            visualTree.Content.MainPanel.AddPrimary(new ControlText()
+            visualTree.Content.MainPanel.Headline.AddPrimary(AddButton(keyParameter));
+            visualTree.Content.MainPanel.AddPreferences(ApprovalView.Tabs(renderContext, workspace, false));
+
+            if (CoreHub.ApprovalManager.GetReachingPolicies(workspace.Id).Count == 0)
             {
-                Text = _ => "kleenestar.core:approval.manage.description",
-                TextColor = _ => new PropertyColorText(TypeColorText.Secondary),
-                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.None, PropertySpacing.Space.None, PropertySpacing.Space.Three, PropertySpacing.Space.None)
-            });
-
-            var buttons = new ControlPanel();
-
-            buttons.Add(new ControlButtonLink()
-            {
-                Text = _ => "kleenestar.core:approval.policy.add",
-                Icon = _ => new IconPlus(),
-                Uri = _ => CoreHub.GetUri<Policy>()?.BindParameters(keyParameter),
-                BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Primary),
-                Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.None, PropertySpacing.Space.Two, PropertySpacing.Space.Two, PropertySpacing.Space.None)
-            });
-
-            foreach (var template in ApprovalTemplates.All)
-            {
-                var label = Translate(template.Label);
-                var uri = CoreHub.GetUri<Policy>()?.BindParameters(keyParameter)?.Add(new UriQuery("template", template.Key));
-
-                buttons.Add(new ControlButtonLink()
-                {
-                    Text = _ => label,
-                    Uri = _ => uri,
-                    BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Secondary),
-                    Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.None, PropertySpacing.Space.Two, PropertySpacing.Space.Two, PropertySpacing.Space.None)
-                });
-            }
-
-            visualTree.Content.MainPanel.AddPrimary(buttons);
-
-            var policies = CoreHub.ApprovalManager.GetPolicies(workspace.Id);
-
-            if (policies.Count == 0)
-            {
-                visualTree.Content.MainPanel.AddPrimary(new ControlText()
-                {
-                    Text = _ => "kleenestar.core:approval.policy.empty",
-                    TextColor = _ => new PropertyColorText(TypeColorText.Secondary)
-                });
+                Empty(visualTree);
 
                 return;
             }
 
-            var table = new ControlTable() { Striped = _ => TypeStripedTable.Row }
-                .AddColumn(Translate("kleenestar.core:approval.policy.name"))
-                .AddColumn(Translate("kleenestar.core:approval.policy.class"))
-                .AddColumn(Translate("kleenestar.core:approval.policy.steps"))
-                .AddColumn(Translate("kleenestar.core:approval.policy.state"))
-                .AddColumn("");
+            visualTree.Content.MainPanel.AddPrimary(ApprovalView.PolicyView());
+        }
 
-            foreach (var policy in policies)
+        /// <summary>
+        /// Returns the button that opens the policy wizard, with the templates in its menu.
+        /// </summary>
+        /// <param name="keyParameter">The workspace.</param>
+        /// <returns>The button.</returns>
+        private static ControlSplitButton AddButton(WorkspaceKeyParameter keyParameter)
+        {
+            var addUri = CoreHub.GetUri<Add>()?.BindParameters(keyParameter);
+            var button = new ControlSplitButtonLink("approval-policy-add")
             {
-                var editUri = CoreHub.GetUri<Policy>()?.BindParameters(keyParameter)?.Add(new UriQuery("policy", policy.Id.ToString()));
-                var deleteUri = CoreHub.GetUri<Delete>()?.BindParameters(keyParameter)?.Add(new UriQuery("policy", policy.Id.ToString()));
-                var name = policy.Name;
-                var @class = CoreHub.ClassManager.GetClass(policy.ClassId)?.Name ?? "-";
-                var steps = string.Join(" → ", ApprovalSteps.Parse(policy.Steps).Select(x => x.Name));
-                var state = Translate(policy.State == ApprovalPolicyState.Active ? "kleenestar.core:approval.policy.state.active" : "kleenestar.core:approval.policy.state.disabled");
-                var deleteLabel = Translate("webexpress.webapp:delete.label");
+                Text = _ => "kleenestar.core:approval.policy.add",
+                Icon = _ => new IconPlus(),
+                PrimaryAction = _ => new ActionModal("modal-form", addUri, TypeModalSize.ExtraLarge),
+                BackgroundColor = _ => new PropertyColorButton(TypeColorButton.Primary)
+            };
 
-                table.AddRow
-                (
-                    new ControlTableCellPanel().Add(new ControlLink() { Text = _ => name, Uri = _ => editUri }),
-                    new ControlTableCell() { Text = _ => @class },
-                    new ControlTableCell() { Text = _ => steps },
-                    new ControlTableCell() { Text = _ => state },
-                    new ControlTableCellPanel().Add(new ControlLink() { Text = _ => deleteLabel, Uri = _ => deleteUri })
-                );
+            button.AddHeader("kleenestar.core:approval.template.heading");
+
+            foreach (var template in ApprovalTemplates.All)
+            {
+                var uri = TemplateUri(template, keyParameter);
+
+                button.Add(new ControlSplitButtonItemLink($"approval-policy-add-{template.Key}")
+                {
+                    Text = _ => template.Label,
+                    Icon = _ => new IconStamp(),
+                    PrimaryAction = _ => new ActionModal("modal-form", uri, TypeModalSize.ExtraLarge)
+                });
             }
 
-            visualTree.Content.MainPanel.AddPrimary(table);
+            return button;
+        }
+
+        /// <summary>
+        /// Shows what the page is for.
+        /// </summary>
+        /// <param name="visualTree">The visual tree of the page.</param>
+        private static void Empty(VisualTreeWebApp visualTree)
+        {
+            visualTree.Content.MainPanel.AddPrimary(new ControlEmptyState("approval-policy-empty")
+            {
+                Icon = _ => new IconStamp(),
+                Title = _ => "kleenestar.core:approval.policy.empty",
+                Message = _ => "kleenestar.core:approval.manage.description"
+            });
+        }
+
+        /// <summary>
+        /// Returns the address of the wizard starting from a template.
+        /// </summary>
+        /// <param name="template">The template.</param>
+        /// <param name="keyParameter">The workspace.</param>
+        /// <returns>The address.</returns>
+        private static IUri TemplateUri(ApprovalTemplate template, WorkspaceKeyParameter keyParameter)
+        {
+            return CoreHub.GetUri<Templates._approvaltemplate_.Index>()?
+                .BindParameters(keyParameter)?
+                .BindParameters(new ApprovalTemplateParameter(template.Key));
         }
     }
 }

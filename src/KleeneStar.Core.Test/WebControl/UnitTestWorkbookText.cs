@@ -53,7 +53,6 @@ namespace KleeneStar.Core.Test.WebControl
         public void ToPlainText_Workbook_ReadsCells()
         {
             Assert.Equal("Rent 900 1800", ProseText.ToPlainText(Budget));
-            Assert.Equal("Rent 900 1800", ProseText.ToHtml(Budget));
             Assert.Equal("Service desk tickets.", ProseText.ToPlainText(Document));
         }
 
@@ -89,8 +88,9 @@ namespace KleeneStar.Core.Test.WebControl
         [Theory]
         [InlineData(Document, "Service desk tickets.")]
         [InlineData("A seeded sentence.", "A seeded sentence.")]
-        [InlineData("<h1>Plan</h1><p>Rent &amp; power</p><ul><li>one</li><li>=two</li></ul>", "Plan|Rent & power|one|=two")]
-        [InlineData("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>", "a b|c")]
+        [InlineData("""{"version":1,"doc":{"type":"doc","children":[{"type":"h1","children":[{"type":"text","text":"Plan"}]},{"type":"p","children":[{"type":"text","text":"Rent & "},{"type":"text","text":"power"}]},{"type":"ul","children":[{"type":"li","children":[{"type":"p","children":[{"type":"text","text":"one"}]}]},{"type":"li","children":[{"type":"p","children":[{"type":"text","text":"=two"}]}]}]}]}}""", "Plan|Rent & power|one|=two")]
+        [InlineData("""{"version":1,"doc":{"type":"doc","children":[{"type":"table","children":[{"type":"tbody","children":[{"type":"tr","children":[{"type":"td","children":[{"type":"p","children":[{"type":"text","text":"a"}]}]},{"type":"td","children":[{"type":"p","children":[{"type":"text","text":"b"}]}]}]},{"type":"tr","children":[{"type":"td","children":[{"type":"p","children":[{"type":"text","text":"c"}]}]}]}]}]}]}}""", "a b|c")]
+        [InlineData("1 < 2 <b>bold</b>", "1 < 2 <b>bold</b>")]
         public void ForEditor_ConvertsProseIntoTheFirstColumn(string body, string expected)
         {
             // act

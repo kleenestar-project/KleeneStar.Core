@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebSeed;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
@@ -133,6 +134,12 @@ namespace KleeneStar.Core.WebManager
                 if (!report.Succeeded || options?.DryRun == true)
                 {
                     return report;
+                }
+
+                // an export of an earlier version carries comments and pages stored as markup
+                using (var db = ModelHub.CreateDbContext())
+                {
+                    new StoredMarkupSeed().SeedAsync(db).GetAwaiter().GetResult();
                 }
 
                 // what the rows imply beyond themselves

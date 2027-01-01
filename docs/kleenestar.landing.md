@@ -51,8 +51,8 @@ the two.
 The signed-out page is the installation's greeting beside the sign-in, and nothing else:
 
 - The greeting is `Branding.WelcomeText`, written with the prose editor on the branding page
-  (*Settings -> Branding*). It is rendered through `ProseText.ToSafeHtml` - the editor's own
-  reader for a document, encoded text for anything else - because the reader is anybody. Without
+  (*Settings -> Branding*). It is composed of elements through `ProseText.ToNodes` - the
+  blocks of a document, a text for anything else - because the reader is anybody. Without
   one, a built-in sentence names the installation.
 - The sign-in is the framework's login control on the session endpoint; a successful sign-in
   reloads the page into the signed-in one.
@@ -66,6 +66,19 @@ The signed-out page is the installation's greeting beside the sign-in, and nothi
 Only the account administrators may change the branding record (`/api/1/branding` `PUT`,
 `AccountAuthorization`): what a visitor reads before signing in must not be writable by that
 visitor.
+
+## Chosen start page
+
+Under *Profile → Start page* (`/profile/start`) a signed-in account chooses what the application
+opens with: the built-in page or an active workspace it may read. With a workspace chosen, the
+address of the landing page redirects to that workspace's document overview, where its home page
+stands; this includes the logo and the *Start* entry of the entry-path sidebar. The entry paths
+themselves (*My work*, *Watched* and so on) stay reachable.
+
+Only the workspace id is stored (`WebManager/StartPagePreference`, in the account's key/value
+preferences). Whether it can still be opened is asked on every call: while the workspace is
+archived, deleted or no longer readable, the built-in page is shown, and the choice applies again
+once it is readable.
 
 ## Head
 

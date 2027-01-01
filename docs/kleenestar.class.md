@@ -2,20 +2,19 @@
 
 # KleeneStar Class Management Concept
 
-In **KleeneStar**, the term "class" denotes a structured template for describing data, comparable to a blueprint that defines which fields, rules, and relationships an object can have. These classes form the basis of a workspace’s data model. Unlike programming classes in object-oriented programming, they do not contain methods or logic; they serve exclusively for the semantic structuring and validation of data. Through centrally managed base workspaces, classes can be defined uniformly across the system and automatically inherited. This results in a consistent, versionable, and traceable data model that combines central governance with local extensibility. Classes consolidate all relevant information on the data structure (from field definitions and validation rules to search indexes), thereby ensuring data quality, performance, and interoperability. Local adaptations are possible but clearly delineated, so central governance is preserved and changes remain traceable at all times.
+In **KleeneStar**, the term "class" denotes a structured template for describing data, comparable to a blueprint that defines which fields, rules, and relationships an object can have. These classes form the basis of a workspace’s data model. Unlike programming classes in object-oriented programming, they do not contain methods or logic; they serve exclusively for the semantic structuring and validation of data. Through centrally managed base workspaces, classes can be defined uniformly across the system and automatically inherited. This results in a consistent and traceable data model that combines central governance with local extensibility. Classes consolidate all relevant information on the data structure (from field definitions to validation rules), thereby ensuring data quality, performance, and interoperability. Local adaptations are possible but clearly delineated, so central governance is preserved and changes remain traceable at all times.
 
 Classes bundle:
-- Field definitions including types, cardinalities, default values, indexes, and validation.
+- Field definitions including types, cardinalities, default values, and validation.
 - Linking rules to other classes with cardinality and consistency constraints.
 - Validation and business rules for cross-field consistency.
-- Schema versions including declarative migration paths for compatible and incompatible changes.
 - The presentation of their objects, in two orthogonal parts: the object kind (`Class.Kind`) decides in which overview the objects appear, and the [renderer](kleenestar.renderer.md) (`Class.Renderer`) decides how a single one of them is read and written — as prose in the WYSIWYG editor, or through the structured input mask the class's forms describe.
 
 ## Lifecycle and States
 
-Class management in **KleeneStar** follows a default lifecycle that includes the states active, archived, and deleted. This model simplifies administrative processes while ensuring stability and traceability. When created, a class is immediately initialized as active and available for productive use. In this state, to maintain data integrity, only compatible schema changes or versioned migrations are permitted.
+Class management in **KleeneStar** follows a default lifecycle that includes the states active, archived, and deleted. This model simplifies administrative processes while ensuring stability and traceability. When created, a class is immediately initialized as active and available for productive use. It can be changed at any time; a change applies to its existing objects at once. Versions of a class and declarative migration paths between them are planned, not implemented.
 
-Classes no longer used actively can be moved to the archived state. As a read-only archive, this state serves pure historization of data. A resumption of use is enabled via the restore operation, which returns the class to the active state. The final removal of a class is initiated by transitioning to the deleted state. This irreversible step is possible from both the active and archived states. The actual deletion occurs afterward, taking into account defined retention periods and dependency checks.
+Archiving marks a class as no longer in use; it can be made active again, and its objects stay as they are. Write protection for archived classes is planned; the classes of an archived [workspace](kleenestar.workspace.md) take no new or changed objects. Deleting a class is immediate and irreversible, from the active as well as from the archived state; there is no retention period.
 
 The following state diagram visualizes this default lifecycle:
 
@@ -82,15 +81,17 @@ Concrete data instances are represented as Object and are always assigned to a C
 
 ## Software Architecture
 
+The class diagram of this chapter shows the design. The managers have the interfaces it names; the data types it draws as interfaces are plain entity classes of `KleeneStar.Model` in the code (`IClass` = `Class`, `IPermissionsProfile` = `PermissionAssignment`, `IWorkspace` = `Workspace`).
+
 The application follows a modular, decoupled architectural principle. At its center is the `ClassManager`, which is exclusively responsible for the lifecycle and access to all classes. It manages a collection of Class instances and provides a controlled interface for all interactions.
 
 Each instance contains key attributes such as name, workspace affiliation, and lifecycle status. New classes are created exclusively via the `ClassManager` to ensure data integrity and consistent access rules.
 
 For a loosely coupled, reactive architecture, the `ClassManager` provides the events `ClassAdded`, `ClassUpdated` and `ClassRemoved`. Other components can subscribe to these and react to changes without being directly dependent on the manager. This event system fosters modularity and high cohesion.
 
-The `ClassManager` handles server-side tasks such as the persistent storage of all classes in a transactional, versioned store. At system startup, stored classes are loaded, indexes are built, and event subscriptions are initialized. To support fast and context-aware searches, a server-side reverse index is created for each class. This captures keywords from names, descriptions, user-defined tags, as well as structured metadata such as creation date and status. The index is continuously updated and enables high-performance full-text and metadata searches.
+The `ClassManager` stores the classes in the database, in one transaction per change. Nothing is loaded ahead at start: a class is read when it is asked for, and reads are shared for the rest of a request (`RequestReadCache`). Classes are searched and filtered by the database as well; there is no search index beside it.
 
-On every request, the `ClassManager` enforces authorization for the calling module or user. Access is governed by policies that may include context-dependent filters, time-limited entitlements, or audit constraints, enabling a flexible and fine-grained implementation of differentiated read and write permissions.
+On every request, the `ClassManager` enforces authorization for the calling module or user. Access is governed by the policies granted on the class and its workspace. Grants that end at a point in time are planned, not implemented.
 
 An integrated audit system documents all relevant actions around classes: accesses, changes, context switches, and permission checks are logged with timestamp, user identity, class key, and action type. This data supports analysis, troubleshooting, compliance verification, and state restoration.
 
@@ -192,7 +193,7 @@ The following UI mockups show how the complex structures and rules of class mana
 
 The user interface consistently follows the established design patterns of the **KleeneStar** web application. This creates a familiar user experience with clear flows and recognizable elements. Onboarding remains brief, and typical tasks can be completed quickly and reliably.
 
-The mockups serve as a visual template for the final UI design. They show how navigation is structured, where important controls are located, and how different system states (such as active, archived, or deleted classes) are presented. Concrete workflows illustrate how to create, edit, archive, or remove classes. Particular emphasis is placed on clarity, feedback during actions, and adherence to permissions.
+The mockups are design sketches: they show the arrangement, not every detail of the pages as they are. Where a mockup shows more than the text around it describes, the text holds.
 
 ### Class Management in Workspace Editing (Sidebar)
 
@@ -284,7 +285,7 @@ The page is accessible via the "Manage Classes" option in the workspace editing 
 
 ### Class Management - Class Detail View (Page)
 
-The Class Detail View provides a focused perspective on a single class within a workspace. It consolidates metadata, inheritance relationships, visibility settings, and key metrics, while bundling the most important administrative functions into a central entry point. Changes to a class take effect immediately after successful validation and follow the established lifecycle (Active, Archived, Deleted). Subsections for fields, forms, workflows, states/priorities, permissions, and audit are contextually integrated.
+The Class Detail View provides a focused perspective on a single class within a workspace. It consolidates metadata, inheritance relationships, visibility settings, and key metrics, while bundling the most important administrative functions into a central entry point. Changes to a class take effect immediately after successful validation and follow the established lifecycle (Active, Archived, Deleted). Fields, forms, workflows, states, priorities and permissions are reached from here.
 
 The page is accessed via the "Manage Classes" entry.
 
@@ -422,7 +423,7 @@ After confirmation, the new class is created and automatically integrated into t
 
 Deleting a class is a critical and irreversible process that requires explicit user confirmation. To prevent accidental deletions, a modal dialog is used. This modal is activated when the delete action is initiated from either the detail view or the class overview.
 
-The dialog clearly indicates which class is to be deleted by explicitly naming the class and its key. As an additional safety measure, the user must type the class key into an input field. Only when the input matches the actual key does the "Delete" button become enabled. This ensures that deletion is deliberate and intentional. The modal also provides a "Cancel" option to abort the process without making changes.
+Deleting a class deletes all of its objects. Its name must therefore be typed before the *Delete* button is enabled; most other deletions are confirmed by holding the button down. *Cancel* leaves the dialog without changes.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -436,7 +437,7 @@ The dialog clearly indicates which class is to be deleted by explicitly naming t
 ║│     ║│ Are you sure you want to delete the class 'Incident'?                │║     │║
 ║│  - A║│ This action cannot be undone.                                        │║ass] │║
 ║│  - I║│                                                                      │║     │║
-║│  - S║│ To confirm, please type 'incident-001' in the box below*:            │║     │║
+║│  - S║│ To confirm, please type 'Incident' in the box below*:                │║     │║
 ║│  - H║│ [                                                                  ] │║---- │║
 ║│  - A║│                                                                      │║ […] │║
 ║│     ║│                                                                      │║ […] │║
@@ -533,7 +534,6 @@ The management of classes is handled via the following endpoints:
 |`/api/1/classes?id={classId}`                                      |GET         |Retrieves detailed metadata of a specific class.
 |`/api/1/classes?id={classId}`                                      |PUT         |Updates the metadata of an existing class.
 |`/api/1/classes?id={classId}`                                      |DELETE      |Deletes a class definition.
-|`/api/1/classes/{classId}/stats`                                   |GET         |KPI and statistics for a specific class.
 |`/api/1/classes/{workspaceKey}/table`                              |GET         |Data for the class table, filtered by workspace.
 |`/api/1/classes/{workspaceKey}/tile`                               |GET         |Data for the class tiles, filtered by workspace.
 |`/api/1/classes/{workspaceKey}/inherited`                          |GET         |List of classes available for inheritance.
@@ -554,27 +554,16 @@ Successful operations return:
 
 ## Class Events
 
-**KleeneStar**’s class management follows an event-driven architecture to ensure transparent and reactive communication of state changes across the system. Events are dispatched via the central WebExpress-EventManager, allowing modules, plugins, and external systems to respond to changes without tight coupling to the `ClassManager`.
+The `ClassManager` announces changes as ordinary .NET events of its interface `IClassManager` (`EventHandler<Class>`): they are raised in the process that made the change, after it was stored, and carry the entity itself. The core connects its audit log and its notifications to them, plugins subscribe the same way. They reach neither another process nor an external system; for those there are the webhooks of `KleeneStar.Integration`.
 
-The following events are emitted by the `ClassManager`:
+|Event Name    |Description
+|--------------|------------------------------------------------------
+|`ClassAdded`  |A class was created, also by copying or importing one.
+|`ClassUpdated`|A class was changed.
+|`ClassRemoved`|A class was deleted.
 
-|Event Name               |Description
-|-------------------------|-----------------------------------------------------------------------
-|`ClassAdded`             |Emitted when a new class is created within a workspace.
-|`ClassUpdated`           |Indicates changes to metadata or field definitions of an existing class.
-|`ClassRemoved`           |Signals the permanent deletion of a class.
-|`ClassCopied`            |Fired when a class is successfully duplicated.
-|`ClassImported`          |Triggered upon importing external class definitions.
-|`ClassExported`          |Triggered when a class schema is exported.
-|`ClassPermissionChanged` |Indicates that access profiles for a class have been modified.
+Planned, not implemented: events of their own for copying, importing and exporting a class and for changed grants.
 
-Each event includes a structured payload containing:
-- Class id and associated workspace key
-- Timestamp of the event
-- Initiating user or module
-- Action type and origin
-
-These events are available both within the application and to connected subsystems, enabling reactive UI updates, audit logging, plugin hooks, and external synchronization.
 
 ## Permissions Model
 
@@ -583,7 +572,7 @@ In **KleeneStar**, class-level permissions are governed by context-specific prof
 A profile assigns a global group a specific policy that applies only within the scope of a workspace. This allows the same group to hold different roles across multiple classes (for example, read-only access in one and full editing rights in another).
 
 - **Assignment Logic:** A user inherits the permissions defined by a policy if they belong to a group that has an active profile (Group → Policy) in the workspace.
-- **Granularity:** Policies can distinguish between viewing metadata, editing field definitions, managing permissions, or performing structural operations like copying and importing.
+- **Granularity:** Policies can distinguish between viewing metadata, editing field definitions, managing permissions, or performing structural operations like copying. What the pages and endpoints ask is `class_update`, `class_copy`, `class_delete`, `class_create` and `class_manage_permissions`; `class_import` and `class_export` are declared for functions that are planned.
 - **Delegation:** Class administrators (e.g., via `class_admin_policy`) can manage profiles and adjust group-policy mappings for class-related actions.
 
 The class overview, preview, dialogs and API use the permission specific to each operation. Editing requires `class_update`, copying requires `class_copy` and deletion requires `class_delete`. An edit or copy keeps the original workspace. The API rejects a different workspace identifier so that the permission check and the write apply to the same workspace.
@@ -601,8 +590,8 @@ The following table lists the granular permissions relevant to class management:
 |`class_update`             |Authorizes the modification of an existing class, including fields and settings.
 |`class_delete`             |Allows the permanent deletion of a class.
 |`class_copy`               |Permits duplication of an existing class, including its structure and metadata.
-|`class_import`             |Enables importing class schemas from external sources.
-|`class_export`             |Allows exporting class definitions for reuse or backup.
+|`class_import`             |Import class schemas (planned).
+|`class_export`             |Export class definitions (planned).
 |`class_manage_permissions` |Grants access to manage profiles and permission assignments for individual classes.
 
 These permissions are bundled into logical policies to reflect typical roles and responsibilities:
@@ -612,7 +601,7 @@ These permissions are bundled into logical policies to reflect typical roles and
 |`class_admin_policy`    |Full administrative control over class definitions.   |all `class_*`
 |`class_edit_policy`     |Allows creation and modification of classes.          |`class_create`, `class_read`, `class_update`, `class_copy`
 |`class_view_policy`     |Grants read-only access to class metadata and fields. |`class_read`
-|`class_importer_policy` |Enables importing external class schemas.             |`class_import`
+|`class_importer_policy` |Import class schemas (planned).                     |`class_import`
 |`class_exporter_policy` |Enables exporting class definitions.                  |`class_export`
 
 This permission model ensures that class management remains modular, secure, and adaptable to diverse organizational needs.

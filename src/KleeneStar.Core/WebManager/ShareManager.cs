@@ -1,4 +1,4 @@
-using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -167,6 +167,76 @@ namespace KleeneStar.Core.WebManager
             ModelHub.Remove(existing);
             ShareRemoved?.Invoke(this, existing);
             TryAddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.share.deleted", CoreHub.ObjectManager.GetObject(objectId));
+
+            return true;
+        }
+
+        /// <summary>
+        /// Raised after an object was shared with a group or an organization.
+        /// </summary>
+        public event EventHandler<ObjectAudienceShare> AudienceShareAdded;
+
+        /// <summary>
+        /// Raised after a share with a group or an organization was removed.
+        /// </summary>
+        public event EventHandler<ObjectAudienceShare> AudienceShareRemoved;
+
+        /// <summary>
+        /// Reads the shares with groups and organizations of all objects.
+        /// </summary>
+        /// <returns>The shares.</returns>
+        public IReadOnlyList<ObjectAudienceShare> GetAudienceShares()
+        {
+            return ModelHub.GetObjectAudienceShares();
+        }
+
+        /// <summary>
+        /// Shares an object with a group or an organization.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <param name="groupId">The group, or null.</param>
+        /// <param name="organizationId">The organization, or null.</param>
+        /// <returns>False when it was already shared with it.</returns>
+        public bool AddAudience(Guid objectId, Guid? groupId, Guid? organizationId)
+        {
+            if ((groupId is null) == (organizationId is null)
+                || GetAudienceShares().Any(x => x.ObjectId == objectId && x.GroupId == groupId && x.OrganizationId == organizationId))
+            {
+                return false;
+            }
+
+            var share = new ObjectAudienceShare
+            {
+                ObjectId = objectId,
+                GroupId = groupId,
+                OrganizationId = organizationId,
+                Created = DateTime.UtcNow
+            };
+
+            ModelHub.Add(share);
+            AudienceShareAdded?.Invoke(this, share);
+
+            return true;
+        }
+
+        /// <summary>
+        /// Ends the share with a group or an organization.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <param name="groupId">The group, or null.</param>
+        /// <param name="organizationId">The organization, or null.</param>
+        /// <returns>False when there was none.</returns>
+        public bool RemoveAudience(Guid objectId, Guid? groupId, Guid? organizationId)
+        {
+            var existing = GetAudienceShares()
+                .FirstOrDefault(x => x.ObjectId == objectId && x.GroupId == groupId && x.OrganizationId == organizationId);
+            if (existing is null)
+            {
+                return false;
+            }
+
+            ModelHub.Remove(existing);
+            AudienceShareRemoved?.Invoke(this, existing);
 
             return true;
         }

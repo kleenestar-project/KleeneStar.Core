@@ -12,8 +12,12 @@ webexpress.webui.EditorAddOns.register("ks-related", {
     icon: "diagram-project",
     type: "block",
     category: kleenestar.core.EditorAddons.category,
-    properties: [{ name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 5 }],
-    renderer: (data) => `<div class="ks-addon-related wx-kleenestar-addon-related" data-max="${data.max || 5}"><span class="ks-addon-quiet">${kleenestar.core.EditorAddons.esc(kleenestar.core.EditorAddons.t("loading"))}</span></div>`
+    properties: [
+        kleenestar.core.EditorAddons.layoutProperty(),
+        { name: "max", label: kleenestar.core.EditorAddons.t("filter.max"), type: "number", default: 5 }
+    ],
+    build: (data) => kleenestar.core.EditorAddons.el("div", { class: "ks-addon-related wx-kleenestar-addon-related", ...kleenestar.core.EditorAddons.layoutAttributes(data), "data-max": data.max || 5 },
+        kleenestar.core.EditorAddons.note(kleenestar.core.EditorAddons.t("loading")))
 });
 
 /**
@@ -35,29 +39,28 @@ kleenestar.core.RelatedAddonCtrl = class extends webexpress.webui.Ctrl {
      */
     async _load() {
         const addons = kleenestar.core.EditorAddons;
-        const page = addons.currentObject();
+        const page = addons.currentObject(this._element);
         const max = Math.min(Math.max(parseInt(this._element.dataset.max, 10) || 5, 1), 50);
-        const title = `<strong class="ks-addon-related-title">${addons.esc(addons.t("related.label"))}</strong>`;
+        const show = (content) => this._element.replaceChildren(
+            addons.el("strong", { class: "ks-addon-related-title" }, addons.t("related.label")), content);
 
         if (!page) {
-            this._element.innerHTML = title + `<span class="ks-addon-quiet">${addons.esc(addons.t("related.unsaved"))}</span>`;
+            show(addons.note(addons.t("related.unsaved")));
             return;
         }
 
         try {
-            const data = await addons.query({ related: page, max });
+            const data = await addons.query({ related: page, tiles: addons.showsTiles(this._element) ? "1" : "", max });
             const items = data.items || [];
 
             if (items.length === 0) {
-                this._element.innerHTML = title + `<span class="ks-addon-quiet">${addons.esc(addons.t("related.none"))}</span>`;
+                show(addons.note(addons.t("related.none")));
                 return;
             }
 
-            this._element.innerHTML = title + "<ul class=\"ks-addon-rows\">"
-                + items.map((item) => `<li class="ks-addon-row">${addons.icon(item)}<a href="${addons.esc(item.uri)}" class="ks-addon-row-title">${addons.esc(item.summary)}</a></li>`).join("")
-                + "</ul>";
+            show(addons.pages(this._element, items));
         } catch {
-            this._element.innerHTML = title + `<span class="ks-addon-quiet">${addons.esc(addons.t("error"))}</span>`;
+            show(addons.note(addons.t("error")));
         }
     }
 };

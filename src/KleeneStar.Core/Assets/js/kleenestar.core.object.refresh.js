@@ -11,9 +11,10 @@ kleenestar.core = kleenestar.core || {}
  *   security-level and organize dialogs). A successful submit of a form that edits the object
  *   a detail page shows - the form's data-id is the object's id, so a dialog that writes
  *   something else on the page is left alone - reloads that page once the form has told
- *   everybody else. A delete is not followed, because the page would only reload into a "not
- *   found"; a form that is not in a dialog reports its own outcome in place. In a preview pane
- *   the pane is brought up to date instead.
+ *   everybody else. The delete of that object leads to the page its answer names, the home page
+ *   of the workspace, because the page itself is gone; a list an object is deleted from stays.
+ *   A form that is not in a dialog reports its own outcome in place. In a preview pane the pane
+ *   is brought up to date instead.
  * - A workflow transition. The entries of the status menu link to the transition endpoint,
  *   which moves the object and redirects back; a plain click was a navigation that built the
  *   whole page again for a change of one badge. The click is taken over: the link is requested
@@ -30,7 +31,8 @@ kleenestar.core = kleenestar.core || {}
  * where the two differ, and only as a whole where a control owns it, so the selected tab, a
  * half-written comment, the scroll position and every section that did not change stay as they
  * are. A change from outside never replaces the element the reader is working in: it waits
- * until the focus has left it.
+ * until the focus has left it, and until a field edited in place is closed - the dialogs of its
+ * editor take the focus while the edit goes on.
  */
 kleenestar.core.ObjectRefresh = new class {
     /**
@@ -70,6 +72,11 @@ kleenestar.core.ObjectRefresh = new class {
      * built from and is replaced as a whole.
      */
     CONTAINERS = ["wx-webui-split", "wx-webui-section", "wx-webui-tab", "wx-webapp-collaborative"];
+
+    /**
+     * The form of a field that is being edited in place (webexpress.webui.SmartEditCtrl).
+     */
+    INLINE_EDIT = ".wx-smart-edit > form";
 
     /**
      * The class that flashes an element another person's change replaced (kleenestar.css).
@@ -222,6 +229,24 @@ kleenestar.core.ObjectRefresh = new class {
     }
 
     /**
+     * Reads where the page goes on once the object it shows was deleted.
+     * @param {CustomEvent} event - The upload success event of a form.
+     * @returns {string|null} The address, or null when the submit deleted nothing or another object.
+     */
+    pageAfterDelete(event) {
+        const form = event?.detail?.form;
+        const uri = event?.detail?.response?.uri;
+        const formId = (form?.dataset?.id || form?.getAttribute?.("data-id") || "").trim().toLowerCase();
+
+        if (!formId || formId !== this.objectId() || typeof uri !== "string" || !uri
+            || webexpress.webui.Controller.getInstanceByElement(form)?.mode !== "delete") {
+            return null;
+        }
+
+        return this.local(uri);
+    }
+
+    /**
      * Decides whether a successful submit changed the object the detail page shows.
      * @param {CustomEvent} event - The upload success event of a form.
      * @returns {boolean} True when the page has to be brought up to date.
@@ -253,6 +278,16 @@ kleenestar.core.ObjectRefresh = new class {
      * @param {CustomEvent} event - The upload success event of a form.
      */
     onUploadSuccess(event) {
+        const next = this.pageAfterDelete(event);
+
+        if (next !== null) {
+            this.quiet();
+            // replaced, so the way back does not lead to the page of an object that is gone;
+            // deferred a tick for the form's own listeners, like the reload below
+            window.setTimeout(() => window.location.replace(next), 0);
+            return;
+        }
+
         const formId = this.editedObject(event);
 
         if (formId === null) {
@@ -660,12 +695,18 @@ kleenestar.core.ObjectRefresh = new class {
 
     /**
      * Holds a change from outside back while it would replace the element the reader is
-     * working in, and tries again once the focus has left it.
+     * working in, and tries again once the focus has left it or the field is closed.
      * @param {Array<object>} operations - The planned replacements.
      * @param {Function} retry - Tries again.
      * @returns {boolean} True when the change is held back.
      */
     defer(operations, retry) {
+        if (operations.some((operation) => operation.live.querySelector(this.INLINE_EDIT))) {
+            document.addEventListener(webexpress.webui.Event.END_INLINE_EDIT_EVENT, () => retry(), { once: true });
+
+            return true;
+        }
+
         const active = document.activeElement;
 
         if (!active || active === document.body || !operations.some((operation) => operation.live.contains(active))) {

@@ -63,6 +63,16 @@ namespace KleeneStar.Core.WebManager
         IEnumerable<ObjectRelation> GetRelationsTo(IEnumerable<Guid> targetIds);
 
         /// <summary>
+        /// Returns the ends of the relations between objects, without reading the objects.
+        /// Obsolete relations, relations to an address and one of an object to itself are left
+        /// out. The ends are not narrowed to what the caller may read.
+        /// </summary>
+        /// <param name="typeKey">The key of the relation type, or <see langword="null"/> for every type.</param>
+        /// <param name="objectIds">The ids one end has to be among, or <see langword="null"/> for every relation.</param>
+        /// <returns>The ends, each pair once per type.</returns>
+        IReadOnlyCollection<ObjectLink> GetLinks(string typeKey = null, IReadOnlyCollection<Guid> objectIds = null);
+
+        /// <summary>
         /// Returns a single relation by its unique identifier.
         /// </summary>
         /// <param name="id">The id of the relation.</param>
@@ -96,5 +106,13 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="relation">The relation to remove. Cannot be null.</param>
         IObjectRelationManager Remove(ObjectRelation relation);
+
+        /// <summary>
+        /// Removes a relation, provided nobody changed it since it was read.
+        /// </summary>
+        /// <param name="relation">The relation to remove. Cannot be null.</param>
+        /// <param name="expected">The <see cref="ObjectRelation.Updated"/> the caller read.</param>
+        /// <exception cref="System.InvalidOperationException">The relation was changed meanwhile.</exception>
+        IObjectRelationManager Remove(ObjectRelation relation, System.DateTime expected);
     }
 }

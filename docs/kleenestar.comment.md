@@ -17,8 +17,8 @@ The `CommentManager` is complementary to the `ObjectManager` and the `IdentityMa
 Comment management follows a default lifecycle with the states active, edited, deleted, and hidden. The transition from `Active` to `Edited` is automatic on the first content update; subsequent edits keep the state at `Edited`.
 
 - **active:** The comment has just been posted. Its body is shown verbatim.
-- **edited:** The comment's body has been updated by its author at least once. The UI renders an "(edited)" marker with the timestamp of the last edit.
-- **deleted:** The comment has been soft-deleted by its author or a moderator. The row is preserved (`DeletedAt` is set, `Content` is cleared) so child replies still resolve to a parent; the UI renders a "[deleted]" placeholder.
+- **edited:** The comment's body has been updated at least once. The UI renders an "(edited)" marker with the timestamp of the last edit.
+- **deleted:** The comment has been soft-deleted. The row is preserved (`DeletedAt` is set, `Content` is cleared) so child replies still resolve to a parent; the UI renders a "[deleted]" placeholder.
 - **hidden:** The comment has been hidden by a moderator pending review. The row is preserved; the body is suppressed for non-moderators.
 
 ```
@@ -50,9 +50,11 @@ Comment management follows a default lifecycle with the states active, edited, d
 
 A comment is uniquely bound to an object and to the identity that authored it. Replies are modelled by a self-referencing foreign key on the comment table; the relationship is intentionally restricted to one level deep in the UI (top-level comment plus replies) but the data model itself accepts arbitrarily nested chains.
 
-- Key attributes: id (stable Guid), content (free text / markdown), state, created, updated, deletedAt.
+- Key attributes: id (stable Guid), content (an editor document or plain text, never markup), state, created, updated, deletedAt.
 - Required references: object (cascade delete; removing the object removes its comments), author (restrict delete; identities cannot be hard-deleted while they still own comments).
 - Optional reference: parentComment (self-FK, restrict delete; reply threads are dismantled via soft delete).
+
+The body of a comment is never markup. The composer and the inline editor send the document of the prose editor, a reply, the portal, an automation and a workflow send plain text. `CommentManager` stores a text containing `<` or `&` as a document (`ProseText.ForStorage`), and the thread shows anything that is no document as text, so a typed tag is read and never run. Comments earlier versions stored as markup are converted once at start by `StoredMarkupSeed`, and after the import of a workspace.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════════════╗
@@ -83,7 +85,7 @@ A composite index on `(ObjectId, Created)` powers the per-object retrieval that 
 
 The `CommentManager` mirrors the architecture of the other domain managers. It is a WebExpress component registered via reflection from `KleeneStar.Core.WebManager.CommentManager`. The public API is exposed via the `ICommentManager` interface and resolved by callers through `CoreHub.CommentManager`. Persistence is delegated to `ModelHub.Comment` (the partial class that holds the comment query, insert, update, and delete code), which in turn talks to the `KleeneStarDbContext`.
 
-A reactive event surface is provided through the `CommentAdded`, `CommentUpdated`, and `CommentRemoved` events. The REST surface is delivered through the `WWW/Api/_1_/Comments/_objectkey_/` endpoint; the HTML surface is delivered through the `WebFragment/Object/ObjectCommentFragment` (list) and `WebFragment/Object/ObjectCommentComposerFragment` (composer), both of which host the existing `ControlRestComment` / `ControlRestCommentComposer` controls from `WebExpress.WebApp`.
+A reactive event surface is provided through the `CommentAdded`, `CommentUpdated`, and `CommentRemoved` events. The REST surface is delivered through the `WWW/Api/_1_/Comments/_objectkey_/` endpoint; the HTML surface is delivered through `WebFragment/Object/ObjectCommentDockFragment`, which hosts the thread (`ControlDataComment`) and the composer (`ControlDataCommentComposer`) of `WebExpress.WebApp` in one dock at the foot of the object page.
 
 ```
 ╔KleeneStar.Core═══════════════════════════════════════════════════════════════════════╗
@@ -154,7 +156,7 @@ Comments are not managed on a dedicated page. They live inside the object detail
 
 ### Object detail page — Comment thread and composer
 
-The `ObjectCommentFragment` and `ObjectCommentComposerFragment` are registered for the object detail page via the `[Scope<WWW.Object._objectkey_.Index>]` attribute and rendered into `SectionContentSecondary`. The composer carries `[Order(99)]` so it always lands below the thread.
+The `ObjectCommentDockFragment` is registered for the object pages (issue, asset, document, blog, the pages of kinds contributed by plugins, and the preview) via `[Scope<…>]` and rendered into `SectionContentSecondary` with `[Order(int.MaxValue)]`, so it always lands at the foot. Thread and composer are two folded sections of it.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -200,10 +202,10 @@ The `ObjectCommentFragment` and `ObjectCommentComposerFragment` are registered f
 
 ### Behaviour
 
-- `ControlRestComment` issues a `GET` on the bound `RestUri` and renders the comment list, including the nested reply collection and the `(edited)` / `[deleted]` markers driven by `CommentState`.
-- Each comment row exposes `Edit`, `Delete`, and `Reply` row actions. `Edit` and `Delete` are gated to the comment's author. `Edit` PUTs the new body, which bumps `State` from `Active` to `Edited` server-side. `Delete` calls the soft-delete path.
+- `ControlDataComment` issues a `GET` on the bound `RestUri` and renders the comment list, including the nested reply collection and the `(edited)` / `[deleted]` markers driven by `CommentState`.
+- Each comment row exposes `Edit`, `Delete`, and `Reply` row actions. `Edit` and `Delete` are offered for the reader's own comments, and the endpoint accepts them from the author only. `Edit` PUTs the new body, which bumps `State` from `Active` to `Edited` server-side. `Delete` calls the soft-delete path.
 - `Reply` POSTs to the parent comment id and renders the new entry inline under its parent.
-- `ControlRestCommentComposer` POSTs new top-level comments. Its placeholder is sourced from the `kleenestar.core:comment.composer.placeholder` translation key.
+- `ControlDataCommentComposer` POSTs new top-level comments. Its placeholder is sourced from the `kleenestar.core:comment.composer.placeholder` translation key.
 
 ### Reaction / pin / like
 
@@ -217,12 +219,12 @@ Comments are rendered as a section inside the object detail page rather than as 
 
 |Path                                                       |Page                         |Description
 |-----------------------------------------------------------|-----------------------------|---------------------------------------------------------------
-|`/workspaces/{workspaceKey}/objects/{objectKey}`           |Object detail                |Hosts the comment thread and composer in the secondary section.
+|`/issue/{objectKey}`, `/asset/{objectKey}`, `/document/{objectKey}`, `/blog/{objectKey}`|Object detail                |Hosts the comment thread and composer in the secondary section.
 |`/api/1/comments/{objectKey}`                              |Comment REST endpoint        |GET/POST/PUT/DELETE for the comment thread of a single object.
 
 ## API Interfaces (REST Endpoints) — Comment Management
 
-For programmatic interaction, the comment thread of a single object is exposed via a versioned REST endpoint rooted at `/api/1/comments/{objectKey}`. The endpoint is the back-end for both `ControlRestComment` (list) and `ControlRestCommentComposer` (create). It follows REST conventions, uses JSON, and is protected by the standard **KleeneStar** authentication and authorization stack.
+For programmatic interaction, the comment thread of a single object is exposed via a versioned REST endpoint rooted at `/api/1/comments/{objectKey}`. The endpoint is the back-end for both `ControlDataComment` (list) and `ControlDataCommentComposer` (create). It follows REST conventions, uses JSON, and is protected by the standard **KleeneStar** authentication and authorization stack.
 
 |Endpoint                                          |HTTP Method |Description
 |--------------------------------------------------|------------|------------------------------------------------------------
@@ -241,7 +243,7 @@ The endpoint maps the persisted `Comment` entity to the `RestApiCommentItem` / `
 |-------------------------|---------------------------|------------------------------------------------------------
 |`Id`                     |`Id`                       |Guid serialised as string.
 |`Author.Name`            |`Author`                   |Resolved via FK include; empty string when no author is set.
-|`Content`                |`Body`                     |Empty when `State == Deleted`.
+|`Content`                |`Body`                     |An editor document or plain text; empty when `State == Deleted`.
 |`Created`                |`When`                     |ISO-8601 round-trip string in UTC.
 |`State`                  |`Category`                 |The state name (`Active`, `Edited`, `Deleted`, `Hidden`).
 |`Updated` + author       |`Edited`                   |Populated only when `State == Edited`.
@@ -251,7 +253,7 @@ Standard HTTP status codes apply: `200`/`201`/`204` for success, `400` for valid
 
 ## Comment Events
 
-The `CommentManager` publishes the following events via the **WebExpress** `EventManager`. UI components, notification subsystems, and analytics pipelines can subscribe to react to changes without depending on the manager directly:
+The `CommentManager` announces changes as ordinary .NET events of its interface `ICommentManager` (`EventHandler<Comment>`). They are raised in the process that made the change, after it was stored; other processes and external systems do not receive them:
 
 |Event Name          |Description
 |--------------------|----------------------------------------------------------------
@@ -263,18 +265,15 @@ Each event payload carries the affected `Comment` entity, allowing subscribers t
 
 ## Comment Management Permission Model
 
-Comments inherit the access rules of the object they are attached to. A user who can read an object can read its comment thread; a user who can post to an object can author comments on it. There is no per-comment permission table — the permission model is intentionally narrow so the comment feature stays a thin collaboration layer on top of the object permissions:
+Comments inherit the access rules of the object they are attached to; there are no permissions of their own:
 
-|Permission                  |Description
-|----------------------------|-----------------------------------------------------------------------------------
-|`comment_read`              |Read the comment thread of an object. Implied by `object_read`.
-|`comment_create`            |Create a new comment or reply on an object. Implied by `object_update`.
-|`comment_edit_own`          |Edit the body of a comment the user authored.
-|`comment_delete_own`        |Soft-delete a comment the user authored.
-|`comment_moderate`          |Edit, hide, or soft-delete any comment irrespective of authorship.
-|`comment_remove`            |Hard-delete a comment. Reserved for governance; not surfaced in the UI by default.
+|Action                        |Asked
+|------------------------------|----------------------------------------------------------------------------------
+|Read the thread               |`object_read` on the object; internal notes only for the service team (see below).
+|Write, reply, like, pin, react|`object_comment` on the object.
+|Edit, delete                  |Being the author, and `object_comment` on the object. Administrators change no comment of others either.
 
-Assignment is performed via the standard group-policy mechanism. Most deployments only need to grant `comment_moderate` to a dedicated moderator group and rely on the implied per-object grants for everyone else.
+Planned, not implemented: a permission to moderate, which lets a group edit, hide or remove the comments of others.
 
 ### Audience: public comments and internal notes
 
@@ -289,4 +288,4 @@ The composer's and thread's own user marker is the signed-in reader's name (it w
 
 ## Conclusion
 
-This document describes the comment concept in **KleeneStar** as a thin, reusable conversation layer that lives directly on the object detail page. The reference implementation comprises the `Comment` entity, the `CommentManager` component, a single REST endpoint at `/api/1/comments/{objectkey}`, two object-scoped WebFragments hosting the existing `ControlRestComment` / `ControlRestCommentComposer` controls, and a seeded set of per-object class-flavoured threads that exercise both the top-level and the reply rendering paths. The model started deliberately narrow, and the additions it was left open for have since landed without revisiting the storage schema: pins, likes and emoji reactions (`IsPinned`, `CommentLike`, `CommentReaction`), a public / internal-team visibility per comment, and notifications on every change. Per-comment permissions beyond that visibility, attachments on a comment and @-mentions remain open.
+This document describes the comment concept in **KleeneStar** as a thin, reusable conversation layer that lives directly on the object detail page. The reference implementation comprises the `Comment` entity, the `CommentManager` component, a single REST endpoint at `/api/1/comments/{objectkey}`, one object-scoped fragment hosting the thread and the composer, and a seeded set of per-object class-flavoured threads that exercise both the top-level and the reply rendering paths. The model started deliberately narrow, and the additions it was left open for have since landed without revisiting the storage schema: pins, likes and emoji reactions (`IsPinned`, `CommentLike`, `CommentReaction`), a public / internal-team visibility per comment, and notifications on every change. Per-comment permissions beyond that visibility, attachments on a comment and @-mentions remain open.

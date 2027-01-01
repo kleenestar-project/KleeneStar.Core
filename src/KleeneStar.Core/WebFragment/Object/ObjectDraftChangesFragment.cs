@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using System;
@@ -183,7 +184,7 @@ namespace KleeneStar.Core.WebFragment.Object
                 section.Add(ObjectSpreadsheetView.Create("object-draft-body-before-" + id, @object.Description, ObjectSpreadsheetView.SectionHeight, "kleenestar.core:object.draft.changes.empty")
                     ?? new ControlContent("object-draft-body-before-" + id)
                     {
-                        Content = _ => @object.Description,
+                        Content = _ => ProseText.ToDocument(@object.Description),
                         Format = _ => TypeFormatContent.RichText,
                         Placeholder = _ => "kleenestar.core:object.draft.changes.empty",
                         Classes = ["ks-draft-changes-before"]
@@ -196,7 +197,7 @@ namespace KleeneStar.Core.WebFragment.Object
 
             section.Add(new ControlContent("object-draft-body-before-" + id)
             {
-                Content = _ => @object.Description,
+                Content = _ => ProseText.ToDocument(@object.Description),
                 Format = _ => TypeFormatContent.RichText,
                 Placeholder = _ => "kleenestar.core:object.draft.changes.empty",
                 Classes = ["ks-draft-changes-before"]
@@ -205,7 +206,7 @@ namespace KleeneStar.Core.WebFragment.Object
             section.Add(Label("object-draft-body-after-label-" + id, "kleenestar.core:object.draft.changes.draft"));
             section.Add(new ControlContent("object-draft-body-after-" + id)
             {
-                Content = _ => draft.Description,
+                Content = _ => ProseText.ToDocument(draft.Description),
                 Format = _ => TypeFormatContent.RichText,
                 Placeholder = _ => "kleenestar.core:object.draft.changes.empty",
                 Classes = ["ks-draft-changes-after"]

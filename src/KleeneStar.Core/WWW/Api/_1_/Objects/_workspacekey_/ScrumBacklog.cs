@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebQuickfilter;
@@ -34,6 +35,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
     [Title("kleenestar.core:object.view.scrum.backlog.title")]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class ScrumBacklog : RestApiScrumBacklog<Sprint, Model.Entities.Object>
     {
         /// <summary>
@@ -410,6 +412,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
                     .ToHashSet();
 
                 items = items.Where(x => favoriteIds.Contains(x.Id));
+            }
+
+            if (selected.Contains(global::KleeneStar.Core.WebRestApi.ObjectKindQuickfilter.PendingApprovalId))
+            {
+                var pending = CoreHub.ApprovalManager.GetObjectIds(global::KleeneStar.Core.WebApproval.ApprovalCondition.Pending);
+
+                items = items.Where(x => pending.Contains(x.Id));
             }
 
             // the filters the users defined for the tab narrow further, so they combine with the

@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
@@ -59,7 +58,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
                 Id = "event",
                 Label = I18N.Translate(request, "kleenestar.core:notification.center.column.event"),
                 Width = 260,
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateChip("danger", solid: true)
             };
 
             yield return new RestApiTableColumn()
@@ -80,21 +80,31 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
             {
                 Id = "actor",
                 Label = I18N.Translate(request, "kleenestar.core:notification.center.column.actor"),
-                Visible = true
+                Visible = true,
+                Template = new RestApiTableColumnTemplateAvatar()
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "state",
                 Label = I18N.Translate(request, "kleenestar.core:notification.center.column.state"),
-                Visible = false
+                Visible = false,
+                Template = new RestApiTableColumnTemplateChip("secondary")
+                {
+                    Items =
+                    [
+                        new() { Id = "read", Text = I18N.Translate(request, "kleenestar.core:notification.center.state.read"), Color = "secondary" },
+                        new() { Id = "unread", Text = I18N.Translate(request, "kleenestar.core:notification.center.state.unread"), Color = "danger" }
+                    ]
+                }
             };
 
             yield return new RestApiTableColumn()
             {
                 Id = "created",
                 Label = I18N.Translate(request, "kleenestar.core:notification.center.column.created"),
-                Visible = true
+                Visible = true,
+                Template = TableTemplates.Moments(request)
             };
         }
 
@@ -178,19 +188,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
 
                 yield return new RestApiTableCell
                 {
-                    Content = column.Id switch
+                    Content = (object)(column.Id) switch
                     {
                         "message" => I18N.Translate(request, notification.MessageKey),
                         "subject" => notification.Subject,
-                        "actor" => DescribeActor(notification, request),
-                        "state" => I18N.Translate
+                        "actor" => TableTemplates.Person
                         (
-                            request,
-                            notification.Read
-                                ? "kleenestar.core:notification.center.state.read"
-                                : "kleenestar.core:notification.center.state.unread"
+                            notification.ActorId is Guid actorId ? CoreHub.IdentityManager.GetIdentity(actorId) : null,
+                            DescribeActor(notification, request)
                         ),
-                        "created" => WebFragment.Profile.ProfileRegionalFormats.Format(request, notification.Created),
+                        "state" => notification.Read ? "read" : "unread",
+                        "created" => TableTemplates.Moment(notification.Created),
                         _ => string.Empty
                     }
                 };
@@ -205,18 +213,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Notifications
         /// <returns>The event cell with the current read state.</returns>
         private static RestApiTableCell EventCell(UserNotification notification, IRequest request)
         {
-            var title = I18N.Translate(request, notification.TitleKey);
-            if (notification.Read)
-            {
-                return new RestApiTableCell { Content = title };
-            }
-
-            var label = WebUtility.HtmlEncode(I18N.Translate(request, "kleenestar.core:notification.center.state.unread"));
-
             return new RestApiTableCell
             {
-                Content = $"{WebUtility.HtmlEncode(title)}<span class=\"badge rounded-pill text-bg-danger ms-2\">{label}</span>",
-                Html = true
+                Content = new RestApiTableCellChips
+                {
+                    Text = I18N.Translate(request, notification.TitleKey),
+                    Chips = notification.Read ? [] : [I18N.Translate(request, "kleenestar.core:notification.center.state.unread")]
+                }
             };
         }
 

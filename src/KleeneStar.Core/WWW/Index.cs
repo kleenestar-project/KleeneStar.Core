@@ -1,7 +1,9 @@
 ﻿using KleeneStar.Core.WebIcon;
+using KleeneStar.Core.WebManager;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore.WebAttribute;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebPage;
 
 namespace KleeneStar.Core.WWW
@@ -12,10 +14,14 @@ namespace KleeneStar.Core.WWW
     /// currently holds, and names the ways into the work.
     /// </summary>
     /// <remarks>
+    /// An account can choose the home page of a workspace instead
+    /// (<see cref="StartPagePreference"/>); this page then sends it there.
+    /// <para>
     /// The page contributes nothing itself. Its head is a fragment
     /// (<c>LandingHeadFragment</c>) because it carries a date line above the greeting and two
     /// actions beside it, which the page headline does not express - so the headline stays
     /// unset and the framework leaves it out.
+    /// </para>
     /// <para>
     /// Everything below is contributed by the fragments in <c>WebFragment/Landing/</c>: the
     /// head (10), the key figures (20), the wide column (30) and the narrow one (40). The two
@@ -45,6 +51,11 @@ namespace KleeneStar.Core.WWW
         /// <param name="visualTree">The visual tree of the web application.</param>
         public void Process(IRenderContext renderContext, VisualTreeWebApp visualTree)
         {
+            // an account may have chosen the home page of a workspace instead
+            if (StartPagePreference.GetUri(renderContext?.Request) is { } uri)
+            {
+                throw new RedirectException(uri);
+            }
         }
     }
 }

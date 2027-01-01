@@ -2,6 +2,7 @@ using KleeneStar.Core.WebParameter;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebIcon;
@@ -67,6 +68,11 @@ namespace KleeneStar.Core.WebFragment.Object
             // them to pick rather than to paste
             Body.LinkLibraryUri = CoreHub.EditorLinkLibrary;
 
+            // the pictures of the object: the image dialog lists them, and what is uploaded,
+            // pasted or dropped is attached to it
+            Body.ImageLibraryUri = ResolveMediaUri;
+            Body.ImageUploadUri = ResolveMediaUri;
+
             this.DataService<global::KleeneStar.Core.WWW.Api._1_.Prose.Index>();
             this.DraftService<global::KleeneStar.Core.WWW.Api._1_.Drafts._objectkey_.Index>();
 
@@ -121,6 +127,21 @@ namespace KleeneStar.Core.WebFragment.Object
             return ResolveObject(renderContext) is null
                 ? null
                 : base.Render(renderContext, visualTree);
+        }
+
+        /// <summary>
+        /// Returns the address of the media of the edited object.
+        /// </summary>
+        /// <param name="renderContext">The render context carrying the object key.</param>
+        /// <returns>The address, or <see langword="null"/> without an object.</returns>
+        private IUri ResolveMediaUri(IRenderControlContext renderContext)
+        {
+            var @object = ResolveObject(renderContext);
+
+            return @object is null
+                ? null
+                : CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Editor.Media>()?
+                    .Add(new UriQuery("object", @object.Key));
         }
 
         /// <summary>

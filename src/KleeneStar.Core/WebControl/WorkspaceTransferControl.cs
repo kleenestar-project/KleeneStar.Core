@@ -2,8 +2,6 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Text;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
@@ -49,99 +47,83 @@ namespace KleeneStar.Core.WebControl
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
             string T(string key) => WorkspaceTransferMarkup.T(renderContext, key);
-            var A = WorkspaceTransferMarkup.A;
-            var workspaces = (Workspaces?.Invoke(renderContext) ?? []).ToList();
-            var html = new StringBuilder();
+            var workspaces = Workspaces?.Invoke(renderContext) ?? [];
 
-            html.Append($"<div class=\"ks-transfer ks-transfer-export wx-kleenestar-transferexport\" data-uri=\"{A(Uri?.Invoke(renderContext))}\"");
-            html.Append($" data-selected=\"{T("export.selected")}\" data-none=\"{T("error.noselection")}\" data-failed=\"{T("error.request")}\" data-workspaces=\"{T("export.workspaces")}\">");
+            return HtmlNodes.Div("ks-transfer ks-transfer-export wx-kleenestar-transferexport",
+                    HtmlNodes.Paragraph("ks-transfer-lede", HtmlNodes.Text(T("export.description"))),
 
-            html.Append($"<p class=\"ks-transfer-lede\">{T("export.description")}</p>");
+                    // the job comes first: what runs or is ready to download is what the reader looks for
+                    WorkspaceTransferMarkup.Job(renderContext, export: true),
 
-            // the job comes first: what runs or is ready to download is what the reader looks for
-            html.Append(WorkspaceTransferMarkup.Job(renderContext, export: true));
+                    // the choice
+                    HtmlNodes.Div("ks-transfer-toolbar",
+                        HtmlNodes.Div("ks-transfer-search",
+                            HtmlNodes.Icon("magnifying-glass"),
+                            HtmlNodes.Input("form-control form-control-sm ks-transfer-filter", "search")
+                                .With("placeholder", T("export.filter"))
+                                .With("aria-label", T("export.filter"))),
+                        HtmlNodes.Div("ks-transfer-toolbar-actions",
+                            HtmlNodes.Button("btn btn-sm btn-link ks-transfer-all", HtmlNodes.Text(T("export.all"))),
+                            HtmlNodes.Button("btn btn-sm btn-link ks-transfer-none", HtmlNodes.Text(T("export.none")))),
+                        HtmlNodes.Span("ks-transfer-count").With("aria-live", "polite")),
+                    HtmlNodes.Div("ks-transfer-grid", workspaces.Select(Card)),
+                    HtmlNodes.Paragraph("ks-transfer-empty", HtmlNodes.Text(T("export.nomatch"))).With("hidden"),
 
-            // the choice
-            html.Append("<div class=\"ks-transfer-toolbar\">");
-            html.Append("<div class=\"ks-transfer-search\">");
-            html.Append("<i class=\"wx-icon-light wx-icon-light-magnifying-glass\" aria-hidden=\"true\"></i>");
-            html.Append($"<input type=\"search\" class=\"form-control form-control-sm ks-transfer-filter\" placeholder=\"{T("export.filter")}\" aria-label=\"{T("export.filter")}\">");
-            html.Append("</div>");
-            html.Append("<div class=\"ks-transfer-toolbar-actions\">");
-            html.Append($"<button type=\"button\" class=\"btn btn-sm btn-link ks-transfer-all\">{T("export.all")}</button>");
-            html.Append($"<button type=\"button\" class=\"btn btn-sm btn-link ks-transfer-none\">{T("export.none")}</button>");
-            html.Append("</div>");
-            html.Append("<span class=\"ks-transfer-count\" aria-live=\"polite\"></span>");
-            html.Append("</div>");
+                    // the export scope
+                    WorkspaceTransferMarkup.Switch("ks-transfer-structureonly", false, T("export.structureonly"), T("export.structureonly.help")),
 
-            html.Append("<div class=\"ks-transfer-grid\">");
+                    // what travels and what stays
+                    HtmlNodes.Div("ks-transfer-scope",
+                        HtmlNodes.Div("ks-transfer-scope-col ks-transfer-scope-in",
+                            HtmlNodes.Div("ks-transfer-scope-title", HtmlNodes.Icon("circle-check"), HtmlNodes.Text(T("export.included"))),
+                            HtmlNodes.Paragraph("ks-transfer-included", HtmlNodes.Text(T("export.included.list")))
+                                .With("data-full", T("export.included.list"))
+                                .With("data-structure", T("export.structureonly.included"))),
+                        HtmlNodes.Div("ks-transfer-scope-col ks-transfer-scope-out",
+                            HtmlNodes.Div("ks-transfer-scope-title", HtmlNodes.Icon("circle-minus"), HtmlNodes.Text(T("export.excluded"))),
+                            HtmlNodes.Paragraph(null, HtmlNodes.Text(T("export.excluded.list"))))),
 
-            foreach (var workspace in workspaces)
+                    // the start, the progress and the download
+                    HtmlNodes.Div("ks-transfer-actions",
+                        HtmlNodes.Button("btn btn-primary ks-transfer-start",
+                            HtmlNodes.Icon("file-export"),
+                            HtmlNodes.Span(null, HtmlNodes.Text(T("export.button"))),
+                            HtmlNodes.Span("badge ks-transfer-badge")),
+                        HtmlNodes.Span("ks-transfer-hint", HtmlNodes.Icon("file-zipper"), HtmlNodes.Text(T("export.hint"))),
+                        HtmlNodes.Span("ks-transfer-message").With("role", "alert")))
+                .With("data-uri", Uri?.Invoke(renderContext))
+                .With("data-selected", T("export.selected"))
+                .With("data-none", T("error.noselection"))
+                .With("data-failed", T("error.request"))
+                .With("data-workspaces", T("export.workspaces"));
+        }
+
+        /// <summary>
+        /// Returns the selectable card of a workspace.
+        /// </summary>
+        /// <param name="workspace">The workspace.</param>
+        /// <returns>The card.</returns>
+        private static HtmlElement Card(Workspace workspace)
+        {
+            var teaser = ProseText.ToPlainText(workspace.Description ?? string.Empty);
+
+            if (teaser.Length > 140)
             {
-                var teaser = ProseText.ToPlainText(workspace.Description ?? string.Empty);
-
-                if (teaser.Length > 140)
-                {
-                    teaser = teaser[..140].TrimEnd() + "…";
-                }
-
-                html.Append($"<label class=\"ks-transfer-card\" data-search=\"{A((workspace.Name + " " + workspace.Key).ToLowerInvariant())}\">");
-                html.Append($"<input type=\"checkbox\" class=\"form-check-input ks-transfer-workspace\" value=\"{workspace.Id}\" checked>");
-                html.Append(WorkspaceTransferMarkup.Avatar(workspace));
-                html.Append("<span class=\"ks-transfer-card-body\">");
-                html.Append($"<span class=\"ks-transfer-card-title\">{A(workspace.Name)}</span>");
-                html.Append($"<span class=\"ks-transfer-card-meta\"><span class=\"ks-transfer-chip\">{A(workspace.Key)}</span>");
-
-                if (workspace.State != default)
-                {
-                    html.Append($"<span class=\"ks-transfer-chip ks-transfer-chip-muted\">{A(workspace.State.ToString())}</span>");
-                }
-
-                html.Append("</span>");
-
-                if (!string.IsNullOrWhiteSpace(teaser))
-                {
-                    html.Append($"<span class=\"ks-transfer-card-teaser\">{A(teaser)}</span>");
-                }
-
-                html.Append("</span>");
-                html.Append("</label>");
+                teaser = teaser[..140].TrimEnd() + "…";
             }
 
-            html.Append("</div>");
-            html.Append($"<p class=\"ks-transfer-empty\" hidden>{T("export.nomatch")}</p>");
-
-            // the export scope
-            html.Append("<div class=\"ks-transfer-option\">");
-            html.Append("<div class=\"form-check form-switch\">");
-            html.Append("<input class=\"form-check-input ks-transfer-structureonly\" type=\"checkbox\" role=\"switch\" id=\"ks-transfer-structureonly\">");
-            html.Append($"<label class=\"form-check-label\" for=\"ks-transfer-structureonly\">{T("export.structureonly")}</label>");
-            html.Append("</div>");
-            html.Append($"<div class=\"ks-transfer-option-help\">{T("export.structureonly.help")}</div>");
-            html.Append("</div>");
-
-            // what travels and what stays
-            html.Append("<div class=\"ks-transfer-scope\">");
-            html.Append("<div class=\"ks-transfer-scope-col ks-transfer-scope-in\">");
-            html.Append($"<div class=\"ks-transfer-scope-title\"><i class=\"wx-icon-light wx-icon-light-circle-check\" aria-hidden=\"true\"></i>{T("export.included")}</div>");
-            html.Append($"<p class=\"ks-transfer-included\" data-full=\"{T("export.included.list")}\" data-structure=\"{T("export.structureonly.included")}\">{T("export.included.list")}</p>");
-            html.Append("</div>");
-            html.Append("<div class=\"ks-transfer-scope-col ks-transfer-scope-out\">");
-            html.Append($"<div class=\"ks-transfer-scope-title\"><i class=\"wx-icon-light wx-icon-light-circle-minus\" aria-hidden=\"true\"></i>{T("export.excluded")}</div>");
-            html.Append($"<p>{T("export.excluded.list")}</p>");
-            html.Append("</div>");
-            html.Append("</div>");
-
-            // the start, the progress and the download
-            html.Append("<div class=\"ks-transfer-actions\">");
-            html.Append($"<button type=\"button\" class=\"btn btn-primary ks-transfer-start\"><i class=\"wx-icon-light wx-icon-light-file-export\" aria-hidden=\"true\"></i><span>{T("export.button")}</span><span class=\"badge ks-transfer-badge\"></span></button>");
-            html.Append($"<span class=\"ks-transfer-hint\"><i class=\"wx-icon-light wx-icon-light-file-zipper\" aria-hidden=\"true\"></i>{T("export.hint")}</span>");
-            html.Append("<span class=\"ks-transfer-message\" role=\"alert\"></span>");
-            html.Append("</div>");
-
-            html.Append("</div>");
-
-            return new HtmlRaw(html.ToString());
+            return HtmlNodes.Label("ks-transfer-card",
+                    HtmlNodes.Input("form-check-input ks-transfer-workspace", "checkbox").With("value", workspace.Id.ToString()).With("checked"),
+                    WorkspaceTransferMarkup.Avatar(workspace),
+                    HtmlNodes.Span("ks-transfer-card-body",
+                        HtmlNodes.Span("ks-transfer-card-title", HtmlNodes.Text(workspace.Name)),
+                        HtmlNodes.Span("ks-transfer-card-meta",
+                            HtmlNodes.Span("ks-transfer-chip", HtmlNodes.Text(workspace.Key)),
+                            workspace.State == default
+                                ? null
+                                : HtmlNodes.Span("ks-transfer-chip ks-transfer-chip-muted", HtmlNodes.Text(workspace.State.ToString()))),
+                        string.IsNullOrWhiteSpace(teaser) ? null : HtmlNodes.Span("ks-transfer-card-teaser", HtmlNodes.Text(teaser))))
+                .With("data-search", (workspace.Name + " " + workspace.Key).ToLowerInvariant());
         }
     }
 
@@ -180,8 +162,6 @@ namespace KleeneStar.Core.WebControl
         public override IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree)
         {
             string T(string key) => WorkspaceTransferMarkup.T(renderContext, key);
-            var A = WorkspaceTransferMarkup.A;
-            var html = new StringBuilder();
             var words = new[]
             {
                 "busy.check", "busy.import", "error.request", "error.nofile", "error.notzip", "result.imported", "result.checked",
@@ -190,47 +170,43 @@ namespace KleeneStar.Core.WebControl
                 "confirm.text", "confirm.generic", "confirm.button", "confirm.cancel", "file.size", "result.ready"
             };
 
-            html.Append($"<div class=\"ks-transfer ks-transfer-import wx-kleenestar-transferimport\" data-uri=\"{A(Uri?.Invoke(renderContext))}\"");
+            var panel = HtmlNodes.Div("ks-transfer ks-transfer-import wx-kleenestar-transferimport",
+                    HtmlNodes.Paragraph("ks-transfer-lede", HtmlNodes.Text(T("import.description"))),
+
+                    // the job and its report come first, as on the export tab
+                    WorkspaceTransferMarkup.Job(renderContext, export: false),
+                    HtmlNodes.Div("ks-transfer-result").With("aria-live", "polite"),
+
+                    // the file
+                    HtmlNodes.Label("ks-transfer-drop",
+                            HtmlNodes.Input("ks-transfer-file", "file").With("accept", ".zip,application/zip").With("hidden"),
+                            HtmlNodes.Icon("cloud-arrow-up", "ks-transfer-drop-icon"),
+                            HtmlNodes.Span("ks-transfer-drop-title", HtmlNodes.Text(T("import.drop"))),
+                            HtmlNodes.Span("ks-transfer-drop-hint", HtmlNodes.Text(T("import.drop.hint"))),
+                            HtmlNodes.Span("ks-transfer-drop-file",
+                                HtmlNodes.Icon("file-zipper"),
+                                HtmlNodes.Span("ks-transfer-drop-name"),
+                                HtmlNodes.Span("ks-transfer-drop-size")).With("hidden"))
+                        .With("tabindex", "0"),
+
+                    // the choice
+                    WorkspaceTransferMarkup.Switch("ks-transfer-overwrite", true, T("import.overwrite"), T("import.overwrite.help")),
+
+                    HtmlNodes.Div("ks-transfer-actions",
+                        HtmlNodes.Button("btn btn-outline-secondary ks-transfer-check",
+                            HtmlNodes.Icon("list-check"),
+                            HtmlNodes.Span(null, HtmlNodes.Text(T("import.check")))).With("disabled"),
+                        HtmlNodes.Button("btn btn-primary ks-transfer-run",
+                            HtmlNodes.Icon("file-import"),
+                            HtmlNodes.Span(null, HtmlNodes.Text(T("import.button")))).With("disabled")))
+                .With("data-uri", Uri?.Invoke(renderContext));
 
             foreach (var word in words)
             {
-                html.Append($" data-{word.Replace('.', '-')}=\"{T(word)}\"");
+                panel.With("data-" + word.Replace('.', '-'), T(word));
             }
 
-            html.Append('>');
-
-            html.Append($"<p class=\"ks-transfer-lede\">{T("import.description")}</p>");
-
-            // the job and its report come first, as on the export tab
-            html.Append(WorkspaceTransferMarkup.Job(renderContext, export: false));
-            html.Append("<div class=\"ks-transfer-result\" aria-live=\"polite\"></div>");
-
-            // the file
-            html.Append("<label class=\"ks-transfer-drop\" tabindex=\"0\">");
-            html.Append("<input type=\"file\" class=\"ks-transfer-file\" accept=\".zip,application/zip\" hidden>");
-            html.Append("<i class=\"wx-icon-light wx-icon-light-cloud-arrow-up ks-transfer-drop-icon\" aria-hidden=\"true\"></i>");
-            html.Append($"<span class=\"ks-transfer-drop-title\">{T("import.drop")}</span>");
-            html.Append($"<span class=\"ks-transfer-drop-hint\">{T("import.drop.hint")}</span>");
-            html.Append("<span class=\"ks-transfer-drop-file\" hidden><i class=\"wx-icon-light wx-icon-light-file-zipper\" aria-hidden=\"true\"></i><span class=\"ks-transfer-drop-name\"></span><span class=\"ks-transfer-drop-size\"></span></span>");
-            html.Append("</label>");
-
-            // the choice
-            html.Append("<div class=\"ks-transfer-option\">");
-            html.Append("<div class=\"form-check form-switch\">");
-            html.Append("<input class=\"form-check-input ks-transfer-overwrite\" type=\"checkbox\" role=\"switch\" id=\"ks-transfer-overwrite\" checked>");
-            html.Append($"<label class=\"form-check-label\" for=\"ks-transfer-overwrite\">{T("import.overwrite")}</label>");
-            html.Append("</div>");
-            html.Append($"<div class=\"ks-transfer-option-help\">{T("import.overwrite.help")}</div>");
-            html.Append("</div>");
-
-            html.Append("<div class=\"ks-transfer-actions\">");
-            html.Append($"<button type=\"button\" class=\"btn btn-outline-secondary ks-transfer-check\" disabled><i class=\"wx-icon-light wx-icon-light-list-check\" aria-hidden=\"true\"></i><span>{T("import.check")}</span></button>");
-            html.Append($"<button type=\"button\" class=\"btn btn-primary ks-transfer-run\" disabled><i class=\"wx-icon-light wx-icon-light-file-import\" aria-hidden=\"true\"></i><span>{T("import.button")}</span></button>");
-            html.Append("</div>");
-
-            html.Append("</div>");
-
-            return new HtmlRaw(html.ToString());
+            return panel;
         }
     }
 
@@ -240,71 +216,86 @@ namespace KleeneStar.Core.WebControl
     internal static class WorkspaceTransferMarkup
     {
         /// <summary>
-        /// Returns a translated text of the transfer, encoded for HTML.
+        /// Returns a translated text of the transfer.
         /// </summary>
+        /// <param name="renderContext">The context, for the reader's language.</param>
+        /// <param name="key">The key below <c>workspace.transfer</c>.</param>
+        /// <returns>The text.</returns>
         public static string T(IRenderControlContext renderContext, string key)
         {
-            return WebUtility.HtmlEncode(I18N.Translate(renderContext, "kleenestar.core:workspace.transfer." + key));
+            return I18N.Translate(renderContext, "kleenestar.core:workspace.transfer." + key);
         }
 
         /// <summary>
-        /// Returns a value encoded for an HTML attribute.
+        /// Returns a switch with its explanation.
         /// </summary>
-        public static string A(string value)
+        /// <param name="name">The id of the switch, which is also the class the script finds it by.</param>
+        /// <param name="on">Whether it is on at first.</param>
+        /// <param name="label">The label.</param>
+        /// <param name="help">The explanation.</param>
+        /// <returns>The switch.</returns>
+        public static HtmlElement Switch(string name, bool on, string label, string help)
         {
-            return WebUtility.HtmlEncode(value ?? string.Empty);
+            var input = HtmlNodes.Input("form-check-input " + name, "checkbox").With("role", "switch").With("id", name);
+
+            return HtmlNodes.Div("ks-transfer-option",
+                HtmlNodes.Div("form-check form-switch",
+                    on ? input.With("checked") : input,
+                    HtmlNodes.Label("form-check-label", HtmlNodes.Text(label)).With("for", name)),
+                HtmlNodes.Div("ks-transfer-option-help", HtmlNodes.Text(help)));
         }
 
         /// <summary>
         /// Returns the progress panel of a job: phase, share and bar, and for an export the
         /// download once the file is ready.
         /// </summary>
-        public static string Job(IRenderControlContext renderContext, bool export)
+        /// <param name="renderContext">The context, for the reader's language.</param>
+        /// <param name="export">Whether the job is an export.</param>
+        /// <returns>The panel.</returns>
+        public static HtmlElement Job(IRenderControlContext renderContext, bool export)
         {
-            var html = new StringBuilder();
+            var ready = !export
+                ? null
+                : HtmlNodes.Div("ks-transfer-job-ready",
+                    HtmlNodes.Icon("circle-check", "ks-transfer-job-ready-icon"),
+                    HtmlNodes.Span("ks-transfer-job-ready-body",
+                        HtmlNodes.Span("ks-transfer-job-ready-title", HtmlNodes.Text(T(renderContext, "result.ready"))),
+                        HtmlNodes.Span("ks-transfer-job-ready-meta")),
+                    HtmlNodes.Link("btn btn-success ks-transfer-download", "#",
+                        HtmlNodes.Icon("download"),
+                        HtmlNodes.Span(null, HtmlNodes.Text(T(renderContext, "export.download")))).With("download")).With("hidden");
 
-            html.Append("<div class=\"ks-transfer-job\" hidden>");
-            html.Append("<div class=\"ks-transfer-job-head\">");
-            html.Append("<span class=\"ks-transfer-job-phase\"></span>");
-            html.Append("<span class=\"ks-transfer-job-percent\"></span>");
-            html.Append("</div>");
-            html.Append("<div class=\"progress ks-transfer-progress\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"0\">");
-            html.Append("<div class=\"progress-bar progress-bar-striped progress-bar-animated ks-transfer-progress-bar\" style=\"width: 0%\"></div>");
-            html.Append("</div>");
-
-            if (export)
-            {
-                html.Append("<div class=\"ks-transfer-job-ready\" hidden>");
-                html.Append("<i class=\"wx-icon-light wx-icon-light-circle-check ks-transfer-job-ready-icon\" aria-hidden=\"true\"></i>");
-                html.Append("<span class=\"ks-transfer-job-ready-body\">");
-                html.Append($"<span class=\"ks-transfer-job-ready-title\">{T(renderContext, "result.ready")}</span>");
-                html.Append("<span class=\"ks-transfer-job-ready-meta\"></span>");
-                html.Append("</span>");
-                html.Append($"<a class=\"btn btn-success ks-transfer-download\" href=\"#\" download><i class=\"wx-icon-light wx-icon-light-download\" aria-hidden=\"true\"></i><span>{T(renderContext, "export.download")}</span></a>");
-                html.Append("</div>");
-            }
-
-            html.Append("<div class=\"ks-transfer-job-error\" role=\"alert\" hidden></div>");
-            html.Append("</div>");
-
-            return html.ToString();
+            return HtmlNodes.Div("ks-transfer-job",
+                HtmlNodes.Div("ks-transfer-job-head",
+                    HtmlNodes.Span("ks-transfer-job-phase"),
+                    HtmlNodes.Span("ks-transfer-job-percent")),
+                HtmlNodes.Div("progress ks-transfer-progress",
+                        HtmlNodes.Div("progress-bar progress-bar-striped progress-bar-animated ks-transfer-progress-bar").With("style", "width: 0%"))
+                    .With("role", "progressbar")
+                    .With("aria-valuemin", "0")
+                    .With("aria-valuemax", "100")
+                    .With("aria-valuenow", "0"),
+                ready,
+                HtmlNodes.Div("ks-transfer-job-error").With("role", "alert").With("hidden")).With("hidden");
         }
 
         /// <summary>
         /// Returns the picture of a workspace: its icon, or its key's first letters.
         /// </summary>
-        public static string Avatar(Workspace workspace)
+        /// <param name="workspace">The workspace.</param>
+        /// <returns>The picture.</returns>
+        public static HtmlElement Avatar(Workspace workspace)
         {
             var uri = workspace.Icon?.Uri?.ToString();
 
             if (!string.IsNullOrWhiteSpace(uri))
             {
-                return $"<span class=\"ks-transfer-avatar\"><img src=\"{A(uri)}\" alt=\"\"></span>";
+                return HtmlNodes.Span("ks-transfer-avatar", new HtmlElementMultimediaImg() { Src = uri }.With("alt"));
             }
 
             var letters = new string((workspace.Key ?? workspace.Name ?? "?").Where(char.IsLetterOrDigit).Take(2).ToArray()).ToUpperInvariant();
 
-            return $"<span class=\"ks-transfer-avatar ks-transfer-avatar-letters\">{A(letters)}</span>";
+            return HtmlNodes.Span("ks-transfer-avatar ks-transfer-avatar-letters", HtmlNodes.Text(letters));
         }
     }
 }

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPolicies;
@@ -120,7 +121,7 @@ namespace KleeneStar.Core.WebFragment.Object.Documents
                 "kleenestar.core:object.kind.document.read.empty"
             ) ?? new ControlContent("document-home-body-" + id)
             {
-                Content = _ => home.Description,
+                Content = _ => ProseText.ToDocument(home.Description),
                 Format = _ => TypeFormatContent.RichText,
 
                 // an empty document says so in its own body rather than through a separate

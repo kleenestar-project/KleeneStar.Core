@@ -52,7 +52,9 @@ namespace KleeneStar.Core.WebManager
         /// The account is asked of the source it names: the internal source checks the stored
         /// hash, a directory plugin checks its own. An account of a source that does not take
         /// passwords (an identity provider the browser is sent to), of a source that is not
-        /// installed, or that is not active, is refused. A name that matches nothing still costs
+        /// installed, or that is not active, is refused. So is every account but the administrator
+        /// where the accounts sign in at an identity provider only
+        /// (<see cref="AuthenticationSettings.RequireIdentityProvider"/>). A name that matches nothing still costs
         /// a hash verification, so the answer time does not tell a known name from an unknown one.
         /// </remarks>
         /// <param name="login">The user name or e-mail address.</param>
@@ -87,6 +89,16 @@ namespace KleeneStar.Core.WebManager
         /// <param name="secret">The secret the link carries - the only time it can be read.</param>
         /// <returns>The outcome; <see cref="CredentialResult.Reset"/> carries the stored link.</returns>
         CredentialResult IssuePasswordReset(Guid identityId, Guid issuerId, out string secret);
+
+        /// <summary>
+        /// Issues the one-time link the recovery of the administrator account prints. It sets
+        /// the password like any other link and removes the second factor of the account when it
+        /// is used, because whoever needs it has lost every other way in.
+        /// </summary>
+        /// <param name="identityId">The account.</param>
+        /// <param name="secret">The secret the link carries.</param>
+        /// <returns>The outcome.</returns>
+        CredentialResult IssueRecovery(Guid identityId, out string secret);
 
         /// <summary>
         /// Returns the open reset link a secret belongs to - still unspent, unexpired, and for

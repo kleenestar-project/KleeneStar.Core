@@ -9,7 +9,6 @@ using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebComponent;
-using WebExpress.WebCore.WebEmail;
 using WebExpress.WebCore.WebMessage;
 
 namespace KleeneStar.Core.WebManager
@@ -81,9 +80,12 @@ namespace KleeneStar.Core.WebManager
         /// <param name="targetUri">The optional destination in the application.</param>
         /// <param name="subjectIcon">The optional icon of the affected record.</param>
         /// <param name="popup">Receives the popup choice for the acting session.</param>
+        /// <param name="mail">Whether the event may reach the recipient by e-mail; false when the
+        /// caller writes to them itself.</param>
+        /// <param name="actorId">Who caused the event, <see cref="Guid.Empty"/> for nobody known, or null for the recipient.</param>
         /// <returns>The stored notification or null when no entry was created.</returns>
         internal UserNotification Record(string titleKey, string messageKey, string subject, string targetUri,
-            string subjectIcon, out bool popup)
+            string subjectIcon, out bool popup, bool mail = true, Guid? actorId = null)
         {
             popup = false;
             if (string.IsNullOrWhiteSpace(titleKey) || string.IsNullOrWhiteSpace(messageKey))
@@ -112,7 +114,7 @@ namespace KleeneStar.Core.WebManager
 
             var topic = NotificationPreferences.Topic(titleKey, messageKey);
             var inApp = preferences["InApp" + topic];
-            var email = preferences["Email" + topic];
+            var email = mail && preferences["Email" + topic];
             popup = inApp && preferences.Popups;
             if (!inApp && !email)
             {
@@ -122,12 +124,10 @@ namespace KleeneStar.Core.WebManager
             var notification = new UserNotification
             {
                 OwnerId = ownerId,
-                // who caused the event. It is the same identity the notification is addressed
-                // to, because a manager announces what the caller just did back to the caller;
-                // the column is filled from the acting identity rather than copied from the
-                // owner, so it keeps telling the two apart once something addresses a
-                // notification to somebody other than its cause.
-                ActorId = ownerId,
+                // who caused the event: the addressee, because a manager announces what the
+                // caller just did back to the caller, unless the caller names somebody else
+                // (Guid.Empty is nobody and is never stored)
+                ActorId = actorId is Guid actor ? (actor == Guid.Empty ? null : actor) : ownerId,
                 TitleKey = titleKey,
                 MessageKey = messageKey,
                 Subject = subject,
@@ -139,7 +139,7 @@ namespace KleeneStar.Core.WebManager
 
             if (email)
             {
-                _ = SendEmailAsync(notification, topic);
+                SendEmail(notification, topic);
             }
 
             if (!inApp)
@@ -165,17 +165,16 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
-        /// Sends a plain text event summary to the recipient through the configured WebExpress mail service.
+        /// Hands a plain text event summary for the recipient to the mail plugin.
         /// </summary>
         /// <param name="notification">The addressed notification.</param>
         /// <param name="topic">The topic selected by the recipient.</param>
-        /// <returns>A task that completes after the mail service has attempted delivery.</returns>
-        private async Task SendEmailAsync(UserNotification notification, string topic)
+        private void SendEmail(UserNotification notification, string topic)
         {
             try
             {
-                var mail = _componentHub?.EmailManager;
-                if (!NotificationPreferences.EmailAvailable(mail))
+                var mail = CoreHub.NotificationMailManager;
+                if (!mail.IsAvailable)
                 {
                     return;
                 }
@@ -192,17 +191,27 @@ namespace KleeneStar.Core.WebManager
                 var label = I18N.Translate(culture, "kleenestar.core:profile.notifications.topic." + topic.ToLowerInvariant());
                 var title = I18N.Translate(culture, notification.TitleKey);
                 var message = I18N.Translate(culture, notification.MessageKey);
+
+                if (notification.ActorId is Guid actorId && actorId != notification.OwnerId
+                    && CoreHub.IdentityManager.GetIdentity(actorId)?.Name is { Length: > 0 } actor)
+                {
+                    message = $"{actor}: {message}";
+                }
+
                 var body = string.IsNullOrWhiteSpace(notification.Subject)
                     ? message
                     : $"{message}\n\n{notification.Subject}";
 
-                await mail.SendAsync(CoreHub.ApplicationContext?.ApplicationId ?? "kleenestar.core", new EmailMessage
-                {
-                    DeliveryId = $"kleenestar-notification-{notification.Id:N}",
-                    To = [account.Email.Trim()],
-                    Subject = $"KleeneStar · {label}",
-                    TextBody = $"{title}\n\n{body}"
-                });
+                mail.Send
+                (
+                    $"kleenestar-notification-{notification.Id:N}",
+                    account.Email.Trim(),
+                    // the key in the subject lets a reply by mail find the object again
+                    string.IsNullOrWhiteSpace(notification.Subject)
+                        ? $"KleeneStar · {label}"
+                        : $"KleeneStar · {label} [{notification.Subject}]",
+                    $"{title}\n\n{body}"
+                );
             }
             catch (Exception exception)
             {

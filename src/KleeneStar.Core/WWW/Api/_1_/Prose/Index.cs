@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model;
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Prose
     /// </remarks>
     [Title("kleenestar.core:object.prose.api.title")]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiCrud<Model.Entities.Object>
     {
         /// <summary>

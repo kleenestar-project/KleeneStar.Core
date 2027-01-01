@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Model;
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -16,6 +17,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
     /// Provides CRUD operations for tenant items via a REST API.
     /// </summary>
     [Cache]
+    [WriteScope(AccessTokenScope.AdminTenant)]
     public sealed class Index : RestApiCrud<Model.Entities.Tenant>
     {
         /// <summary>
@@ -206,7 +208,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Tenants
             var data = CoreHub.TenantManager.GetTenants(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, data?.Name);
         }
 
         /// <summary>

@@ -67,17 +67,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
         {
             yield return new RestApiTableColumn { Id = "name", Label = "Name", Visible = true };
             yield return new RestApiTableColumn { Id = "timezone", Label = "Time zone", Visible = true };
-            yield return new RestApiTableColumn { Id = "region", Label = "Region", Visible = true };
-            yield return new RestApiTableColumn { Id = "state", Label = "State", Visible = true };
-            yield return new RestApiTableColumn { Id = "holidays", Label = "Holidays", Visible = true };
-            yield return new RestApiTableColumn { Id = "default", Label = "Default", Visible = true };
-            yield return new RestApiTableColumn { Id = "updated", Label = "Updated", Visible = false };
+            yield return new RestApiTableColumn { Id = "region", Label = "Region", Visible = true, Template = new RestApiTableColumnTemplateCode() };
+            yield return new RestApiTableColumn { Id = "state", Label = "State", Visible = true, Template = TableTemplates.Values<CalendarState>(request, x => x.Text(), x => x.Color()) };
+            yield return new RestApiTableColumn { Id = "holidays", Label = "Holidays", Visible = true, Template = new RestApiTableColumnTemplateNumeric() };
+            yield return new RestApiTableColumn { Id = "default", Label = "Default", Visible = true, Template = new RestApiTableColumnTemplateCheck() };
+            yield return new RestApiTableColumn { Id = "updated", Label = "Updated", Visible = false, Template = TableTemplates.Moments(request) };
 
             yield return new RestApiTableColumn()
             {
                 Id = "definingclass",
                 Label = I18N.Translate(request, "kleenestar.core:class.structure.definingclass"),
-                Visible = true
+                Visible = true,
+                Template = ClassStructureScope.DefiningClassTemplate()
             };
         }
 
@@ -126,9 +127,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Calendars._classid_
                         new RestApiTableCell { Content = x.Region },
                         new RestApiTableCell { Content = x.State.ToString() },
                         new RestApiTableCell { Content = (x.Holidays?.Count ?? 0).ToString() },
-                        new RestApiTableCell { Content = x.IsDefault ? "✓" : string.Empty },
-                        new RestApiTableCell { Content = x.Updated.ToString("u") },
-                        ClassStructureScope.CreateDefiningClassCell(definingClasses[x.ClassId].Name)
+                        new RestApiTableCell { Content = x.IsDefault },
+                        new RestApiTableCell { Content = TableTemplates.Moment(x.Updated) },
+                        new() { Content = definingClasses[x.ClassId].Name }
                     ],
                     Options = x.ClassId == guid ? GetOptions(x, request).Select(o => o.ToJson()) : [],
                     Uri = GetUri(x, request)?.ToString()

@@ -215,7 +215,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Classes
             var data = CoreHub.ClassManager.GetClasses(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return RetrieveForDelete(request, data, data?.Name);
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
@@ -20,6 +21,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
     /// Provides CRUD operations for object items via a REST API.
     /// </summary>
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : RestApiCrud<Model.Entities.Object>
     {
         /// <summary>
@@ -376,7 +378,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             var data = CoreHub.ObjectManager.GetObjects(query, context)
                 .FirstOrDefault();
 
-            return RetrieveForDelete(request, data, data?.Id.ToString());
+            return DeletePrompt.Ask(RetrieveForDelete(request, data), request, $"{data?.Key} {data?.Summary}".Trim());
         }
 
         /// <summary>
@@ -435,21 +437,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             using var db = ModelHub.CreateDbContext();
             foreach (var field in fields)
             {
-                var raw = SerializePayloadValue(payload[field.Name]);
-                var path = CascadingReference.ReadPath(raw);
-                if (path is { Length: 0 } && !field.Required)
-                {
-                    continue;
-                }
+                var stored = previous is not null && previous.TryGetValue(field.Id, out var value) ? value.Data ?? string.Empty : null;
 
-                if (path is { Length: > 0 } && previous is not null && previous.TryGetValue(field.Id, out var value)
-                    && path.SequenceEqual(CascadingReference.ReadPath(value.Data) ?? []))
-                {
-                    continue;
-                }
-
-                var levels = CascadingReference.Read(field.ReferenceLevels);
-                if (path is null || path.Length == 0 || path.Length != levels.Count || !CascadingReference.Matches(db, levels, path))
+                if (!global::KleeneStar.Core.WebManager.ObjectWriteRules.IsReferencePath(db, field, SerializePayloadValue(payload[field.Name]), stored))
                 {
                     result.Add(I18N.Translate(request, "kleenestar.core:field.referencelevels.path.invalid"), field.Name);
                 }
@@ -480,9 +470,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return result;
             }
 
-            var parent = global::KleeneStar.Core.WebManager.ObjectHierarchy.Read(parentId);
-
-            if (!CoreHub.WorkspaceManager.IsHome(parent))
+            if (global::KleeneStar.Core.WebManager.ObjectWriteRules.MayBeParent(parentId))
             {
                 return result;
             }
@@ -518,22 +506,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 return result;
             }
 
-            // an unchanged classification is not a new decision and is left alone, so an edit of
-            // a record somebody was cleared for yesterday does not become unsavable today
-            if (existingItem?.SecurityLevelId == securityLevelId)
-            {
-                return result;
-            }
-
             var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
             var classId = existingItem?.ClassId
                 ?? (payload.TryGetGuid(nameof(Model.Entities.Object.ClassId), out var payloadClassId) ? payloadClassId : Guid.Empty);
 
-            var assignable = classId == Guid.Empty
-                ? []
-                : CoreHub.SecurityLevelManager.GetAssignableSecurityLevels(classId, identityId);
-
-            if (assignable.Any(x => x.Id == securityLevelId))
+            // an unchanged classification is not a new decision and is left alone, so an edit of
+            // a record somebody was cleared for yesterday does not become unsavable today
+            if (global::KleeneStar.Core.WebManager.ObjectWriteRules.MayAssignSecurityLevel(classId, existingItem?.SecurityLevelId, securityLevelId, identityId))
             {
                 return result;
             }
@@ -623,7 +602,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             DeriveReferences(fieldMap, newItem);
             PlaceBelowOpenDocument(fieldMap, newItem);
             RefuseAbstractWorkspace(newItem, request);
-            EnsureKey(newItem);
 
             var template = ResolveTemplate(fieldMap);
             var presets = template is null
@@ -658,6 +636,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             try
             {
+                // a key is given out for good, so a submission answered above takes none
+                EnsureKey(newItem);
+
                 // the object row, its field values and the presets of its template are one act
                 // of creation; the scope makes them one genesis commit rather than a create
                 // followed by a handful of edits nobody performed
@@ -671,7 +652,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                     ApplyPresetValues(newItem, presets, fieldMap);
 
                     // a new record starts in the entry state of every workflow it has no state of
-                    StartWorkflows(newItem);
+                    global::KleeneStar.Core.WebManager.WorkflowStart.Apply(newItem);
                 }
 
                 if (ResolveHierarchy(fieldMap) is { } hierarchy)
@@ -936,7 +917,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
                 // a copy is a new record of the process: the payload of the wizard carries no
                 // state and the original's is not copied, so it starts in the entry state
-                StartWorkflows(newItem);
+                global::KleeneStar.Core.WebManager.WorkflowStart.Apply(newItem);
             }
 
             if (withChildren)
@@ -1627,7 +1608,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                     run?.TrackObject(created.Id);
 
                     ApplyPresetValues(created, presets, null);
-                    StartWorkflows(created);
+                    global::KleeneStar.Core.WebManager.WorkflowStart.Apply(created);
                 }
 
                 if (asChild)
@@ -1775,51 +1756,6 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
-        /// Places every workflow field of an object that holds no state on the first entry state
-        /// of its workflow (<see cref="WebManager.IWorkflowManager.GetTargetStatuses"/> with no
-        /// current state), stored as the state name like a transition stores it. A field with a
-        /// state (a template preset, an API payload) and a workflow without entry state keep what
-        /// they have.
-        /// </summary>
-        /// <param name="object">The object.</param>
-        private static void StartWorkflows(Model.Entities.Object @object)
-        {
-            var fields = global::KleeneStar.Core.WebManager.ClassFields.All(@object.ClassId)
-                .Where(f => !f.Deprecated && f.State == FieldState.Active && f.FieldType == FieldType.Workflow && f.WorkflowId.HasValue);
-
-            foreach (var field in fields)
-            {
-                var workflow = CoreHub.WorkflowManager.GetWorkflowWithStructure(field.WorkflowId.Value);
-                var entry = workflow is null ? null : CoreHub.WorkflowManager.GetTargetStatuses(workflow, null).FirstOrDefault();
-
-                if (entry is null)
-                {
-                    continue;
-                }
-
-                var existing = CoreHub.ValueManager.GetValue(@object.Id, field.Id);
-
-                if (existing is null)
-                {
-                    CoreHub.ValueManager.Add(new Model.Entities.Value
-                    {
-                        ObjectId = @object.Id,
-                        FieldId = field.Id,
-                        Data = entry.Name,
-                        Created = DateTime.UtcNow,
-                        Updated = DateTime.UtcNow
-                    });
-                }
-                else if (string.IsNullOrWhiteSpace(existing.Data))
-                {
-                    existing.Data = entry.Name;
-                    existing.Updated = DateTime.UtcNow;
-                    CoreHub.ValueManager.Update(existing);
-                }
-            }
-        }
-
-        /// <summary>
         /// Brings a serialized payload into the canonical storage form of its field type.
         /// </summary>
         /// <remarks>
@@ -1882,7 +1818,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// The HTTP request providing additional context for the delete operation.
         /// </param>
         /// <returns>
-        /// A result object containing information about the delete operation.
+        /// A <see cref="RestApiDeletedResult"/> naming the home page of the workspace, which the
+        /// page of the deleted object goes on with.
         /// </returns>
         /// <exception cref="RestApiRefusal">
         /// The object still contains objects. The framework answers the refusal with its
@@ -1908,7 +1845,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 );
             }
 
-            return base.Delete(existingItem, request);
+            return new RestApiDeletedResult
+            {
+                Uri = PersonalWorkspaces.UriOf(CoreHub.WorkspaceManager.GetWorkspace(existingItem.WorkspaceId))?.ToString()
+            };
         }
     }
 }

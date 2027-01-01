@@ -46,10 +46,13 @@ namespace KleeneStar.Core.WebFragment.Workspace
     /// The details and settings steps are the steps of <see cref="WorkspaceWizardFragmentBase"/>,
     /// with the blueprint selection added to the settings.
     /// </para>
+    /// <para>
+    /// The fragment is not cached: its cards are added while it renders, which one instance
+    /// serving several requests at once does not survive.
+    /// </para>
     /// </remarks>
     [Section<SectionContentPreferences>]
     [Scope<global::KleeneStar.Core.WWW.Workspaces.Add>]
-    [Cache]
     public sealed class WorkspaceAddFormFragment : FragmentControlDataWizard
     {
         private const string StepTemplate = "step-template";
@@ -280,7 +283,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
         }
 
         /// <summary>
-        /// Renders the wizard, rebuilding the template cards from what the installed plugins
+        /// Renders the wizard with the template cards from what the installed plugins
         /// currently offer.
         /// </summary>
         /// <remarks>
@@ -298,16 +301,11 @@ namespace KleeneStar.Core.WebFragment.Workspace
         }
 
         /// <summary>
-        /// Rebuilds the template cards.
+        /// Adds the template cards.
         /// </summary>
         /// <param name="renderContext">The context in which the control is rendered.</param>
         private void PopulateTemplateSelection(IRenderControlContext renderContext)
         {
-            foreach (var existing in TemplateSelection.Items.ToList())
-            {
-                TemplateSelection.Remove(existing);
-            }
-
             foreach (var context in CoreHub.WorkspaceTemplateManager.WorkspaceTemplates)
             {
                 TemplateSelection.Add(BuildCard(renderContext, context.Template));

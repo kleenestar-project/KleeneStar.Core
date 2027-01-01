@@ -1,5 +1,7 @@
 using KleeneStar.Core.Test;
 using KleeneStar.Model.Entities;
+using KleeneStar.Model.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using System.Reflection;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebIndex.Queries;
@@ -122,6 +124,36 @@ namespace KleeneStar.Core.Test.WWW.Api.Workflows
             {
                 return Invoke<RestApiWorkflowDraftItem>(new KleeneStar.Core.WWW.Api._1_.Workflows.WorkflowEditorDraft(), "StoreDraft", [WorkflowId.ToString(), workflow, null, null]);
             }
+        }
+
+        /// <summary>
+        /// Checks that SQLite returns the same case sensitive state keys as the designer.
+        /// </summary>
+        [Fact]
+        public void StateCatalogMatchesPickerIdsOnSqlite()
+        {
+            // arrange
+            var name = nameof(StateCatalogMatchesPickerIdsOnSqlite);
+            Seed(name);
+            using var db = SqliteDbContextFactory.Create("Data Source=:memory:");
+            db.Database.OpenConnection();
+            db.Database.EnsureCreated();
+            using var source = CoreHubFixture.CreateDbContext(name);
+            db.Workspaces.AddRange(source.Workspaces.AsNoTracking());
+            db.Classes.AddRange(source.Classes.AsNoTracking());
+            db.StatusCategories.AddRange(source.StatusCategories.AsNoTracking());
+            db.Statuses.AddRange(source.Statuses.AsNoTracking());
+            db.Workflows.AddRange(source.Workflows.AsNoTracking());
+            db.SaveChanges();
+            using var actor = CoreHub.SessionManager.BeginIdentity(AdministratorId);
+            var endpoint = new KleeneStar.Core.WWW.Api._1_.Workflows.WorkflowEditorDraft();
+
+            // act
+            var catalog = Invoke<IEnumerable<RestApiWorkflowState>>(endpoint, "RetrieveStateCatalog",
+                [WorkflowId.ToString(), db, null]);
+
+            // validation
+            Assert.Equal(Definition(0).States.Select(x => x.Id).Order(), catalog.Select(x => x.Id).Order());
         }
 
         /// <summary>

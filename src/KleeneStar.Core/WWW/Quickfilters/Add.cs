@@ -21,7 +21,7 @@ namespace KleeneStar.Core.WWW.Quickfilters
     /// Which bar the filter is destined for travels in the <c>view</c> and <c>context</c> query
     /// parameters the chip puts on this address.
     /// </remarks>
-    [WebIcon<IconFilter>]
+    [WebIcon<IconPlus>]
     [Title("kleenestar.core:quickfilter.add.title")]
     [Scope<IScopeGeneral>]
     public sealed class Add : IPage<VisualTreeWebApp>, IScope

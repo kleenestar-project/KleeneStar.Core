@@ -57,6 +57,23 @@ namespace KleeneStar.Core.WebManager
         IReadOnlyList<ApprovalPolicy> GetPolicies(Guid? workspaceId);
 
         /// <summary>
+        /// Returns the policies that reach a workspace: its own and the inherited ones their
+        /// access modifiers let through.
+        /// </summary>
+        /// <param name="workspaceId">The workspace.</param>
+        /// <returns>The policies, the workspace's own first.</returns>
+        IReadOnlyList<ApprovalPolicy> GetReachingPolicies(Guid workspaceId);
+
+        /// <summary>
+        /// Returns the policies that apply to an object: those of its class and the inherited ones
+        /// of the classes it derives from. A policy replaces the inherited one of the same name.
+        /// Disabled policies are part of the answer.
+        /// </summary>
+        /// <param name="object">The object.</param>
+        /// <returns>The policies.</returns>
+        IReadOnlyList<ApprovalPolicy> GetPoliciesFor(Model.Entities.Object @object);
+
+        /// <summary>
         /// Returns a policy.
         /// </summary>
         /// <param name="policyId">The policy.</param>
@@ -101,6 +118,16 @@ namespace KleeneStar.Core.WebManager
         IReadOnlyList<Approval> GetApprovals(Guid objectId);
 
         /// <summary>
+        /// Returns the objects whose approvals meet a condition, for a filter that narrows what the
+        /// caller may read by them.
+        /// </summary>
+        /// <param name="condition">The condition; <see cref="ApprovalCondition.Awaiting"/> asks for the acting account.</param>
+        /// <param name="policy">The name of the policy the approvals follow, ignoring case, or
+        /// <see langword="null"/> for every policy.</param>
+        /// <returns>The ids of the objects.</returns>
+        IReadOnlySet<Guid> GetObjectIds(ApprovalCondition condition, string policy = null);
+
+        /// <summary>
         /// Returns an approval.
         /// </summary>
         /// <param name="approvalId">The approval.</param>
@@ -125,9 +152,18 @@ namespace KleeneStar.Core.WebManager
         /// <param name="identityId">The approver.</param>
         /// <param name="verdict">The verdict.</param>
         /// <param name="reason">The reason; required for a rejection.</param>
+        /// <param name="expected">
+        /// The <see cref="Approval.Version"/> the decision is made on, or <see langword="null"/> to
+        /// decide whatever step awaits decisions by now.
+        /// </param>
+        /// <param name="objectVersion">
+        /// The revision of the object the decision is made on, compared in the transaction storing
+        /// it, or <see langword="null"/> for any.
+        /// </param>
         /// <returns>The approval after the decision.</returns>
         /// <exception cref="ApprovalRefusedException">The decision is not possible.</exception>
-        Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason);
+        /// <exception cref="Model.ObjectVersionConflictException">The object was changed meanwhile.</exception>
+        Approval Decide(Guid approvalId, Guid identityId, ApprovalVerdict verdict, string reason, Guid? expected = null, int? objectVersion = null);
 
         /// <summary>
         /// Withdraws a pending approval.

@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebAttribute;
 using KleeneStar.Core.WebInsight;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebPermission;
@@ -38,6 +39,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights._insightid_
     [Title("kleenestar.core:object.view.scrum.backlog.title")]
     [IncludeSubPaths(true)]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class ScrumBacklog : RestApiScrumBacklog<Sprint, Model.Entities.Object>
     {
         /// <summary>

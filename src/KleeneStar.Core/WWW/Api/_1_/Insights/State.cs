@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model.Entities;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -49,13 +50,15 @@ namespace KleeneStar.Core.WWW.Api._1_.Insights
                 {
                     Id = InsightState.Active.Id(),
                     Text = I18N.Translate(request, InsightState.Active.Text()),
-                    Color = InsightState.Active.Color()
+                    Color = InsightState.Active.Color(),
+                    Icon = ChoiceIcon.ClassOf(InsightState.Active)
                 },
                 new()
                 {
                     Id = InsightState.Deleted.Id(),
                     Text = I18N.Translate(request, InsightState.Deleted.Text()),
-                    Color = InsightState.Deleted.Color()
+                    Color = InsightState.Deleted.Color(),
+                    Icon = ChoiceIcon.ClassOf(InsightState.Deleted)
                 }
             };
 

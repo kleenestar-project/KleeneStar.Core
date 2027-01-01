@@ -33,6 +33,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Exports._objectkey_
     [Title("kleenestar.core:object.export.title")]
     [ObjectKeySegment]
     [Cache]
+    [WriteScope(Model.Entities.AccessTokenScope.WriteTickets)]
     public sealed class Index : IRestApi
     {
         /// <summary>

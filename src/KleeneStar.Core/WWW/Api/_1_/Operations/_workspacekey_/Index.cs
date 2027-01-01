@@ -45,6 +45,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Operations._workspacekey_
     [WorkspaceKeySegment]
     [Title("kleenestar.core:operation.api.title")]
     [Cache]
+    [WriteScope(AccessTokenScope.WriteTickets)]
     public sealed class Index : IRestApi
     {
         private static readonly JsonSerializerOptions _jsonOptions = new()

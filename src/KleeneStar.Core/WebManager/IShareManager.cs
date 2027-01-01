@@ -1,4 +1,4 @@
-using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -14,6 +14,40 @@ namespace KleeneStar.Core.WebManager
     /// </summary>
     public interface IShareManager : IComponentManager
     {
+        /// <summary>
+        /// Raised after an object was shared with a group or an organization.
+        /// </summary>
+        event EventHandler<ObjectAudienceShare> AudienceShareAdded;
+
+        /// <summary>
+        /// Raised after a share with a group or an organization was removed.
+        /// </summary>
+        event EventHandler<ObjectAudienceShare> AudienceShareRemoved;
+
+        /// <summary>
+        /// Reads the shares with groups and organizations of all objects.
+        /// </summary>
+        /// <returns>The shares.</returns>
+        IReadOnlyList<ObjectAudienceShare> GetAudienceShares();
+
+        /// <summary>
+        /// Shares an object with a group or an organization.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <param name="groupId">The group, or null.</param>
+        /// <param name="organizationId">The organization, or null.</param>
+        /// <returns>False when it was already shared with it.</returns>
+        bool AddAudience(Guid objectId, Guid? groupId, Guid? organizationId);
+
+        /// <summary>
+        /// Ends the share with a group or an organization.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <param name="groupId">The group, or null.</param>
+        /// <param name="organizationId">The organization, or null.</param>
+        /// <returns>False when there was none.</returns>
+        bool RemoveAudience(Guid objectId, Guid? groupId, Guid? organizationId);
+
         /// <summary>
         /// An event that fires when a share has been granted.
         /// </summary>

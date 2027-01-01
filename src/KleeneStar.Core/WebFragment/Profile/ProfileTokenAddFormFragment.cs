@@ -1,8 +1,11 @@
+using System;
+using System.Globalization;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebApp.WebFragment;
 using WebExpress.WebApp.WebSection;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebFragment;
 using WebExpress.WebCore.WebHtml;
@@ -25,6 +28,12 @@ namespace KleeneStar.Core.WebFragment.Profile
     [Cache]
     public sealed class ProfileTokenAddFormFragment : FragmentControlDataFormAdd
     {
+        /// <summary>
+        /// The class <c>kleenestar.core.profile.tokens.js</c> recognizes the form by. The form
+        /// dialog keeps only the classes that begin with <c>wx</c>.
+        /// </summary>
+        public const string FormClass = "wx-kleenestar-token-add";
+
         /// <summary>
         /// Gets the input control for the label of the token.
         /// </summary>
@@ -56,7 +65,14 @@ namespace KleeneStar.Core.WebFragment.Profile
         {
             Name = _ => nameof(Model.Entities.AccessToken.Expires),
             Label = _ => "kleenestar.core:profile.tokens.expires.label",
-            Help = _ => "kleenestar.core:profile.tokens.expires.help",
+            Help = renderContext => CoreHub.AccessTokenManager.MaximumLifetime is { } maximum
+                ? string.Format
+                (
+                    CultureInfo.CurrentCulture,
+                    I18N.Translate(renderContext, "kleenestar.core:profile.tokens.expires.help.limited"),
+                    (int)Math.Ceiling(maximum.TotalDays)
+                )
+                : "kleenestar.core:profile.tokens.expires.help",
             // culture-neutral ISO pattern so value and format stay in sync across cultures
             Format = _ => "yyyy-MM-dd",
             Required = _ => false
@@ -69,6 +85,9 @@ namespace KleeneStar.Core.WebFragment.Profile
         public ProfileTokenAddFormFragment(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
+            // the script that shows the new token finds the form by this class
+            Classes = [FormClass];
+
             Add(TokenName);
             Add(Scopes);
             Add(Expires);

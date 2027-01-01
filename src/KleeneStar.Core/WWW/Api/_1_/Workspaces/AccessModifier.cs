@@ -1,4 +1,5 @@
-﻿using KleeneStar.Model.Entities;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Model.Entities;
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebRestApi;
@@ -34,25 +35,29 @@ namespace KleeneStar.Core.WWW.Api._1_.Workspaces
                 {
                     Id = WorkspaceAccessModifier.Public.Id(),
                     Text = I18N.Translate(request, WorkspaceAccessModifier.Public.Text()),
-                    Color = WorkspaceAccessModifier.Public.Color()
+                    Color = WorkspaceAccessModifier.Public.Color(),
+                    Icon = ChoiceIcon.ClassOf(WorkspaceAccessModifier.Public)
                 },
                 new()
                 {
                     Id = WorkspaceAccessModifier.Protected.Id(),
                     Text = I18N.Translate(request, WorkspaceAccessModifier.Protected.Text()),
-                    Color = WorkspaceAccessModifier.Protected.Color()
+                    Color = WorkspaceAccessModifier.Protected.Color(),
+                    Icon = ChoiceIcon.ClassOf(WorkspaceAccessModifier.Protected)
                 },
                 new()
                 {
                     Id = WorkspaceAccessModifier.Private.Id(),
                     Text = I18N.Translate(request, WorkspaceAccessModifier.Private.Text()),
-                    Color = WorkspaceAccessModifier.Private.Color()
+                    Color = WorkspaceAccessModifier.Private.Color(),
+                    Icon = ChoiceIcon.ClassOf(WorkspaceAccessModifier.Private)
                 },
                 new()
                 {
                     Id = WorkspaceAccessModifier.Internal.Id(),
                     Text = I18N.Translate(request, WorkspaceAccessModifier.Internal.Text()),
-                    Color = WorkspaceAccessModifier.Internal.Color()
+                    Color = WorkspaceAccessModifier.Internal.Color(),
+                    Icon = ChoiceIcon.ClassOf(WorkspaceAccessModifier.Internal)
                 }
             }.AsQueryable();
         }

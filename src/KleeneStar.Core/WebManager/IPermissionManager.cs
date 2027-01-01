@@ -49,10 +49,19 @@ namespace KleeneStar.Core.WebManager
         /// is granted to the members of <c>Group.AdministratorsId</c> alone.
         /// </para>
         /// <para>
+        /// A chain whose every grant lost its holder (a removed account, an import that does not
+        /// know them) stays administered: it refuses everybody but its owner and the members of
+        /// <c>Group.AdministratorsId</c>, who can grant it anew.
+        /// </para>
+        /// <para>
         /// Every caller is a member of the built-in <c>Group.AnonymousId</c>, every caller that
         /// resolves to an account also of <c>Group.AuthenticatedId</c>; a grant to either reaches
         /// its members without any stored membership. A workspace grant reaches beneath the
         /// workspace as <see cref="PermissionImplication"/> describes.
+        /// </para>
+        /// <para>
+        /// An archived workspace on the chain is read-only: a permission that writes content
+        /// (<see cref="PermissionImplication.IsContentWrite"/>) is refused to everybody.
         /// </para>
         /// </remarks>
         /// <param name="identityId">The identity performing the action.</param>
@@ -108,7 +117,7 @@ namespace KleeneStar.Core.WebManager
         IReadOnlySet<Guid> GetGrantedIds(string scope, Guid identityId, Type permission);
 
         /// <summary>
-        /// Grants a group a policy on a resource.
+        /// Grants a group, an account or an organization a policy on a resource.
         /// </summary>
         /// <remarks>
         /// Granting what is already granted changes nothing and is reported as the existing grant,
@@ -116,19 +125,19 @@ namespace KleeneStar.Core.WebManager
         /// </remarks>
         /// <param name="scope">The kind of resource.</param>
         /// <param name="scopeId">The identifier of the resource within its scope.</param>
-        /// <param name="groupId">The group the policy is granted to.</param>
+        /// <param name="holderId">The group, account or organization the policy is granted to.</param>
         /// <param name="policy">The registered name of the policy.</param>
-        /// <returns>The grant, or null when the group or the policy is not known.</returns>
-        PermissionAssignment Assign(string scope, string scopeId, Guid groupId, string policy);
+        /// <returns>The grant, or null when the holder or the policy is not known.</returns>
+        PermissionAssignment Assign(string scope, string scopeId, Guid holderId, string policy);
 
         /// <summary>
-        /// Withdraws a policy from a group on a resource.
+        /// Withdraws a policy from a group, an account or an organization on a resource.
         /// </summary>
         /// <param name="scope">The kind of resource.</param>
         /// <param name="scopeId">The identifier of the resource within its scope.</param>
-        /// <param name="groupId">The group the policy is withdrawn from.</param>
+        /// <param name="holderId">The group, account or organization the policy is withdrawn from.</param>
         /// <param name="policy">The registered name of the policy.</param>
         /// <returns>True when a grant was withdrawn; false when there was none.</returns>
-        bool Revoke(string scope, string scopeId, Guid groupId, string policy);
+        bool Revoke(string scope, string scopeId, Guid holderId, string policy);
     }
 }

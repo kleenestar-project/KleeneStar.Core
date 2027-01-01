@@ -1,5 +1,7 @@
-using System.Net;
+using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebEditor;
 
@@ -22,11 +24,27 @@ namespace KleeneStar.Core.WebControl
     public static class ProseText
     {
         /// <summary>
+        /// Decides whether a value is an editor document.
+        /// </summary>
+        /// <remarks>
+        /// The framework finds out by parsing, which throws (and catches) for every plain
+        /// text; a document is a json object, so only a value opening with a brace is worth
+        /// reading.
+        /// </remarks>
+        /// <param name="value">The stored value, or null.</param>
+        /// <returns>True when the value is a document of the editor.</returns>
+        public static bool IsDocument(string value)
+        {
+            return value.AsSpan().TrimStart().StartsWith("{") && EditorState.IsState(value);
+        }
+
+        /// <summary>
         /// Returns the plain text of a description.
         /// </summary>
         /// <param name="value">The stored description: an editor document or text.</param>
         /// <returns>
-        /// The words of the document with blocks separated by a single space, the text itself
+        /// The words of the document with blocks separated by a single space and an object it
+        /// references as its key (<see cref="ObjectReferences"/>), the text itself
         /// when it is no document, or the value as given when it is blank or does not parse.
         /// </returns>
         public static string ToPlainText(string value)
@@ -37,14 +55,14 @@ namespace KleeneStar.Core.WebControl
                 return WorkbookText.ToPlainText(workbook);
             }
 
-            if (string.IsNullOrWhiteSpace(value) || !EditorState.IsState(value))
+            if (string.IsNullOrWhiteSpace(value) || !IsDocument(value))
             {
                 return value;
             }
 
             try
             {
-                return EditorState.ToPlainText(value);
+                return EditorState.ToPlainText(ObjectReferences.ToKeys(value));
             }
             catch (JsonException)
             {
@@ -54,79 +72,82 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
-        /// Returns the markup of a description.
+        /// Returns a description as the document the editor and its reading view take.
         /// </summary>
         /// <remarks>
-        /// A reader that wants more than the words needs the document rendered rather than
-        /// stripped - the pictures a blog post illustrates itself with are found in the markup,
-        /// and a reader looking for <c>&lt;img&gt;</c> in the stored json finds a post that
-        /// shows nothing. A description that is no document is answered as it stands, which is
-        /// what a seeded sentence and a legacy html body already are.
+        /// Both read a value that is no document as markup of a former editor. A plain text is
+        /// therefore handed over as a document of its lines, so a tag somebody typed is shown as
+        /// the text it is.
         /// </remarks>
         /// <param name="value">The stored description: an editor document or text.</param>
-        /// <returns>
-        /// The rendered document, or the value as given when it is no document, is blank, or
-        /// does not parse.
-        /// </returns>
-        public static string ToHtml(string value)
+        /// <returns>The document, or the value as given when it is blank or a workbook.</returns>
+        public static string ToDocument(string value)
         {
-            if (WorkbookText.Read(value) is { } workbook)
+            return string.IsNullOrWhiteSpace(value) || WorkbookText.IsWorkbook(value) || IsDocument(value)
+                ? value
+                : EditorState.FromText(value);
+        }
+
+        /// <summary>
+        /// Returns the value a text is stored as: plain text stays readable as it is, one with a
+        /// character markup is written with becomes a document, so no reader can take it for
+        /// markup.
+        /// </summary>
+        /// <param name="value">The text to store: an editor document, a workbook or text.</param>
+        /// <returns>The value to store.</returns>
+        public static string ForStorage(string value)
+        {
+            return value is not null && value.AsSpan().IndexOfAny('<', '&') >= 0 ? ToDocument(value) : value;
+        }
+
+        /// <summary>
+        /// Returns a description as elements, for a page composed on the server.
+        /// </summary>
+        /// <param name="value">The stored description: an editor document or text.</param>
+        /// <returns>The elements; none for a blank value.</returns>
+        public static IReadOnlyList<IHtmlNode> ToNodes(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
             {
-                return WebUtility.HtmlEncode(WorkbookText.ToPlainText(workbook));
+                return [];
             }
 
-            if (string.IsNullOrWhiteSpace(value) || !EditorState.IsState(value))
+            if (WorkbookText.Read(value) is { } workbook)
             {
-                return value;
+                return [new HtmlText(WorkbookText.ToPlainText(workbook))];
             }
 
             try
             {
-                return EditorState.ToHtml(value);
+                return EditorState.ToNodes(ObjectReferences.ToLinks(ToDocument(value)));
             }
             catch (JsonException)
             {
-                return value;
+                // a document that does not parse is shown as the text it is
+                return [new HtmlText(value)];
             }
         }
 
         /// <summary>
-        /// Renders a stored text as markup that is safe to put in front of anybody: an editor
-        /// document as the markup the editor's own reader produces, anything else encoded.
+        /// Returns the addresses of the pictures a description shows.
         /// </summary>
-        /// <remarks>
-        /// <see cref="ToHtml"/> answers a value that is no document as it stands, which is right
-        /// for a caller that searches the markup and wrong for one that puts it on a page - a
-        /// plain value would be interpreted as markup there. A page an anonymous visitor reads
-        /// takes this one.
-        /// </remarks>
-        /// <param name="value">The stored text: an editor document or plain text.</param>
-        /// <returns>The markup, or <see langword="null"/> for a blank value.</returns>
-        public static string ToSafeHtml(string value)
+        /// <param name="value">The stored description.</param>
+        /// <returns>The addresses in document order; none for anything but a document.</returns>
+        public static IReadOnlyList<string> Images(string value)
         {
-            if (string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(value) || WorkbookText.IsWorkbook(value) || !IsDocument(value))
             {
-                return null;
+                return [];
             }
 
-            if (WorkbookText.Read(value) is { } workbook)
+            try
             {
-                return WebUtility.HtmlEncode(WorkbookText.ToPlainText(workbook));
+                return EditorState.Images(value);
             }
-
-            if (EditorState.IsState(value))
+            catch (JsonException)
             {
-                try
-                {
-                    return EditorState.ToHtml(value);
-                }
-                catch (JsonException)
-                {
-                    // a document that does not parse is shown as the text it is
-                }
+                return [];
             }
-
-            return WebUtility.HtmlEncode(value).Replace("\n", "<br/>");
         }
 
         /// <summary>
@@ -158,7 +179,7 @@ namespace KleeneStar.Core.WebControl
                 return workbook.IsEmpty;
             }
 
-            if (!EditorState.IsState(value))
+            if (!IsDocument(value))
             {
                 return false;
             }

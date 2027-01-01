@@ -12,7 +12,7 @@ namespace KleeneStar.Core.WWW.Profile
     /// Explains how to request account closure through account administration.
     /// </summary>
     [Title("kleenestar.core:profile.delete.title")]
-    [WebIcon<IconTrashCan>]
+    [WebIcon<IconTrash>]
     [Scope<IScopeGeneral>]
     public sealed class Delete : IPage<VisualTreeWebApp>, IScopeGeneral
     {

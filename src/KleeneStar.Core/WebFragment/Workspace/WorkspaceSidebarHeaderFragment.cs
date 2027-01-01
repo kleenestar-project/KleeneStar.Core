@@ -20,6 +20,8 @@ namespace KleeneStar.Core.WebFragment.Workspace
     [Scope<global::KleeneStar.Core.WWW.Classes._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Templates._workspacekey_.Index>]
     [Scope<global::KleeneStar.Core.WWW.Templates._workspacekey_.Hierarchies>]
+    // the administration pages of a workspace an add-on contributes (automation, integrations)
+    [Scope<global::KleeneStar.Core.WebScope.IScopeWorkspaceAdministration>]
     [Condition<global::KleeneStar.Core.WebPermission.PolicyCondition<WorkspaceViewPolicy>>]
     [Cache]
     public sealed class WorkspaceSidebarHeaderFragment : FragmentControlSidebarItemHeader

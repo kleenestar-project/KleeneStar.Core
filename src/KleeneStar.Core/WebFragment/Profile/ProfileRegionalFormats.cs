@@ -77,6 +77,24 @@ namespace KleeneStar.Core.WebFragment.Profile
         }
 
         /// <summary>
+        /// Returns what the reader chose for moments the browser writes.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The time zone and the date pattern, each <see langword="null"/> when the
+        /// browser decides.</returns>
+        public static (string TimeZone, string Format) Preferences(IRequest request)
+        {
+            var account = request is null ? null : CoreHub.IdentityManager?.GetCurrentIdentity(request);
+            var zone = account?.TimeZone;
+
+            return
+            (
+                !string.IsNullOrEmpty(zone) && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _) ? zone : null,
+                DatePatterns.Contains(account?.DateFormat) ? account.DateFormat : null
+            );
+        }
+
+        /// <summary>
         /// Identifies a default choice in an HTML select element.
         /// </summary>
         public const string Automatic = "auto";

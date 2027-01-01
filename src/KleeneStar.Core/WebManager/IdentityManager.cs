@@ -222,10 +222,16 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The current instance for method chaining.</returns>
         /// <remarks>
         /// Moving an account to another authentication source drops the credentials it had
-        /// with the old one - the password hash and the external subject - because they prove
-        /// nothing to the new source: an account moved to an external source must not keep a
+        /// with the old one - the password hash, the second factor and the external subject -
+        /// because they prove nothing to the new source: an account moved to an external source must not keep a
         /// password that still signs it in here, and one moved back must get a password of its
-        /// own through a reset link.
+        /// own through a reset link. The link to the identity provider of the old source goes with
+        /// the change itself.
+        /// <para>
+        /// An account that is locked or disabled loses its sign-ins and its access tokens for
+        /// good, whoever changed the state: the settings page, a directory or an identity
+        /// provider. Activating it again brings none of them back.
+        /// </para>
         /// </remarks>
         public IIdentityManager Update(Identity identityEntity)
         {
@@ -239,15 +245,51 @@ namespace KleeneStar.Core.WebManager
             {
                 ModelHub.SetPasswordHash(identityEntity.Id, null, null, changeRequired: false);
                 ModelHub.SetExternalSubject(identityEntity.Id, null);
+                CoreHub.SecondFactorManager?.Drop(identityEntity.Id);
             }
 
-            ModelHub.Update(identityEntity);
+            var deactivated = ModelHub.Update(identityEntity);
 
             IdentityUpdated?.Invoke(this, identityEntity);
+
+            if (deactivated)
+            {
+                EndCredentials(identityEntity.Id);
+            }
 
             CoreHub.AddNotification("kleenestar.core:notification.title.updated", "kleenestar.core:notification.identity.updated", identityEntity);
 
             return this;
+        }
+
+        /// <summary>
+        /// Ends every session and revokes every access token of an account that was locked or
+        /// disabled.
+        /// </summary>
+        /// <remarks>
+        /// The account is already refused by its state and its credentials by
+        /// <see cref="Identity.CredentialsRevoked"/>, both written with the change itself. This
+        /// takes them off the lists and out of the framework's renewal, so a failure here is
+        /// logged and does not undo the change.
+        /// </remarks>
+        /// <param name="identityId">The account.</param>
+        private void EndCredentials(Guid identityId)
+        {
+            foreach (var end in new Action[]
+            {
+                () => CoreHub.IdentitySessionManager?.RevokeAll(identityId),
+                () => CoreHub.AccessTokenManager?.RevokeAll(identityId)
+            })
+            {
+                try
+                {
+                    end();
+                }
+                catch (Exception ex)
+                {
+                    (_componentHub ?? CoreHub.ComponentHub)?.LogManager?.DefaultLog?.Exception(ex);
+                }
+            }
         }
 
         /// <summary>

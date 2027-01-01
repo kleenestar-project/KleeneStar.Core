@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -149,6 +150,8 @@ namespace KleeneStar.Core.WebManager
         {
             ArgumentNullException.ThrowIfNull(comment);
 
+            comment.Content = ProseText.ForStorage(comment.Content);
+
             ModelHub.Add(comment);
             CommentAdded?.Invoke(this, comment);
             TryAddNotification("kleenestar.core:notification.title.created", "kleenestar.core:notification.comment.created", CoreHub.ObjectManager.GetObject(comment.ObjectId));
@@ -166,6 +169,8 @@ namespace KleeneStar.Core.WebManager
         public ICommentManager Update(Comment comment)
         {
             ArgumentNullException.ThrowIfNull(comment);
+
+            comment.Content = ProseText.ForStorage(comment.Content);
 
             // bump to "Edited" so the badge shows even if the caller forgot to set it
             if (comment.State == CommentState.Active)
@@ -204,6 +209,28 @@ namespace KleeneStar.Core.WebManager
             ModelHub.Update(existing);
             CommentUpdated?.Invoke(this, existing);
             TryAddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.comment.deleted", CoreHub.ObjectManager.GetObject(existing.ObjectId));
+
+            return this;
+        }
+
+        /// <summary>
+        /// Soft-deletes a comment, provided nobody changed it since it was read.
+        /// </summary>
+        /// <param name="commentId">The comment id.</param>
+        /// <param name="expected">The <see cref="Comment.Updated"/> the caller read.</param>
+        /// <returns>The current manager instance.</returns>
+        /// <exception cref="InvalidOperationException">The comment was changed meanwhile.</exception>
+        public ICommentManager SoftDelete(Guid commentId, DateTime expected)
+        {
+            if (!ModelHub.TryDeleteComment(commentId, expected))
+            {
+                throw new InvalidOperationException("The comment was changed meanwhile.");
+            }
+
+            var deleted = GetComment(commentId);
+
+            CommentUpdated?.Invoke(this, deleted);
+            TryAddNotification("kleenestar.core:notification.title.deleted", "kleenestar.core:notification.comment.deleted", CoreHub.ObjectManager.GetObject(deleted.ObjectId));
 
             return this;
         }
