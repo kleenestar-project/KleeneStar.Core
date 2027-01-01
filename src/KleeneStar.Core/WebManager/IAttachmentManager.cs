@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -51,6 +52,21 @@ namespace KleeneStar.Core.WebManager
         /// <param name="attachmentId">The attachment id.</param>
         /// <returns>The attachment with its payload, or <see langword="null"/>.</returns>
         Attachment GetAttachment(Guid attachmentId);
+
+        /// <summary>
+        /// Determines whether a file may be shown to the current caller: they may read the object
+        /// it hangs on, or an <see cref="WebPermission.IAttachmentAudience"/> of a plugin shows
+        /// them the text it stands in.
+        /// </summary>
+        /// <param name="attachment">The file, or <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> when the caller may see the file.</returns>
+        bool ReachesCaller(Attachment attachment);
+
+        /// <summary>
+        /// Registers an audience that is no type of a plugin. It replaces one with the same key.
+        /// </summary>
+        /// <param name="audience">The audience.</param>
+        void RegisterAudience(IAttachmentAudience audience);
 
         /// <summary>
         /// Returns the attachments that satisfy the supplied query.

@@ -25,7 +25,9 @@ namespace KleeneStar.Core.WWW.Attachments
     /// resource never serves a script, markup or an SVG inline.
     /// </para>
     /// <para>
-    /// A file is as visible as the object it hangs on, exactly as for the download. The payload
+    /// A file is as visible as the object it hangs on, as for the download - and, here only, as
+    /// the text it stands in where a plugin shows that text to somebody who may not open the
+    /// object (<see cref="WebPermission.IAttachmentAudience"/>: the customer portal). The payload
     /// of an attachment is written once (a changed file is a new version with an id of its own),
     /// so the browser may keep the picture, privately, because the answer depends on who asks.
     /// It keeps it for an hour only: a reader who loses access to the object should not go on
@@ -61,7 +63,7 @@ namespace KleeneStar.Core.WWW.Attachments
 
             var attachment = CoreHub.AttachmentManager.GetAttachment(id);
 
-            if (attachment is null || CoreHub.ObjectManager.GetObject(attachment.ObjectId) is null)
+            if (!CoreHub.AttachmentManager.ReachesCaller(attachment))
             {
                 return new ResponseNotFound();
             }

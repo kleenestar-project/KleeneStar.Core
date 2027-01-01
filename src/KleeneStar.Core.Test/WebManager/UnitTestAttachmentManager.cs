@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -122,23 +123,7 @@ namespace KleeneStar.Core.Test.WebManager
             Seed(nameof(Download_PreservesFileNameAndPayload) + fileName);
             var content = SampleContent();
             var attachment = CoreHub.AttachmentManager.Add(ObjectId, fileName, "application/octet-stream", content, null, UploaderId);
-            var features = new FeatureCollection();
-            features.Set<IHttpRequestFeature>(new HttpRequestFeature
-            {
-                Method = "GET",
-                Protocol = "HTTP/1.1",
-                Scheme = "http",
-                RawTarget = "/attachments/download",
-                Headers = new HeaderDictionary { ["Host"] = "localhost" }
-            });
-            features.Set<IHttpConnectionFeature>(new HttpConnectionFeature
-            {
-                LocalIpAddress = System.Net.IPAddress.Loopback,
-                RemoteIpAddress = System.Net.IPAddress.Loopback
-            });
-            features.Set<IHttpRequestIdentifierFeature>(new HttpRequestIdentifierFeature());
-            var request = new WebExpress.WebCore.WebMessage.HttpContext(features, null).Request;
-            request.AddParameter(new Parameter("id", attachment.Id.ToString(), ParameterScope.Parameter));
+            var request = RequestFor(attachment);
             var download = new global::KleeneStar.Core.WWW.Attachments.Download(null);
 
             // act
@@ -151,6 +136,53 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(fileName, disposition.FileNameStar.Value);
             Assert.Equal("application/octet-stream", response.Header.ContentType);
             Assert.Equal(content, Assert.IsType<byte[]>(response.Content));
+        }
+
+        /// <summary>
+        /// A caller who may not read the object gets a picture only when an audience of a plugin
+        /// answers for that very file, and never as a download.
+        /// </summary>
+        [Fact]
+        public void Preview_OfAnUnreadableObject_TakesAnAudience()
+        {
+            // arrange
+            const string database = nameof(Preview_OfAnUnreadableObject_TakesAnAudience);
+            Seed(database);
+            byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4];
+            var shown = CoreHub.AttachmentManager.Add(ObjectId, "shown.png", "image/png", png, null, null);
+            var other = CoreHub.AttachmentManager.Add(ObjectId, "other.png", "image/png", png, null, null);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                var group = new Group { Name = "Members" };
+                db.Groups.Add(group);
+                db.PermissionAssignments.Add(new PermissionAssignment
+                {
+                    Scope = PermissionScope.Workspace,
+                    ScopeId = WorkspaceId.ToString(),
+                    GroupId = group.Id,
+                    Policy = "workspace_view_policy",
+                    Created = DateTime.UtcNow
+                });
+                db.SaveChanges();
+            }
+
+            using var acting = CoreHub.SessionManager.BeginIdentity(UploaderId);
+            IResponse Preview(Attachment attachment) => new global::KleeneStar.Core.WWW.Attachments.Preview(null).Process(RequestFor(attachment));
+            Assert.Null(CoreHub.ObjectManager.GetObject(ObjectId));
+            Assert.IsType<ResponseNotFound>(Preview(shown));
+
+            // act
+            CoreHub.AttachmentManager.RegisterAudience(new SingleFileAudience(shown.Id));
+            var response = Preview(shown);
+
+            // validation
+            Assert.IsType<ResponseOK>(response);
+            Assert.Equal("image/png", response.Header.ContentType);
+            Assert.Equal(png, Assert.IsType<byte[]>(response.Content));
+            Assert.IsType<ResponseNotFound>(Preview(other));
+            Assert.IsType<ResponseNotFound>(new global::KleeneStar.Core.WWW.Attachments.Download(null).Process(RequestFor(shown)));
+            Assert.False(CoreHub.AttachmentManager.ReachesCaller(null));
         }
 
         /// <summary>
@@ -447,6 +479,45 @@ namespace KleeneStar.Core.Test.WebManager
             Seed(nameof(SetDescription_UnknownAttachment_ReturnsNull));
 
             Assert.Null(CoreHub.AttachmentManager.SetDescription(Guid.NewGuid(), "anything"));
+        }
+
+        /// <summary>
+        /// Returns a request naming an attachment, as a page sends it for a picture or a file.
+        /// </summary>
+        /// <param name="attachment">The attachment.</param>
+        /// <returns>The request.</returns>
+        private static IRequest RequestFor(Attachment attachment)
+        {
+            var features = new FeatureCollection();
+            features.Set<IHttpRequestFeature>(new HttpRequestFeature
+            {
+                Method = "GET",
+                Protocol = "HTTP/1.1",
+                Scheme = "http",
+                RawTarget = "/attachments/download",
+                Headers = new HeaderDictionary { ["Host"] = "localhost" }
+            });
+            features.Set<IHttpConnectionFeature>(new HttpConnectionFeature
+            {
+                LocalIpAddress = System.Net.IPAddress.Loopback,
+                RemoteIpAddress = System.Net.IPAddress.Loopback
+            });
+            features.Set<IHttpRequestIdentifierFeature>(new HttpRequestIdentifierFeature());
+            var request = new WebExpress.WebCore.WebMessage.HttpContext(features, null).Request;
+            request.AddParameter(new Parameter("id", attachment.Id.ToString(), ParameterScope.Parameter));
+
+            return request;
+        }
+
+        /// <summary>
+        /// An audience every caller belongs to, for one file.
+        /// </summary>
+        /// <param name="id">The id of the file.</param>
+        private sealed class SingleFileAudience(Guid id) : global::KleeneStar.Core.WebPermission.IAttachmentAudience
+        {
+            public string Key => "single-file";
+
+            public bool Reaches(Attachment attachment) => attachment.Id == id;
         }
 
         /// <summary>

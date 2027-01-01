@@ -1,4 +1,5 @@
 ﻿using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebPermission;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using System.Linq;
 using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
+using WebExpress.WebCore.WebPlugin;
 using WebExpress.WebIndex.Queries;
 
 namespace KleeneStar.Core.WebManager
@@ -20,6 +22,7 @@ namespace KleeneStar.Core.WebManager
     {
         private readonly IComponentHub _componentHub;
         private readonly IHttpServerContext _httpServerContext;
+        private readonly PluginTypeCatalog<IAttachmentAudience> _audiences = new(x => x.Key);
 
         /// <summary>
         /// Raised after an attachment has been added via <see cref="Add"/>.
@@ -47,6 +50,11 @@ namespace KleeneStar.Core.WebManager
         {
             _componentHub = componentHub;
             _httpServerContext = httpServerContext;
+
+            if (componentHub?.PluginManager is not null)
+            {
+                _audiences.Attach(componentHub, httpServerContext);
+            }
         }
 
         /// <summary>
@@ -92,6 +100,31 @@ namespace KleeneStar.Core.WebManager
         public Attachment GetAttachment(Guid attachmentId)
         {
             return ModelHub.GetAttachment(attachmentId);
+        }
+
+        /// <summary>
+        /// Determines whether a file may be shown to the current caller: they may read the object
+        /// it hangs on, or an <see cref="IAttachmentAudience"/> of a plugin shows them the text it
+        /// stands in.
+        /// </summary>
+        /// <param name="attachment">The file, or <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> when the caller may see the file.</returns>
+        public bool ReachesCaller(Attachment attachment)
+        {
+            return attachment is not null
+                && (CoreHub.ObjectManager.GetObject(attachment.ObjectId) is not null
+                    || _audiences.Items.Any(x => x.Reaches(attachment)));
+        }
+
+        /// <summary>
+        /// Registers an audience that is no type of a plugin. It replaces one with the same key.
+        /// </summary>
+        /// <param name="audience">The audience.</param>
+        public void RegisterAudience(IAttachmentAudience audience)
+        {
+            ArgumentNullException.ThrowIfNull(audience);
+
+            _audiences.Register(audience);
         }
 
         /// <summary>
@@ -311,6 +344,7 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         public void Dispose()
         {
+            _audiences.Dispose();
             GC.SuppressFinalize(this);
         }
 
