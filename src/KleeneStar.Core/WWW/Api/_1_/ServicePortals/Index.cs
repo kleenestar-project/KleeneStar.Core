@@ -58,6 +58,7 @@ namespace KleeneStar.Core.WWW.Api._1_.ServicePortals
                         description = ProseText.ToDocument(item.Description) ?? string.Empty,
                         tenantIds = string.Join(";", item.TenantIds),
                         groupIds = string.Join(";", item.GroupIds),
+                        knowledgeClassIds = string.Join(";", item.KnowledgeClassIds ?? []),
                         active = item.Active ? "active" : "archived"
                     }
                 });
@@ -87,7 +88,8 @@ namespace KleeneStar.Core.WWW.Api._1_.ServicePortals
                     Description = Value("description"),
                     Active = !string.Equals(Value("active"), "archived", StringComparison.OrdinalIgnoreCase),
                     TenantIds = Ids("tenantIds"),
-                    GroupIds = Ids("groupIds")
+                    GroupIds = Ids("groupIds"),
+                    KnowledgeClassIds = Ids("knowledgeClassIds")
                 }, Value("icon"), Value("background"));
 
                 return JsonApi.Json(new

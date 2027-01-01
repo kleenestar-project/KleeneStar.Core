@@ -92,6 +92,15 @@ namespace KleeneStar.Core.WebManager
                 throw new ServicePortalRefusal("kleenestar.core:serviceportal.refused.duplicate");
             }
 
+            // a class that is no candidate any more stays named, so that saving something else does
+            // not take the knowledge base away from a workspace that is archived for a while
+            var knowledge = (portal.KnowledgeClassIds ?? []).Distinct().ToList();
+
+            if (knowledge.Except(existing?.KnowledgeClassIds ?? []).Except(GetKnowledgeClasses(callerId).Select(x => x.Id)).Any())
+            {
+                throw new ServicePortalRefusal("kleenestar.core:serviceportal.refused.knowledge");
+            }
+
             var entity = existing ?? new ServicePortal { Key = Slug(name) };
 
             entity.Name = name;
@@ -99,6 +108,7 @@ namespace KleeneStar.Core.WebManager
             entity.Active = portal.Active;
             entity.TenantIds = [.. portal.TenantIds.Distinct()];
             entity.GroupIds = [.. portal.GroupIds.Distinct()];
+            entity.KnowledgeClassIds = knowledge;
             entity.Icon = StoreIcon(entity.Id, icon) ?? entity.Icon;
 
             // an empty value removes the picture, the address it already has keeps it

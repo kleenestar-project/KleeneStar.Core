@@ -46,9 +46,10 @@ namespace KleeneStar.Core.WWW.Settings.Portals.Add
         /// <param name="visualTree">The visual tree.</param>
         public void Process(IRenderContext renderContext, VisualTreeWebApp visualTree)
         {
-            ServicePortalForms.Demand(renderContext, _manager);
+            var caller = ServicePortalForms.Demand(renderContext, _manager);
+
             visualTree.Title = "kleenestar.core:serviceportal.add";
-            ServicePortalForms.AddForm(visualTree, null);
+            ServicePortalForms.AddForm(visualTree, null, _manager, caller);
         }
     }
 }

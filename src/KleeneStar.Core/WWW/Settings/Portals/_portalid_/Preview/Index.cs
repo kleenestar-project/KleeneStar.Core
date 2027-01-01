@@ -84,6 +84,23 @@ namespace KleeneStar.Core.WWW.Settings.Portals._portalid_.Preview
                 Content = _ => ProseText.ToDocument(item.Description),
                 Format = _ => TypeFormatContent.RichText
             });
+
+            var knowledge = _manager.GetKnowledgeClasses(item);
+
+            if (knowledge.Count > 0)
+            {
+                var names = string.Join(", ", knowledge.Select(ServicePortalForms.KnowledgeClassName));
+
+                panel.AddPrimary
+                (
+                    new ControlText()
+                    {
+                        Text = _ => "kleenestar.core:serviceportal.knowledge",
+                        TextColor = _ => new PropertyColorText(TypeColorText.Secondary)
+                    },
+                    new ControlText() { Text = _ => names }
+                );
+            }
         }
     }
 }

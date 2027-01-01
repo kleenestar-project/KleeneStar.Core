@@ -57,7 +57,7 @@ namespace KleeneStar.Core.WWW.Settings.Portals._portalid_
             }
 
             visualTree.Title = "kleenestar.core:serviceportal.edit";
-            ServicePortalForms.AddForm(visualTree, item);
+            ServicePortalForms.AddForm(visualTree, item, _manager, caller);
         }
     }
 }

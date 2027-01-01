@@ -62,7 +62,9 @@ namespace KleeneStar.Core.WebPortal
         /// </summary>
         /// <param name="visualTree">The visual tree.</param>
         /// <param name="item">The portal, or null for a new one.</param>
-        public static void AddForm(VisualTreeWebApp visualTree, ServicePortal item)
+        /// <param name="manager">The portal manager.</param>
+        /// <param name="caller">The caller.</param>
+        public static void AddForm(VisualTreeWebApp visualTree, ServicePortal item, IServicePortalManager manager, Guid caller)
         {
             var endpoint = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.ServicePortals.Index>();
 
@@ -124,10 +126,63 @@ namespace KleeneStar.Core.WebPortal
 
             form.Add(groups);
 
+            var knowledge = new PresetInputSelection("portal-portal-knowledge", item is null ? string.Empty : string.Join(";", item.KnowledgeClassIds ?? []))
+            {
+                Name = _ => "knowledgeClassIds",
+                Label = _ => "kleenestar.core:serviceportal.knowledge",
+                Help = _ => "kleenestar.core:serviceportal.knowledge.hint",
+                Placeholder = _ => "kleenestar.core:serviceportal.knowledge.none",
+                MultiSelect = _ => true
+            };
+
+            foreach (var cls in KnowledgeClasses(manager, caller, item))
+            {
+                knowledge.Add(new ControlFormItemInputSelectionItem(cls.Id.ToString())
+                {
+                    Text = _ => KnowledgeClassName(cls),
+                    Icon = _ => (global::WebExpress.WebCore.WebIcon.IIcon)cls.Icon ?? new IconBook()
+                });
+            }
+
+            form.Add(knowledge);
+
             form.Add(PortalFields.State("portal-portal-active", item is null || item.Active));
 
             form.AddPrimaryButton(new ControlFormItemButtonSubmit() { Text = _ => "kleenestar.core:servicerequest.save", Icon = _ => new IconCheck() });
             visualTree.Content.MainPanel.AddPrimary(form);
+        }
+
+        /// <summary>
+        /// Returns the name a knowledge class is chosen by: several workspaces have a class of
+        /// the same name.
+        /// </summary>
+        /// <param name="cls">The class.</param>
+        /// <returns>The name of the class and of its workspace.</returns>
+        public static string KnowledgeClassName(Class cls)
+        {
+            var workspace = CoreHub.WorkspaceManager.GetWorkspace(cls.WorkspaceId);
+
+            return workspace is null ? cls.Name : $"{cls.Name} ({workspace.Name})";
+        }
+
+        /// <summary>
+        /// Returns the classes the form offers: the candidates, and the ones the portal names
+        /// although they are none any more, so that they are shown and can be taken away.
+        /// </summary>
+        /// <param name="manager">The portal manager.</param>
+        /// <param name="caller">The caller.</param>
+        /// <param name="item">The portal, or null for a new one.</param>
+        /// <returns>The classes, ordered by name.</returns>
+        private static IEnumerable<Class> KnowledgeClasses(IServicePortalManager manager, Guid caller, ServicePortal item)
+        {
+            var candidates = manager.GetKnowledgeClasses(caller);
+
+            return candidates
+                .Concat((item?.KnowledgeClassIds ?? [])
+                    .Where(x => candidates.All(c => c.Id != x))
+                    .Select(x => CoreHub.ClassManager.GetClass(x))
+                    .Where(x => x is not null))
+                .OrderBy(KnowledgeClassName, StringComparer.OrdinalIgnoreCase);
         }
     }
 }

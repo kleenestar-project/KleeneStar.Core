@@ -70,6 +70,22 @@ namespace KleeneStar.Core.WebManager
         /// <summary>Returns the classes a service request can belong to.</summary>
         IReadOnlyList<Class> GetServiceRequestClasses(Guid callerId);
 
+        /// <summary>
+        /// Returns the classes whose articles can form the knowledge base of a portal.
+        /// </summary>
+        /// <param name="callerId">The account.</param>
+        /// <returns>The document classes; none for a caller who does not manage.</returns>
+        IReadOnlyList<Class> GetKnowledgeClasses(Guid callerId);
+
+        /// <summary>
+        /// Returns the classes that form the knowledge base of a portal at the moment. A class
+        /// that was archived, deleted or turned into something else since it was chosen is left
+        /// out.
+        /// </summary>
+        /// <param name="portal">The portal.</param>
+        /// <returns>The classes, ordered by name; none for a portal without a knowledge base.</returns>
+        IReadOnlyList<Class> GetKnowledgeClasses(ServicePortal portal);
+
         /// <summary>Returns the service requests.</summary>
         IReadOnlyList<ServiceRequest> GetServiceRequests(Guid callerId);
 
