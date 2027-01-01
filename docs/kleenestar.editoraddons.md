@@ -145,13 +145,13 @@ The reading view draws the content, so the add-ons in it come to life. Each incl
 
 ## On paper
 
-The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps the headings, paragraphs, lists, tables and columns of a document. An add-on that means something on paper is an `IPdfPlugin` of WebExpress, a `public sealed` class whose `[Name]` is the name of the add-on (`PageBreakPdfAddon`, `OrientationPdfAddon`); one without, but with a stored picture, is [that picture](#without-its-plugin), and any other block shows its content.
+The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps the headings, paragraphs, lists, tables and columns of a document. An add-on that means something on paper is an `IPdfPlugin` of WebExpress, a `public sealed` class whose `[Name]` is the name of the add-on (`PageBreakPdfAddon`, `OrientationPdfAddon`); one without, but with a stored picture or formula, is [that picture or its LaTeX](#without-its-plugin), and any other block shows its content.
 
 `ks-pagebreak` begins a page; several in a row leave no empty one. `ks-orientation` turns the pages of its content alone, and what follows returns to the orientation of the document. Within a table, a column, a list or a notice it has no page of its own and does nothing. In the browser's own print both work through `break-after` and named pages. The reading view shows nothing of either; the editor marks them.
 
 ## Without its plugin
 
-An add-on whose plugin is removed or not active stays in the document with its settings, but nobody registers it, and the framework draws it as nothing. One that keeps its picture as a file of the installation is shown by that picture instead (`missing.js`, `kleenestar.core.MissingAddons`), in the reading view and in the editor, and in the PDF (`PicturePdfAddon`, which reads attachments only, each as visible as its object). The core names no plugin for this; a plugin's block add-on takes part by the names of its settings:
+An add-on whose plugin is removed or not active stays in the document with its settings, but nobody registers it, and the framework draws it as nothing. One that keeps its picture as a file of the installation is shown by that picture instead (`missing.js`, `kleenestar.core.MissingAddons`), in the reading view and in the editor, and in the PDF (`PicturePdfAddon`, which reads attachments only, each as visible as its object). One that keeps a formula is shown by its LaTeX in the same places (`missing.js`; `WrittenFormulas` in the PDF), also within a sentence. The core names no plugin for this; a plugin's block add-on takes part by the names of its settings:
 
 |Setting|Meaning
 |-------|-------------------------------------------------------------------------------------------
@@ -159,6 +159,14 @@ An add-on whose plugin is removed or not active stays in the document with its s
 |`alt`  |The alternative text
 |`width`|The share of the line in percent: 20 to 95 in steps of five, or 100. The page knows no other and fills the line then. Blank for the natural size, two pixels of the file for each of the page
 |`align`|`left`, `center` or `right`; `wrap-left` or `wrap-right` for the side with the text flowing around it. In the PDF no text flows around it, it keeps its side
+
+A formula, as a block or within the text:
+
+|Setting|Meaning
+|-------|-------------------------------------------------------------------------------------------
+|`latex`|The formula as LaTeX, shown as it was written. An add-on with an `image` is shown by that
+|`align`|`left`, `center` or `right`, for a block
+|`tag`  |The number beside a block, without its brackets
 
 A picture that was deleted or may not be seen reads *The picture is not available*; the PDF leaves it out. The document is not changed: saving it without the plugin keeps the add-on, and with the plugin it is itself again.
 

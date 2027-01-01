@@ -18,7 +18,7 @@ namespace KleeneStar.Core.Test.WebReport
     /// <summary>
     /// Tests what the PDF export of an object (<see cref="PdfObjectExportFormat"/>) makes of a description
     /// written in the editor: its structure, and the pages its print add-ons <c>ks-pagebreak</c> and
-    /// <c>ks-orientation</c> begin and turn, and the picture of an add-on whose plugin is missing. The file
+    /// <c>ks-orientation</c> begin and turn, and the picture or the formula of an add-on whose plugin is missing. The file
     /// itself is read, not only the model behind it.
     /// </summary>
     [Collection("NonParallelTests")]
@@ -216,6 +216,54 @@ namespace KleeneStar.Core.Test.WebReport
         }
 
         /// <summary>
+        /// Tests that a formula whose plugin is missing is its LaTeX, at the side and with the number the
+        /// page shows, and within a sentence a part of it.
+        /// </summary>
+        [Fact]
+        public void FormulaOfMissingAddOn()
+        {
+            static string Formula(string align) => AddOn("x-gone", $"{{\"latex\":\" \\\\frac{{a}}{{b}} \",\"align\":\"{align}\",\"size\":\"100\",\"tag\":\"3\"}}");
+
+            var inline = AddOn("x-gone-inline", "{\"latex\":\"x^2\"}").Replace("\"inline\":false", "\"inline\":true");
+            var document = PdfObjectExportFormat.ToPdf(Record(Document
+            (
+                Formula("left"), Formula("center"), Formula("right"), Node("p", Text("where "), inline, Text(" grows")), Node("ul", Node("li", Formula("left")))
+            )));
+            var blocks = Description(document);
+
+            Assert.Equal([@"\frac{a}{b} (3)", @"\frac{a}{b} (3)", @"\frac{a}{b} (3)", "where x^2 grows"], blocks.Take(4).Select(x => Assert.IsType<PdfBlockElementParagraph>(x).PlainText));
+
+            var runs = new File(document).Runs(0);
+            var formulas = runs.Where(x => x.Text.StartsWith(@"\\frac", StringComparison.Ordinal)).ToList();
+
+            Assert.Equal(4, formulas.Count);
+            Assert.True(formulas[0].X < formulas[1].X && formulas[1].X < formulas[2].X);
+            Assert.NotEqual(runs.First(x => x.Text.StartsWith("where", StringComparison.Ordinal)).Font, formulas[0].Font);
+        }
+
+        /// <summary>
+        /// Tests that a formula somebody else puts on paper is left to them, and that one without LaTeX, one
+        /// with a picture and one with a content of its own are no formulas.
+        /// </summary>
+        [Fact]
+        public void WithoutMissingFormula()
+        {
+            foreach (var node in new[]
+            {
+                AddOn("ks-pagebreak", "{\"latex\":\"x\"}"),
+                AddOn("x-gone", "{\"latex\":\" \"}"),
+                AddOn("x-gone", "{\"latex\":2}"),
+                AddOn("x-gone", "{\"latex\":\"x\",\"image\":\"/a.png\"}"),
+                AddOn("x-gone", "{\"latex\":\"x\"}", Node("p", Text("content")))
+            })
+            {
+                var value = Document(node);
+
+                Assert.Same(value, WrittenFormulas.ToLatex(value));
+            }
+        }
+
+        /// <summary>
         /// Tests that whatever holds no such add-on is converted exactly as it is stored.
         /// </summary>
         /// <param name="value">The stored value.</param>
@@ -224,10 +272,13 @@ namespace KleeneStar.Core.Test.WebReport
         [InlineData("")]
         [InlineData("plain text with an \"image\"")]
         [InlineData("{ broken \"image\"")]
+        [InlineData("plain text with a \"latex\"")]
+        [InlineData("{ broken \"latex\"")]
         [InlineData("""{"version":1,"doc":{"type":"doc","children":[{"type":"p","children":[{"type":"image","children":[],"attrs":{"src":"/a.png"}}]}]}}""")]
         public void WithoutMissingAddOn(string value)
         {
             Assert.Same(value, PicturePdfAddon.Adopt(value));
+            Assert.Same(value, WrittenFormulas.ToLatex(value));
         }
 
         /// <summary>

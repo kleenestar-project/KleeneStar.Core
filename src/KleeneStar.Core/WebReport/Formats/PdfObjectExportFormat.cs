@@ -28,7 +28,8 @@ namespace KleeneStar.Core.WebReport.Formats
     /// <c>object.export.pdf.footer</c>. Headings, lists, tables, columns and formatting of an editor
     /// document are kept; its add-ons <c>ks-pagebreak</c> and <c>ks-orientation</c> begin and turn pages
     /// (<see cref="PageBreakPdfAddon"/>, <see cref="OrientationPdfAddon"/>), and one whose plugin is missing
-    /// is its picture (<see cref="PicturePdfAddon"/>).
+    /// is its picture (<see cref="PicturePdfAddon"/>) or its formula as it was written
+    /// (<see cref="WrittenFormulas"/>).
     /// </remarks>
     public sealed class PdfObjectExportFormat : IObjectExportFormat
     {
@@ -135,7 +136,7 @@ namespace KleeneStar.Core.WebReport.Formats
         /// <returns>The blocks.</returns>
         private static IEnumerable<PdfBlockElement> Prose(string value)
         {
-            return EditorContent.ConvertToPdf(PicturePdfAddon.Adopt(ObjectReferences.ToLinks(value))).Elements;
+            return EditorContent.ConvertToPdf(PicturePdfAddon.Adopt(WrittenFormulas.ToLatex(ObjectReferences.ToLinks(value)))).Elements;
         }
 
         /// <summary>

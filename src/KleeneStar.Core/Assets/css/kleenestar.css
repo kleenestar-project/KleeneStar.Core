@@ -2495,6 +2495,33 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     width: 100%;
 }
 
+/* the LaTeX that stands for a formula nobody can draw, with the lines its author broke */
+.ks-addon-latex {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.ks-addon-formula {
+    align-items: baseline;
+    display: flex;
+    gap: 1rem;
+}
+
+.ks-addon-formula[data-align="center"] {
+    justify-content: center;
+}
+
+.ks-addon-formula[data-align="right"] {
+    justify-content: flex-end;
+}
+
+/* read within a text it is part of the line and breaks with it */
+.wx-content-inline:has(.ks-addon-latex),
+.wx-content-inline:has(.ks-addon-latex) > .wx-addon-body-widget {
+    display: inline;
+    padding: 0 !important;
+}
+
 /* -------------------------------------------------------------- saved searches */
 
 /* the save and share buttons of the search page (SavedSearchAdvancedSearch), placed by the

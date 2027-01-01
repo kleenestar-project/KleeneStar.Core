@@ -560,3 +560,36 @@ test("only what nobody has drawn is replaced, and only by a file of the installa
     assert.deepEqual([there, drawn, bare, ...foreign].flatMap((x) => x.querySelectorAll("img")), []);
     assert.equal(drawn.textContent, "text");
 });
+
+test("a formula without its plugin is shown by its LaTeX, reading and editing", () => {
+    const page = load();
+
+    for (const editor of [false, true]) {
+        const block = stored(page, { "addon-id": "x-gone", latex: " \\frac{a}{b} ", align: "right", size: "150", tag: " 3 " }, editor);
+        const inline = page.body.appendChild(page.element("span", { class: editor ? "wx-addon-inline-frame" : "wx-content-inline", "data-addon-id": "x-gone-inline", "data-latex": "x<b>^2" },
+            page.element("span", { class: "card-body p-2 wx-addon-body-widget" })));
+
+        page.changed();
+        page.changed();
+
+        const formula = block.querySelector(".ks-addon-formula");
+
+        assert.equal(formula.attributes["data-align"], "right");
+        assert.deepEqual(formula.children.map((x) => [x.tag, x.textContent]), [["code", "\\frac{a}{b}"], ["span", "(3)"]]);
+        assert.equal(formula.closest(".wx-addon-body-widget") !== null, editor);
+        assert.equal(block.querySelectorAll("code").length, 1);
+
+        // within a text it is the LaTeX alone, and never read as markup
+        assert.deepEqual(inline.querySelector(".wx-addon-body-widget").childNodes.map((x) => [x.tag, x.textContent, x.children.length]), [["code", "x<b>^2", 0]]);
+    }
+});
+
+test("a formula its plugin draws, an empty one and one with a picture keep their LaTeX to themselves", () => {
+    const page = load({ framework: { "x-there": {} } });
+    const blocks = [{ "addon-id": "x-there", latex: "x" }, { "addon-id": "x-gone", latex: " " }, { "addon-id": "x-gone", latex: "x", image: "/files?id=1" }].map((x) => stored(page, x));
+
+    page.changed();
+
+    assert.deepEqual(blocks.flatMap((x) => x.querySelectorAll("code")), []);
+    assert.equal(blocks[2].querySelectorAll("img").length, 1);
+});
