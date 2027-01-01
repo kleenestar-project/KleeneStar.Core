@@ -131,6 +131,8 @@ webexpress.webui.I18N.register("de", "kleenestar.core", {
     "editor.addon.orientation.landscape": "Querformat",
     "editor.addon.orientation.portrait": "Hochformat",
     "editor.addon.orientation.content": "Inhalt der gedrehten Seiten hier eingeben.",
+    "editor.addon.missing.alt": "Bild",
+    "editor.addon.missing.gone": "Das Bild ist nicht verfügbar.",
     "editor.addon.status.label": "Status-Label",
     "editor.addon.status.description": "Ein farbiges Label im Text, z. B. IN ARBEIT oder FREIGEGEBEN.",
     "editor.addon.status.text": "Text",

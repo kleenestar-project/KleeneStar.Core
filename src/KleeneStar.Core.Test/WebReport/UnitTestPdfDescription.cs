@@ -1,8 +1,11 @@
 ﻿using KleeneStar.Core.WebReport;
 using KleeneStar.Core.WebReport.Formats;
+using KleeneStar.Model.Entities;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,7 +18,8 @@ namespace KleeneStar.Core.Test.WebReport
     /// <summary>
     /// Tests what the PDF export of an object (<see cref="PdfObjectExportFormat"/>) makes of a description
     /// written in the editor: its structure, and the pages its print add-ons <c>ks-pagebreak</c> and
-    /// <c>ks-orientation</c> begin and turn. The file itself is read, not only the model behind it.
+    /// <c>ks-orientation</c> begin and turn, and the picture of an add-on whose plugin is missing. The file
+    /// itself is read, not only the model behind it.
     /// </summary>
     [Collection("NonParallelTests")]
     public class UnitTestPdfDescription : IDisposable
@@ -27,7 +31,7 @@ namespace KleeneStar.Core.Test.WebReport
         /// </summary>
         public UnitTestPdfDescription()
         {
-            foreach (var plugin in new IPdfPlugin[] { new PageBreakPdfAddon(), new OrientationPdfAddon() })
+            foreach (var plugin in new IPdfPlugin[] { new PageBreakPdfAddon(), new OrientationPdfAddon(), new PicturePdfAddon() })
             {
                 var name = plugin.GetType().CustomAttributes.Single(x => x.AttributeType == typeof(NameAttribute))
                     .ConstructorArguments[0].Value.ToString();
@@ -148,6 +152,124 @@ namespace KleeneStar.Core.Test.WebReport
             Assert.Equal(["p", "l", "l", "p"], file.Pages);
             Assert.Equal([1, 2], new[] { "one", "two" }.Select(file.PageOf));
             Assert.Contains(file.Runs(3), x => x.Text.Length > 0);
+        }
+
+        /// <summary>
+        /// Tests that an add-on whose plugin is missing is its picture, in the size and at the side the page
+        /// shows it, that a picture the reader may not see, a deleted one and a foreign one are left out,
+        /// and that an add-on somebody else puts on paper is left to them.
+        /// </summary>
+        [Fact]
+        public void PictureOfMissingAddOn()
+        {
+            const string Database = nameof(PictureOfMissingAddOn);
+
+            CoreHubFixture.Initialize(Database);
+
+            var (workspaceId, classId, levelId, pageId, secretId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+            using (var db = CoreHubFixture.CreateDbContext(Database))
+            {
+                db.Workspaces.Add(new Workspace { Id = workspaceId, Key = "DOC", Name = "Docs" });
+                db.Classes.Add(new Class { Id = classId, Name = "Page", WorkspaceId = workspaceId });
+                db.SecurityLevels.Add(new SecurityLevel { Id = levelId, Name = "Closed", ClassId = classId });
+                db.Objects.Add(new Model.Entities.Object { Id = pageId, Key = "DOC-1", Summary = "Page", WorkspaceId = workspaceId, ClassId = classId });
+                db.Objects.Add(new Model.Entities.Object { Id = secretId, Key = "DOC-2", Summary = "Secret", WorkspaceId = workspaceId, ClassId = classId, SecurityLevelId = levelId });
+                db.SaveChanges();
+            }
+
+            string Picture(Guid id, string width = "", string align = "left", string name = "x-gone", string host = "")
+            {
+                return AddOn(name, $"{{\"image\":\"{host}/kleenestar/attachments/preview?id={id}\",\"alt\":\"How it works\",\"width\":\"{width}\",\"align\":\"{align}\"}}");
+            }
+
+            Attachment open;
+            Attachment secret;
+
+            using (CoreHub.SecurityLevelManager.BeginUnrestricted())
+            {
+                open = CoreHub.AttachmentManager.Add(pageId, "a.png", "image/png", Png(400, 200), null, null);
+                secret = CoreHub.AttachmentManager.Add(secretId, "b.png", "image/png", Png(400, 200), null, null);
+            }
+
+            // 400 pixels of the file are 200 of the page, which are 150 points
+            var natural = Pictures(Picture(open.Id));
+            var half = Pictures(Picture(open.Id, "50", "right"));
+            var noNumber = Pictures(Picture(open.Id, "NaN"));
+            var nested = Pictures(Node("ul", Node("li", Node("p", Text("item")), Picture(open.Id))));
+
+            Assert.Equal((150f, 75f), (Assert.Single(natural).Width, natural[0].Height));
+            Assert.Equal((241f, 120.5f), (Assert.Single(half).Width, half[0].Height));
+            Assert.True(half[0].X > natural[0].X);
+            Assert.Equal(natural, noNumber);
+            Assert.Single(nested);
+
+            Assert.Empty(Pictures(Picture(secret.Id)));
+            Assert.Empty(Pictures(Picture(Guid.NewGuid())));
+            Assert.Empty(Pictures(Picture(open.Id, host: "https://example.com")));
+            Assert.Empty(Pictures(Picture(open.Id, host: "/")));
+            Assert.Empty(Pictures(AddOn("x-gone", "{\"image\":\"\"}")));
+            Assert.Empty(Pictures(Picture(open.Id, name: "ks-pagebreak")));
+        }
+
+        /// <summary>
+        /// Tests that whatever holds no such add-on is converted exactly as it is stored.
+        /// </summary>
+        /// <param name="value">The stored value.</param>
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("plain text with an \"image\"")]
+        [InlineData("{ broken \"image\"")]
+        [InlineData("""{"version":1,"doc":{"type":"doc","children":[{"type":"p","children":[{"type":"image","children":[],"attrs":{"src":"/a.png"}}]}]}}""")]
+        public void WithoutMissingAddOn(string value)
+        {
+            Assert.Same(value, PicturePdfAddon.Adopt(value));
+        }
+
+        /// <summary>
+        /// Returns the pictures drawn in the file of a description of one node.
+        /// </summary>
+        /// <param name="node">The node.</param>
+        /// <returns>Their width, height and distance from the left, in points.</returns>
+        private static List<(float Width, float Height, float X)> Pictures(string node)
+        {
+            var file = new File(PdfObjectExportFormat.ToPdf(Record(Document(Node("p", Text("before")), node))));
+
+            float Number(Capture value) => float.Parse(value.Value, CultureInfo.InvariantCulture);
+
+            return [.. Regex.Matches(file.Raw, @"([\d.]+) 0 0 ([\d.]+) ([\d.-]+) [\d.-]+ cm /\w+ Do").Select(x => (Number(x.Groups[1]), Number(x.Groups[2]), Number(x.Groups[3])))];
+        }
+
+        /// <summary>
+        /// Writes a black picture.
+        /// </summary>
+        private static byte[] Png(int width, int height)
+        {
+            static byte[] Chunk(string type, byte[] data)
+            {
+                var length = new byte[4];
+
+                BinaryPrimitives.WriteInt32BigEndian(length, data.Length);
+
+                // nobody here reads the checksum
+                return [.. length, .. Encoding.ASCII.GetBytes(type), .. data, 0, 0, 0, 0];
+            }
+
+            var header = new byte[13];
+
+            BinaryPrimitives.WriteInt32BigEndian(header, width);
+            BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+            (header[8], header[9]) = (8, 2);
+
+            using var pixels = new System.IO.MemoryStream();
+
+            using (var stream = new ZLibStream(pixels, CompressionLevel.Fastest, true))
+            {
+                stream.Write(new byte[height * (width * 3 + 1)]);
+            }
+
+            return [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Chunk("IHDR", header), .. Chunk("IDAT", pixels.ToArray()), .. Chunk("IEND", [])];
         }
 
         /// <summary>

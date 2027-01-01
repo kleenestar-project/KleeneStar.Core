@@ -27,7 +27,8 @@ namespace KleeneStar.Core.WebReport.Formats
     /// <see cref="EditorContent.ConvertToPdf"/>, replies indented), footer
     /// <c>object.export.pdf.footer</c>. Headings, lists, tables, columns and formatting of an editor
     /// document are kept; its add-ons <c>ks-pagebreak</c> and <c>ks-orientation</c> begin and turn pages
-    /// (<see cref="PageBreakPdfAddon"/>, <see cref="OrientationPdfAddon"/>).
+    /// (<see cref="PageBreakPdfAddon"/>, <see cref="OrientationPdfAddon"/>), and one whose plugin is missing
+    /// is its picture (<see cref="PicturePdfAddon"/>).
     /// </remarks>
     public sealed class PdfObjectExportFormat : IObjectExportFormat
     {
@@ -112,7 +113,7 @@ namespace KleeneStar.Core.WebReport.Formats
             }
             else
             {
-                document.Add(EditorContent.ConvertToPdf(ObjectReferences.ToLinks(record.Description)).Elements);
+                document.Add(Prose(record.Description));
             }
 
             if (record.Fields.Count > 0)
@@ -125,6 +126,16 @@ namespace KleeneStar.Core.WebReport.Formats
             document.Add(Comments(record, T));
 
             return document;
+        }
+
+        /// <summary>
+        /// Converts a document of the editor.
+        /// </summary>
+        /// <param name="value">The stored document.</param>
+        /// <returns>The blocks.</returns>
+        private static IEnumerable<PdfBlockElement> Prose(string value)
+        {
+            return EditorContent.ConvertToPdf(PicturePdfAddon.Adopt(ObjectReferences.ToLinks(value))).Elements;
         }
 
         /// <summary>
@@ -191,7 +202,7 @@ namespace KleeneStar.Core.WebReport.Formats
                     continue;
                 }
 
-                foreach (var block in EditorContent.ConvertToPdf(ObjectReferences.ToLinks(comment.Content)).Elements)
+                foreach (var block in Prose(comment.Content))
                 {
                     if (block is PdfBlockElementParagraph paragraph)
                     {

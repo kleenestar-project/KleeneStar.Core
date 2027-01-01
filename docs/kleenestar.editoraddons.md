@@ -31,7 +31,7 @@ The framework migration delegates `ks-toc` and `ks-status` to WebExpress's `toc`
 
 The document stores an add-on as a node `{ type: "addon", attrs: { name, data, inline, container } }` - its **name and its properties, nothing it displays**. The editor and the reading view (`ControlContent`, client side) both draw it anew through the add-on's `renderer`, and a controller registered for the rendered element (`webexpress.webui.Controller.registerClass`) brings it to life. So a list in a page is as current as the issues it names, every time the page is opened, and a saved document never carries a stale copy of somebody else's data.
 
-The application definitions live in `Assets/js/editor/addons/` - written like the framework's own add-ons: `common.js` (the helpers singleton `kleenestar.core.EditorAddons`), then one file per add-on with its registration and its control (`object.js` `kleenestar.core.ObjectAddonCtrl`, `list.js` `ListAddonCtrl`, `count.js` `CountAddonCtrl`, `news.js` `NewsAddonCtrl`, `children.js` `ChildrenAddonCtrl`, `related.js` `RelatedAddonCtrl`, `include.js` `IncludeAddonCtrl`, `history.js` `HistoryAddonCtrl`, `labels.js` `LabelsAddonCtrl`, `gantt.js` `GanttAddonCtrl`, `print.js` the page break and the orientation, `legacy.js` the `ks-toc`/`ks-status` delegations, `callout.js`) - included on every page of the application with the client translations it is labelled with (`IncludeEditorAddonsScript`: `Assets/js/i18n/en.js`, `de.js`, keys `kleenestar.core:editor.addon.*`) - every page, because documents are edited in dialogs and read in panes on pages that are no object page, and an add-on the registry does not know is drawn as nothing. The looks are in `kleenestar.css` under *editor add-ons*.
+The application definitions live in `Assets/js/editor/addons/` - written like the framework's own add-ons: `common.js` (the helpers singleton `kleenestar.core.EditorAddons`), then one file per add-on with its registration and its control (`object.js` `kleenestar.core.ObjectAddonCtrl`, `list.js` `ListAddonCtrl`, `count.js` `CountAddonCtrl`, `news.js` `NewsAddonCtrl`, `children.js` `ChildrenAddonCtrl`, `related.js` `RelatedAddonCtrl`, `include.js` `IncludeAddonCtrl`, `history.js` `HistoryAddonCtrl`, `labels.js` `LabelsAddonCtrl`, `gantt.js` `GanttAddonCtrl`, `print.js` the page break and the orientation, `legacy.js` the `ks-toc`/`ks-status` delegations, `callout.js`; `missing.js` stands in for [add-ons without their plugin](#without-its-plugin)) - included on every page of the application with the client translations it is labelled with (`IncludeEditorAddonsScript`: `Assets/js/i18n/en.js`, `de.js`, keys `kleenestar.core:editor.addon.*`) - every page, because documents are edited in dialogs and read in panes on pages that are no object page, and an add-on the registry does not know is drawn as nothing. The looks are in `kleenestar.css` under *editor add-ons*.
 
 ## Where the data comes from
 
@@ -145,9 +145,22 @@ The reading view draws the content, so the add-ons in it come to life. Each incl
 
 ## On paper
 
-The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps the headings, paragraphs, lists, tables and columns of a document. An add-on that means something on paper is an `IPdfPlugin` of WebExpress, a `public sealed` class whose `[Name]` is the name of the add-on (`PageBreakPdfAddon`, `OrientationPdfAddon`); any other block shows its content.
+The PDF export of an object (`WebReport/Formats/PdfObjectExportFormat`) keeps the headings, paragraphs, lists, tables and columns of a document. An add-on that means something on paper is an `IPdfPlugin` of WebExpress, a `public sealed` class whose `[Name]` is the name of the add-on (`PageBreakPdfAddon`, `OrientationPdfAddon`); one without, but with a stored picture, is [that picture](#without-its-plugin), and any other block shows its content.
 
 `ks-pagebreak` begins a page; several in a row leave no empty one. `ks-orientation` turns the pages of its content alone, and what follows returns to the orientation of the document. Within a table, a column, a list or a notice it has no page of its own and does nothing. In the browser's own print both work through `break-after` and named pages. The reading view shows nothing of either; the editor marks them.
+
+## Without its plugin
+
+An add-on whose plugin is removed or not active stays in the document with its settings, but nobody registers it, and the framework draws it as nothing. One that keeps its picture as a file of the installation is shown by that picture instead (`missing.js`, `kleenestar.core.MissingAddons`), in the reading view and in the editor, and in the PDF (`PicturePdfAddon`, which reads attachments only, each as visible as its object). The core names no plugin for this; a plugin's block add-on takes part by the names of its settings:
+
+|Setting|Meaning
+|-------|-------------------------------------------------------------------------------------------
+|`image`|The path of the picture, an address that works without the plugin (an attachment). Another host is never asked.
+|`alt`  |The alternative text
+|`width`|The share of the line in percent: 20 to 95 in steps of five, or 100. The page knows no other and fills the line then. Blank for the natural size, two pixels of the file for each of the page
+|`align`|`left`, `center` or `right`
+
+A picture that was deleted or may not be seen reads *The picture is not available*; the PDF leaves it out. The document is not changed: saving it without the plugin keeps the add-on, and with the plugin it is itself again.
 
 ## Traps the implementation handles
 

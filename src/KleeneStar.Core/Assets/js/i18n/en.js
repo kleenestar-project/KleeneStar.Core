@@ -131,6 +131,8 @@ webexpress.webui.I18N.register("en", "kleenestar.core", {
     "editor.addon.orientation.landscape": "Landscape",
     "editor.addon.orientation.portrait": "Portrait",
     "editor.addon.orientation.content": "Put the content of the turned pages here.",
+    "editor.addon.missing.alt": "Picture",
+    "editor.addon.missing.gone": "The picture is not available.",
     "editor.addon.status.label": "Status label",
     "editor.addon.status.description": "A coloured label in the text, e.g. IN PROGRESS or APPROVED.",
     "editor.addon.status.text": "Text",

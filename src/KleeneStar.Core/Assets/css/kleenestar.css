@@ -2462,6 +2462,34 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     }
 }
 
+/* -------------------------------------------------------------- an add-on without its plugin */
+
+/* the picture that stands for an add-on nobody can draw (missing.js) */
+.ks-addon-picture {
+    display: flex;
+}
+
+.ks-addon-picture[data-align="center"] {
+    justify-content: center;
+}
+
+.ks-addon-picture[data-align="right"] {
+    justify-content: flex-end;
+}
+
+/* the files are drawn on white, in the dark theme too */
+.ks-addon-picture > img {
+    align-self: flex-start;
+    background: #ffffff;
+    height: auto;
+    max-width: 100%;
+}
+
+/* the framework makes the block as wide as the setting says */
+.ks-addon-picture[data-width] > img {
+    width: 100%;
+}
+
 /* -------------------------------------------------------------- saved searches */
 
 /* the save and share buttons of the search page (SavedSearchAdvancedSearch), placed by the
