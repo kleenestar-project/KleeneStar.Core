@@ -489,3 +489,74 @@ test("the posts as tiles come newest first, and the button brings the next ones"
     assert.equal(news.querySelectorAll("button").length, 0);
     assert.deepEqual(news.querySelectorAll("a").map((x) => x.focused === true), [false, false, false, true, false]);
 });
+
+/** Puts an add-on into the page as the reading view does, or as the editor does within its frame. */
+function stored(page, settings, editor = false) {
+    const attributes = Object.fromEntries(Object.entries(settings).map(([name, value]) => ["data-" + name, value]));
+    const block = editor
+        ? page.element("div", { class: "wx-addon-frame card", ...attributes },
+            page.element("div", { class: "card-header wx-addon-header" }, "title"),
+            page.element("div", { class: "card-body wx-addon-body-widget" }))
+        : page.element("div", { class: "wx-content-addon", ...attributes });
+
+    return page.body.appendChild(block);
+}
+
+test("an add-on without its plugin is shown by the picture it has stored, reading and editing", () => {
+    const page = load();
+
+    for (const editor of [false, true]) {
+        const block = stored(page, { "addon-id": "x-gone", image: "/files?id=1", alt: " How it works ", width: "", align: "center" }, editor);
+
+        page.changed();
+        page.changed();
+
+        const [picture, ...others] = block.querySelectorAll("img");
+
+        assert.equal(others.length, 0);
+        assert.deepEqual([picture.attributes.src, picture.attributes.alt], ["/files?id=1", "How it works"]);
+        assert.equal(picture.closest(".ks-addon-picture").attributes["data-align"], "center");
+        assert.equal(picture.closest(".wx-addon-body-widget") !== null, editor);
+
+        // the file has two pixels for each of the page
+        picture.naturalWidth = 401;
+        picture.listeners.load();
+        assert.equal(picture.width, 201);
+
+        picture.listeners.error();
+        page.changed();
+        assert.equal(block.querySelectorAll("img").length, 0);
+        assert.deepEqual(texts(block, ".ks-addon-quiet"), ["The picture is not available."]);
+    }
+});
+
+test("a picture with a width fills its block, and one without a description is still named", () => {
+    const page = load({ language: "de" });
+    const block = stored(page, { "addon-id": "x-gone", image: "/files?id=1", alt: "", width: "50" });
+
+    page.changed();
+
+    const picture = block.querySelector("img");
+
+    picture.naturalWidth = 400;
+    picture.listeners.load();
+
+    assert.equal(picture.width, undefined);
+    assert.equal(picture.attributes.alt, "Bild");
+    assert.equal(picture.closest(".ks-addon-picture").attributes["data-width"], "50");
+});
+
+test("only what nobody has drawn is replaced, and only by a file of the installation", () => {
+    const page = load({ framework: { "x-there": {} } });
+    const there = stored(page, { "addon-id": "x-there", image: "/files?id=1" });
+    const drawn = stored(page, { "addon-id": "x-gone", image: "/files?id=1" });
+    const bare = stored(page, { "addon-id": "x-gone" });
+    const foreign = ["https://example.com/a.png", "//example.com/a.png", "/\\example.com/a.png", "/\t/example.com/a.png", "/\n/example.com/a.png", "/\r\\example.com/a.png", "javascript:alert(1)", "data:image/png;base64,AAAA", ""]
+        .map((image) => stored(page, { "addon-id": "x-gone", image }));
+
+    drawn.replaceChildren("text");
+    page.changed();
+
+    assert.deepEqual([there, drawn, bare, ...foreign].flatMap((x) => x.querySelectorAll("img")), []);
+    assert.equal(drawn.textContent, "text");
+});

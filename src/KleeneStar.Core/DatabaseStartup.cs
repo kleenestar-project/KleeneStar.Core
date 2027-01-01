@@ -72,8 +72,9 @@ namespace KleeneStar.Core
         /// replacements add would be missing and the host would start on a broken schema. A
         /// squashed migration that adds anything is therefore no replacement; a database of the
         /// retired id then fails its start with the explanation of <c>MigrateWithLegacyDbReset</c>
-        /// instead. Empty during the alpha phase, in which every change of the model is folded into
-        /// a new <c>InitialCreate</c> and no database is carried from version to version.
+        /// instead. Empty so far: the alpha phase folded every change of the model into a new
+        /// <c>InitialCreate</c> and carried no database over; since the beta phase that migration
+        /// stays and every change adds a migration of its own.
         /// </remarks>
         public static readonly IReadOnlyDictionary<string, string[]> RetiredMigrations =
             new Dictionary<string, string[]>(StringComparer.Ordinal);

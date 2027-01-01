@@ -153,6 +153,8 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
     const texts = {};
     const requests = [];
     const head = new Element("head");
+    const body = new Element("body");
+    const observers = [];
     const missing = new Set();
 
     /** Builds an element for a test. */
@@ -237,12 +239,22 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
     };
     const context = {
         webexpress, Node, console, URLSearchParams, URL,
+        MutationObserver: class {
+            constructor(callback) {
+                this.callback = callback;
+            }
+
+            observe() {
+                observers.push(this.callback);
+            }
+        },
         location: { pathname: "/kleenestar/new", origin: "https://intranet.example" },
         document: {
+            documentElement: body,
             createElement: (tag) => new Element(tag),
             createTextNode: (text) => new TextNode(text),
             querySelector: (selector) => head.querySelector(selector),
-            querySelectorAll: (selector) => head.querySelectorAll(selector)
+            querySelectorAll: (selector) => [...head.querySelectorAll(selector), ...body.querySelectorAll(selector)]
         },
         fetch: async (address) => {
             const uri = new URL(address);
@@ -263,7 +275,10 @@ export function load({ language = "en", page = "page-1", answer = () => ({}), fr
     [...files, ...scripts].forEach((file) => runInNewContext(readFileSync(file, "utf8"), context, { filename: file.pathname }));
 
     const result = {
-        addons, controllers, plugins, requests, missing, texts, files, element,
+        addons, controllers, plugins, requests, missing, texts, files, element, body,
+
+        /** Tells the scripts watching the page that its body has changed. */
+        changed: () => observers.forEach((x) => x()),
 
         /** Returns the key of the object an address leads to. */
         keyOf: (text) => context.kleenestar.core.EditorAddons.keyOf(text),

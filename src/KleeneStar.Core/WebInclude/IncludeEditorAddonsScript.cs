@@ -11,8 +11,9 @@ namespace KleeneStar.Core.WebInclude
     /// </summary>
     /// <remarks>
     /// Every page, because a document is edited in dialogs and read in panes on pages that are
-    /// no object page, and an add-on the registry does not know is drawn as nothing. The
-    /// translations come first: the add-ons resolve their labels when they register. The same
+    /// no object page, and an add-on the registry does not know is drawn as nothing but its
+    /// picture, if it has one (<c>missing.js</c>). The translations come first: the add-ons
+    /// resolve their labels when they register. The same
     /// two translation files are declared by <see cref="IncludeDashboardWidgetsScript"/> as well;
     /// registering them twice merges, it does not conflict.
     /// </remarks>
@@ -34,6 +35,7 @@ namespace KleeneStar.Core.WebInclude
     [Asset("/assets/js/editor/addons/legacy.js")]
     [Asset("/assets/js/editor/addons/callout.js")]
     [Asset("/assets/js/editor/addons/print.js")]
+    [Asset("/assets/js/editor/addons/missing.js")]
     public sealed class IncludeEditorAddonsScript : IInclude
     {
     }

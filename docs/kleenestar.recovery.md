@@ -26,7 +26,7 @@ A SQLite installation backs itself up (`WebMaintenance/DatabaseBackups`):
 1. Stop the installation.
 2. Keep the current database aside (`data/db/kleenestar.db` and its `-wal`/`-shm` files).
 3. Copy the chosen backup to `data/db/kleenestar.db`.
-4. Start the installation in the version that wrote the backup (see *Updating during the alpha phase*). There is no search index to rebuild.
+4. Start the installation in the version that wrote the backup, or in a newer one, which migrates it (see *Updating during the beta phase*). There is no search index to rebuild.
 
 What a running installation recovers on its own after a crash:
 
@@ -38,15 +38,15 @@ What a running installation recovers on its own after a crash:
 
 The migrations are tested to build the complete model from an empty database (`UnitTestRecovery`), and a backup is tested to hold the data and pass the check.
 
-## Updating during the alpha phase
+## Updating during the beta phase
 
-**An alpha version does not migrate the database of another one.** Until the alpha phase ends, every change of the model is folded into a new `InitialCreate`; migrations that carry a database from version to version begin after it. A start on a database of another version is refused and changes nothing: the log names the recorded migration and says that this build cannot upgrade it.
+**A beta version migrates the database of an earlier one.** The start applies the missing migrations before it serves anyone. Take a backup first: the way back to the earlier version is to restore it.
 
-To move on to a newer alpha version:
+The migrations begin at `20261229172220_InitialCreate`, so a database of an alpha version with this migration is carried over as it is. Alpha versions did not migrate: a database with an earlier `InitialCreate` is refused and left unchanged, and the log names the recorded migration and says that this build cannot upgrade it. To move such an installation to the beta:
 
 1. In the old version, export the workspaces (*Settings → General settings → General → Workspace export and import*, `kleenestar.transfer.md`). Accounts, groups, tenants and the settings of the installation are not part of the export.
 2. Stop the installation and move the database aside (`data/db/kleenestar.db` and its `-wal`/`-shm` files). Keep it: the old version still opens it.
-3. Start the new version. It creates an empty database with the base data.
+3. Start the beta version. It creates an empty database with the base data.
 4. Create accounts, groups and tenants again, with the names they had, and then import the workspaces: the import maps them by id or name and creates none.
 
 ## Archiving

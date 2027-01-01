@@ -89,7 +89,7 @@ The container needs no probe binary - the kubelet calls the endpoint itself:
 terminationGracePeriodSeconds: 45   # above ShutdownTimeoutSeconds (30), see Shutdown below
 containers:
   - name: kleenestar
-    image: rschwarzer/kleenestar:alpha
+    image: rschwarzer/kleenestar:beta
     ports:
       - name: http
         containerPort: 8080
