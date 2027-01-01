@@ -88,7 +88,7 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
                 CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Shares.Index>()?.Add(new WebExpress.WebCore.WebUri.UriQuery("object", @object.Id.ToString()))?.ToString()
             );
 
-            form.Add(new PortalFormTitle(null, "kleenestar.core:object.share.title"));
+            form.Add(new PortalFormTitle("kleenestar.core:object.share.title"));
             form.Add(selection);
             form.Add(new ControlFormItemInputText("object-share-message")
             {

@@ -63,7 +63,7 @@ namespace KleeneStar.Core.WebPortal
             var form = PortalDataForm.Create("organization-form", endpoint?.ToString(), TypeRestFormSuccess.FollowUri);
             var id = item?.Id.ToString() ?? string.Empty;
 
-            form.Add(new PortalFormTitle(null, item is null ? "kleenestar.core:organization.add" : "kleenestar.core:organization.edit"));
+            form.Add(new PortalFormTitle(item is null ? "kleenestar.core:organization.add" : "kleenestar.core:organization.edit"));
             form.Add(new PresetHiddenInput("organization-id") { Name = _ => "id", Value = _ => id });
             form.Add(new ControlFormItemInputText("organization-name")
             {

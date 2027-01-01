@@ -65,7 +65,7 @@ namespace KleeneStar.Core.WWW.Settings.Organizations._organizationid_.Delete
                 WebExpress.WebApp.WebControl.TypeRestFormSuccess.FollowUri
             );
 
-            form.Add(new PortalFormTitle(null, "kleenestar.core:organization.delete"));
+            form.Add(new PortalFormTitle("kleenestar.core:organization.delete"));
             form.Add(new ControlFormItemStaticText() { Text = _ => item.Name, Classes = ["fw-bold"] });
             form.Add(new ControlFormItemStaticText() { Text = _ => "kleenestar.core:organization.delete.description" });
             form.Add(new KleeneStar.Core.WebControl.PresetHiddenInput("organization-delete-id") { Name = _ => "id", Value = _ => item.Id.ToString() });

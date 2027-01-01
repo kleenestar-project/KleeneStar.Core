@@ -65,7 +65,7 @@ namespace KleeneStar.Core.WWW.Settings.Portals._portalid_.Delete
                 WebExpress.WebApp.WebControl.TypeRestFormSuccess.FollowUri
             );
 
-            form.Add(new PortalFormTitle(null, "kleenestar.core:serviceportal.delete"));
+            form.Add(new PortalFormTitle("kleenestar.core:serviceportal.delete"));
             form.Add(new ControlFormItemStaticText() { Text = _ => item.Name, Classes = ["fw-bold"] });
             form.Add(new ControlFormItemStaticText() { Text = _ => "kleenestar.core:serviceportal.delete.description" });
             form.Add(new KleeneStar.Core.WebControl.PresetHiddenInput("portal-portal-delete-id") { Name = _ => "id", Value = _ => item.Id.ToString() });

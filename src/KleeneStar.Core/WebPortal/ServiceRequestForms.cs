@@ -77,7 +77,7 @@ namespace KleeneStar.Core.WebPortal
             var issue = Page("issue", null);
             var request = Page("form", null);
 
-            general.Add(new PortalFormTitle(null, title));
+            general.Add(new PortalFormTitle(title));
             general.Add(new PresetHiddenInput("portal-servicerequest-id")
             {
                 Name = _ => "id",
