@@ -918,6 +918,9 @@ in the core, reading stays with the grants and the security level.
   their account. At most 100 recipients at a time; a wrong address refuses the whole request
   before anything is shared. The mail never holds content, and of an object with a security level
   only the key goes to a recipient who is not known to be cleared (`WebPortal/ObjectShareNotices`).
+- **Another place.** An object that is read elsewhere, as an article of a knowledge base is in the
+  portal, is shared with a `SharePlace`: it names the address the notification and the mail lead to
+  and decides who reads the object there.
 
 ### Object Management - Export (Modal)
 

@@ -103,14 +103,15 @@ namespace KleeneStar.Core.WebPortal
         /// <param name="message">What whoever shares adds, or null.</param>
         /// <param name="mailed">Whether they are written to as well, so that their own e-mail
         /// notification does not repeat it.</param>
-        public static void Notify(ObjectEntity @object, Guid senderId, IEnumerable<Identity> accounts, string message, bool mailed)
+        /// <param name="place">Where the object is read, or null for its page in KleeneStar.</param>
+        public static void Notify(ObjectEntity @object, Guid senderId, IEnumerable<Identity> accounts, string message, bool mailed, SharePlace place = null)
         {
             var subject = NotificationSubject.Describe(@object);
             var text = string.IsNullOrWhiteSpace(message) ? Received : message.Trim();
 
             foreach (var account in accounts)
             {
-                if (!MayRead(@object, account.Id))
+                if (!MayRead(@object, account.Id, place))
                 {
                     continue;
                 }
@@ -122,8 +123,8 @@ namespace KleeneStar.Core.WebPortal
                 (
                     Title,
                     text,
-                    subject?.Label,
-                    subject?.TargetUri,
+                    place?.Label ?? subject?.Label,
+                    place?.Address ?? subject?.TargetUri,
                     subject?.IconUri,
                     out _,
                     mail: !mailed,
@@ -157,11 +158,12 @@ namespace KleeneStar.Core.WebPortal
         /// <param name="message">What whoever shares adds, or null.</param>
         /// <param name="request">The request, whose origin and language stand in where neither the
         /// configuration nor the recipient names one.</param>
+        /// <param name="place">Where the object is read, or null for its page in KleeneStar.</param>
         /// <returns>The number of mails handed over.</returns>
-        public static int Mail(ObjectEntity @object, Guid senderId, IEnumerable<Identity> accounts, IEnumerable<string> addresses, string message, IRequest request)
+        public static int Mail(ObjectEntity @object, Guid senderId, IEnumerable<Identity> accounts, IEnumerable<string> addresses, string message, IRequest request, SharePlace place = null)
         {
             var sender = CoreHub.IdentityManager.GetIdentity(senderId)?.Name ?? "KleeneStar";
-            var link = PublicAddress.Anchor(NotificationSubject.Describe(@object)?.TargetUri, request);
+            var link = PublicAddress.Anchor(place?.Address ?? NotificationSubject.Describe(@object)?.TargetUri, request);
             var fallback = request?.Culture ?? CultureInfo.CurrentCulture;
             var share = Guid.NewGuid();
             var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -196,7 +198,7 @@ namespace KleeneStar.Core.WebPortal
                     ? CultureInfo.GetCultureInfo(language.Code)
                     : fallback;
 
-                Send(account.Email.Trim(), culture, TitleFor(@object, account.Id));
+                Send(account.Email.Trim(), culture, TitleFor(@object, account.Id, place));
             }
 
             foreach (var address in addresses)
@@ -213,10 +215,11 @@ namespace KleeneStar.Core.WebPortal
         /// </summary>
         /// <param name="object">The object.</param>
         /// <param name="identityId">The account written to, or null for an address.</param>
+        /// <param name="place">Where the object is read, or null for its page in KleeneStar.</param>
         /// <returns>The title.</returns>
-        public static string TitleFor(ObjectEntity @object, Guid? identityId)
+        public static string TitleFor(ObjectEntity @object, Guid? identityId, SharePlace place = null)
         {
-            var known = @object.SecurityLevelId is null || (identityId is Guid id && MayRead(@object, id));
+            var known = @object.SecurityLevelId is null || (identityId is Guid id && MayRead(@object, id, place));
 
             return known && !string.IsNullOrWhiteSpace(@object.Summary) ? @object.Summary : @object.Key;
         }
@@ -232,8 +235,13 @@ namespace KleeneStar.Core.WebPortal
         }
 
         // asked as the account itself, so its grants and its clearance both count
-        private static bool MayRead(ObjectEntity @object, Guid identityId)
+        private static bool MayRead(ObjectEntity @object, Guid identityId, SharePlace place)
         {
+            if (place is not null)
+            {
+                return place.MayRead(identityId);
+            }
+
             using var acting = CoreHub.SessionManager.BeginIdentity(identityId);
 
             return CoreHub.ObjectManager.GetObject(@object.Id) is not null;

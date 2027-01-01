@@ -150,6 +150,39 @@ namespace KleeneStar.Core.Test.WebPortal
         }
 
         /// <summary>
+        /// Verifies that a share of an object that is read elsewhere leads there, and asks that place
+        /// who reads it.
+        /// </summary>
+        [Fact]
+        public void AnotherPlaceNamesItsReadersAndItsAddress()
+        {
+            // arrange
+            var place = new SharePlace("Policy", "https://example.com/portal/policy", x => x == _german.Id);
+            _object.SecurityLevelId = Guid.NewGuid();
+
+            // act
+            ObjectShareNotices.Notify(_object, _sharer.Id, [_german, _mute], null, mailed: false, place);
+            ObjectShareNotices.Mail(_object, _sharer.Id, [_german], ["guest@example.com"], null, null, place);
+
+            // validation
+            Assert.Equal("Travel policy", ObjectShareNotices.TitleFor(_object, _german.Id, place));
+            Assert.Equal("OSN-1", ObjectShareNotices.TitleFor(_object, _mute.Id, place));
+            Assert.Equal("OSN-1", ObjectShareNotices.TitleFor(_object, null, place));
+            Assert.Equal(2, _sender.Sent.Count);
+            Assert.All(_sender.Sent, x => Assert.Contains(place.Address, x.Body));
+
+            using (CoreHub.SessionManager.BeginIdentity(_mute.Id))
+            {
+                Assert.Empty(CoreHub.NotificationCenterManager.GetNotifications(null));
+            }
+
+            using var acting = CoreHub.SessionManager.BeginIdentity(_german.Id);
+            var notification = Assert.Single(CoreHub.NotificationCenterManager.GetNotifications(null));
+            Assert.Equal(place.Address, notification.TargetUri);
+            Assert.Equal(place.Label, notification.Subject);
+        }
+
+        /// <summary>
         /// Verifies that a share by nobody known is stored without an actor: the empty id is no
         /// account, and the notification would be lost to the foreign key.
         /// </summary>
