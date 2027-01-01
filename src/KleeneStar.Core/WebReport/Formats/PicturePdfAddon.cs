@@ -136,10 +136,11 @@ namespace KleeneStar.Core.WebReport.Formats
                     Width = float.TryParse(Setting(element, "width"), CultureInfo.InvariantCulture, out var share) && float.IsFinite(share)
                         ? LineWidth * Math.Clamp(share, 1, 100) / 100
                         : PixelWidth(content) * PointsPerPixel,
+                    // on paper no text flows around a picture, it keeps its side
                     Align = Setting(element, "align") switch
                     {
                         "center" => PdfTextAlign.Center,
-                        "right" => PdfTextAlign.Right,
+                        "right" or "wrap-right" => PdfTextAlign.Right,
                         _ => PdfTextAlign.Left
                     }
                 }

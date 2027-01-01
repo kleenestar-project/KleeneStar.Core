@@ -2490,6 +2490,11 @@ html:not([data-wx-theme="dark"]) body:has(.ks-object-engagement, .wx-kleenestar-
     width: 100%;
 }
 
+/* it has no rule for the full line, and a block the text flows around shrinks to its content */
+:is(.wx-addon-frame, .wx-content-addon)[data-image][data-width="100"] {
+    width: 100%;
+}
+
 /* -------------------------------------------------------------- saved searches */
 
 /* the save and share buttons of the search page (SavedSearchAdvancedSearch), placed by the

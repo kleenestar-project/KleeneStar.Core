@@ -202,6 +202,9 @@ namespace KleeneStar.Core.Test.WebReport
             Assert.Equal((241f, 120.5f), (Assert.Single(half).Width, half[0].Height));
             Assert.True(half[0].X > natural[0].X);
             Assert.Equal(natural, noNumber);
+            // the text does not flow around it on paper, the side stays
+            Assert.Equal(natural, Pictures(Picture(open.Id, align: "wrap-left")));
+            Assert.Equal(half, Pictures(Picture(open.Id, "50", "wrap-right")));
             Assert.Single(nested);
 
             Assert.Empty(Pictures(Picture(secret.Id)));

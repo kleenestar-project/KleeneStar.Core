@@ -158,7 +158,7 @@ An add-on whose plugin is removed or not active stays in the document with its s
 |`image`|The path of the picture, an address that works without the plugin (an attachment). Another host is never asked.
 |`alt`  |The alternative text
 |`width`|The share of the line in percent: 20 to 95 in steps of five, or 100. The page knows no other and fills the line then. Blank for the natural size, two pixels of the file for each of the page
-|`align`|`left`, `center` or `right`
+|`align`|`left`, `center` or `right`; `wrap-left` or `wrap-right` for the side with the text flowing around it. In the PDF no text flows around it, it keeps its side
 
 A picture that was deleted or may not be seen reads *The picture is not available*; the PDF leaves it out. The document is not changed: saving it without the plugin keeps the add-on, and with the plugin it is itself again.
 
