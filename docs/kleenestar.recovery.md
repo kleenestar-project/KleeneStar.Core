@@ -42,7 +42,7 @@ The migrations are tested to build the complete model from an empty database (`U
 
 **A beta version migrates the database of an earlier one.** The start applies the missing migrations before it serves anyone. Take a backup first: the way back to the earlier version is to restore it.
 
-The migrations begin at `20261229172220_InitialCreate`, so a database of an alpha version with this migration is carried over as it is. Alpha versions did not migrate: a database with an earlier `InitialCreate` is refused and left unchanged, and the log names the recorded migration and says that this build cannot upgrade it. To move such an installation to the beta:
+The migrations begin at `20270101220247_InitialCreate`. A database with an earlier `InitialCreate`, that of an alpha version or of a beta build before this migration, is refused and left unchanged, and the log names the recorded migration and says that this build cannot upgrade it. To move such an installation to the beta:
 
 1. In the old version, export the workspaces (*Settings → General settings → General → Workspace export and import*, `kleenestar.transfer.md`). Accounts, groups, tenants and the settings of the installation are not part of the export.
 2. Stop the installation and move the database aside (`data/db/kleenestar.db` and its `-wal`/`-shm` files). Keep it: the old version still opens it.
