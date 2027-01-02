@@ -73,11 +73,11 @@ namespace KleeneStar.Core.WebApproval
     /// <remarks>
     /// A line reads <c>&lt;name&gt;: &lt;any | all | n of&gt; &lt;approvers&gt; [else &lt;approvers&gt;] [if &lt;WQL&gt;] [within &lt;hours&gt;h]</c>;
     /// approvers are user names or e-mail addresses, <c>group:&lt;name&gt;</c> and
-    /// <c>@&lt;source&gt;</c>, separated by commas. Blank lines and lines starting with <c>#</c>
+    /// <c>@&lt;source&gt;</c> (<see cref="ApproverReference"/>), separated by commas. Blank lines and lines starting with <c>#</c>
     /// are ignored.
     /// <para>
     /// A source determines the approver when the approval is requested
-    /// (<see cref="IApproverSource"/>; <c>@supervisor</c> is the line manager of the applicant).
+    /// (<see cref="IApproverSource"/>; <c>@supervisor</c> is the head of the applicant's unit).
     /// A step naming one also names its reviewers after <c>else</c>: they decide when nobody
     /// could be determined beyond doubt. Without a source there is no <c>else</c>, and the words
     /// belong to the name of an approver.
@@ -193,8 +193,10 @@ namespace KleeneStar.Core.WebApproval
         /// condition valid WQL, every quorum reachable.
         /// </summary>
         /// <param name="script">The steps.</param>
+        /// <param name="classId">The class whose fields the steps may name, or
+        /// <see langword="null"/> to leave these unchecked.</param>
         /// <returns>The problems; empty when the steps are valid.</returns>
-        public static IReadOnlyList<string> Validate(string script)
+        public static IReadOnlyList<string> Validate(string script, Guid? classId = null)
         {
             var problems = new List<string>();
             var steps = Parse(script, problems);
@@ -215,6 +217,8 @@ namespace KleeneStar.Core.WebApproval
                 {
                     problems.Add($"Line {step.Number}: unknown approver '{approver}'.");
                 }
+
+                problems.AddRange(step.Approvers.Where(IsSource).SelectMany(x => ValidateSource(ApproverReference.Parse(x), classId)).Select(x => $"Line {step.Number}: {x}"));
 
                 // somebody has to decide when nobody can be determined; an approval nobody can
                 // decide would wait forever
@@ -254,6 +258,82 @@ namespace KleeneStar.Core.WebApproval
         }
 
         /// <summary>
+        /// Checks what a step asks a source for.
+        /// </summary>
+        /// <param name="reference">The source as written.</param>
+        /// <param name="classId">The class whose fields it may name, or <see langword="null"/>.</param>
+        /// <returns>The problems.</returns>
+        private static IEnumerable<string> ValidateSource(ApproverReference reference, Guid? classId)
+        {
+            // a source nobody offers is told as an unknown approver
+            if (CoreHub.ApproverSourceManager.Get(reference.Key) is not { } source)
+            {
+                yield break;
+            }
+
+            var offered = source.Arguments;
+
+            if (offered is null && reference.Argument is not null)
+            {
+                yield return $"'@{reference.Key}' takes no addition '{reference.Argument}'.";
+            }
+            else if (offered is not null && string.IsNullOrEmpty(reference.Argument))
+            {
+                yield return $"say after '@{reference.Key}:' what is meant.";
+            }
+            else if (offered is not null && !offered.Contains(reference.Argument, StringComparer.OrdinalIgnoreCase))
+            {
+                yield return $"no organization names who is responsible for '{reference.Argument}'.";
+            }
+
+            if (reference.Field is not null && (reference.Field.Length == 0 || classId is Guid id && (FieldIn(id, reference.Field) is not { } field || !source.AcceptsField(field))))
+            {
+                yield return $"the class has no field '{reference.Field}' that can name an account or a unit.";
+            }
+        }
+
+        /// <summary>
+        /// Returns the field of a class a step names: by its name, else by the name WQL writes it
+        /// with, which carries no blanks.
+        /// </summary>
+        /// <param name="classId">The class.</param>
+        /// <param name="name">The name as written.</param>
+        /// <returns>The field, or <see langword="null"/> when there is none or not just one.</returns>
+        private static Field FieldIn(Guid classId, string name)
+        {
+            var fields = ClassFields.Active(classId);
+            var named = fields.Where(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (named.Count == 0)
+            {
+                named = [.. fields.Where(x => string.Equals(ObjectFieldAttributes.NameOf(x.Name), name, StringComparison.OrdinalIgnoreCase))];
+            }
+
+            return named.Count == 1 ? named[0] : null;
+        }
+
+        /// <summary>
+        /// Returns the fields that say whose approver is determined. An approval stands for them
+        /// whether or not the policy calls them decisive: it would otherwise be given by the head
+        /// of one unit and used for another.
+        /// </summary>
+        /// <param name="script">The steps.</param>
+        /// <param name="classId">The class of the object.</param>
+        /// <returns>The fields, each once.</returns>
+        public static IReadOnlyList<Field> FieldsOf(string script, Guid classId)
+        {
+            return [.. Parse(script)
+                .SelectMany(x => x.Approvers)
+                .Where(IsSource)
+                .Select(x => ApproverReference.Parse(x).Field)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(x => FieldIn(classId, x))
+                .Where(x => x is not null)
+                .DistinctBy(x => x.Id)];
+        }
+
+        /// <summary>
         /// Resolves the steps of a policy for an object: the approvers to their ids, the
         /// conditions against the object as it is now.
         /// </summary>
@@ -265,7 +345,11 @@ namespace KleeneStar.Core.WebApproval
         /// <returns>The resolved steps.</returns>
         public static List<ApprovalStep> Resolve(string script, ObjectEntity @object, Guid requesterId = default, bool allowSelfApproval = false)
         {
-            var context = new ApproverContext(@object, ApplicantOf(@object, requesterId), requesterId);
+            var applicantId = ApplicantOf(@object, requesterId);
+            var context = new ApproverContext(@object, applicantId, requesterId)
+            {
+                Excluded = allowSelfApproval ? [] : [.. new[] { applicantId, requesterId }.Where(x => x != Guid.Empty).Distinct()]
+            };
 
             return [.. Parse(script).Select(step =>
             {
@@ -287,7 +371,7 @@ namespace KleeneStar.Core.WebApproval
                     }
                     else if (resolved.Applies)
                     {
-                        Determine(resolved, ResolveApprover(approver) as IApproverSource, context, allowSelfApproval);
+                        Determine(resolved, ApproverReference.Parse(approver), context, allowSelfApproval);
                     }
                 }
 
@@ -340,16 +424,24 @@ namespace KleeneStar.Core.WebApproval
         /// for its reviewers.
         /// </summary>
         /// <param name="step">The step.</param>
-        /// <param name="source">The source, or <see langword="null"/> when its plugin is gone.</param>
+        /// <param name="reference">The source as written, and what it is asked.</param>
         /// <param name="context">What is to be approved, and for whom.</param>
         /// <param name="allowSelfApproval">Whether the applicant may decide as well.</param>
-        private static void Determine(ApprovalStep step, IApproverSource source, ApproverContext context, bool allowSelfApproval)
+        private static void Determine(ApprovalStep step, ApproverReference reference, ApproverContext context, bool allowSelfApproval)
         {
             ApproverResolution resolution;
 
             try
             {
-                resolution = source?.Resolve(context);
+                // none when its plugin is gone
+                var source = CoreHub.ApproverSourceManager.Get(reference.Key);
+                var field = reference.Field is null ? null : FieldIn(context.Object.ClassId, reference.Field);
+
+                // a renamed or removed field is not replaced by the applicant: that would ask
+                // somebody else than the policy means
+                resolution = source is not null && reference.Field is not null && (field is null || !source.AcceptsField(field))
+                    ? ApproverResolution.Undetermined("kleenestar.core:approval.review.field")
+                    : source?.Resolve(context with { Argument = reference.Argument, Field = field });
             }
             catch (Exception ex)
             {
@@ -446,7 +538,7 @@ namespace KleeneStar.Core.WebApproval
             }
 
             return IsSource(text)
-                ? CoreHub.ApproverSourceManager.Get(text.Trim()[1..])
+                ? CoreHub.ApproverSourceManager.Get(ApproverReference.Parse(text).Key)
                 : IdentityResolver.Resolve(text.Trim());
         }
 

@@ -57,15 +57,26 @@ namespace KleeneStar.Core.WebManager
         {
             var identity = identityId == Guid.Empty ? null : CoreHub.IdentityManager.GetIdentity(identityId);
 
-            if (identity?.State != IdentityState.Active)
+            return identity?.State == IdentityState.Active ? Belonging(identity, GetOrganizations()) : [];
+        }
+
+        /// <summary>
+        /// Returns the organizations an account belongs to.
+        /// </summary>
+        /// <param name="identity">The account with its groups.</param>
+        /// <param name="all">All organizations.</param>
+        /// <returns>The organizations, those above them included; none for an account that is not
+        /// active.</returns>
+        internal static IReadOnlyList<Organization> Belonging(Identity identity, IReadOnlyList<Organization> all)
+        {
+            if (identity.State != IdentityState.Active)
             {
                 return [];
             }
 
-            var all = GetOrganizations();
             var groups = ActiveGroupsOf(identity).ToHashSet();
             var found = new HashSet<Guid>();
-            var open = new Queue<Organization>(all.Where(x => x.IdentityIds.Contains(identityId)
+            var open = new Queue<Organization>(all.Where(x => x.IdentityIds.Contains(identity.Id)
                 || (identity.TenantId is Guid tenantId && x.TenantIds.Contains(tenantId))
                 || x.GroupIds.Any(groups.Contains)));
 
@@ -87,7 +98,7 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         /// <param name="identity">The account.</param>
         /// <returns>The identifiers of the groups.</returns>
-        private static IEnumerable<Guid> ActiveGroupsOf(Identity identity)
+        internal static IEnumerable<Guid> ActiveGroupsOf(Identity identity)
         {
             return (identity.GroupMemberships ?? [])
                 .Where(x => x.Group is { State: GroupState.Active })

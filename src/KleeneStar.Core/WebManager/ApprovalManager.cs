@@ -170,7 +170,7 @@ namespace KleeneStar.Core.WebManager
                 }
             }
 
-            problems.AddRange(ApprovalSteps.Validate(policy.Steps));
+            problems.AddRange(ApprovalSteps.Validate(policy.Steps, @class?.Id));
 
             return problems;
         }
@@ -611,20 +611,19 @@ namespace KleeneStar.Core.WebManager
                 .Where(x => x.State is ApprovalState.Pending or ApprovalState.Approved)
                 .ToList();
 
-            IReadOnlyDictionary<Guid, Guid> placements = null;
+            if (latest.Count == 0 || ReadObject(commit.ObjectId) is not { } @object)
+            {
+                return;
+            }
 
             foreach (var approval in latest)
             {
-                if (ModelHub.GetApprovalPolicy(approval.PolicyId) is not { State: ApprovalPolicyState.Active, DecisiveFieldIds.Count: > 0 } policy)
+                if (ModelHub.GetApprovalPolicy(approval.PolicyId) is not { State: ApprovalPolicyState.Active } policy)
                 {
                     continue;
                 }
 
-                // a derived class may define a field of its own in place of the inherited one
-                placements ??= ReadObject(commit.ObjectId) is { } @object ? ClassFields.Placements(@object.ClassId) : new Dictionary<Guid, Guid>();
-
-                var names = policy.DecisiveFieldIds
-                    .Select(x => placements.GetValueOrDefault(x, x))
+                var names = DecisiveFields(policy, @object.ClassId)
                     .Where(changed.ContainsKey)
                     .Select(x => changed[x])
                     .ToList();
@@ -643,6 +642,26 @@ namespace KleeneStar.Core.WebManager
                     _httpServerContext?.Log?.Warning($"The approval '{policy.Name}' of {commit.ObjectKey} was not requested again: {ex.Message}");
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns the fields an approval stands for: those the policy calls decisive, and those
+        /// that say whose approver is determined.
+        /// </summary>
+        /// <param name="policy">The policy.</param>
+        /// <param name="classId">The class of the object.</param>
+        /// <returns>The fields.</returns>
+        private static List<Guid> DecisiveFields(ApprovalPolicy policy, Guid classId)
+        {
+            var decisive = policy.DecisiveFieldIds ?? [];
+
+            // a derived class may define a field of its own in place of the inherited one
+            var placements = decisive.Count == 0 ? null : ClassFields.Placements(classId);
+
+            return [.. decisive
+                .Select(x => placements.GetValueOrDefault(x, x))
+                .Concat(ApprovalSteps.FieldsOf(policy.Steps, classId).Select(x => x.Id))
+                .Distinct()];
         }
 
         /// <summary>
@@ -789,7 +808,7 @@ namespace KleeneStar.Core.WebManager
             {
                 if (ModelHub.GetApproval(approval.Id) is { State: ApprovalState.Pending or ApprovalState.Approved, Decisions.Count: > 0 } decided)
                 {
-                    Repeat(decided, policy, string.Join(", ", policy.DecisiveFieldIds.Select(x => CoreHub.FieldManager.GetField(x)?.Name).Where(x => x is not null)), actorId);
+                    Repeat(decided, policy, string.Join(", ", DecisiveFields(policy, @object.ClassId).Select(x => CoreHub.FieldManager.GetField(x)?.Name).Where(x => x is not null)), actorId);
                 }
 
                 return;

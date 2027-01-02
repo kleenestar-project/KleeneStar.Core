@@ -122,9 +122,11 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Policies._approval
             Property("approved", ApprovalSheet.Status(policy.ApprovedStatusId, "kleenestar.core:approval.wizard.workflow.outcome.none", request));
             Property("rejected", ApprovalSheet.Status(policy.RejectedStatusId, "kleenestar.core:approval.wizard.workflow.outcome.none", request));
 
-            if (policy.DecisiveFieldIds is { Count: > 0 } decisive)
+            var decisive = (policy.DecisiveFieldIds ?? []).Select(CoreHub.FieldManager.GetField).Where(x => x is not null).Concat(ApprovalSteps.FieldsOf(policy.Steps, policy.ClassId)).DistinctBy(x => x.Id).ToList();
+
+            if (decisive.Count > 0)
             {
-                var names = decisive.Select(CoreHub.FieldManager.GetField).Where(x => x is not null).Select(x => ApprovalSheet.Chip(x.DisplayName ?? x.Name, "secondary"));
+                var names = decisive.Select(x => ApprovalSheet.Chip(x.DisplayName ?? x.Name, "secondary"));
 
                 Property("decisive", HtmlNodes.Div("d-flex flex-wrap gap-2", names));
             }
@@ -134,7 +136,7 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Policies._approval
 
             visualTree.Content.MainPanel.AddPrimary(properties);
             visualTree.Content.MainPanel.AddPrimary(ApprovalSheet.Heading("kleenestar.core:approval.policy.steps"));
-            visualTree.Content.MainPanel.AddPrimary(new ApprovalStepsControl("approval-policy-steps-view", policy.Steps));
+            visualTree.Content.MainPanel.AddPrimary(new ApprovalStepsControl("approval-policy-steps-view", policy.Steps, policy.ClassId));
 
             Latest(visualTree, workspace, policy, request);
         }

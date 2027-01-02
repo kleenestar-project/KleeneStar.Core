@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -63,6 +64,13 @@ namespace KleeneStar.Core.WebApproval
         /// </summary>
         public const string Reviewers = "reviewers";
 
+        /// <summary>
+        /// What the field <em>whose unit</em> of a determined approver says when it is the
+        /// applicant's. No field can be called that.
+        /// </summary>
+        public const string Applicant = "*";
+
+        private const string Unit = "unit";
         private const string GroupPrefix = "group:";
         private const string Prefix = "kleenestar.core:approval.editor";
 
@@ -71,8 +79,10 @@ namespace KleeneStar.Core.WebApproval
         /// top, approvers within a step.
         /// </summary>
         /// <param name="input">The editor.</param>
+        /// <param name="fields">The fields of the classes a policy may approve; those a source
+        /// accepts are offered to be asked instead of the applicant.</param>
         /// <returns>The editor.</returns>
-        public static ControlFormItemInputBlocks Configure(ControlFormItemInputBlocks input)
+        public static ControlFormItemInputBlocks Configure(ControlFormItemInputBlocks input, IEnumerable<Field> fields = null)
         {
             var step = new ControlFormItemInputBlockType(Step, $"{Prefix}.step.label")
             {
@@ -108,7 +118,7 @@ namespace KleeneStar.Core.WebApproval
                 Description = $"{Prefix}.source.description",
                 Category = $"{Prefix}.category.approvers",
                 Icon = new IconSitemap(),
-                Summary = "{name}"
+                Summary = "{name} ({unit})"
             };
             var sources = new ControlFormItemInputBlockField("name", $"{Prefix}.source.label", TypeBlockField.Select)
             {
@@ -119,11 +129,51 @@ namespace KleeneStar.Core.WebApproval
 
             foreach (var item in CoreHub.ApproverSourceManager.Sources)
             {
-                sources.Options.Add(new ControlFormItemInputBlockOption(item.Key, item.Label) { Icon = item.Icon ?? new IconSitemap() });
+                // one that has to be told what is meant is offered once for each answer
+                sources.Options.AddRange((item.Arguments?.Select(x => (new ApproverReference(item.Key, x, null).Choice, x)) ?? [(item.Key, item.Label)])
+                    .Select(x => new ControlFormItemInputBlockOption(x.Item1, x.Item2) { Icon = item.Icon ?? new IconSitemap() }));
             }
 
             source.Fields.Add(sources);
 
+            var unit = new ControlFormItemInputBlockField(Unit, $"{Prefix}.source.unit", TypeBlockField.Select) { Required = true, Default = Applicant, Help = $"{Prefix}.source.unit.help" };
+
+            unit.Options.Add(new ControlFormItemInputBlockOption(Applicant, $"{Prefix}.source.unit.applicant") { Icon = new IconUser() });
+            unit.Options.AddRange((fields ?? [])
+                .Where(x => CoreHub.ApproverSourceManager.Sources.Any(y => y.AcceptsField(x)))
+                .Select(x => (Name: ObjectFieldAttributes.NameOf(x.Name), Field: x))
+                .Where(x => x.Name is not null)
+                .DistinctBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x.Field.DisplayName ?? x.Field.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(x => new ControlFormItemInputBlockOption(x.Name, x.Field.DisplayName ?? x.Field.Name) { Icon = ChoiceIcon.Type(x.Field.FieldType) }));
+            source.Fields.Add(unit);
+
+            var text = new ControlFormItemInputBlockType(Text, $"{Prefix}.text.label")
+            {
+                Description = $"{Prefix}.text.description",
+                Category = $"{Prefix}.category.steps",
+                Icon = new IconCode(),
+                Summary = "{lines}",
+                Hidden = true
+            };
+
+            text.Fields.Add(new ControlFormItemInputBlockField("lines", $"{Prefix}.text.lines", TypeBlockField.Multiline) { Help = $"{Prefix}.text.lines.help" });
+
+            input.Add(step, source, GroupType(x => x.Name), AccountType(x => x.UserName), text);
+
+            // the palette never offers a text, but one that was read has to keep its place
+            input.Accepts.AddRange([Step, Text]);
+
+            return input;
+        }
+
+        /// <summary>
+        /// Returns the block of a group, offering every group that can decide.
+        /// </summary>
+        /// <param name="value">What the block carries of a group: its name, or its id.</param>
+        /// <returns>The block type.</returns>
+        internal static ControlFormItemInputBlockType GroupType(Func<Group, string> value)
+        {
             var group = new ControlFormItemInputBlockType(GroupApprover, $"{Prefix}.group.label")
             {
                 Description = $"{Prefix}.group.description",
@@ -141,11 +191,23 @@ namespace KleeneStar.Core.WebApproval
                 .Where(x => x.Id != Group.AuthenticatedId && x.Id != Group.AnonymousId && !string.IsNullOrWhiteSpace(x.Name))
                 .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                groups.Options.Add(new ControlFormItemInputBlockOption(item.Name, item.Name) { Icon = groupIcon });
+                groups.Options.Add(new ControlFormItemInputBlockOption(value(item), item.Name) { Icon = groupIcon });
             }
 
             group.Fields.Add(groups);
 
+            return group;
+        }
+
+        /// <summary>
+        /// Returns the block of an account, offering every active one.
+        /// </summary>
+        /// <param name="value">What the block carries of an account: its user name, or its id.</param>
+        /// <param name="chosen">The accounts offered although they are not active, because they
+        /// are already named.</param>
+        /// <returns>The block type.</returns>
+        internal static ControlFormItemInputBlockType AccountType(Func<Identity, string> value, IReadOnlyCollection<Guid> chosen = null)
+        {
             var account = new ControlFormItemInputBlockType(AccountApprover, $"{Prefix}.account.label")
             {
                 Description = $"{Prefix}.account.description",
@@ -156,12 +218,12 @@ namespace KleeneStar.Core.WebApproval
             var accounts = new ControlFormItemInputBlockField("name", $"{Prefix}.account.label", TypeBlockField.Select) { Required = true, Placeholder = $"{Prefix}.account.placeholder" };
 
             foreach (var identity in CoreHub.IdentityManager.GetIdentities(new Query<Identity>())
-                .Where(x => x.State == IdentityState.Active && !string.IsNullOrWhiteSpace(x.UserName))
+                .Where(x => (x.State == IdentityState.Active || chosen?.Contains(x.Id) == true) && !string.IsNullOrWhiteSpace(x.UserName))
                 .OrderBy(x => x.Name ?? x.UserName, StringComparer.CurrentCultureIgnoreCase))
             {
                 var named = !string.IsNullOrWhiteSpace(identity.Name);
 
-                accounts.Options.Add(new ControlFormItemInputBlockOption(identity.UserName, named ? $"{identity.Name} ({identity.UserName})" : identity.UserName)
+                accounts.Options.Add(new ControlFormItemInputBlockOption(value(identity), named ? $"{identity.Name} ({identity.UserName})" : identity.UserName)
                 {
                     Icon = InitialsAvatar.ResolveIcon(identity.Avatar, identity.Id, named ? identity.Name : identity.UserName)
                 });
@@ -169,23 +231,7 @@ namespace KleeneStar.Core.WebApproval
 
             account.Fields.Add(accounts);
 
-            var text = new ControlFormItemInputBlockType(Text, $"{Prefix}.text.label")
-            {
-                Description = $"{Prefix}.text.description",
-                Category = $"{Prefix}.category.steps",
-                Icon = new IconCode(),
-                Summary = "{lines}",
-                Hidden = true
-            };
-
-            text.Fields.Add(new ControlFormItemInputBlockField("lines", $"{Prefix}.text.lines", TypeBlockField.Multiline) { Help = $"{Prefix}.text.lines.help" });
-
-            input.Add(step, source, group, account, text);
-
-            // the palette never offers a text, but one that was read has to keep its place
-            input.Accepts.AddRange([Step, Text]);
-
-            return input;
+            return account;
         }
 
         /// <summary>
@@ -342,7 +388,9 @@ namespace KleeneStar.Core.WebApproval
                 .SelectMany(x => (x["blocks"] as JsonArray ?? []).OfType<JsonObject>(), (x, y) => (x["key"]?.ToString(), y)))
             {
                 var type = approver["type"]?.ToString();
-                var value = Field(approver["fields"] as JsonObject ?? [], "name");
+                var entered = approver["fields"] as JsonObject ?? [];
+                var value = Field(entered, "name");
+                var unit = Field(entered, Unit);
 
                 if (branch == Reviewers && type == SourceApprover)
                 {
@@ -361,7 +409,7 @@ namespace KleeneStar.Core.WebApproval
                     (branch == Reviewers ? reviewers : approvers).Add(type switch
                     {
                         GroupApprover => GroupPrefix + value,
-                        SourceApprover => ApprovalSteps.SourcePrefix + value,
+                        SourceApprover => ApprovalSteps.SourcePrefix + value + (unit.Length == 0 || unit == Applicant ? string.Empty : ApprovalSteps.SourcePrefix + unit),
                         _ => value
                     });
                 }
@@ -433,13 +481,29 @@ namespace KleeneStar.Core.WebApproval
         /// address or display name becomes its user name, which is what the editor offers.
         /// </summary>
         /// <param name="text">The approver: an account, <c>group:</c> with the name of a group, or
-        /// <c>@</c> with the key of a source.</param>
+        /// <c>@</c> with a source (<see cref="ApproverReference"/>).</param>
         /// <returns>The block.</returns>
         private static JsonNode Approver(string text)
         {
             if (ApprovalSteps.IsSource(text))
             {
-                return Block(SourceApprover, new JsonObject { ["name"] = (ApprovalSteps.ResolveApprover(text) as IApproverSource)?.Key ?? text.Trim()[1..] });
+                var reference = ApproverReference.Parse(text);
+
+                // spelled as the editor offers it, whatever the case it was written in
+                if (CoreHub.ApproverSourceManager.Get(reference.Key) is { } source)
+                {
+                    reference = reference with
+                    {
+                        Key = source.Key,
+                        Argument = source.Arguments?.FirstOrDefault(x => string.Equals(x, reference.Argument, StringComparison.OrdinalIgnoreCase)) ?? reference.Argument
+                    };
+                }
+
+                return Block(SourceApprover, new JsonObject
+                {
+                    ["name"] = reference.Choice,
+                    [Unit] = reference.Field is null ? Applicant : ObjectFieldAttributes.NameOf(reference.Field) ?? reference.Field
+                });
             }
 
             return text.StartsWith(GroupPrefix, StringComparison.OrdinalIgnoreCase)

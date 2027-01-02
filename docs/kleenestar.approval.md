@@ -29,9 +29,29 @@ Line manager: any @supervisor else group:HR within 48h
 Budget head: any group:Budget if "Net Amount" is null or "Net Amount" >= 2500
 ```
 
-**Approvers determined when asked** (`WebApproval/IApproverSource`, catalog `IApproverSourceManager`; a plugin adds its own). `@<key>` names a source instead of a person; whom it finds is frozen with the approval like every other approver. The core ships `@supervisor`, the line manager of the applicant - whoever created the object, else whoever requests the approval. A source never guesses: when nobody can be determined beyond doubt, or only the applicant, who must not decide, the step goes to its reviewers (`ApprovalStep.Review`), and the approval says why in the reader's language. A step with a source but without `else` is refused when the policy is saved.
+**Approvers determined when asked** (`WebApproval/IApproverSource`, catalog `IApproverSourceManager`; a plugin adds its own). A source is named instead of a person; whom it finds is frozen with the approval like every other approver:
 
-**The employee directory** (`WebIdentity/EmployeeDirectory`, *Settings → Employees*, administrators of the installation) is where `@supervisor` looks: a class of ordinary objects, with one field for the account of the employee and one for the line manager. It is chosen, never found by name, since whoever edits those objects decides who approves for others. An account belongs to exactly one record - the template *Human resources* marks its field *Account* as unique -, and an account without a record, with two, without a manager, or with an inactive one goes to the reviewers. Archived records and those in an end state do not count. The two fields may be inherited from a base class that other classes share; only the records of the chosen class count, and those of classes derived from it in the same workspace. A class derived from it in another workspace does not, since whoever may create one there would decide who approves for others.
+```
+@<source>[:<what is asked for>][@<field of the object>]
+```
+
+|Source                     |Who decides
+|---------------------------|--------------------------------------------------------------
+|`@supervisor`              |the head of the unit the applicant belongs to
+|`@responsible:<function>`  |whoever carries a function in that unit, for example `@responsible:Budget`
+|`…@<field>`                |the same for the unit a field of the object names, for example `@supervisor@BudgetItem`
+
+The applicant is whoever created the object, else whoever requests the approval. A source never guesses: when nobody can be determined beyond doubt, the step goes to its reviewers (`ApprovalStep.Review`), and the approval says why in the reader's language. A step with a source but without `else` is refused when the policy is saved, as are a function no organization names and a field the class lacks. A field is written by its name or as WQL writes it, without blanks; the step editor offers functions and fields by name.
+
+**Responsibilities of organizations** (`WebIdentity/Responsibility`, *Settings → Organizations*, administrators of the installation). Nobody is assigned a manager. An organization names its *head* and, as needed, further functions such as *Budget* or *Purchasing*, each carried by accounts or groups (`Organization.Responsibilities`). That holds for all members of the organization and of those beneath it:
+
+- The search starts at the lowest organizations the applicant belongs to, by name, tenant or group, and climbs. One that names nobody passes the question on to the one above it, and so does one whose only answer is an inactive account, a group without an active member, or somebody who may not decide about the request. The request of a head thereby goes to the next higher head.
+- Several organizations answer together when they lead to the same people; otherwise nobody is determined. One without any answer has no say, since organizations also serve as circles requests are shared with (`KleeneStar.Portal/docs/kleenestar.portal.md`).
+- There are no exceptions for single persons: a deviation is a small organization beneath the other one.
+
+The department of a profile is never asked, since everybody writes their own. The settings page counts the active accounts without a head.
+
+**The unit from a field.** With a field, the object says whose unit is asked, for example the one that bears the cost. A text, number or selection names an organization by its name or by one of its *codes* (`Organization.Codes`: cost centers, budget items), a reference by the key or the summary of the object it leads to, and a user field by the units of that account. Codes and names are unique across all organizations, ignoring case. An empty field, or one nothing fits, goes to the reviewers and never falls back to the unit of the applicant. Such a field counts as decisive whether or not the policy says so: when it changes, the approval is requested again, or the head of one unit would approve at the cost of another. What a referenced object is called, and who leads a unit, is asked when the approval is requested; a later change there leaves a running approval alone.
 
 **Decisive fields.** A policy names the fields an approval stands for (`DecisiveFieldIds`, step *Workflow* of the wizard). When one of them changes afterwards, the approval is requested again: a pending one without a decision is resolved anew, one with decisions is withdrawn, and an approved object goes back to the request state where the workflow knows a way, else it is asked for where it stands. The changer is the new requester, and `Approval.Outcome` names the fields. Numbers are compared as numbers (`899` and `899.00` are the same amount), everything else as it is written. Objects in an end state are corrected without that.
 

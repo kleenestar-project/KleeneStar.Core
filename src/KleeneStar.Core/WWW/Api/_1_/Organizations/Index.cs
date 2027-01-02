@@ -57,7 +57,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Organizations
                         description = ProseText.ToDocument(item.Description) ?? string.Empty,
                         tenantIds = string.Join(";", item.TenantIds),
                         groupIds = string.Join(";", item.GroupIds),
-                        identityIds = string.Join(";", item.IdentityIds)
+                        identityIds = string.Join(";", item.IdentityIds),
+                        headIds = string.Join(";", item.Responsibilities.Where(x => OrganizationBlocks.IsHead(x.Function)).SelectMany(x => x.GroupIds.Concat(x.IdentityIds))),
+                        responsibilities = OrganizationBlocks.ToTree(item),
+                        codes = string.Join("\n", item.Codes)
                     }
                 });
         }
@@ -104,7 +107,42 @@ namespace KleeneStar.Core.WWW.Api._1_.Organizations
                 return JsonApi.Refuse(I18N.Translate(request, "kleenestar.core:organization.parent.invalid"));
             }
 
+            // who is responsible decides about approvals, so a body that does not speak of it
+            // leaves it as it is
+            var head = payload.ContainsKey("headIds")
+                ? OrganizationBlocks.Carried(OrganizationResponsibility.Head, Ids("headIds"))
+                : existing?.Responsibilities.FirstOrDefault(x => OrganizationBlocks.IsHead(x.Function));
+            var responsibilities = existing?.Responsibilities.Where(x => !OrganizationBlocks.IsHead(x.Function)).ToList() ?? [];
+
+            if (payload.ContainsKey("responsibilities"))
+            {
+                responsibilities = OrganizationBlocks.Read(Value("responsibilities"), x => I18N.Translate(request, x), out var problem);
+
+                if (problem is not null)
+                {
+                    return JsonApi.Refuse(problem);
+                }
+            }
+
+            var codes = payload.ContainsKey("codes")
+                ? [.. (Value("codes") ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase)]
+                : existing?.Codes ?? [];
+
+            // what an object names has to mean one organization
+            var taken = all
+                .Where(x => x.Id != existing?.Id)
+                .SelectMany(x => x.Codes.Append(x.Name))
+                .Intersect(codes.Append(name), StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+
+            if (taken is not null)
+            {
+                return JsonApi.Refuse(string.Format(I18N.Translate(request, "kleenestar.core:organization.codes.taken"), taken));
+            }
+
             var item = existing ?? new Model.Entities.Organization();
+            item.Responsibilities = head is null ? responsibilities : [head, .. responsibilities];
+            item.Codes = codes;
             item.ParentId = parentId;
             item.Name = name;
             item.Description = ProseText.ForStorage(Value("description"));

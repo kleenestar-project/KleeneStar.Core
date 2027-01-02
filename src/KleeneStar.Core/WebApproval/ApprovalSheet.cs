@@ -293,7 +293,8 @@ namespace KleeneStar.Core.WebApproval
     /// </summary>
     /// <param name="id">The id of the control.</param>
     /// <param name="script">The steps of the policy.</param>
-    internal sealed class ApprovalStepsControl(string id, string script) : Control(id)
+    /// <param name="classId">The class of the policy, whose fields the steps may name.</param>
+    internal sealed class ApprovalStepsControl(string id, string script, Guid classId) : Control(id)
     {
         /// <summary>
         /// Renders the steps.
@@ -337,9 +338,23 @@ namespace KleeneStar.Core.WebApproval
             {
                 Group group => new ObjectPersonRow(id) { Name = group.Name, Group = true }.Render(renderContext, visualTree),
                 Identity identity => ApprovalSheet.Person(id, identity.Id).Render(renderContext, visualTree),
-                IApproverSource source => ApprovalSheet.Chip(Translate(source.Label), "primary", ApprovalSheet.Icon(source.Icon ?? new IconSitemap())),
+                IApproverSource source => ApprovalSheet.Chip(Determined(source, ApproverReference.Parse(text)), "primary", ApprovalSheet.Icon(source.Icon ?? new IconSitemap())),
                 _ => ApprovalSheet.Chip(string.Format(Translate("kleenestar.core:approval.step.unknown"), text), "danger")
             };
+
+            string Determined(IApproverSource source, ApproverReference reference)
+            {
+                var name = string.IsNullOrEmpty(reference.Argument) ? Translate(source.Label) : reference.Argument;
+
+                if (string.IsNullOrEmpty(reference.Field))
+                {
+                    return name;
+                }
+
+                var field = ApprovalSteps.FieldsOf($"x: any {reference}", classId).FirstOrDefault();
+
+                return string.Format(Translate("kleenestar.core:approval.step.source.field"), name, field?.DisplayName ?? field?.Name ?? reference.Field);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core;
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebIdentity;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPortal;
@@ -31,8 +32,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Organizations
         /// <param name="request">The request.</param>
         /// <param name="item">The organization.</param>
         /// <param name="children">The sub-organizations by their parent.</param>
+        /// <param name="responsibility">Who is responsible for what.</param>
         /// <returns>The row.</returns>
-        private static RestApiTableRow Row(IRequest request, Model.Entities.Organization item, ILookup<Guid, Model.Entities.Organization> children)
+        private static RestApiTableRow Row(IRequest request, Model.Entities.Organization item, ILookup<Guid, Model.Entities.Organization> children, Responsibility responsibility)
         {
             return new RestApiTableRow()
             {
@@ -42,10 +44,11 @@ namespace KleeneStar.Core.WWW.Api._1_.Organizations
                 Cells =
                 [
                     new RestApiTableCell() { Content = item.Name, Image = InitialsAvatar.Of(item.Id, item.Name) },
+                    new RestApiTableCell() { Content = responsibility.NamesOf(item, OrganizationResponsibility.Head).ToArray() },
                     new RestApiTableCell() { Content = ProseText.ToPlainText(item.Description) ?? string.Empty },
                     new RestApiTableCell() { Content = CoreHub.OrganizationManager.MembersOf(item).Count.ToString() }
                 ],
-                Children = children[item.Id].Any() ? [.. children[item.Id].Select(child => Row(request, child, children))] : null
+                Children = children[item.Id].Any() ? [.. children[item.Id].Select(child => Row(request, child, children, responsibility))] : null
             };
         }
 
@@ -58,16 +61,18 @@ namespace KleeneStar.Core.WWW.Api._1_.Organizations
         public IResponse Retrieve(IRequest request)
         {
             var (items, children, page, size, total) = OrganizationListing.Page(request);
+            var responsibility = Responsibility.Load();
 
             return new RestApiTableResult()
             {
                 Columns =
                 [
                     Column(request, "name"),
+                    Column(request, "head", TableTemplates.Names()),
                     Column(request, "description"),
                     Column(request, "members")
                 ],
-                Rows = [.. items.Select(item => Row(request, item, children))],
+                Rows = [.. items.Select(item => Row(request, item, children, responsibility))],
                 Pagination = new RestApiPaginationInfo()
                 {
                     PageNumber = page,
@@ -82,7 +87,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Organizations
             return new RestApiTableColumn()
             {
                 Id = id,
-                Label = I18N.Translate(request, id == "members" ? "kleenestar.core:organization.members" : "kleenestar.core:servicerequest." + id),
+                Label = I18N.Translate(request, id is "members" or "head" ? "kleenestar.core:organization." + id : "kleenestar.core:servicerequest." + id),
                 Visible = true,
                 Template = template
             };

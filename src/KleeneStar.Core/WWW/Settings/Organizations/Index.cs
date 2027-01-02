@@ -1,5 +1,6 @@
 ﻿using KleeneStar.Core;
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebIdentity;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPortal;
@@ -56,6 +57,15 @@ namespace KleeneStar.Core.WWW.Settings.Organizations
             visualTree.Content.MainPanel.AddPrimary(new ControlText()
             {
                 Text = _ => "kleenestar.core:organization.intro",
+                TextColor = _ => new PropertyColorText(TypeColorText.Secondary)
+            });
+
+            // approvals of these go to the reviewers of their steps, so it is worth knowing
+            var (without, all) = Responsibility.Load().Count(OrganizationResponsibility.Head);
+
+            visualTree.Content.MainPanel.AddPrimary(new ControlText("organization-without-head")
+            {
+                Text = _ => string.Format(I18N.Translate(renderContext, "kleenestar.core:organization.head.without"), without, all),
                 TextColor = _ => new PropertyColorText(TypeColorText.Secondary)
             });
             visualTree.Content.MainPanel.Headline.AddPrimary(new ControlButtonLink("organization-add")

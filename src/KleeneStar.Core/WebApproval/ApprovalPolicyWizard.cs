@@ -55,7 +55,7 @@ namespace KleeneStar.Core.WebApproval
                 SuccessAction = _ => TypeRestFormSuccess.FollowUri
             };
 
-            wizard.Add(PolicyPage(policy, template, classes), StepsPage(), WorkflowPage(classes));
+            wizard.Add(PolicyPage(policy, template, classes), StepsPage(classes), WorkflowPage(classes));
 
             return wizard;
         }
@@ -164,8 +164,9 @@ namespace KleeneStar.Core.WebApproval
         /// <summary>
         /// Creates the page that edits the steps and says whether the requester decides as well.
         /// </summary>
+        /// <param name="classes">The classes whose fields can say whose approver is determined.</param>
         /// <returns>The page.</returns>
-        private static ControlDataWizardPage StepsPage()
+        private static ControlDataWizardPage StepsPage(List<Class> classes)
         {
             // no summary source: the steps travel as JSON, which the step indicator would print
             var page = new ControlDataWizardPage("steps")
@@ -185,7 +186,7 @@ namespace KleeneStar.Core.WebApproval
                     Help = _ => $"{Prefix}.steps.help",
                     Placeholder = _ => $"{Prefix}.steps.empty",
                     Required = _ => true
-                }),
+                }, classes.SelectMany(x => ClassFields.Active(x.Id))),
                 new ControlFormItemInputCheck("approval-policy-self")
                 {
                     Name = _ => "allowSelfApproval",
