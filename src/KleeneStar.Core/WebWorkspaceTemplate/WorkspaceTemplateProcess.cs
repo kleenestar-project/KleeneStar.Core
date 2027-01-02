@@ -10,7 +10,8 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
     /// (<c>kleenestar.approval.md</c>) and may carry two kinds of placeholder: <c>{creator}</c>
     /// for the user name of whoever creates the workspace - the one approver a new workspace is
     /// sure to have, replaced by the real ones afterwards - and <c>{namespace:key}</c> for a
-    /// translated text, so step names arrive in the creator's language. The states are named
+    /// translated text, so step names arrive in the creator's language. In a condition,
+    /// <c>{field:name}</c> is the field as WQL calls it, named as the class declares it. The states are named
     /// as the class's workflow declares them.
     /// </remarks>
     public sealed class WorkspaceTemplateApproval
@@ -33,8 +34,12 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         /// <summary>Gets the state a rejected object moves to, or <c>null</c>.</summary>
         public string RejectedState { get; init; }
 
-        /// <summary>Gets whether the requester may decide too.</summary>
+        /// <summary>Gets whether the applicant may decide too.</summary>
         public bool AllowSelfApproval { get; init; }
+
+        /// <summary>Gets the fields whose later change requests the approval again, named as the
+        /// class declares them.</summary>
+        public IReadOnlyList<string> DecisiveFields { get; init; } = [];
     }
 
     /// <summary>

@@ -36,6 +36,12 @@ namespace KleeneStar.Core.WebManager
         public Commit Commit { get; init; }
 
         /// <summary>
+        /// Gets the name of the unique field whose value of that revision another object has by
+        /// now, or <c>null</c>. Nothing was restored then.
+        /// </summary>
+        public string TakenField { get; init; }
+
+        /// <summary>
         /// Gets whether the restore changed anything.
         /// </summary>
         public bool Changed => Commit is not null;

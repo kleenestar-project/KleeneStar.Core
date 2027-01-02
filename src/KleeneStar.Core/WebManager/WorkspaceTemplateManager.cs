@@ -359,7 +359,10 @@ namespace KleeneStar.Core.WebManager
 
             foreach (var descriptor in template.Classes ?? [])
             {
-                if (string.IsNullOrWhiteSpace(descriptor.Name) || !existing.Add(descriptor.Name))
+                // a name may be a key as well, resolved like the descriptions
+                var name = Describe(descriptor.Name, culture);
+
+                if (string.IsNullOrWhiteSpace(name) || !existing.Add(name))
                 {
                     continue;
                 }
@@ -367,7 +370,7 @@ namespace KleeneStar.Core.WebManager
                 var @class = CreateClass
                 (
                     workspaceId,
-                    descriptor.Name,
+                    name,
                     Describe(descriptor.Description, culture),
                     descriptor.Icon,
                     descriptor.Kind,

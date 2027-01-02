@@ -31,7 +31,8 @@ namespace KleeneStar.Core.WebExpression
     }
 
     /// <summary>
-    /// The functions of the flow language: texts, lists, numbers, dates and objects.
+    /// The functions of the flow language: texts, lists, numbers, dates and objects, and what the
+    /// plugins add (<see cref="IFlowFunction"/>).
     /// </summary>
     /// <remarks>
     /// Every function is pure: it reads its arguments and the objects they name and writes
@@ -124,8 +125,19 @@ namespace KleeneStar.Core.WebExpression
         /// <returns>The function, or <see langword="null"/>.</returns>
         public static FlowFunction Find(string name, int arguments)
         {
-            return name is not null && _functions.TryGetValue(name, out var function) && arguments >= function.Min && arguments <= function.Max
-                ? function
+            if (name is null)
+            {
+                return null;
+            }
+
+            if (_functions.TryGetValue(name, out var function))
+            {
+                return arguments >= function.Min && arguments <= function.Max ? function : null;
+            }
+
+            // what the plugins add never hides a function of the language
+            return CoreHub.FlowFunctionManager.Get(name) is { } added && arguments >= added.Min && arguments <= added.Max
+                ? new FlowFunction(added.Name, added.Min, added.Max, added.Invoke)
                 : null;
         }
 
@@ -136,13 +148,16 @@ namespace KleeneStar.Core.WebExpression
         /// <returns><see langword="true"/> when it does.</returns>
         public static bool Exists(string name)
         {
-            return name is not null && _functions.ContainsKey(name);
+            return name is not null && (_functions.ContainsKey(name) || CoreHub.FlowFunctionManager.Get(name) is not null);
         }
 
         /// <summary>
         /// Gets the names of every function, for the help beside the flow.
         /// </summary>
-        public static IReadOnlyList<string> Names => [.. _functions.Keys.Order(StringComparer.OrdinalIgnoreCase)];
+        public static IReadOnlyList<string> Names => [.. _functions.Keys
+            .Concat(CoreHub.FlowFunctionManager.Functions.Select(x => x.Name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)];
 
         /// <summary>
         /// Adds a function that only reads its arguments.

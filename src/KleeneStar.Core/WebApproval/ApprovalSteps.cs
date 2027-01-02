@@ -57,6 +57,13 @@ namespace KleeneStar.Core.WebApproval
         /// <summary>Gets or sets whether the step applies to the object; a step whose condition
         /// did not hold is passed over.</summary>
         public bool Applies { get; set; } = true;
+
+        /// <summary>Gets or sets whether an approver could not be determined, so that the
+        /// reviewers of the step decide instead.</summary>
+        public bool Review { get; set; }
+
+        /// <summary>Gets or sets the i18n keys of the reasons the step went to its reviewers.</summary>
+        public List<string> ReviewReasons { get; set; } = [];
     }
 
     /// <summary>
@@ -64,9 +71,17 @@ namespace KleeneStar.Core.WebApproval
     /// with an approval.
     /// </summary>
     /// <remarks>
-    /// A line reads <c>&lt;name&gt;: &lt;any | all | n of&gt; &lt;approvers&gt; [if &lt;WQL&gt;] [within &lt;hours&gt;h]</c>;
-    /// approvers are user names or e-mail addresses and <c>group:&lt;name&gt;</c>, separated by
-    /// commas. Blank lines and lines starting with <c>#</c> are ignored.
+    /// A line reads <c>&lt;name&gt;: &lt;any | all | n of&gt; &lt;approvers&gt; [else &lt;approvers&gt;] [if &lt;WQL&gt;] [within &lt;hours&gt;h]</c>;
+    /// approvers are user names or e-mail addresses, <c>group:&lt;name&gt;</c> and
+    /// <c>@&lt;source&gt;</c>, separated by commas. Blank lines and lines starting with <c>#</c>
+    /// are ignored.
+    /// <para>
+    /// A source determines the approver when the approval is requested
+    /// (<see cref="IApproverSource"/>; <c>@supervisor</c> is the line manager of the applicant).
+    /// A step naming one also names its reviewers after <c>else</c>: they decide when nobody
+    /// could be determined beyond doubt. Without a source there is no <c>else</c>, and the words
+    /// belong to the name of an approver.
+    /// </para>
     /// </remarks>
     public static partial class ApprovalSteps
     {
@@ -81,6 +96,14 @@ namespace KleeneStar.Core.WebApproval
         [GeneratedRegex(@"\s+if\s+(?<condition>.+)$", RegexOptions.IgnoreCase)]
         private static partial Regex IfRegex();
 
+        [GeneratedRegex(@"\s+else\s+(?<fallback>.+)$", RegexOptions.IgnoreCase)]
+        private static partial Regex ElseRegex();
+
+        /// <summary>
+        /// What a source of an approver is written with.
+        /// </summary>
+        public const char SourcePrefix = '@';
+
         /// <summary>
         /// A step as written in a policy, before its approvers and its condition are resolved.
         /// </summary>
@@ -91,7 +114,13 @@ namespace KleeneStar.Core.WebApproval
         /// <param name="Approvers">The approvers as written.</param>
         /// <param name="Condition">The WQL condition, or <see langword="null"/>.</param>
         /// <param name="DueHours">The hours, or <see langword="null"/>.</param>
-        public sealed record Definition(int Number, string Name, ApprovalMode Mode, int Quorum, IReadOnlyList<string> Approvers, string Condition, int? DueHours);
+        public sealed record Definition(int Number, string Name, ApprovalMode Mode, int Quorum, IReadOnlyList<string> Approvers, string Condition, int? DueHours)
+        {
+            /// <summary>
+            /// Gets the reviewers as written: who decides when an approver cannot be determined.
+            /// </summary>
+            public IReadOnlyList<string> Reviewers { get; init; } = [];
+        }
 
         /// <summary>
         /// Reads the steps of a policy.
@@ -137,16 +166,26 @@ namespace KleeneStar.Core.WebApproval
                     rest = rest[..@if.Index].Trim();
                 }
 
+                string[] reviewers = [];
+
+                // the name of a group may hold the word; only a step that determines somebody has reviewers
+                if (ElseRegex().Match(rest) is { Success: true } @else && Names(rest[..@else.Index]).Any(IsSource))
+                {
+                    reviewers = Names(@else.Groups["fallback"].Value);
+                    rest = rest[..@else.Index].Trim();
+                }
+
                 var mode = match.Groups["n"].Success
                     ? ApprovalMode.Quorum
                     : string.Equals(match.Groups["mode"].Value, "all", StringComparison.OrdinalIgnoreCase) ? ApprovalMode.All : ApprovalMode.Any;
                 var quorum = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture) : 1;
-                var approvers = rest.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-                steps.Add(new Definition(index + 1, match.Groups["name"].Value.Trim(), mode, quorum, approvers, condition, due));
+                steps.Add(new Definition(index + 1, match.Groups["name"].Value.Trim(), mode, quorum, Names(rest), condition, due) { Reviewers = reviewers });
             }
 
             return steps;
+
+            static string[] Names(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
 
         /// <summary>
@@ -172,9 +211,21 @@ namespace KleeneStar.Core.WebApproval
                     problems.Add($"Line {step.Number}: name the approvers.");
                 }
 
-                foreach (var approver in step.Approvers.Where(x => ResolveApprover(x) is null))
+                foreach (var approver in step.Approvers.Concat(step.Reviewers).Where(x => ResolveApprover(x) is null))
                 {
                     problems.Add($"Line {step.Number}: unknown approver '{approver}'.");
+                }
+
+                // somebody has to decide when nobody can be determined; an approval nobody can
+                // decide would wait forever
+                if (step.Approvers.Any(IsSource) && step.Reviewers.Count == 0)
+                {
+                    problems.Add($"Line {step.Number}: name after 'else' who decides when nobody can be determined.");
+                }
+
+                if (step.Reviewers.Any(IsSource))
+                {
+                    problems.Add($"Line {step.Number}: the reviewers after 'else' are accounts and groups.");
                 }
 
                 if (step.Mode == ApprovalMode.Quorum && step.Quorum < 1)
@@ -183,7 +234,7 @@ namespace KleeneStar.Core.WebApproval
                 }
 
                 // a quorum of named accounts alone can be checked; a group may grow
-                if (step.Mode == ApprovalMode.Quorum && step.Approvers.All(x => !IsGroup(x)) && step.Quorum > step.Approvers.Count)
+                if (step.Mode == ApprovalMode.Quorum && step.Approvers.All(x => !IsGroup(x) && !IsSource(x)) && step.Quorum > step.Approvers.Count)
                 {
                     problems.Add($"Line {step.Number}: {step.Quorum} approvals cannot be reached by {step.Approvers.Count} accounts.");
                 }
@@ -208,9 +259,14 @@ namespace KleeneStar.Core.WebApproval
         /// </summary>
         /// <param name="script">The steps.</param>
         /// <param name="object">The object to approve.</param>
+        /// <param name="requesterId">The account requesting the approval.</param>
+        /// <param name="allowSelfApproval">Whether the applicant may decide as well. Without it
+        /// an approver determined to be the applicant counts as not determined.</param>
         /// <returns>The resolved steps.</returns>
-        public static List<ApprovalStep> Resolve(string script, ObjectEntity @object)
+        public static List<ApprovalStep> Resolve(string script, ObjectEntity @object, Guid requesterId = default, bool allowSelfApproval = false)
         {
+            var context = new ApproverContext(@object, ApplicantOf(@object, requesterId), requesterId);
+
             return [.. Parse(script).Select(step =>
             {
                 var resolved = new ApprovalStep
@@ -225,19 +281,112 @@ namespace KleeneStar.Core.WebApproval
 
                 foreach (var approver in step.Approvers)
                 {
-                    switch (ResolveApprover(approver))
+                    if (!IsSource(approver))
                     {
-                        case Group group:
-                            resolved.Groups.Add(group.Id);
-                            break;
-                        case Identity identity:
-                            resolved.Identities.Add(identity.Id);
-                            break;
+                        Assign(resolved, ResolveApprover(approver));
+                    }
+                    else if (resolved.Applies)
+                    {
+                        Determine(resolved, ResolveApprover(approver) as IApproverSource, context, allowSelfApproval);
+                    }
+                }
+
+                if (resolved.Review)
+                {
+                    resolved.Approvers = string.Join(", ", step.Approvers.Where(x => !IsSource(x)).Concat(step.Reviewers));
+
+                    foreach (var reviewer in step.Reviewers)
+                    {
+                        Assign(resolved, ResolveApprover(reviewer));
                     }
                 }
 
                 return resolved;
             })];
+        }
+
+        /// <summary>
+        /// Returns the account a request is made for: the one that created the object, else the
+        /// one requesting the approval - a rule requests approvals for what others created.
+        /// </summary>
+        /// <param name="object">The object.</param>
+        /// <param name="requesterId">The account requesting the approval.</param>
+        /// <returns>The account, or <see cref="Guid.Empty"/> when nobody is known.</returns>
+        public static Guid ApplicantOf(ObjectEntity @object, Guid requesterId)
+        {
+            return @object?.CreatorId is Guid creatorId && creatorId != Guid.Empty ? creatorId : requesterId;
+        }
+
+        /// <summary>
+        /// Adds an approver to a resolved step.
+        /// </summary>
+        /// <param name="step">The step.</param>
+        /// <param name="approver">The <see cref="Group"/> or <see cref="Identity"/>.</param>
+        private static void Assign(ApprovalStep step, object approver)
+        {
+            switch (approver)
+            {
+                case Group group when !step.Groups.Contains(group.Id):
+                    step.Groups.Add(group.Id);
+                    break;
+                case Identity identity when !step.Identities.Contains(identity.Id):
+                    step.Identities.Add(identity.Id);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Asks a source who approves and adds the answer to a resolved step, or marks the step
+        /// for its reviewers.
+        /// </summary>
+        /// <param name="step">The step.</param>
+        /// <param name="source">The source, or <see langword="null"/> when its plugin is gone.</param>
+        /// <param name="context">What is to be approved, and for whom.</param>
+        /// <param name="allowSelfApproval">Whether the applicant may decide as well.</param>
+        private static void Determine(ApprovalStep step, IApproverSource source, ApproverContext context, bool allowSelfApproval)
+        {
+            ApproverResolution resolution;
+
+            try
+            {
+                resolution = source?.Resolve(context);
+            }
+            catch (Exception ex)
+            {
+                // a source that fails determines nobody; the reviewers decide
+                CoreHub.HttpServerContext?.Log?.Exception(ex);
+                resolution = null;
+            }
+
+            var problem = resolution is null ? "kleenestar.core:approval.review.source" : resolution.Problem;
+            var identities = resolution?.Identities
+                .Where(x => CoreHub.IdentityManager.GetIdentity(x) is { State: IdentityState.Active })
+                .Distinct()
+                .ToList() ?? [];
+            var groups = resolution?.Groups.Where(x => CoreHub.GroupManager.GetGroup(x) is not null).Distinct().ToList() ?? [];
+
+            if (problem is null && identities.Count == 0 && groups.Count == 0)
+            {
+                problem = "kleenestar.core:approval.review.nobody";
+            }
+
+            // whoever may not decide is no approver: the request would wait for somebody who
+            // never can
+            if (problem is null && !allowSelfApproval && groups.Count == 0 && identities.All(x => x == context.ApplicantId || x == context.RequesterId))
+            {
+                problem = "kleenestar.core:approval.review.self";
+            }
+
+            if (problem is not null)
+            {
+                step.Review = true;
+                step.ReviewReasons.Add(problem);
+
+                return;
+            }
+
+            step.Identities.AddRange(identities.Except(step.Identities));
+            step.Groups.AddRange(groups.Except(step.Groups));
         }
 
         /// <summary>
@@ -273,11 +422,13 @@ namespace KleeneStar.Core.WebApproval
         }
 
         /// <summary>
-        /// Resolves an approver as written: <c>group:&lt;name&gt;</c> to a group, anything else to
-        /// an active account.
+        /// Resolves an approver as written: <c>group:&lt;name&gt;</c> to a group,
+        /// <c>@&lt;source&gt;</c> to the source that determines somebody, anything else to an
+        /// active account.
         /// </summary>
         /// <param name="text">The approver.</param>
-        /// <returns>The <see cref="Group"/> or <see cref="Identity"/>, or <see langword="null"/>.</returns>
+        /// <returns>The <see cref="Group"/>, <see cref="IApproverSource"/> or
+        /// <see cref="Identity"/>, or <see langword="null"/>.</returns>
         public static object ResolveApprover(string text)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -294,7 +445,19 @@ namespace KleeneStar.Core.WebApproval
                     .FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
             }
 
-            return IdentityResolver.Resolve(text.Trim());
+            return IsSource(text)
+                ? CoreHub.ApproverSourceManager.Get(text.Trim()[1..])
+                : IdentityResolver.Resolve(text.Trim());
+        }
+
+        /// <summary>
+        /// Determines whether an approver as written is determined by a source.
+        /// </summary>
+        /// <param name="text">The approver.</param>
+        /// <returns><see langword="true"/> for <c>@&lt;source&gt;</c>.</returns>
+        public static bool IsSource(string text)
+        {
+            return text.Trim().StartsWith(SourcePrefix);
         }
 
         /// <summary>

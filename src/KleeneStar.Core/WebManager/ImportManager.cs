@@ -642,6 +642,8 @@ namespace KleeneStar.Core.WebManager
                 .Where(x => result.Values.ContainsKey(FieldTarget + x.Id))
                 .ToDictionary(x => x.Id, x => ImportValueConverter.Convert(x, Cell(FieldTarget + x.Id)));
 
+            using var held = ObjectWriteRules.HoldUnique(fields.Where(x => values.ContainsKey(x.Id)));
+
             foreach (var field in fields.Where(x => x.FieldType != FieldType.Workflow))
             {
                 var given = values.TryGetValue(field.Id, out var value);
@@ -651,7 +653,7 @@ namespace KleeneStar.Core.WebManager
                     throw new ImportException("required", field.Name);
                 }
 
-                if (field.Unique && given && value.Length > 0 && ModelHub.IsValueTaken(field.Id, value, existing?.Id ?? Guid.Empty))
+                if (given && ObjectWriteRules.IsTaken(field, value, existing?.Id ?? Guid.Empty))
                 {
                     throw new ImportException("unique", field.Name, value);
                 }

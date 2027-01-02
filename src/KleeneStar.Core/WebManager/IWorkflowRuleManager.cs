@@ -16,13 +16,15 @@ namespace KleeneStar.Core.WebManager
     /// object kinds and renderers are extended, and the same three questions are asked of it: what
     /// exists, what does this key mean, and is it still installed.
     /// <para>
-    /// A plugin registers from its own initialization, which happens after the core's components
-    /// are built - the pickers therefore project the registry per render rather than once.
+    /// A rule class of a plugin is found by itself: <b>public sealed</b> with a public
+    /// parameterless constructor (<see cref="WorkflowRuleManagerBase{TRule}"/>). Plugins come after
+    /// the core's components are built, so the pickers project the registry per render rather
+    /// than once.
     /// </para>
     /// </remarks>
     /// <typeparam name="TRule">The kind of rule the registry holds.</typeparam>
     public interface IWorkflowRuleManager<TRule> : IComponentManager
-        where TRule : IWorkflowRule
+        where TRule : class, IWorkflowRule
     {
         /// <summary>
         /// Gets a number that changes whenever the set of registered rules does, so a cached
@@ -36,8 +38,8 @@ namespace KleeneStar.Core.WebManager
         IEnumerable<TRule> Rules { get; }
 
         /// <summary>
-        /// Registers a rule. Registering a key that is already present replaces it, so an add-on
-        /// may override a rule the core ships.
+        /// Registers a rule that is no type of a plugin. Registering a key that is already
+        /// present replaces it.
         /// </summary>
         /// <param name="rule">The rule to register. Must carry a key.</param>
         void Register(TRule rule);

@@ -405,6 +405,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             result = ValidateParent(existingItem, payload, request, result);
             ValidateCascadingReferences(existingItem, payload, request, result);
+            ValidateUnique(existingItem, payload, request, result);
 
             return ValidateSecurityLevel(existingItem, payload, request, result);
         }
@@ -443,6 +444,99 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 {
                     result.Add(I18N.Translate(request, "kleenestar.core:field.referencelevels.path.invalid"), field.Name);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Refuses a value another object already carries in a field that is unique, as the
+        /// clients of the MCP server and the imports are refused it.
+        /// </summary>
+        /// <remarks>
+        /// A value the object carries already is no new decision: a record stays savable when
+        /// the field became unique after its values were entered.
+        /// </remarks>
+        /// <param name="existingItem">The existing object, if any.</param>
+        /// <param name="payload">The submitted form values.</param>
+        /// <param name="request">The current request.</param>
+        /// <param name="result">The validation result to update.</param>
+        internal static void ValidateUnique(Model.Entities.Object existingItem, RestApiCrudFormData payload, IRequest request, IRestApiValidationResult result)
+        {
+            var classId = existingItem?.ClassId
+                ?? (payload.TryGetGuid(nameof(Model.Entities.Object.ClassId), out var submitted) ? submitted : Guid.Empty);
+
+            if (classId == Guid.Empty)
+            {
+                return;
+            }
+
+            foreach (var field in TakenFields(classId, existingItem, request?.Method == RequestMethod.POST, payload, request))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:field.unique.taken", field.DisplayName ?? field.Name), field.Name);
+            }
+        }
+
+        /// <summary>
+        /// Returns the unique fields of a payload whose value another object has.
+        /// </summary>
+        /// <param name="classId">The class of the object.</param>
+        /// <param name="existingItem">The object that is changed or copied, or <see langword="null"/>.</param>
+        /// <param name="isNew">Whether the payload becomes an object of its own.</param>
+        /// <param name="payload">The submitted values.</param>
+        /// <param name="request">The request, for the culture of submitted dates.</param>
+        /// <returns>The fields.</returns>
+        private static IEnumerable<Model.Entities.Field> TakenFields(Guid classId, Model.Entities.Object existingItem, bool isNew, RestApiCrudFormData payload, IRequest request)
+        {
+            var changedId = isNew ? Guid.Empty : existingItem?.Id ?? Guid.Empty;
+
+            foreach (var field in global::KleeneStar.Core.WebManager.ClassFields.Active(classId).Where(x => x.Unique && payload.ContainsKey(x.Name)))
+            {
+                var previous = existingItem is null ? null : CoreHub.ValueManager.GetValue(existingItem.Id, field.Id)?.Data;
+                var data = ToStorage(payload[field.Name], field, previous, request?.Culture);
+
+                if (changedId != Guid.Empty && string.Equals(previous, data, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (global::KleeneStar.Core.WebManager.ObjectWriteRules.IsTaken(field, data, changedId))
+                {
+                    yield return field;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Keeps the unique values of a class still for a write and asks for those of the payload
+        /// once more: another object may have been saved with one since the validation.
+        /// </summary>
+        /// <param name="classId">The class of the object.</param>
+        /// <param name="existingItem">The object that is changed or copied, or <see langword="null"/>.</param>
+        /// <param name="isNew">Whether the payload becomes an object of its own.</param>
+        /// <param name="payload">The submitted values.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The handle to release after the commit, or <see langword="null"/> when no
+        /// unique field is written.</returns>
+        /// <exception cref="RestApiRefusal">A value is taken; nothing was written.</exception>
+        internal static IDisposable HoldUnique(Guid classId, Model.Entities.Object existingItem, bool isNew, RestApiCrudFormData payload, IRequest request)
+        {
+            // a new object takes the presets of its template besides the payload
+            var held = global::KleeneStar.Core.WebManager.ObjectWriteRules.HoldUnique(global::KleeneStar.Core.WebManager.ClassFields.Active(classId)
+                .Where(x => isNew || payload.ContainsKey(x.Name)));
+
+            try
+            {
+                if (held is not null && TakenFields(classId, existingItem, isNew, payload, request).FirstOrDefault() is { } field)
+                {
+                    throw UniqueValueRefusal.Of(request, field.DisplayName ?? field.Name);
+                }
+
+                return held;
+            }
+            catch
+            {
+                held?.Dispose();
+
+                throw;
             }
         }
 
@@ -642,6 +736,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 // the object row, its field values and the presets of its template are one act
                 // of creation; the scope makes them one genesis commit rather than a create
                 // followed by a handful of edits nobody performed
+                using (HoldUnique(newItem.ClassId, null, true, fieldMap, request))
                 using (CoreHub.CommitManager.BeginCommit(newItem.Id, CommitType.Created, currentUser))
                 {
                     CoreHub.ObjectManager.Add(newItem);
@@ -896,6 +991,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             RefuseAbstractWorkspace(newItem, request);
             EnsureKey(newItem);
 
+            using (HoldUnique(newItem.ClassId, existingItem, true, fieldMap, request))
             using (CoreHub.CommitManager.BeginCommit(newItem.Id, CommitType.Created, currentUser))
             {
                 CoreHub.ObjectManager.Add(newItem);
@@ -981,6 +1077,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 ? parsedParent
                 : null;
 
+            using var held = HoldUnique(existingItem.ClassId, existingItem, false, payload, request);
             var res = base.Update(existingItem, payload, request);
 
             // stamp the identity that performed this update (best-effort; keep the prior
@@ -1349,7 +1446,9 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// template names by a value the field does not offer, a control that ignores a seeded
         /// value) arrives as an empty string, and a payload that merely mentions the field used
         /// to shadow the preset - the object then came out without the very value the template
-        /// was picked for. Blank is treated as unanswered, and the preset lands.
+        /// was picked for. Blank is treated as unanswered, and the preset lands. A preset of a
+        /// unique field serves one object only: nobody answers for it here, so the objects after
+        /// the first start without it instead of carrying the same value.
         /// </remarks>
         /// <param name="object">The object to write the values to.</param>
         /// <param name="presets">The presets of the template, keyed by field name.</param>
@@ -1357,10 +1456,17 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         private static void ApplyPresetValues(Model.Entities.Object @object, IReadOnlyDictionary<string, string> presets, RestApiCrudFormData payload)
         {
             var values = new RestApiCrudFormData();
+            var unique = global::KleeneStar.Core.WebManager.ClassFields.Active(@object.ClassId).Where(x => x.Unique).ToList();
 
             foreach (var preset in presets)
             {
                 var key = preset.Key.ToLowerInvariant();
+
+                if (unique.Find(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase)) is { } field
+                    && global::KleeneStar.Core.WebManager.ObjectWriteRules.IsTaken(field, ToStorage(preset.Value, field, null, null), @object.Id))
+                {
+                    continue;
+                }
 
                 if (payload is not null
                     && payload.TryGetValue(key, out var answer)
@@ -1602,6 +1708,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
                 // the object gets a genesis commit of its own carrying its presets, so its history
                 // starts the same way a hand-created object's does
+                using (global::KleeneStar.Core.WebManager.ObjectWriteRules.HoldUnique(classId))
                 using (CoreHub.CommitManager.BeginCommit(created.Id, CommitType.Created, currentUser))
                 {
                     CoreHub.ObjectManager.Add(created);
@@ -1682,16 +1789,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
                 existingByField.TryGetValue(field.Id, out var existing);
                 var previous = existing?.Data ?? (baseline is not null && baseline.TryGetValue(field.Id, out var source) ? source : null);
-                var raw = Normalize(SerializePayloadValue(kv.Value), field.FieldType, previous, request?.Culture);
-                if (field.FieldType == FieldType.CascadingReference && CascadingReference.ReadPath(raw) is { } path)
-                {
-                    raw = string.Join(";", path);
-                }
-                if (field.FieldType == FieldType.Move
-                    || field.FieldType == FieldType.Selection && field.Cardinality == FieldCardinality.Multiple)
-                {
-                    raw = FieldValueForm.ToMultipleSelectionInput(raw);
-                }
+                var raw = ToStorage(kv.Value, field, previous, request?.Culture);
 
                 if (existing is null)
                 {
@@ -1720,8 +1818,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
         /// <summary>
         /// Copies the field values of the original a copy payload does not carry onto the copy,
-        /// except workflow fields (the copy starts in the entry state) and attachments (file
-        /// references of the original).
+        /// except workflow fields (the copy starts in the entry state), attachments (file
+        /// references of the original) and unique fields (their value belongs to the original).
         /// </summary>
         /// <param name="original">The original.</param>
         /// <param name="copy">The copy.</param>
@@ -1730,7 +1828,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         {
             var sent = payload.Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var fields = global::KleeneStar.Core.WebManager.ClassFields.All(original.ClassId)
-                .Where(f => !f.Deprecated && f.State == FieldState.Active && f.FieldType is not (FieldType.Workflow or FieldType.Attachment))
+                .Where(f => !f.Deprecated && f.State == FieldState.Active && !f.Unique && f.FieldType is not (FieldType.Workflow or FieldType.Attachment))
                 .ToDictionary(f => f.Id);
             var present = CoreHub.ValueManager.GetValues(copy.Id).Select(x => x.FieldId).ToHashSet();
 
@@ -1753,6 +1851,28 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                     Updated = DateTime.UtcNow
                 });
             }
+        }
+
+        /// <summary>
+        /// Brings a submitted value into the form it is stored in.
+        /// </summary>
+        /// <param name="submitted">The value of the payload.</param>
+        /// <param name="field">The field being written.</param>
+        /// <param name="previous">The previous stored value, or <see langword="null"/>.</param>
+        /// <param name="culture">The culture of the submit, or <see langword="null"/>.</param>
+        /// <returns>The value in storage form.</returns>
+        private static string ToStorage(object submitted, Model.Entities.Field field, string previous, System.Globalization.CultureInfo culture)
+        {
+            var raw = Normalize(SerializePayloadValue(submitted), field.FieldType, previous, culture);
+
+            if (field.FieldType == FieldType.CascadingReference && CascadingReference.ReadPath(raw) is { } path)
+            {
+                raw = string.Join(";", path);
+            }
+
+            return field.FieldType == FieldType.Move || field.FieldType == FieldType.Selection && field.Cardinality == FieldCardinality.Multiple
+                ? FieldValueForm.ToMultipleSelectionInput(raw)
+                : raw;
         }
 
         /// <summary>

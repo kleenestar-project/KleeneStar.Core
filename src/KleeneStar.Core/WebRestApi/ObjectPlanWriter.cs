@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Model.Entities;
 using System;
 using System.Globalization;
@@ -34,6 +35,7 @@ namespace KleeneStar.Core.WebRestApi
         /// <see langword="true"/> when the move was persisted; <see langword="false"/> when it
         /// asked for an edge the class cannot store.
         /// </returns>
+        /// <exception cref="UniqueValueException">The date is another object's in a unique field.</exception>
         public static bool TryApply(Model.Entities.Object entity, ObjectBoardClassContext context, DateTime? start, DateTime? end)
         {
             if (entity is null || start is null)
@@ -61,6 +63,18 @@ namespace KleeneStar.Core.WebRestApi
             {
                 // an idempotent drop: nothing to write, but nothing refused either
                 return true;
+            }
+
+            using var held = ObjectWriteRules.HoldUnique([movesStart ? context.StartDateField : null, movesEnd ? context.EndDateField : null]);
+
+            if (movesStart)
+            {
+                ObjectWriteRules.DemandFree(context.StartDateField, Format(start.Value), entity.Id);
+            }
+
+            if (movesEnd)
+            {
+                ObjectWriteRules.DemandFree(context.EndDateField, Format(requestedEnd.Value), entity.Id);
             }
 
             var now = DateTime.UtcNow;

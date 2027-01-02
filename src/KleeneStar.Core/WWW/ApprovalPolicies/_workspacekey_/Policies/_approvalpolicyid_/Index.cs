@@ -121,6 +121,14 @@ namespace KleeneStar.Core.WWW.ApprovalPolicies._workspacekey_.Policies._approval
             Property("request", ApprovalSheet.Status(policy.RequestStatusId, "kleenestar.core:approval.wizard.workflow.request.none", request));
             Property("approved", ApprovalSheet.Status(policy.ApprovedStatusId, "kleenestar.core:approval.wizard.workflow.outcome.none", request));
             Property("rejected", ApprovalSheet.Status(policy.RejectedStatusId, "kleenestar.core:approval.wizard.workflow.outcome.none", request));
+
+            if (policy.DecisiveFieldIds is { Count: > 0 } decisive)
+            {
+                var names = decisive.Select(CoreHub.FieldManager.GetField).Where(x => x is not null).Select(x => ApprovalSheet.Chip(x.DisplayName ?? x.Name, "secondary"));
+
+                Property("decisive", HtmlNodes.Div("d-flex flex-wrap gap-2", names));
+            }
+
             Property("self", HtmlNodes.Span(null, HtmlNodes.Text(Translate($"kleenestar.core:approval.policy.self.{(policy.AllowSelfApproval ? "yes" : "no")}"))));
             Property("updated", ApprovalSheet.Moment(policy.Updated, request));
 

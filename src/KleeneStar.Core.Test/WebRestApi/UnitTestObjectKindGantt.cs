@@ -1,7 +1,9 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using System.Reflection;
 using WebExpress.WebApp.WebRelation;
 using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
@@ -136,6 +138,44 @@ namespace KleeneStar.Core.Test.WebRestApi
             CoreHub.ObjectRelationManager.Add(relation);
 
             return relation;
+        }
+
+        /// <summary>
+        /// Verifies that a bar is not moved onto a date another object has in a unique field, and
+        /// that neither end is written then.
+        /// </summary>
+        [Fact]
+        public void Move_RefusesATakenUniqueDate()
+        {
+            const string database = nameof(Move_RefusesATakenUniqueDate);
+            var start = Guid.NewGuid();
+            var due = Guid.NewGuid();
+
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Add(new Field { Id = start, Name = "Start", ClassId = TaskClassId, FieldType = FieldType.Date, State = FieldState.Active });
+                db.Fields.Add(new Field { Id = due, Name = "Due", ClassId = TaskClassId, FieldType = FieldType.Date, State = FieldState.Active, Unique = true });
+                db.Values.Add(new Value { ObjectId = FirstId, FieldId = due, Data = "2027-03-05T00:00:00.0000000" });
+                db.SaveChanges();
+            }
+
+            var context = ObjectBoardProjection.BuildClassContext(CoreHub.ClassManager.GetClass(TaskClassId));
+            var second = CoreHub.ObjectManager.GetObject(SecondId);
+
+            var apply = typeof(ObjectBoardProjection).Assembly.GetType("KleeneStar.Core.WebRestApi.ObjectPlanWriter")!.GetMethod("TryApply");
+
+            bool Move(DateTime from, DateTime to) => (bool)apply!.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [second, context, from, to], null);
+
+            Assert.Equal((start, due), (context.StartDateField.Id, context.EndDateField.Id));
+
+            Assert.Equal("Due", Assert.Throws<UniqueValueException>(() => Move(new DateTime(2027, 3, 1), new DateTime(2027, 3, 5))).FieldName);
+            Assert.Null(CoreHub.ValueManager.GetValue(SecondId, start));
+            Assert.Null(CoreHub.ValueManager.GetValue(SecondId, due));
+
+            Assert.True(Move(new DateTime(2027, 3, 1), new DateTime(2027, 3, 6)));
+            Assert.NotNull(CoreHub.ValueManager.GetValue(SecondId, due));
         }
 
         /// <summary>

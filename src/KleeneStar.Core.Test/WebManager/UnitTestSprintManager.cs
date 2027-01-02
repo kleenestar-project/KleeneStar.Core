@@ -233,6 +233,35 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that the estimate another object has is refused where the field is unique,
+        /// and that the object that has it may be saved with it again.
+        /// </summary>
+        [Fact]
+        public void ObjectEstimate_RefusesATakenUniqueValue()
+        {
+            const string database = nameof(ObjectEstimate_RefusesATakenUniqueValue);
+
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Single(x => x.ClassId == ClassId).Unique = true;
+                db.SaveChanges();
+            }
+
+            var first = SampleObject("SPR-1");
+            var second = SampleObject("SPR-2");
+            CoreHub.ObjectManager.Add(first);
+            CoreHub.ObjectManager.Add(second);
+
+            Assert.True(ObjectEstimate.Set(first, 8, Guid.Empty));
+            Assert.True(ObjectEstimate.Set(first, 8, Guid.Empty));
+            Assert.Equal("Story Points", Assert.Throws<UniqueValueException>(() => ObjectEstimate.Set(second, 8, Guid.Empty)).FieldName);
+            Assert.Equal(0, ObjectEstimate.Of(second));
+            Assert.True(ObjectEstimate.Set(second, 5, Guid.Empty));
+        }
+
+        /// <summary>
         /// Verifies that an object whose class has no estimate field carries no estimate and
         /// that writing one is refused.
         /// </summary>

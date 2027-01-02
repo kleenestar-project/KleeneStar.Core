@@ -25,6 +25,14 @@ namespace KleeneStar.Core.WebManager
     public interface ICommitManager : IComponentManager
     {
         /// <summary>
+        /// Raised while a scope closes, before its commit is written. What a listener writes to
+        /// the same object through the <see cref="IValueManager"/> joins the commit, which is how
+        /// a value derived from others - a total from quantity and price - changes together with
+        /// them. A listener that throws is logged and does not keep the commit from being written.
+        /// </summary>
+        event EventHandler<CommitClosingEventArgs> CommitClosing;
+
+        /// <summary>
         /// Raised after a commit has been appended to an object's chain.
         /// </summary>
         event EventHandler<Commit> CommitAdded;
@@ -180,7 +188,8 @@ namespace KleeneStar.Core.WebManager
         /// <returns>
         /// The outcome, or <c>null</c> when the object or the revision does not exist. A restore
         /// of the head changes nothing and reports <see cref="CommitRestoreResult.Changed"/> as
-        /// <see langword="false"/>.
+        /// <see langword="false"/>, and so does one that would bring back a unique value another
+        /// object has by now (<see cref="CommitRestoreResult.TakenField"/>).
         /// </returns>
         CommitRestoreResult RestoreCommit(Guid objectId, int number, Guid identityId);
     }

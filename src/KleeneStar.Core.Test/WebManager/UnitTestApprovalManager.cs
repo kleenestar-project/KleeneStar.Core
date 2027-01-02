@@ -394,6 +394,74 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// An object taken back from the state that waits for its approval withdraws it; whoever
+        /// submits it next is the requester, and does not approve it.
+        /// </summary>
+        [Fact]
+        public void Workflow_WithdrawsWhatIsTakenBack()
+        {
+            var database = nameof(Workflow_WithdrawsWhatIsTakenBack);
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Transitions.Add(new Transition { Name = "Return", WorkflowId = WorkflowId, SourceId = AwaitingId, TargetId = DraftId, State = TransitionState.Active });
+                db.SaveChanges();
+            }
+
+            CoreHub.ApprovalManager.Connect();
+            Policy("Manager: any manager", x =>
+            {
+                x.RequestStatusId = AwaitingId;
+                x.ApprovedStatusId = ApprovedId;
+            });
+
+            var changeId = Change(database, "Returned");
+
+            CoreHub.WorkflowManager.ExecuteTransition(changeId, FieldId, DraftId, RequesterId);
+            CoreHub.WorkflowManager.ExecuteTransition(changeId, FieldId, AwaitingId, RequesterId);
+            Assert.True(CoreHub.WorkflowManager.ExecuteTransition(changeId, FieldId, DraftId, OutsiderId).Succeeded);
+
+            var former = Assert.Single(CoreHub.ApprovalManager.GetApprovals(changeId));
+
+            Assert.Equal(ApprovalState.Cancelled, former.State);
+            Assert.Equal("Withdrawn: the object was moved to 'Draft'.", former.Outcome);
+
+            CoreHub.WorkflowManager.ExecuteTransition(changeId, FieldId, AwaitingId, ManagerId);
+
+            var approval = CoreHub.ApprovalManager.GetApprovals(changeId).Single(x => x.State == ApprovalState.Pending);
+
+            Assert.Equal(ManagerId, approval.RequestedById);
+            Assert.False(CoreHub.ApprovalManager.IsApprover(approval, ManagerId));
+        }
+
+        /// <summary>
+        /// An object that starts in the state requesting the approval asks for it once, without
+        /// a transition - as a request filed in the portal does.
+        /// </summary>
+        [Fact]
+        public void Workflow_RequestsInTheEntryState()
+        {
+            var database = nameof(Workflow_RequestsInTheEntryState);
+            Seed(database);
+            CoreHub.ApprovalManager.Connect();
+            Policy("Manager: any manager", x => x.RequestStatusId = DraftId);
+
+            var @object = new ObjectEntity { Key = "CHG-1", Summary = "New", WorkspaceId = WorkspaceId, ClassId = ClassId, CreatorId = RequesterId };
+
+            using (CoreHub.CommitManager.BeginCommit(@object.Id, CommitType.Created, RequesterId))
+            {
+                CoreHub.ObjectManager.Add(@object);
+                WorkflowStart.Apply(@object);
+            }
+
+            var approval = Assert.Single(CoreHub.ApprovalManager.GetApprovals(@object.Id));
+
+            Assert.Equal(RequesterId, approval.RequestedById);
+            Assert.Equal(ApprovalState.Pending, approval.State);
+        }
+
+        /// <summary>
         /// A workspace derived from the seeded one, with a class derived from its class.
         /// </summary>
         /// <param name="WorkspaceId">The workspace.</param>
@@ -640,7 +708,8 @@ namespace KleeneStar.Core.Test.WebManager
 
             // validation
             Assert.Equal("[\"step\",\"text\"]", element.GetUserAttribute("data-accepts"));
-            Assert.Equal(["group", "account"], step["branches"][0]["accepts"].AsArray().Select(x => (string)x));
+            Assert.Equal(["source", "group", "account"], step["branches"][0]["accepts"].AsArray().Select(x => (string)x));
+            Assert.Equal(["group", "account"], step["branches"][1]["accepts"].AsArray().Select(x => (string)x));
         }
 
         /// <summary>

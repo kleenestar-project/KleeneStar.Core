@@ -433,6 +433,9 @@ namespace KleeneStar.Core.WebManager
             var processed = 0;
 
             using var notices = ObjectChangeNotices.Batch();
+
+            // before the hierarchy, as everybody who needs both
+            using var held = HoldTargets(operation.TargetWorkspaceId);
             using var hierarchy = HierarchyLock.Enter(operation.WorkspaceId);
 
             // a transfer changes the target workspace's tree too
@@ -663,7 +666,8 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Copies one object - its attributes and its field values - under the copy of its parent
-        /// (the root under the original's parent), renamed when the run renames.
+        /// (the root under the original's parent), renamed when the run renames. The value of a
+        /// unique field stays with the original.
         /// </summary>
         /// <param name="operation">The run.</param>
         /// <param name="source">The original.</param>
@@ -701,7 +705,9 @@ namespace KleeneStar.Core.WebManager
             {
                 CoreHub.ObjectManager.Add(copy);
 
-                foreach (var value in CoreHub.ValueManager.GetValues(source.Id).ToList())
+                var unique = ClassFields.All(source.ClassId).Where(x => x.Unique && x.FieldType != FieldType.Workflow).Select(x => x.Id).ToHashSet();
+
+                foreach (var value in CoreHub.ValueManager.GetValues(source.Id).Where(x => !unique.Contains(x.FieldId)).ToList())
                 {
                     CoreHub.ValueManager.Add(new Value { Id = Guid.NewGuid(), ObjectId = id, FieldId = value.FieldId, Data = value.Data });
                 }

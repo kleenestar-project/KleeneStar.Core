@@ -224,7 +224,7 @@ The history modal presents the complete version history of an object in a master
 
 Selecting a commit displays its details in the right column: the commit reference, author, timestamp, change type, and the optional commit message. Below, the "Changed fields" table lists only the fields modified by that commit as before/after pairs. Since a commit stores only changed fields, the section "All fields at this commit" replays the history and renders the complete field set of the object at exactly this commit. This makes the object fully inspectable for every commit while the stored delta remains minimal.
 
-The "Restore" button at the bottom of the modal creates a new commit that reapplies the field values of the selected commit, preserving the append-only nature of the history. The button is enabled only when a commit older than the head is selected and the user holds the `object_restore_state` permission; for the head commit it is disabled, since restoring the current state would have no effect. After a successful restore, the commit list refreshes and shows the newly appended commit of type `Restored`. The "Close" button dismisses the modal without changes.
+The "Restore" button at the bottom of the modal creates a new commit that reapplies the field values of the selected commit, preserving the append-only nature of the history. The button is enabled only when a commit older than the head is selected and the user holds the `object_restore_state` permission; for the head commit it is disabled, since restoring the current state would have no effect. A commit whose value of a unique field another object has by now is not restored, not even in part; a notification names the field. After a successful restore, the commit list refreshes and shows the newly appended commit of type `Restored`. The "Close" button dismisses the modal without changes.
 
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
@@ -296,7 +296,7 @@ The endpoints are mounted below `/api/1/history/{objectKey}` rather than below
 unambiguously. It is also where every other per-object resource of this platform already lives —
 `/api/1/comments/{objectKey}`, `/api/1/hierarchy/{objectKey}`, `/api/1/assignee/{objectKey}`.
 
-Standard error responses follow the object API conventions: `400 Bad Request` for an invalid commit reference, `401 Unauthorized` for missing authentication, `403 Forbidden` for insufficient permissions, `404 Not Found` when the object or commit does not exist, and `409 Conflict` when a restore addresses the head, whose state is already the current one.
+Standard error responses follow the object API conventions: `400 Bad Request` for an invalid commit reference, `401 Unauthorized` for missing authentication, `403 Forbidden` for insufficient permissions, `404 Not Found` when the object or commit does not exist, and `409 Conflict` when a restore addresses the head, whose state is already the current one, or would bring back a unique value another object has by now.
 
 ## Events
 
@@ -304,6 +304,7 @@ The `CommitManager` announces its work as ordinary .NET events of its interface 
 
 |Event name        |Description
 |------------------|------------------------------------------------------------------------
+|`CommitClosing`   |A commit is about to be written (`CommitClosingEventArgs`: object, type, the changes so far). What a subscriber writes to the same object belongs to the same commit; that is how a computed field stays in step with what it is computed from.
 |`CommitAdded`     |A new commit has been appended to an object's history (`Commit`: object, number, type, changes, time, account).
 |`CommitRestored`  |A historical state was restored as a new commit (`CommitRestoreResult`).
 |`CommitDiffed`    |A diff between two commits was computed (`CommitDiff`).

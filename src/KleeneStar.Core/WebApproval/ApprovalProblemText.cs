@@ -21,6 +21,9 @@ namespace KleeneStar.Core.WebApproval
             (@"The policy needs at least one step\.", "steps"),
             (@"name the approvers\.", "approvers"),
             (@"unknown approver '(.*)'\.", "approver.unknown"),
+            (@"name after 'else' who decides when nobody can be determined\.", "reviewers"),
+            (@"the reviewers after 'else' are accounts and groups\.", "reviewers.source"),
+            (@"reviewers belong to a step that determines an approver\.", "reviewers.needless"),
             (@"a quorum needs at least one approver\.", "quorum"),
             (@"(\d+) approvals cannot be reached by (\d+) accounts\.", "quorum.unreachable"),
             (@"the condition is not valid WQL: (.*)", "condition"),
@@ -38,6 +41,7 @@ namespace KleeneStar.Core.WebApproval
             (@"the step cannot be written; check its approvers and its condition\.", "step.unwritable"),
 
             // the policy
+            (@"A decisive field does not belong to the class\.", "policy.fields"),
             (@"The policy is missing\.", "policy.missing"),
             (@"The request body must describe an approval policy\.", "policy.missing"),
             (@"The policy needs a name\.", "policy.name"),
@@ -58,6 +62,11 @@ namespace KleeneStar.Core.WebApproval
             (@"You do not decide this step of the approval\.", "decide.forbidden"),
             (@"The approval is being decided by somebody else; try again\.", "decide.busy"),
             (@"Only the requester or an administrator withdraws an approval\.", "cancel.forbidden"),
+
+            // an approval that counts no longer
+            (@"Requested again: (.*) changed\.", "repeated"),
+            (@"Withdrawn: (.*) changed after the request\.", "superseded"),
+            (@"Withdrawn: the object was moved to '(.*)'\.", "moved"),
 
             // the move of the object after the decision
             (@"The move after the decision was refused: \w* ?(.*)", "outcome.refused"),

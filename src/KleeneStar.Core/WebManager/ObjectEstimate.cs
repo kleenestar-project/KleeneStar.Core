@@ -89,6 +89,7 @@ namespace KleeneStar.Core.WebManager
         /// change without actor.</param>
         /// <returns><see langword="true"/> when written; <see langword="false"/> when the class
         /// carries no estimate.</returns>
+        /// <exception cref="UniqueValueException">The estimate is another object's in a unique field.</exception>
         public static bool Set(ObjectEntity @object, int? points, Guid identityId)
         {
             var field = @object is null ? null : Field(@object.ClassId);
@@ -101,6 +102,10 @@ namespace KleeneStar.Core.WebManager
             var data = points is int value && value >= 0
                 ? value.ToString(CultureInfo.InvariantCulture)
                 : string.Empty;
+
+            using var held = ObjectWriteRules.HoldUnique([field]);
+
+            ObjectWriteRules.DemandFree(field, data, @object.Id);
 
             using (CoreHub.CommitManager.BeginCommit(@object.Id, CommitType.Updated, identityId))
             {

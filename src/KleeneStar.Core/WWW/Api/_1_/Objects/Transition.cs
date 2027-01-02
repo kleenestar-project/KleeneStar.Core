@@ -123,6 +123,23 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         }
 
         /// <summary>
+        /// Validates the values of the form as the edit dialog does: a value another object has
+        /// in a unique field is refused before the object moves.
+        /// </summary>
+        /// <param name="existingItem">The object being moved.</param>
+        /// <param name="payload">The values of the form.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The validation result.</returns>
+        protected override IRestApiValidationResult Validate(Model.Entities.Object existingItem, RestApiCrudFormData payload, IRequest request)
+        {
+            var result = base.Validate(existingItem, payload, request);
+
+            Index.ValidateUnique(existingItem, payload, request, result);
+
+            return result;
+        }
+
+        /// <summary>
         /// Runs the transition the dialog was opened for and stores the values of its form.
         /// </summary>
         /// <param name="existingItem">The object being moved.</param>
@@ -150,6 +167,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             );
             var identityId = CoreHub.SessionManager.GetCurrentIdentityId(request);
 
+            using var held = Index.HoldUnique(existingItem.ClassId, existingItem, false, payload, request);
             using var scope = CoreHub.CommitManager.BeginCommit(existingItem.Id, CommitType.Transitioned, identityId);
 
             var result = CoreHub.WorkflowManager.ExecuteTransition(existingItem.Id, fieldId, stateId, identityId, screen);

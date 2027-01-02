@@ -20,7 +20,9 @@ namespace KleeneStar.Core.WebApproval
     /// </summary>
     /// <remarks>
     /// The text of a policy stays canonical (<see cref="ApprovalSteps"/>); the editor shows a
-    /// step as a card with its approvers - groups and accounts - in a lane beneath it. What the
+    /// step as a card with its approvers - groups, accounts and somebody determined when the
+    /// approval is requested - in a lane beneath it, and a second lane for the reviewers who
+    /// decide when nobody could be determined. What the
     /// tree cannot hold, a comment or a line that does not read, stays a block of text, so
     /// opening and saving a policy never drops a line.
     /// </remarks>
@@ -42,6 +44,11 @@ namespace KleeneStar.Core.WebApproval
         public const string AccountApprover = "account";
 
         /// <summary>
+        /// The block of an approver determined when the approval is requested.
+        /// </summary>
+        public const string SourceApprover = "source";
+
+        /// <summary>
         /// The block of the lines the editor cannot show as a step.
         /// </summary>
         public const string Text = "text";
@@ -50,6 +57,11 @@ namespace KleeneStar.Core.WebApproval
         /// The branch of a step that holds its approvers.
         /// </summary>
         public const string Approvers = "approvers";
+
+        /// <summary>
+        /// The branch of a step that holds who decides when an approver cannot be determined.
+        /// </summary>
+        public const string Reviewers = "reviewers";
 
         private const string GroupPrefix = "group:";
         private const string Prefix = "kleenestar.core:approval.editor";
@@ -83,8 +95,34 @@ namespace KleeneStar.Core.WebApproval
 
             var approvers = new ControlFormItemInputBlockBranch(Approvers, $"{Prefix}.step.approvers");
 
-            approvers.Accepts.AddRange([GroupApprover, AccountApprover]);
+            approvers.Accepts.AddRange([SourceApprover, GroupApprover, AccountApprover]);
             step.Branches.Add(approvers);
+
+            var reviewers = new ControlFormItemInputBlockBranch(Reviewers, $"{Prefix}.step.reviewers");
+
+            reviewers.Accepts.AddRange([GroupApprover, AccountApprover]);
+            step.Branches.Add(reviewers);
+
+            var source = new ControlFormItemInputBlockType(SourceApprover, $"{Prefix}.source.label")
+            {
+                Description = $"{Prefix}.source.description",
+                Category = $"{Prefix}.category.approvers",
+                Icon = new IconSitemap(),
+                Summary = "{name}"
+            };
+            var sources = new ControlFormItemInputBlockField("name", $"{Prefix}.source.label", TypeBlockField.Select)
+            {
+                Required = true,
+                Placeholder = $"{Prefix}.source.placeholder",
+                Help = $"{Prefix}.source.help"
+            };
+
+            foreach (var item in CoreHub.ApproverSourceManager.Sources)
+            {
+                sources.Options.Add(new ControlFormItemInputBlockOption(item.Key, item.Label) { Icon = item.Icon ?? new IconSitemap() });
+            }
+
+            source.Fields.Add(sources);
 
             var group = new ControlFormItemInputBlockType(GroupApprover, $"{Prefix}.group.label")
             {
@@ -142,7 +180,7 @@ namespace KleeneStar.Core.WebApproval
 
             text.Fields.Add(new ControlFormItemInputBlockField("lines", $"{Prefix}.text.lines", TypeBlockField.Multiline) { Help = $"{Prefix}.text.lines.help" });
 
-            input.Add(step, group, account, text);
+            input.Add(step, source, group, account, text);
 
             // the palette never offers a text, but one that was read has to keep its place
             input.Accepts.AddRange([Step, Text]);
@@ -188,18 +226,20 @@ namespace KleeneStar.Core.WebApproval
                     ["condition"] = step.Condition ?? string.Empty
                 });
 
-                block["branches"] = new JsonArray(new JsonObject
-                {
-                    ["key"] = Approvers,
-                    ["fields"] = new JsonObject(),
-                    ["blocks"] = new JsonArray([.. step.Approvers.Select(Approver)])
-                });
+                block["branches"] = new JsonArray(Branch(Approvers, step.Approvers), Branch(Reviewers, step.Reviewers));
                 tree.Add(block);
             }
 
             Flush();
 
             return tree.ToJsonString();
+
+            static JsonObject Branch(string key, IEnumerable<string> people) => new()
+            {
+                ["key"] = key,
+                ["fields"] = new JsonObject(),
+                ["blocks"] = new JsonArray([.. people.Select(Approver)])
+            };
         }
 
         /// <summary>
@@ -286,6 +326,7 @@ namespace KleeneStar.Core.WebApproval
             var hours = Field(fields, "hours");
             var condition = Field(fields, "condition");
             var approvers = new List<string>();
+            var reviewers = new List<string>();
 
             if (name.Length == 0)
             {
@@ -296,14 +337,18 @@ namespace KleeneStar.Core.WebApproval
                 problems.Add($"{label}: the name takes no colon and does not start with '#'.");
             }
 
-            foreach (var approver in (block["branches"] as JsonArray ?? [])
+            foreach (var (branch, approver) in (block["branches"] as JsonArray ?? [])
                 .OfType<JsonObject>()
-                .SelectMany(x => (x["blocks"] as JsonArray ?? []).OfType<JsonObject>()))
+                .SelectMany(x => (x["blocks"] as JsonArray ?? []).OfType<JsonObject>(), (x, y) => (x["key"]?.ToString(), y)))
             {
                 var type = approver["type"]?.ToString();
                 var value = Field(approver["fields"] as JsonObject ?? [], "name");
 
-                if (type is not (GroupApprover or AccountApprover))
+                if (branch == Reviewers && type == SourceApprover)
+                {
+                    problems.Add($"{label}: the reviewers after 'else' are accounts and groups.");
+                }
+                else if (type is not (GroupApprover or AccountApprover or SourceApprover))
                 {
                     problems.Add($"{label}: a step holds approvers only.");
                 }
@@ -313,11 +358,29 @@ namespace KleeneStar.Core.WebApproval
                 }
                 else
                 {
-                    approvers.Add(type == GroupApprover ? GroupPrefix + value : value);
+                    (branch == Reviewers ? reviewers : approvers).Add(type switch
+                    {
+                        GroupApprover => GroupPrefix + value,
+                        SourceApprover => ApprovalSteps.SourcePrefix + value,
+                        _ => value
+                    });
                 }
             }
 
             approvers = [.. approvers.Distinct(StringComparer.OrdinalIgnoreCase)];
+            reviewers = [.. reviewers.Distinct(StringComparer.OrdinalIgnoreCase)];
+
+            var determined = approvers.Any(ApprovalSteps.IsSource);
+
+            // an approval nobody can decide would wait forever
+            if (determined && reviewers.Count == 0)
+            {
+                problems.Add($"{label}: name after 'else' who decides when nobody can be determined.");
+            }
+            else if (!determined && reviewers.Count > 0)
+            {
+                problems.Add($"{label}: reviewers belong to a step that determines an approver.");
+            }
 
             if (approvers.Count == 0 && !problems.Any(x => x.StartsWith($"{label}: choose", StringComparison.Ordinal)))
             {
@@ -346,6 +409,7 @@ namespace KleeneStar.Core.WebApproval
 
             var how = mode == "quorum" ? $"{quorum} of" : mode;
             var line = $"{name}: {how} {string.Join(", ", approvers)}"
+                + (reviewers.Count > 0 ? $" else {string.Join(", ", reviewers)}" : string.Empty)
                 + (condition.Length > 0 ? $" if {condition}" : string.Empty)
                 + (due > 0 ? $" within {due}h" : string.Empty);
 
@@ -354,6 +418,7 @@ namespace KleeneStar.Core.WebApproval
                 && (ApprovalSteps.Parse(line).SingleOrDefault() is not { } read
                     || read.Name != name
                     || !read.Approvers.SequenceEqual(approvers)
+                    || !read.Reviewers.SequenceEqual(reviewers)
                     || (read.Condition ?? string.Empty) != condition
                     || (read.DueHours ?? 0) != due))
             {
@@ -367,10 +432,16 @@ namespace KleeneStar.Core.WebApproval
         /// Returns the block of an approver as written in a policy. An account named by its
         /// address or display name becomes its user name, which is what the editor offers.
         /// </summary>
-        /// <param name="text">The approver, an account or <c>group:</c> with the name of a group.</param>
+        /// <param name="text">The approver: an account, <c>group:</c> with the name of a group, or
+        /// <c>@</c> with the key of a source.</param>
         /// <returns>The block.</returns>
         private static JsonNode Approver(string text)
         {
+            if (ApprovalSteps.IsSource(text))
+            {
+                return Block(SourceApprover, new JsonObject { ["name"] = (ApprovalSteps.ResolveApprover(text) as IApproverSource)?.Key ?? text.Trim()[1..] });
+            }
+
             return text.StartsWith(GroupPrefix, StringComparison.OrdinalIgnoreCase)
                 ? Block(GroupApprover, new JsonObject { ["name"] = (ApprovalSteps.ResolveApprover(text) as Group)?.Name ?? text[GroupPrefix.Length..].Trim() })
                 : Block(AccountApprover, new JsonObject { ["name"] = ApprovalSteps.ResolveApprover(text) is Identity { UserName.Length: > 0 } identity ? identity.UserName : text });

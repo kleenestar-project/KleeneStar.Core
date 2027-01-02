@@ -192,8 +192,10 @@ namespace KleeneStar.Core.WebManager
         bool IsApprover(Approval approval, Guid identityId);
 
         /// <summary>
-        /// Determines whether an object's latest approval is approved - what the workflow
-        /// validator <c>approval.granted</c> asks.
+        /// Determines whether an object's latest approval, withdrawn ones aside, is approved -
+        /// what the workflow validator <c>approval.granted</c> asks. A policy that had approved
+        /// the object and was asked again has to approve again, even when the new request was
+        /// withdrawn.
         /// </summary>
         /// <param name="objectId">The object.</param>
         /// <returns><see langword="true"/> when approved.</returns>

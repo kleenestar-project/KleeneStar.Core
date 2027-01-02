@@ -195,7 +195,7 @@ namespace KleeneStar.Core.WWW.Approvals._approvalid_
 
             if (!string.IsNullOrWhiteSpace(approval.Note))
             {
-                Property("note", new ControlNode(HtmlNodes.Div("ks-field-multiline", HtmlNodes.Text(approval.Note))));
+                Property("note", new ControlNode(HtmlNodes.Div("ks-field-multiline", HtmlNodes.Text(ApprovalSheet.Note(approval, renderContext.Request)))));
             }
 
             // the move after the decision that the workflow refused

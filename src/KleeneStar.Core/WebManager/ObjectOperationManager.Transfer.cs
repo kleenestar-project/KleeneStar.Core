@@ -115,6 +115,11 @@ namespace KleeneStar.Core.WebManager
                 return Refuse("kleenestar.core:transfer.refused.level", root, details, lost.Name);
             }
 
+            if (FindTaken(items, details.Classes.Select(x => (x.SourceId, x.TargetId!.Value))) is { } taken)
+            {
+                return Refuse("kleenestar.core:transfer.refused.unique", root, details, taken.Object.Key, taken.Field.DisplayName ?? taken.Field.Name);
+            }
+
             var height = all.Count == 0 ? 0 : all.Max(x => depth.GetValueOrDefault(x.Id));
             // the root lands at the target root: level 1
             if (1 + height > Settings.EffectiveMaxDepth)
@@ -133,6 +138,8 @@ namespace KleeneStar.Core.WebManager
                 return new ObjectOperationStart(existing, null);
             }
 
+            // the small run below is part of it: what the plan found free stays free
+            using var held = HoldTargets(options?.TargetWorkspaceId);
             var plan = PlanTransfer(rootId, options, mayWrite, mayCreateIn);
 
             if (plan.Refused)
@@ -170,6 +177,18 @@ namespace KleeneStar.Core.WebManager
             }
 
             return new ObjectOperationStart(ModelHub.GetObjectOperation(operation.Id) ?? operation, plan);
+        }
+
+        /// <summary>
+        /// Keeps the unique values of the workspace objects are moved into still.
+        /// </summary>
+        /// <param name="workspaceId">The target workspace.</param>
+        /// <returns>The handle, or <see langword="null"/> when no class of it has a unique field.</returns>
+        private static IDisposable HoldTargets(Guid? workspaceId)
+        {
+            return workspaceId is Guid id
+                ? ObjectWriteRules.HoldUnique(CoreHub.ClassManager.GetClasses(new Query<Class>().WhereEquals(x => x.WorkspaceId, id)).SelectMany(x => Fields(x.Id)))
+                : null;
         }
 
         /// <summary>
@@ -248,6 +267,44 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Finds an object whose value is taken in a unique field of its target class - by an
+        /// object that is there already, or by one that moves along.
+        /// </summary>
+        /// <param name="items">The objects of the run.</param>
+        /// <param name="classes">The class each class is mapped onto.</param>
+        /// <returns>The object and the field, or <see langword="null"/> when there is none.</returns>
+        private static (ObjectEntity Object, Field Field)? FindTaken(IReadOnlyList<ObjectEntity> items, IEnumerable<(Guid SourceId, Guid TargetId)> classes)
+        {
+            var moved = new HashSet<(Guid, string)>();
+
+            // a class mapped onto itself keeps its values, which are unique already
+            foreach (var mapped in classes.Where(x => x.TargetId != x.SourceId))
+            {
+                var sourceFields = Fields(mapped.SourceId).Where(x => x.FieldType != FieldType.Workflow).ToList();
+
+                foreach (var field in Fields(mapped.TargetId).Where(x => x.Unique && x.FieldType != FieldType.Workflow))
+                {
+                    if (sourceFields.FirstOrDefault(x => string.Equals(x.Name, field.Name, StringComparison.OrdinalIgnoreCase)) is not { } source)
+                    {
+                        continue;
+                    }
+
+                    foreach (var item in items.Where(x => x.ClassId == mapped.SourceId))
+                    {
+                        var data = CoreHub.ValueManager.GetValue(item.Id, source.Id)?.Data;
+
+                        if (!string.IsNullOrWhiteSpace(data) && (!moved.Add((field.Id, ObjectWriteRules.Canonical(field, data))) || ObjectWriteRules.IsTaken(field, data, item.Id)))
+                        {
+                            return (item, field);
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Moves one object of a transfer run into the target workspace.
         /// </summary>
         private static void Transfer(ObjectOperation operation, ObjectEntity @object)
@@ -270,6 +327,12 @@ namespace KleeneStar.Core.WebManager
             }
 
             var targetClassId = targetClass.Id;
+
+            // a run the worker goes on with may find a value taken since it was planned
+            if (FindTaken([@object], [(@object.ClassId, targetClassId)]) is { } taken)
+            {
+                throw new UniqueValueException(taken.Field.DisplayName ?? taken.Field.Name);
+            }
 
             var actor = operation.IdentityId ?? Guid.Empty;
             var oldKey = @object.Key;

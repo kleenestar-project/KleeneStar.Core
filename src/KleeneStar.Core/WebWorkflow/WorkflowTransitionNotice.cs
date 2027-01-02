@@ -1,5 +1,7 @@
 using KleeneStar.Core.WebManager;
 using System.Globalization;
+using System.Linq;
+using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
 
@@ -18,17 +20,28 @@ namespace KleeneStar.Core.WebWorkflow
     internal static class WorkflowTransitionNotice
     {
         /// <summary>
+        /// The sentence that lists what a rule of the transition asks for.
+        /// </summary>
+        private const string Reasons = "kleenestar.core:object.property.workflow.transition.invalid.reasons";
+
+        /// <summary>
         /// Returns the sentence a refused state change is explained with, in the language of
         /// the request.
         /// </summary>
         /// <param name="result">The outcome reported by the workflow manager.</param>
         /// <param name="request">The request whose culture the sentence is written in.</param>
-        /// <returns>The translated sentence, naming what blocks the move where a relation does.</returns>
+        /// <returns>The translated sentence, naming what blocks the move where a relation does
+        /// and what has to be true first where a rule does.</returns>
         public static string Explain(WorkflowTransitionResult result, IRequest request)
         {
-            return result.ValidationErrors is { Count: > 0 }
-                ? I18N.Translate(request, result.Message, string.Join(", ", result.ValidationErrors))
-                : I18N.Translate(request, result.Message);
+            if (result.ValidationErrors is not { Count: > 0 } errors)
+            {
+                return I18N.Translate(request, result.Message);
+            }
+
+            return result.Outcome == WorkflowTransitionOutcome.ValidationFailed
+                ? I18N.Translate(request, Reasons, string.Join(" ", errors.Select(x => I18N.Translate(request, x))))
+                : I18N.Translate(request, result.Message, string.Join(", ", errors));
         }
 
         /// <summary>
@@ -66,6 +79,12 @@ namespace KleeneStar.Core.WebWorkflow
         /// <returns>The message key, or the composed sentence.</returns>
         public static string Describe(WorkflowTransitionResult result)
         {
+            if (result.Outcome == WorkflowTransitionOutcome.ValidationFailed && result.ValidationErrors is { Count: > 0 })
+            {
+                // the toast is read by whoever made the move, in the language of that request
+                return Explain(result, WebEx.CurrentRequest);
+            }
+
             if (result.Outcome != WorkflowTransitionOutcome.Blocked || result.ValidationErrors is not { Count: > 0 })
             {
                 return result.Message;

@@ -1,3 +1,4 @@
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -20,6 +21,7 @@ namespace KleeneStar.Core.WebManager
         private int _depth = 1;
         private bool _aborted;
         private bool _closed;
+        private bool _rowHeld;
 
         private readonly List<Action> _written = [];
 
@@ -32,6 +34,13 @@ namespace KleeneStar.Core.WebManager
         /// Gets or sets the object row to write together with the commit.
         /// </summary>
         internal Model.Entities.Object PendingRow { get; set; }
+
+        /// <summary>
+        /// Gets whether the row of the object is staged instead of written: for the whole scope
+        /// when it is bound to a revision, else while the row is held
+        /// (<see cref="HoldRow"/>).
+        /// </summary>
+        internal bool StagesRow => _rowHeld || ExpectedNumber is not null;
 
         /// <summary>
         /// Gets what is to happen once the commit is written.
@@ -74,9 +83,9 @@ namespace KleeneStar.Core.WebManager
         internal IReadOnlyList<Change> Changes => _changes;
 
         /// <summary>
-        /// Gets the value rows to write when the scope closes.
+        /// Gets copies of the value rows to write when the scope closes.
         /// </summary>
-        internal IReadOnlyCollection<Value> PendingUpserts => _pendingUpserts.Values;
+        internal IReadOnlyCollection<Value> PendingUpserts => [.. _pendingUpserts.Values.Select(Copy)];
 
         /// <summary>
         /// Gets the value rows to delete when the scope closes.
@@ -144,7 +153,8 @@ namespace KleeneStar.Core.WebManager
         /// <summary>
         /// Records a field modification. A repeated change to the same attribute inside one
         /// scope collapses into a single entry that keeps the first old value and the last new
-        /// one, so an edit that passes through an intermediate value does not read as two.
+        /// one, so an edit that passes through an intermediate value does not read as two. An
+        /// attribute that ends where it started did not change and leaves no entry.
         /// </summary>
         /// <remarks>
         /// Attributes are matched by <see cref="CommitManager.Key"/> rather than by name: a class
@@ -169,6 +179,13 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
+            if (string.Equals(existing.OldValue, change.NewValue, StringComparison.Ordinal))
+            {
+                _changes.Remove(existing);
+
+                return;
+            }
+
             existing.NewValue = change.NewValue;
         }
 
@@ -176,6 +193,11 @@ namespace KleeneStar.Core.WebManager
         /// Stages a value row to be written when the scope closes, and forgets any pending
         /// removal of the same field.
         /// </summary>
+        /// <remarks>
+        /// The scope keeps a copy and hands out copies. Whoever changes a value reads the row,
+        /// writes into it and reports it; with the staged row itself in hand, the value before
+        /// the change would be overwritten before anybody could compare it.
+        /// </remarks>
         /// <param name="value">The value row to write.</param>
         internal void StageUpsert(Value value)
         {
@@ -185,7 +207,7 @@ namespace KleeneStar.Core.WebManager
             }
 
             _pendingRemovals.Remove(value.FieldId);
-            _pendingUpserts[value.FieldId] = value;
+            _pendingUpserts[value.FieldId] = Copy(value);
         }
 
         /// <summary>
@@ -209,25 +231,33 @@ namespace KleeneStar.Core.WebManager
         /// sees what the scope has already been told.
         /// </summary>
         /// <param name="fieldId">The field id.</param>
-        /// <param name="value">The staged value row, or <c>null</c> when it is staged for deletion.</param>
+        /// <param name="value">A copy of the staged value row, or <c>null</c> when it is staged for deletion.</param>
         /// <returns><see langword="true"/> when the scope has something staged for the field.</returns>
         internal bool TryGetStaged(Guid fieldId, out Value value)
         {
-            if (_pendingUpserts.TryGetValue(fieldId, out value))
+            value = _pendingUpserts.TryGetValue(fieldId, out var staged) ? Copy(staged) : null;
+
+            return value is not null || _pendingRemovals.ContainsKey(fieldId);
+        }
+
+        /// <summary>
+        /// Copies a value row.
+        /// </summary>
+        /// <param name="value">The row.</param>
+        /// <returns>The copy.</returns>
+        private static Value Copy(Value value)
+        {
+            return new Value(value.Id)
             {
-                return true;
-            }
-
-            if (_pendingRemovals.ContainsKey(fieldId))
-            {
-                value = null;
-
-                return true;
-            }
-
-            value = null;
-
-            return false;
+                RawId = value.RawId,
+                ObjectId = value.ObjectId,
+                Object = value.Object,
+                FieldId = value.FieldId,
+                Field = value.Field,
+                Data = value.Data,
+                Created = value.Created,
+                Updated = value.Updated
+            };
         }
 
         /// <summary>
@@ -238,6 +268,78 @@ namespace KleeneStar.Core.WebManager
         internal bool IsRemoved(Guid valueId)
         {
             return _pendingRemovals.Values.Any(x => x.Id == valueId);
+        }
+
+        /// <summary>
+        /// Holds the row of the object back until it is settled whether the action happens at
+        /// all. What is staged meanwhile goes with <see cref="Abort"/> or <see cref="Mark"/>,
+        /// like the values.
+        /// </summary>
+        /// <returns><see langword="true"/> when the caller has to release the row,
+        /// <see langword="false"/> when somebody around it does.</returns>
+        internal bool HoldRow()
+        {
+            if (StagesRow)
+            {
+                return false;
+            }
+
+            return _rowHeld = true;
+        }
+
+        /// <summary>
+        /// Writes the row that was held back. Its announcements follow with the commit.
+        /// </summary>
+        internal void ReleaseRow()
+        {
+            if (PendingRow is not null)
+            {
+                ModelHub.Update(PendingRow);
+            }
+
+            PendingRow = null;
+            _rowHeld = false;
+        }
+
+        /// <summary>
+        /// Notes what the scope holds now, for an action that joins it and may fail without
+        /// failing the caller around it.
+        /// </summary>
+        /// <returns>Takes the scope back to this moment when it is invoked.</returns>
+        internal Action Mark()
+        {
+            var changes = _changes.Select(x => (Change: x, x.NewValue)).ToList();
+            var upserts = _pendingUpserts.ToList();
+            var removals = _pendingRemovals.ToList();
+            var written = _written.ToList();
+            var (row, rowHeld, type, identityId, message) = (PendingRow, _rowHeld, Type, IdentityId, Message);
+
+            return () =>
+            {
+                _changes.Clear();
+                _pendingUpserts.Clear();
+                _pendingRemovals.Clear();
+                _written.Clear();
+
+                foreach (var (change, newValue) in changes)
+                {
+                    change.NewValue = newValue;
+                    _changes.Add(change);
+                }
+
+                foreach (var (fieldId, value) in upserts)
+                {
+                    _pendingUpserts[fieldId] = value;
+                }
+
+                foreach (var (fieldId, value) in removals)
+                {
+                    _pendingRemovals[fieldId] = value;
+                }
+
+                _written.AddRange(written);
+                (PendingRow, _rowHeld, Type, IdentityId, Message) = (row, rowHeld, type, identityId, message);
+            };
         }
 
         /// <summary>

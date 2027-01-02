@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -229,6 +230,10 @@ namespace KleeneStar.Core.WebRestApi
                     Content = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { success = true, item }, _wireOptions))
                 }
                     .AddHeaderContentType("application/json");
+            }
+            catch (UniqueValueException ex)
+            {
+                return RestApiFault.BadRequest(request, UniqueValueRefusal.Of(request, ex.FieldName), "error processing put request.");
             }
             catch (Exception ex)
             {

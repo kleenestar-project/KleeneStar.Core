@@ -5,7 +5,9 @@ using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
+using System.Threading;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebComponent;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
@@ -25,16 +27,24 @@ namespace KleeneStar.Core.WebManager
     /// version token makes the later one decide again on the new state.
     /// </para>
     /// <para>
-    /// Separation of duties: unless the policy allows it, the requester does not decide. The
+    /// Separation of duties: unless the policy allows it, neither the requester nor the applicant
+    /// - whoever created the object - decides. The
     /// approvers of a step learn of it through their notification center; the outcome moves the
     /// object to the policy's approved or rejected state, as the last decider. Rules react to
     /// <c>approval.requested</c>, <c>approval.completed</c> and <c>approval.overdue</c>.
+    /// </para>
+    /// <para>
+    /// An approval is given for what the object said. When a field the policy names as decisive
+    /// changes afterwards, the approval is requested again: one nobody decided yet is judged
+    /// anew in place, one with decisions is withdrawn, a granted one no longer counts
+    /// (<see cref="IsGranted"/> asks for the latest). The former approval stays on record.
     /// </para>
     /// </remarks>
     public sealed class ApprovalManager : IApprovalManager
     {
         private readonly IComponentHub _componentHub;
         private readonly IHttpServerContext _httpServerContext;
+        private readonly AsyncLocal<string> _repeating = new();
         private bool _connected;
 
         /// <inheritdoc/>
@@ -150,6 +160,13 @@ namespace KleeneStar.Core.WebManager
                 if (policy.RequestStatusId is not null && (policy.RequestStatusId == policy.ApprovedStatusId || policy.RequestStatusId == policy.RejectedStatusId))
                 {
                     problems.Add("The request state cannot be the state an approval ends in.");
+                }
+
+                // the state changes with the approval itself, so it is never decisive
+                if (policy.DecisiveFieldIds is { Count: > 0 } decisive
+                    && decisive.Except(ClassFields.Active(@class.Id).Where(x => x.FieldType != FieldType.Workflow).Select(x => x.Id)).Any())
+                {
+                    problems.Add("A decisive field does not belong to the class.");
                 }
             }
 
@@ -286,7 +303,7 @@ namespace KleeneStar.Core.WebManager
                 throw new ApprovalRefusedException("An approval under this policy is already pending.");
             }
 
-            var steps = ApprovalSteps.Resolve(policy.Steps, @object);
+            var steps = ApprovalSteps.Resolve(policy.Steps, @object, requesterId, policy.AllowSelfApproval);
             var first = NextApplying(steps, 0);
             var now = DateTime.UtcNow;
             var approval = new Approval
@@ -489,17 +506,30 @@ namespace KleeneStar.Core.WebManager
 
             var step = steps[approval.CurrentStep];
 
+            if (!step.Identities.Contains(identityId) && !GroupsOf(identityId).Overlaps(step.Groups))
+            {
+                return false;
+            }
+
+            if (ReadObject(approval.ObjectId) is not { } @object)
+            {
+                return true;
+            }
+
+            // a rule may request the approval, so the applicant is told by the object
+            if (!approval.AllowSelfApproval && identityId == ApprovalSteps.ApplicantOf(@object, approval.RequestedById))
+            {
+                return false;
+            }
+
             // nobody decides about an object whose workspace is archived: it is read-only
-            return (step.Identities.Contains(identityId) || GroupsOf(identityId).Overlaps(step.Groups))
-                && !(ReadObject(approval.ObjectId) is { } @object && WorkspaceArchive.IsArchived(@object.WorkspaceId));
+            return !WorkspaceArchive.IsArchived(@object.WorkspaceId);
         }
 
         /// <inheritdoc/>
         public bool IsGranted(Guid objectId)
         {
-            return ModelHub.GetApprovals(objectId)
-                .Where(x => x.State != ApprovalState.Cancelled)
-                .FirstOrDefault()?.State == ApprovalState.Approved;
+            return ModelHub.IsApproved(objectId);
         }
 
         /// <inheritdoc/>
@@ -538,10 +568,283 @@ namespace KleeneStar.Core.WebManager
             _connected = true;
 
             CoreHub.WorkflowManager.TransitionExecuted += (_, result) => OnTransition(result);
+            CoreHub.CommitManager.CommitAdded += (_, commit) => OnCommit(commit);
         }
 
         /// <summary>
-        /// Requests the approvals whose request state the object just reached.
+        /// Requests the approvals again that were given for what the object no longer says.
+        /// </summary>
+        /// <param name="commit">What was written.</param>
+        private void OnCommit(Commit commit)
+        {
+            if (commit is null || commit.Type == CommitType.Deleted)
+            {
+                return;
+            }
+
+            // a transition is judged when it has run
+            if (commit.Type != CommitType.Transitioned)
+            {
+                OnEntry(commit);
+            }
+
+            if (commit.Type == CommitType.Created)
+            {
+                return;
+            }
+
+            var changed = (commit.Changes ?? [])
+                .Where(x => x.FieldId is not null && !Same(x.FieldId.Value, x.OldValue, x.NewValue))
+                .GroupBy(x => x.FieldId.Value)
+                .ToDictionary(x => x.Key, x => x.First().Name);
+
+            if (changed.Count == 0)
+            {
+                return;
+            }
+
+            // the latest approval under each policy is the one that counts
+            var latest = ModelHub.GetApprovals(commit.ObjectId)
+                .Where(x => x.State != ApprovalState.Cancelled)
+                .GroupBy(x => x.PolicyId)
+                .Select(x => x.First())
+                .Where(x => x.State is ApprovalState.Pending or ApprovalState.Approved)
+                .ToList();
+
+            IReadOnlyDictionary<Guid, Guid> placements = null;
+
+            foreach (var approval in latest)
+            {
+                if (ModelHub.GetApprovalPolicy(approval.PolicyId) is not { State: ApprovalPolicyState.Active, DecisiveFieldIds.Count: > 0 } policy)
+                {
+                    continue;
+                }
+
+                // a derived class may define a field of its own in place of the inherited one
+                placements ??= ReadObject(commit.ObjectId) is { } @object ? ClassFields.Placements(@object.ClassId) : new Dictionary<Guid, Guid>();
+
+                var names = policy.DecisiveFieldIds
+                    .Select(x => placements.GetValueOrDefault(x, x))
+                    .Where(changed.ContainsKey)
+                    .Select(x => changed[x])
+                    .ToList();
+
+                if (names.Count == 0)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    Repeat(approval, policy, string.Join(", ", names), commit.CreatedById ?? CoreHub.SessionManager.GetCurrentIdentityId(null));
+                }
+                catch (ApprovalRefusedException ex)
+                {
+                    _httpServerContext?.Log?.Warning($"The approval '{policy.Name}' of {commit.ObjectKey} was not requested again: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Requests the approvals of a state an object starts in: a new object reaches the entry
+        /// state of its workflow without a transition.
+        /// </summary>
+        /// <param name="commit">What was written.</param>
+        private void OnEntry(Commit commit)
+        {
+            foreach (var change in (commit.Changes ?? []).Where(x => x.FieldId is not null && string.IsNullOrWhiteSpace(x.OldValue) && !string.IsNullOrWhiteSpace(x.NewValue)))
+            {
+                if (CoreHub.FieldManager.GetField(change.FieldId.Value) is not { FieldType: FieldType.Workflow, WorkflowId: not null } field || ReadObject(commit.ObjectId) is not { } @object)
+                {
+                    continue;
+                }
+
+                var policies = GetPoliciesFor(@object).Where(x => x.State == ApprovalPolicyState.Active && x.RequestStatusId is not null).ToList();
+
+                if (policies.Count == 0)
+                {
+                    continue;
+                }
+
+                var status = CoreHub.WorkflowManager.ResolveStatus(CoreHub.WorkflowManager.GetWorkflowWithStructure(field.WorkflowId.Value), change.NewValue);
+                var requesterId = commit.CreatedById ?? @object.CreatorId ?? Guid.Empty;
+
+                foreach (var policy in policies.Where(x => status is not null && ApprovalInheritance.StateIn(x.RequestStatusId, field.WorkflowId) == status.Id))
+                {
+                    try
+                    {
+                        Request(@object.Id, policy.Id, requesterId, null);
+                    }
+                    catch (ApprovalRefusedException)
+                    {
+                        // one is already pending
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Requests an approval again after the object changed.
+        /// </summary>
+        /// <param name="approval">The approval that counted so far.</param>
+        /// <param name="policy">Its policy.</param>
+        /// <param name="fields">The names of the changed fields.</param>
+        /// <param name="actorId">Who changed them, or <see cref="Guid.Empty"/>.</param>
+        private void Repeat(Approval approval, ApprovalPolicy policy, string fields, Guid actorId)
+        {
+            var @object = ReadObject(approval.ObjectId);
+
+            // a finished record is corrected, not ordered again
+            if (@object is null || WorkspaceArchive.IsArchived(@object.WorkspaceId) || IsClosed(@object))
+            {
+                return;
+            }
+
+            if (approval.State == ApprovalState.Pending && approval.Decisions.Count == 0)
+            {
+                Reconsider(approval, policy, @object, actorId);
+
+                return;
+            }
+
+            if (approval.State == ApprovalState.Pending)
+            {
+                approval.State = ApprovalState.Cancelled;
+                approval.Completed = DateTime.UtcNow;
+                approval.Outcome = $"Withdrawn: {fields} changed after the request.";
+
+                if (!ModelHub.UpdateApproval(approval, null))
+                {
+                    // somebody decided at this very moment; what counts now is read again
+                    if (ModelHub.GetApproval(approval.Id) is { State: ApprovalState.Pending or ApprovalState.Approved } current)
+                    {
+                        Repeat(current, policy, fields, actorId);
+                    }
+
+                    return;
+                }
+
+                Conclude(approval, actorId);
+            }
+
+            var requesterId = actorId != Guid.Empty ? actorId : approval.RequestedById;
+            var former = _repeating.Value;
+
+            _repeating.Value = $"Requested again: {fields} changed.";
+
+            try
+            {
+                // back to the state that waits for the approval, where the workflow knows a way;
+                // reaching it requests the approval
+                if (policy.RequestStatusId is Guid statusId)
+                {
+                    Move(@object, statusId, actorId);
+                }
+
+                if (!ModelHub.GetApprovals(approval.ObjectId).Any(x => x.PolicyId == policy.Id && x.Id != approval.Id && x.Requested > approval.Requested && x.State != ApprovalState.Cancelled))
+                {
+                    Request(approval.ObjectId, policy.Id, requesterId, _repeating.Value);
+                }
+            }
+            finally
+            {
+                _repeating.Value = former;
+            }
+        }
+
+        /// <summary>
+        /// Judges the steps of an approval nobody decided yet against what the object says now.
+        /// </summary>
+        /// <param name="approval">The pending approval.</param>
+        /// <param name="policy">Its policy.</param>
+        /// <param name="object">The object.</param>
+        /// <param name="actorId">Who changed the object, or <see cref="Guid.Empty"/>.</param>
+        private void Reconsider(Approval approval, ApprovalPolicy policy, ObjectEntity @object, Guid actorId)
+        {
+            var former = ApprovalSteps.Of(approval);
+            var steps = ApprovalSteps.Resolve(policy.Steps, @object, approval.RequestedById, approval.AllowSelfApproval);
+            var first = NextApplying(steps, 0);
+            var written = ApprovalSteps.Serialize(steps);
+
+            if (written == approval.Steps && first == approval.CurrentStep)
+            {
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+
+            approval.Steps = written;
+            approval.CurrentStep = first;
+            approval.StepStarted = now;
+
+            if (first >= steps.Count)
+            {
+                approval.State = ApprovalState.Approved;
+                approval.Completed = now;
+            }
+
+            // a decision at this very moment was made on the former steps; the next change of a
+            // decisive field finds it
+            if (!ModelHub.UpdateApproval(approval, null))
+            {
+                if (ModelHub.GetApproval(approval.Id) is { State: ApprovalState.Pending or ApprovalState.Approved, Decisions.Count: > 0 } decided)
+                {
+                    Repeat(decided, policy, string.Join(", ", policy.DecisiveFieldIds.Select(x => CoreHub.FieldManager.GetField(x)?.Name).Where(x => x is not null)), actorId);
+                }
+
+                return;
+            }
+
+            if (approval.State != ApprovalState.Pending)
+            {
+                Conclude(approval, actorId);
+            }
+            else if (!Serves(former.ElementAtOrDefault(approval.CurrentStep), steps[first]))
+            {
+                NotifyApprovers(approval, steps[first], @object);
+            }
+
+            static bool Serves(ApprovalStep before, ApprovalStep after)
+            {
+                return before is not null && before.Applies && before.Identities.SequenceEqual(after.Identities) && before.Groups.SequenceEqual(after.Groups);
+            }
+        }
+
+        /// <summary>
+        /// Determines whether two stored values of a field say the same. Only a field of numbers
+        /// is compared by number: in a text, 00123 and 123 are two things.
+        /// </summary>
+        /// <param name="fieldId">The field.</param>
+        /// <param name="before">The former value.</param>
+        /// <param name="after">The new value.</param>
+        /// <returns><see langword="true"/> when nothing changed.</returns>
+        private static bool Same(Guid fieldId, string before, string after)
+        {
+            // no thousands separator: 1,5 would be read as 15
+            return string.Equals(before ?? string.Empty, after ?? string.Empty, StringComparison.Ordinal)
+                || decimal.TryParse(before, NumberStyles.Float, CultureInfo.InvariantCulture, out var left)
+                    && decimal.TryParse(after, NumberStyles.Float, CultureInfo.InvariantCulture, out var right)
+                    && left == right
+                    && CoreHub.FieldManager.GetField(fieldId)?.FieldType is FieldType.Number or FieldType.Rating or FieldType.Slider;
+        }
+
+        /// <summary>
+        /// Determines whether an object is in a state that closes it.
+        /// </summary>
+        /// <param name="object">The object.</param>
+        /// <returns><see langword="true"/> for a finished object.</returns>
+        private static bool IsClosed(ObjectEntity @object)
+        {
+            var field = ClassFields.Active(@object.ClassId).FirstOrDefault(x => x.FieldType == FieldType.Workflow && x.WorkflowId is not null);
+
+            return field is not null
+                && CoreHub.WorkflowManager.GetWorkflowWithStructure(field.WorkflowId.Value) is { } workflow
+                && ObjectRelationWorkflowRules.IsClosing(CoreHub.WorkflowManager.ResolveStatus(workflow, CoreHub.ValueManager.GetValue(@object.Id, field.Id)?.Data));
+        }
+
+        /// <summary>
+        /// Requests the approvals whose request state the object just reached, and withdraws those
+        /// whose request state it left undecided.
         /// </summary>
         /// <param name="result">The move.</param>
         private void OnTransition(WorkflowTransitionResult result)
@@ -566,17 +869,56 @@ namespace KleeneStar.Core.WebManager
             }
 
             var workflowId = CoreHub.FieldManager.GetField(result.FieldId)?.WorkflowId;
+            var actorId = result.IdentityId != Guid.Empty ? result.IdentityId : CoreHub.SessionManager.GetCurrentIdentityId(null);
+
+            foreach (var policy in policies.Where(x => result.Source is not null && result.Source.Id != result.Target.Id && ApprovalInheritance.StateIn(x.RequestStatusId, workflowId) == result.Source.Id))
+            {
+                // whoever moves on to the approved state still waits for the decision
+                if (ApprovalInheritance.StateIn(policy.ApprovedStatusId, workflowId) != result.Target.Id)
+                {
+                    Withdraw(@object.Id, policy, result.Target.Name, actorId);
+                }
+            }
 
             foreach (var policy in policies.Where(x => ApprovalInheritance.StateIn(x.RequestStatusId, workflowId) == result.Target.Id))
             {
                 try
                 {
-                    Request(@object.Id, policy.Id, result.IdentityId != Guid.Empty ? result.IdentityId : CoreHub.SessionManager.GetCurrentIdentityId(null), null);
+                    Request(@object.Id, policy.Id, actorId, _repeating.Value);
                 }
                 catch (ApprovalRefusedException)
                 {
                     // one is already pending - reaching the state again does not ask twice
                 }
+            }
+        }
+
+        /// <summary>
+        /// Withdraws the pending approval of an object that was taken out of the state that waits
+        /// for it. Left open, it would be decided about something nobody asks for anymore, and
+        /// whoever submits the object next would not count as its requester.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <param name="policy">The policy.</param>
+        /// <param name="target">The name of the state the object was moved to.</param>
+        /// <param name="actorId">Who moved it, or <see cref="Guid.Empty"/>.</param>
+        private void Withdraw(Guid objectId, ApprovalPolicy policy, string target, Guid actorId)
+        {
+            var approval = ModelHub.GetApprovals(objectId).FirstOrDefault(x => x.PolicyId == policy.Id && x.State == ApprovalState.Pending);
+
+            if (approval is null)
+            {
+                return;
+            }
+
+            approval.State = ApprovalState.Cancelled;
+            approval.Completed = DateTime.UtcNow;
+            approval.Outcome = $"Withdrawn: the object was moved to '{target}'.";
+
+            // a decision at this very moment stands
+            if (ModelHub.UpdateApproval(approval, null))
+            {
+                Conclude(approval, actorId);
             }
         }
 
@@ -690,11 +1032,12 @@ namespace KleeneStar.Core.WebManager
             if (!approval.AllowSelfApproval)
             {
                 recipients.Remove(approval.RequestedById);
+                recipients.Remove(ApprovalSteps.ApplicantOf(@object, approval.RequestedById));
             }
 
             foreach (var recipient in recipients)
             {
-                Notify(recipient, "kleenestar.core:approval.notification.pending", @object);
+                Notify(recipient, step.Review ? "kleenestar.core:approval.notification.review" : "kleenestar.core:approval.notification.pending", @object);
             }
         }
 

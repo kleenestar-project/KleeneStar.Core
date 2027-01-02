@@ -1,4 +1,5 @@
-﻿using KleeneStar.Core.WebParameter;
+﻿using KleeneStar.Core.WebManager;
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -328,6 +329,10 @@ namespace KleeneStar.Core.WebRestApi
                 task.Id = entity.Id.ToString();
 
                 return ToJsonResponse(task);
+            }
+            catch (UniqueValueException ex)
+            {
+                return RestApiFault.BadRequest(request, UniqueValueRefusal.Of(request, ex.FieldName), "error processing put request.");
             }
             catch (Exception ex)
             {

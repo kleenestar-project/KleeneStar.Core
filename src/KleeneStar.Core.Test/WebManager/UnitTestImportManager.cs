@@ -155,6 +155,36 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Tests that an import finds an account taken in a unique field that a form stored by
+        /// its name, while the import itself stores ids.
+        /// </summary>
+        [Fact]
+        public void RunRefusesAnAccountAFormStoredByName()
+        {
+            using var store = new Store(nameof(RunRefusesAnAccountAFormStoredByName));
+            var present = Guid.NewGuid();
+
+            using (var db = ModelHub.CreateDbContext())
+            {
+                var field = db.Fields.Single(x => x.Id == CountFieldId);
+
+                field.FieldType = FieldType.User;
+                field.Unique = true;
+                db.Objects.Add(new Model.Entities.Object(present) { Key = "IMP-900", Summary = "Present", WorkspaceId = WorkspaceId, ClassId = ClassId });
+                db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = present, FieldId = CountFieldId, Data = "Outsider" });
+                db.SaveChanges();
+            }
+
+            var run = CoreHub.ImportManager.Run(store.Import(AdminId, "key,title,count\n1,Taken,outsider\n2,Free,root\n3,Again,root@example.com\n").Id);
+
+            Assert.Equal((3, 1, 2), (run.Read, run.CreatedCount, run.Failed));
+
+            using var check = ModelHub.CreateDbContext();
+
+            Assert.Equal(AdminId.ToString(), Assert.Single(check.Values.Where(x => x.FieldId == CountFieldId && x.ObjectId != present)).Data);
+        }
+
+        /// <summary>
         /// Tests that a run creates objects, a second one updates only what changed, and refused
         /// rows leave nothing behind.
         /// </summary>

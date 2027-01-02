@@ -8,7 +8,8 @@ using WebExpress.WebUI.WebIcon;
 namespace KleeneStar.Core.WebApproval
 {
     /// <summary>
-    /// The object has to be approved: its latest approval, withdrawn ones aside, ended approved.
+    /// The object has to be approved: its latest approval, withdrawn ones aside, ended approved,
+    /// and no policy that had approved it was asked again since.
     /// </summary>
     /// <remarks>
     /// The validator a transition gets when it may only be taken after an approval - the move

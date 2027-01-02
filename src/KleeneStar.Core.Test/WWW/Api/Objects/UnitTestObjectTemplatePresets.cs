@@ -157,6 +157,33 @@ namespace KleeneStar.Core.Test.WWW.Api.Objects
         }
 
         /// <summary>
+        /// The preset of a unique field serves the first object only; the next one starts without
+        /// it, and its other presets land.
+        /// </summary>
+        [Fact]
+        public void ApplyPresetValues_UniqueField_ServesOneObject()
+        {
+            const string database = nameof(ApplyPresetValues_UniqueField_ServesOneObject);
+            var other = Guid.NewGuid();
+
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Single(x => x.Id == ImpactFieldId).Unique = true;
+                db.Objects.Add(new ObjectEntity(other) { Key = "TPL-2", Summary = "Other", WorkspaceId = WorkspaceId, ClassId = ClassId });
+                db.SaveChanges();
+            }
+
+            Invoke("ApplyPresetValues", Load(database), CoreHub.TemplateManager.GetPresets(TemplateId), null);
+            Invoke("ApplyPresetValues", CoreHub.ObjectManager.GetObject(other), CoreHub.TemplateManager.GetPresets(TemplateId), null);
+
+            Assert.Equal("Medium", Stored(ImpactFieldId));
+            Assert.Null(CoreHub.ValueManager.GetValue(other, ImpactFieldId));
+            Assert.Equal("P3 - Moderate", CoreHub.ValueManager.GetValue(other, PriorityFieldId)?.Data);
+        }
+
+        /// <summary>
         /// A field the caller answered keeps the answer; the preset does not overrule it.
         /// </summary>
         [Fact]

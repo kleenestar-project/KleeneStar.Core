@@ -478,9 +478,41 @@ namespace KleeneStar.Core.WebManager
             //
             // the state write and the stamp RunPostFunctions puts on the object belong to one
             // action, so they are recorded as one commit; the scope also types it as a
-            // transition rather than as the generic update the object manager would report
-            using (CoreHub.CommitManager.BeginCommit(objectId, CommitType.Transitioned, identityId))
+            // transition rather than as the generic update the object manager would report.
+            //
+            // a caller may hold the commit already and keep it after a refusal; what it had
+            // gathered is noted before the scope takes the move in
+            var withdraw = (CoreHub.CommitManager as CommitManager)?.Mark(objectId);
+
+            using (var scope = CoreHub.CommitManager.BeginCommit(objectId, CommitType.Transitioned, identityId))
             {
+                // what the new state claims has to be true before it is written: a binding post
+                // function that fails refuses the move, and what the ones before it wrote goes
+                // with it - the row of the object like its values
+                if (Bind(scope as CommitScope, ref context) is { } reason)
+                {
+                    if (withdraw is null)
+                    {
+                        scope.Abort();
+                    }
+                    else
+                    {
+                        withdraw();
+                    }
+
+                    return new WorkflowTransitionResult
+                    {
+                        Outcome = WorkflowTransitionOutcome.ValidationFailed,
+                        Message = "kleenestar.core:object.property.workflow.transition.invalid",
+                        ObjectId = objectId,
+                        FieldId = fieldId,
+                        Source = source,
+                        Target = target,
+                        Transition = transition,
+                        ValidationErrors = [reason]
+                    };
+                }
+
                 if (value is null)
                 {
                     CoreHub.ValueManager.Add(new Value
@@ -512,7 +544,7 @@ namespace KleeneStar.Core.WebManager
                     IdentityId = identityId
                 };
 
-                RunPostFunctions(objectEntity, identityId, executed, context);
+                RunPostFunctions(context.Object, identityId, executed, context);
 
                 return executed;
             }
@@ -562,6 +594,12 @@ namespace KleeneStar.Core.WebManager
                     continue;
                 }
 
+                // it ran before the state was written
+                if (postFunction.Binding)
+                {
+                    continue;
+                }
+
                 try
                 {
                     postFunction.Execute(context);
@@ -583,6 +621,66 @@ namespace KleeneStar.Core.WebManager
             {
                 Raise();
             }
+        }
+
+        /// <summary>
+        /// Runs the post functions the move depends on, in the order they were administered. The
+        /// row of the object is held back until all of them did their work.
+        /// </summary>
+        /// <param name="scope">The commit of the move, or <see langword="null"/> when nothing is
+        /// recorded.</param>
+        /// <param name="context">The move; its object becomes what the functions made of it.</param>
+        /// <returns>Why the move does not happen, or <see langword="null"/> when all of them
+        /// did their work.</returns>
+        private string Bind(CommitScope scope, ref WorkflowRuleContext context)
+        {
+            var held = scope?.HoldRow() == true;
+
+            foreach (var key in context.Transition?.PostFunctionKeys ?? [])
+            {
+                if (CoreHub.WorkflowPostFunctionManager?.Get(key) is not { Binding: true } postFunction)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    postFunction.Execute(context);
+                }
+                catch (WorkflowRefusedException ex)
+                {
+                    return ex.Message;
+                }
+                catch (Exception ex)
+                {
+                    _httpServerContext?.Log?.Exception(ex);
+
+                    return "kleenestar.core:object.property.workflow.transition.postfunction.failed";
+                }
+
+                // a function may have changed a copy of its own; the next one builds on that
+                if (scope?.PendingRow is { } row)
+                {
+                    context = context with { Object = row.Copy() };
+                }
+            }
+
+            if (held)
+            {
+                try
+                {
+                    scope.ReleaseRow();
+                }
+                catch (Exception ex)
+                {
+                    // a row the database refuses is a function that failed
+                    _httpServerContext?.Log?.Exception(ex);
+
+                    return "kleenestar.core:object.property.workflow.transition.postfunction.failed";
+                }
+            }
+
+            return null;
         }
 
         /// <summary>

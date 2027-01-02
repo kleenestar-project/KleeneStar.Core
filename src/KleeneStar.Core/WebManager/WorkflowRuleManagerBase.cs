@@ -2,68 +2,77 @@ using KleeneStar.Core.WebWorkflow;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
+using WebExpress.WebCore;
+using WebExpress.WebCore.WebComponent;
+using WebExpress.WebCore.WebPlugin;
 
 namespace KleeneStar.Core.WebManager
 {
     /// <summary>
-    /// The shared half of the three rule registries: the dictionary, the ordering, the version
+    /// The shared half of the three rule registries: the catalog, the ordering, the version
     /// the pickers watch, and the normalization of a key.
     /// </summary>
     /// <remarks>
     /// The three managers differ in what they hold and in nothing else, so they share this base
     /// rather than repeating it - a divergence between them would show up as a rule that can be
     /// registered but not resolved, and only under one of the three.
+    /// <para>
+    /// The rules are collected from the plugins by WebExpress's
+    /// <see cref="PluginTypeCatalog{TItem}"/>: every <b>public sealed</b> class implementing the
+    /// contract with a public parameterless constructor. They come with their plugin and go with
+    /// it. Without a host (tests) the manager knows the rules of the core.
+    /// </para>
     /// </remarks>
     /// <typeparam name="TRule">The kind of rule the registry holds.</typeparam>
     public abstract class WorkflowRuleManagerBase<TRule> : IWorkflowRuleManager<TRule>
-        where TRule : IWorkflowRule
+        where TRule : class, IWorkflowRule
     {
-        private readonly object _sync = new();
-        private readonly Dictionary<string, TRule> _rules = new(StringComparer.OrdinalIgnoreCase);
-        private int _version;
+        private readonly PluginTypeCatalog<TRule> _catalog = new(x => Normalize(x.Key));
 
         /// <summary>
-        /// Gets a number that changes whenever the set of registered rules does.
+        /// Initializes a new instance of the class.
         /// </summary>
-        public int Version => Volatile.Read(ref _version);
-
-        /// <summary>
-        /// Gets the registered rules, ordered by their display order and then by key.
-        /// </summary>
-        public IEnumerable<TRule> Rules
+        /// <param name="componentHub">The component hub, or <see langword="null"/> without a host.</param>
+        /// <param name="httpServerContext">The HTTP server context, or <see langword="null"/>.</param>
+        protected WorkflowRuleManagerBase(IComponentHub componentHub, IHttpServerContext httpServerContext)
         {
-            get
+            if (componentHub?.PluginManager is not null)
             {
-                lock (_sync)
-                {
-                    return [.. _rules.Values
-                        .OrderBy(x => x.Order)
-                        .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)];
-                }
+                _catalog.Attach(componentHub, httpServerContext);
+            }
+            else
+            {
+                _catalog.Collect(typeof(WorkflowRuleManagerBase<TRule>).Assembly);
             }
         }
 
         /// <summary>
-        /// Registers a rule.
+        /// Gets a number that changes whenever the set of registered rules does.
+        /// </summary>
+        public int Version => unchecked((int)_catalog.Version);
+
+        /// <summary>
+        /// Gets the registered rules, ordered by their display order and then by key.
+        /// </summary>
+        public IEnumerable<TRule> Rules => [.. _catalog.Items
+            .OrderBy(x => x.Order)
+            .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)];
+
+        /// <summary>
+        /// Registers a rule that is no type of a plugin (a test's stand-in). A rule class of a
+        /// plugin is found without this call.
         /// </summary>
         /// <param name="rule">The rule to register.</param>
         public void Register(TRule rule)
         {
             ArgumentNullException.ThrowIfNull(rule);
 
-            var key = Normalize(rule.Key)
-                ?? throw new ArgumentException("A workflow rule must carry a key.", nameof(rule));
-
-            lock (_sync)
+            if (Normalize(rule.Key) is null)
             {
-                _rules[key] = rule;
-
-                // the transition dialog is a cached fragment and projects the registry again when
-                // this number has moved, which is how a rule a plugin contributed after the
-                // dialog was built still becomes selectable
-                Interlocked.Increment(ref _version);
+                throw new ArgumentException("A workflow rule must carry a key.", nameof(rule));
             }
+
+            _catalog.Register(rule);
         }
 
         /// <summary>
@@ -75,33 +84,26 @@ namespace KleeneStar.Core.WebManager
         {
             var normalized = Normalize(key);
 
-            if (normalized is null)
-            {
-                return default;
-            }
-
-            lock (_sync)
-            {
-                return _rules.TryGetValue(normalized, out var rule) ? rule : default;
-            }
+            return normalized is null ? null : _catalog.Find(normalized);
         }
 
         /// <summary>
-        /// Releases resources held by this manager.
+        /// Stops following the plugins.
         /// </summary>
         public void Dispose()
         {
+            _catalog.Dispose();
             GC.SuppressFinalize(this);
         }
 
         /// <summary>
-        /// Trims a key and answers <see langword="null"/> for one that says nothing.
+        /// Returns the key a rule is filed under.
         /// </summary>
-        /// <param name="key">The key.</param>
-        /// <returns>The normalized key, or <see langword="null"/>.</returns>
+        /// <param name="key">The key as written. May be null.</param>
+        /// <returns>The key, trimmed and in lower case, or <see langword="null"/> for a blank one.</returns>
         private static string Normalize(string key)
         {
-            return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+            return string.IsNullOrWhiteSpace(key) ? null : key.Trim().ToLowerInvariant();
         }
     }
 }

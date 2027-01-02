@@ -149,6 +149,48 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// Verifies that a field changed several times in one scope is recorded with the value it
+        /// ends with, which is the one that is stored: whoever changes a value reads the row,
+        /// writes into it and reports it.
+        /// </summary>
+        [Fact]
+        public void ValueWrites_OfTheSameField_RecordTheLastValue()
+        {
+            // arrange
+            Seed(nameof(ValueWrites_OfTheSameField_RecordTheLastValue));
+            Write("Low");
+
+            // act
+            using (CoreHub.CommitManager.BeginCommit(ObjectId, CommitType.Updated, IdentityId))
+            {
+                Write("Medium");
+                Write("High");
+
+                // a row that is read and not reported changes nothing
+                CoreHub.ValueManager.GetValue(ObjectId, SeverityFieldId).Data = "unreported";
+                CoreHub.ValueManager.GetValues(ObjectId).Single().Data = "unreported";
+            }
+
+            // validation
+            var head = CoreHub.CommitManager.GetHead(ObjectId);
+            var change = Assert.Single(head.Changes);
+
+            Assert.Equal("Low", change.OldValue);
+            Assert.Equal("High", change.NewValue);
+            Assert.Equal("High", CoreHub.ValueManager.GetValue(ObjectId, SeverityFieldId).Data);
+
+            // a field that ends where it started did not change
+            using (CoreHub.CommitManager.BeginCommit(ObjectId, CommitType.Updated, IdentityId))
+            {
+                Write("Low");
+                Write("High");
+            }
+
+            Assert.Equal(head.Id, CoreHub.CommitManager.GetHead(ObjectId).Id);
+            Assert.Equal("High", CoreHub.ValueManager.GetValue(ObjectId, SeverityFieldId).Data);
+        }
+
+        /// <summary>
         /// An aborted scope writes neither the commit nor the values it staged: the current state
         /// and the head of the chain stay in step even when an operation gives up half way.
         /// </summary>
@@ -353,6 +395,45 @@ namespace KleeneStar.Core.Test.WebManager
             CoreHub.CommitManager.RestoreCommit(ObjectId, 1, IdentityId);
 
             Assert.Null(CoreHub.ValueManager.GetValue(ObjectId, OwnerFieldId));
+        }
+
+        /// <summary>
+        /// A revision whose unique value another object has by now is not restored: the field is
+        /// named, and neither the values nor the history change.
+        /// </summary>
+        [Fact]
+        public void RestoreCommit_RefusesAUniqueValueSomebodyElseHas()
+        {
+            const string database = nameof(RestoreCommit_RefusesAUniqueValueSomebodyElseHas);
+            var other = Guid.NewGuid();
+
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Single(x => x.Id == SeverityFieldId).Unique = true;
+                db.Objects.Add(new ObjectEntity(other) { Key = "INC-00124", Summary = "Other", WorkspaceId = WorkspaceId, ClassId = ClassId });
+                db.SaveChanges();
+            }
+
+            Write("low");
+            CoreHub.ValueManager.Add(new Value { ObjectId = ObjectId, FieldId = OwnerFieldId, Data = "Max Power" });
+            Write("high");
+            CoreHub.ValueManager.Add(new Value { ObjectId = other, FieldId = SeverityFieldId, Data = "low" });
+
+            var refused = CoreHub.CommitManager.RestoreCommit(ObjectId, 1, IdentityId);
+
+            Assert.False(refused.Changed);
+            Assert.Equal("Severity", refused.TakenField);
+            Assert.Equal("high", CoreHub.ValueManager.GetValue(ObjectId, SeverityFieldId).Data);
+            Assert.Equal("Max Power", CoreHub.ValueManager.GetValue(ObjectId, OwnerFieldId).Data);
+            Assert.Equal(3, CoreHub.CommitManager.GetHistory(ObjectId).Count());
+
+            // once the value is free again, the revision comes back
+            CoreHub.ValueManager.Remove(CoreHub.ValueManager.GetValue(other, SeverityFieldId).Id);
+
+            Assert.True(CoreHub.CommitManager.RestoreCommit(ObjectId, 1, IdentityId).Changed);
+            Assert.Equal("low", CoreHub.ValueManager.GetValue(ObjectId, SeverityFieldId).Data);
         }
 
         /// <summary>
@@ -633,6 +714,65 @@ namespace KleeneStar.Core.Test.WebManager
             existing.Data = data;
 
             CoreHub.ValueManager.Update(existing);
+        }
+
+        /// <summary>
+        /// What a listener writes while a commit closes belongs to the same commit, also when
+        /// the value was written without a scope.
+        /// </summary>
+        [Fact]
+        public void CommitClosing_ValuesJoinTheCommit()
+        {
+            Seed(nameof(CommitClosing_ValuesJoinTheCommit));
+
+            void Derive(object sender, CommitClosingEventArgs args)
+            {
+                if (args.ObjectId == ObjectId && args.Changes.Any(x => x.FieldId == SeverityFieldId))
+                {
+                    CoreHub.ValueManager.Add(new Value { ObjectId = ObjectId, FieldId = OwnerFieldId, Data = "derived" });
+                }
+            }
+
+            CoreHub.CommitManager.CommitClosing += Derive;
+
+            try
+            {
+                CoreHub.ValueManager.Add(new Value { ObjectId = ObjectId, FieldId = SeverityFieldId, Data = "high" });
+            }
+            finally
+            {
+                CoreHub.CommitManager.CommitClosing -= Derive;
+            }
+
+            var commit = Assert.Single(CoreHub.CommitManager.GetHistory(ObjectId));
+
+            Assert.Equal(["Owner", "Severity"], commit.Changes.Select(x => x.Name).Order());
+            Assert.Equal("derived", CoreHub.ValueManager.GetValue(ObjectId, OwnerFieldId)?.Data);
+        }
+
+        /// <summary>
+        /// A listener that fails does not lose what the user wrote.
+        /// </summary>
+        [Fact]
+        public void CommitClosing_AFailingListenerKeepsTheCommit()
+        {
+            Seed(nameof(CommitClosing_AFailingListenerKeepsTheCommit));
+
+            static void Fail(object sender, CommitClosingEventArgs args) => throw new InvalidOperationException("defect");
+
+            CoreHub.CommitManager.CommitClosing += Fail;
+
+            try
+            {
+                CoreHub.ValueManager.Add(new Value { ObjectId = ObjectId, FieldId = SeverityFieldId, Data = "high" });
+            }
+            finally
+            {
+                CoreHub.CommitManager.CommitClosing -= Fail;
+            }
+
+            Assert.Equal("high", CoreHub.ValueManager.GetValue(ObjectId, SeverityFieldId)?.Data);
+            Assert.Single(CoreHub.CommitManager.GetHistory(ObjectId));
         }
     }
 }

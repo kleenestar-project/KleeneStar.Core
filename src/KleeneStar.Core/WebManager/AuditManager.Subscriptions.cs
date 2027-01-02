@@ -143,6 +143,8 @@ namespace KleeneStar.Core.WebManager
             // the automation rules and their failed jobs are recorded by the automation plugin,
             // through RecordChange, when it connects
 
+            CoreHub.PluginSettingManager.SettingUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
+            CoreHub.PluginSettingManager.SettingRemoved += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Deleted, x, AuditSeverity.Notice);
             CoreHub.BrandingManager.BrandingUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
             CoreHub.MaintenanceManager.MaintenanceUpdated += (_, x) => RecordChange(AuditCategory.Configuration, AuditAction.Updated, x, AuditSeverity.Notice);
 

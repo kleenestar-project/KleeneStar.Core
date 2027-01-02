@@ -302,6 +302,36 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// The value of a unique field stays with the original, at the root as below it.
+        /// </summary>
+        [Fact]
+        public void Copy_LeavesUniqueValuesToTheOriginal()
+        {
+            const string database = nameof(Copy_LeavesUniqueValuesToTheOriginal);
+            var plainId = Guid.NewGuid();
+
+            Seed(database);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Fields.Single(x => x.Id == FieldId).Unique = true;
+                db.Fields.Add(new Field { Id = plainId, Name = "Plain", ClassId = TaskClassId, FieldType = FieldType.Text, State = FieldState.Active });
+                db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = TaskCId, FieldId = plainId, Data = "copied" });
+                db.SaveChanges();
+            }
+
+            CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, DeepId, "contents", null, Guid.Empty, _ => true);
+            CoreHub.ObjectOperationManager.Start(ObjectOperationKinds.Copy, TaskCId, "root", null, Guid.Empty, _ => true);
+
+            var copies = ModelHub.GetObjects(new Query<ObjectEntity>().Where(x => x.Summary == "Task C" && x.Id != TaskCId)).ToList();
+
+            Assert.Equal(2, copies.Count);
+            Assert.All(copies, x => Assert.Null(CoreHub.ValueManager.GetValue(x.Id, FieldId)));
+            Assert.All(copies, x => Assert.Equal("copied", CoreHub.ValueManager.GetValue(x.Id, plainId)?.Data));
+            Assert.Equal("keep me", CoreHub.ValueManager.GetValue(TaskCId, FieldId)?.Data);
+        }
+
+        /// <summary>
         /// The former name of a copy, <c>clone</c>, is still understood: a caller asking for it
         /// starts a copy, and a run stored under it before the rename goes on as a copy.
         /// </summary>

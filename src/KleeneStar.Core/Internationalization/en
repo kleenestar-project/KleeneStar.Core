@@ -821,6 +821,7 @@ object.history.restore.hint=Restoring writes the values of this commit back and 
 object.history.restore.label=Restore
 object.history.restore.notification.message=The historical state has been restored as a new commit.
 object.history.restore.notification.title=Restored
+object.history.restore.taken.title=Not restored
 object.history.restore.title=Restore State
 object.history.state.header=All fields at this commit
 object.history.state.none=The object carried no field values at this commit.
@@ -1081,6 +1082,8 @@ object.property.workflow.show.label=Show workflow
 object.property.workflow.target.none=No transition available
 object.property.workflow.transition.executed=The status has been changed successfully.
 object.property.workflow.transition.invalid=The status change was rejected by a validation rule.
+object.property.workflow.transition.invalid.reasons=The status was not changed. {0}
+object.property.workflow.transition.postfunction.failed=An action this status change depends on failed. The log of the server names the cause.
 object.property.workflow.transition.blocked=The status cannot be closed while {0} is still open.
 object.property.workflow.transition.notallowed=The workflow does not allow this status change.
 object.property.workflow.transition.notfound=The requested status could not be resolved.
@@ -2348,7 +2351,7 @@ approval.policy.steps=Steps
 approval.policy.request=Request when the object reaches
 approval.policy.approved=Move an approved object to
 approval.policy.rejected=Move a rejected object to
-approval.policy.self=Requester may decide
+approval.policy.self=Applicant may decide
 approval.policy.self.no=No - separation of duties
 approval.policy.self.yes=Yes
 approval.policy.state=State
@@ -2457,9 +2460,9 @@ approval.wizard.policy.state.help=A disabled policy requests no new approvals.
 approval.wizard.policy.inheritance.help=Which derived workspaces the policy also applies in: private none, protected and internal those sharing a tenant, public every one. There it covers the classes that inherit from its class.
 approval.wizard.steps.title=Steps
 approval.wizard.steps.subtitle=Who approves, and in which order
-approval.wizard.steps.help=The steps are passed from top to bottom. Drag groups and accounts into a step.
+approval.wizard.steps.help=The steps are passed from top to bottom. Drag groups, accounts and the line manager into a step.
 approval.wizard.steps.empty=Add the first step.
-approval.wizard.steps.self.help=Off keeps request and approval in different hands (separation of duties).
+approval.wizard.steps.self.help=Switched off, whoever created the object or requested the approval does not decide (separation of duties).
 approval.wizard.workflow.title=Workflow
 approval.wizard.workflow.subtitle=What the object does before and after
 approval.wizard.workflow.request.help=Reaching this state requests the approval. Without one it is requested on the object's page.
@@ -2569,6 +2572,7 @@ transfer.refused.classes=No class of the target workspace is chosen for: {0}.
 transfer.refused.create=You may not create objects of the class "{0}" in the target workspace.
 transfer.refused.level=The security level "{0}" has no counterpart in the target class; declassify or choose another class.
 transfer.refused.depth=The objects would sit deeper than {0} levels in the target.
+transfer.refused.unique=Another object already has the value of {0} in the field "{1}" of the target class; change it before moving.
 
 # the transfer wizard (WWW/Issue/{objectkey}/Transfer)
 transfer.dialog.title=Move to another workspace
@@ -3203,3 +3207,57 @@ secondfactor.superseded=This setup is no longer valid, because it was started ag
 secondfactor.signin.superseded=The setup was started again in another window, so the previous QR code is no longer valid. Delete the entry in your app and scan the new code.
 secondfactor.signin.completed=The second factor was set up in another window in the meantime. Enter the code from your authenticator app.
 profile.tokens.passwordrequired=Change your password first. A token created now would outlive the change.
+
+# approvers determined when the approval is requested, and approvals requested again
+approval.source.supervisor.label=Line manager
+approval.source.supervisor.description=The line manager of the applicant, as the employee record names it.
+approval.editor.source.label=Determined approver
+approval.editor.source.description=Somebody the application determines when the approval is requested, for example the line manager.
+approval.editor.source.placeholder=Choose who is determined
+approval.editor.source.help=Add reviewers to the step: they decide when nobody can be determined beyond doubt.
+approval.editor.step.reviewers=Reviewers if nobody can be determined
+approval.step.reviewers=Otherwise
+approval.step.review=Manual review
+approval.review.source=The approver could not be determined: what determines it is not available.
+approval.review.nobody=No active account could be determined.
+approval.review.self=The determined approver is the applicant, who does not decide about the own request.
+approval.notification.review=No approver could be determined. The approval awaits your review.
+approval.policy.decisive=Request again when these change
+approval.wizard.workflow.decisive.help=An approval counts for what it was given for. When one of these fields changes afterwards, it has to be given again.
+approval.wizard.workflow.decisive.none=No field: the approval stays valid
+approval.problem.reviewers=add reviewers who decide when nobody can be determined.
+approval.problem.reviewers.source=the reviewers are accounts and groups.
+approval.problem.reviewers.needless=reviewers belong to a step with a determined approver.
+approval.problem.policy.fields=A chosen field does not belong to the class.
+approval.problem.repeated=Requested again because this changed: {0}
+approval.problem.superseded=Withdrawn because this changed after the request: {0}
+
+# the employee directory: whose record an account is linked to, and who manages that person
+setting.employees.title=Employees
+setting.employees.description=Names the class that holds your employees. Approvals read the line manager of an applicant from it.
+setting.employees.state.linked=Active accounts with exactly one employee record: {0} of {1}.
+setting.employees.class.label=Class of the employees
+setting.employees.class.help=Offered are classes with at least two fields for an account. Whoever edits these objects decides who approves for others, so restrict who may.
+setting.employees.class.placeholder=No employee directory
+setting.employees.class.missing=The class does not exist.
+setting.employees.account.label=Field of the account
+setting.employees.account.help=Links the employee to the account the person signs in with. Each account belongs to one record.
+setting.employees.account.missing=Choose the field that holds the account.
+setting.employees.manager.label=Field of the line manager
+setting.employees.manager.missing=Choose the field that holds the line manager. It is not the field of the account.
+setting.employees.saved=The employee directory was saved.
+employee.problem.unconfigured=No employee directory is set up.
+employee.problem.applicant=The applicant has no account.
+employee.problem.missing=The applicant has no employee record.
+employee.problem.ambiguous=The employee record of the applicant is not unique.
+employee.problem.manager.missing=The employee record names no line manager.
+employee.problem.manager.unknown=The line manager named in the employee record has no account.
+employee.problem.manager.ambiguous=Several accounts have the name of the line manager.
+employee.problem.manager.inactive=The account of the line manager is not active.
+employee.problem.manager.self=The employee record names the applicant as the own line manager.
+
+# a value of a unique field another object carries
+field.unique.taken=Another object already has this value in the field '{0}'.
+
+# an approval withdrawn because its object moved on
+approval.problem.moved=Withdrawn because the object was moved to “{0}”

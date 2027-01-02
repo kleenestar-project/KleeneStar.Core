@@ -1,4 +1,5 @@
 using KleeneStar.Core.WebControl;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Model.Entities;
 using System;
@@ -240,11 +241,35 @@ namespace KleeneStar.Core.WebApproval
                 return selection;
             }
 
+            // what is approved: a later change of one of these requests the approval again
+            var decisive = new ControlFormItemInputSelection("approval-policy-decisive")
+            {
+                Name = _ => "decisiveFieldIds",
+                Label = _ => "kleenestar.core:approval.policy.decisive",
+                Help = _ => $"{Prefix}.workflow.decisive.help",
+                Placeholder = _ => $"{Prefix}.workflow.decisive.none",
+                MultiSelect = _ => true,
+                DependsOn = _ => "classId"
+            };
+
+            foreach (var (classId, field) in classes.SelectMany(x => ClassFields.Active(x.Id).Where(f => f.FieldType != FieldType.Workflow).Select(f => (x.Id.ToString(), f))))
+            {
+                var name = field.DisplayName ?? field.Name;
+
+                decisive.Add(new ControlFormItemInputSelectionItem(field.Id.ToString())
+                {
+                    Text = _ => name,
+                    Icon = _ => new IconTag(),
+                    Requires = _ => [classId]
+                });
+            }
+
             page.Add
             (
                 States("approval-policy-request", "requestStatusId", "kleenestar.core:approval.policy.request", $"{Prefix}.workflow.request.help", $"{Prefix}.workflow.request.none"),
                 States("approval-policy-approved", "approvedStatusId", "kleenestar.core:approval.policy.approved", $"{Prefix}.workflow.outcome.help", $"{Prefix}.workflow.outcome.none"),
-                States("approval-policy-rejected", "rejectedStatusId", "kleenestar.core:approval.policy.rejected", $"{Prefix}.workflow.outcome.help", $"{Prefix}.workflow.outcome.none")
+                States("approval-policy-rejected", "rejectedStatusId", "kleenestar.core:approval.policy.rejected", $"{Prefix}.workflow.outcome.help", $"{Prefix}.workflow.outcome.none"),
+                decisive
             );
 
             return page;

@@ -76,7 +76,7 @@ namespace KleeneStar.Core.WWW.Approvals._approvalid_
 
             if (!string.IsNullOrWhiteSpace(approval.Note))
             {
-                var note = approval.Note;
+                var note = ApprovalSheet.Note(approval, renderContext.Request);
 
                 form.Add(new ControlFormItemStaticText() { Label = _ => "kleenestar.core:approval.request.note", Text = _ => note });
             }

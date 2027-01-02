@@ -119,5 +119,24 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         /// Gets the name of the state the transition enters.
         /// </summary>
         public string To { get; init; }
+
+        /// <summary>
+        /// Gets the expression over guard keys that decides whether the transition is offered,
+        /// or <see langword="null"/>.
+        /// </summary>
+        public string Guard { get; init; }
+
+        /// <summary>
+        /// Gets the expression over validator keys that has to hold when the transition is
+        /// executed, or <see langword="null"/>.
+        /// </summary>
+        public string Validator { get; init; }
+
+        /// <summary>
+        /// Gets the keys of the post functions, in the order they run. The keys are those of the
+        /// rules the core ships, or of the plugin the template belongs to: an unknown guard or
+        /// validator never holds.
+        /// </summary>
+        public IReadOnlyList<string> PostFunctions { get; init; } = [];
     }
 }

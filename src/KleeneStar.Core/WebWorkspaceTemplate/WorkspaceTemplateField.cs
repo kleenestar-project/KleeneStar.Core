@@ -67,6 +67,11 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         public bool Required { get; init; }
 
         /// <summary>
+        /// Gets whether no two objects may carry the same value.
+        /// </summary>
+        public bool Unique { get; init; }
+
+        /// <summary>
         /// Gets the tab of the standard forms the field is placed on - an internationalization
         /// key or plain text.
         /// </summary>

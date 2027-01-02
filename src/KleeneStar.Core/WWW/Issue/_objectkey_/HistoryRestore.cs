@@ -104,6 +104,18 @@ namespace KleeneStar.Core.WWW.Issue._objectkey_
             var identityId = CoreHub.SessionManager.GetCurrentIdentityId(renderContext.Request);
             var result = CoreHub.CommitManager.RestoreCommit(@object.Id, number.Value, identityId);
 
+            if (result?.TakenField is not null)
+            {
+                CoreHub.AddNotification
+                (
+                    "kleenestar.core:object.history.restore.taken.title",
+                    WebExpress.WebCore.Internationalization.I18N.Translate(renderContext.Request, "kleenestar.core:field.unique.taken", result.TakenField),
+                    @object
+                );
+
+                return;
+            }
+
             if (result?.Changed != true)
             {
                 return;

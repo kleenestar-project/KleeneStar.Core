@@ -70,8 +70,10 @@ namespace KleeneStar.Core.WebManager
                 .Where(x => x.Id == objectId)
                 .WithPaging(0, 1);
 
-            return GetObjects(query)
-                .FirstOrDefault();
+            // the caller has to be allowed to read what is stored before it sees what is staged
+            return GetObjects(query).FirstOrDefault() is { } stored
+                ? (CoreHub.CommitManager as CommitManager)?.StagedRow(objectId) ?? stored
+                : null;
         }
 
         /// <summary>
@@ -591,7 +593,8 @@ namespace KleeneStar.Core.WebManager
 
             objectEntity.Description = ProseText.ForStorage(objectEntity.Description);
 
-            // a scope bound to a revision writes the row together with its commit, or not at all
+            // a scope bound to a revision writes the row together with its commit, or not at all;
+            // one that holds the row back writes it once its action is settled
             if ((CoreHub.CommitManager as CommitManager)?.TryStageRow(objectEntity) != true)
             {
                 ModelHub.Update(objectEntity);
@@ -600,7 +603,7 @@ namespace KleeneStar.Core.WebManager
             // a changed parent moves the object's row and its subtree's in the path index
             if (previousParentId != objectEntity.ParentId)
             {
-                ObjectPathIndex.Moved(objectEntity);
+                Announce(objectEntity.Id, () => ObjectPathIndex.Moved(objectEntity));
             }
 
             RecordProperties(objectEntity.Id, previous, objectEntity);
@@ -969,7 +972,7 @@ namespace KleeneStar.Core.WebManager
                 StampMove(objectEntity);
                 Update(objectEntity);
 
-                ObjectMoved?.Invoke(this, new ObjectMovedEventArgs(objectEntity, previousParentId, null));
+                Announce(objectEntity.Id, () => ObjectMoved?.Invoke(this, new ObjectMovedEventArgs(objectEntity, previousParentId, null)));
 
                 return objectEntity;
             }
@@ -1026,7 +1029,7 @@ namespace KleeneStar.Core.WebManager
             StampMove(objectEntity);
             Update(objectEntity);
 
-            ObjectMoved?.Invoke(this, new ObjectMovedEventArgs(objectEntity, previousParentId, parentId));
+            Announce(objectEntity.Id, () => ObjectMoved?.Invoke(this, new ObjectMovedEventArgs(objectEntity, previousParentId, parentId)));
 
             return objectEntity;
         }

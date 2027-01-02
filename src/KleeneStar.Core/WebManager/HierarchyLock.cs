@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Threading;
 
 namespace KleeneStar.Core.WebManager
 {
@@ -15,12 +12,8 @@ namespace KleeneStar.Core.WebManager
     /// workspace, because a parent never lies outside its child's workspace: moves in different
     /// workspaces never wait for each other.
     /// <para>
-    /// It is two locks in one. A process-local monitor serializes the threads of this instance
-    /// and costs nothing measurable. When the server runs clustered
-    /// (<see cref="WebExpress.WebCore.WebCluster.IClusterManager.IsClustered"/>), the cluster
-    /// lock named <c>kleenestar.core.hierarchy:{workspace}</c> is taken in addition, so replicas
-    /// sharing the database serialize as well - cluster-wide only with a shared state path, the
-    /// same caveat the database startup lock carries.
+    /// It is a <see cref="NamedLock"/>, <c>kleenestar.core.hierarchy:{workspace}</c>, and holds
+    /// across the replicas of a cluster as well.
     /// </para>
     /// <para>
     /// The lock is re-entrant on the thread that holds it, so an operation that moves several
@@ -44,11 +37,6 @@ namespace KleeneStar.Core.WebManager
         /// </summary>
         public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(30);
 
-        private static readonly ConcurrentDictionary<Guid, object> _gates = new();
-
-        [ThreadStatic]
-        private static Dictionary<Guid, int> _held;
-
         /// <summary>
         /// Takes the hierarchy lock of the supplied workspace and returns the handle that
         /// releases it.
@@ -60,63 +48,7 @@ namespace KleeneStar.Core.WebManager
         /// </exception>
         public static IDisposable Enter(Guid workspaceId)
         {
-            // the handles keep this thread's table: the lock is released where it was taken
-            var held = _held ??= [];
-
-            if (held.TryGetValue(workspaceId, out var depth))
-            {
-                // re-entered on the holding thread: the outer handle releases
-                held[workspaceId] = depth + 1;
-
-                return new Release(() => held[workspaceId]--);
-            }
-
-            var gate = _gates.GetOrAdd(workspaceId, _ => new object());
-
-            if (!Monitor.TryEnter(gate, LockTimeout))
-            {
-                throw Busy();
-            }
-
-            IDisposable cluster = null;
-
-            try
-            {
-                var clusterManager = CoreHub.ComponentHub?.ClusterManager;
-
-                if (clusterManager?.IsClustered == true)
-                {
-                    cluster = clusterManager.Lock(LockPrefix + workspaceId.ToString("N"), LockLifetime, LockTimeout)
-                        ?? throw Busy();
-                }
-            }
-            catch
-            {
-                Monitor.Exit(gate);
-
-                throw;
-            }
-
-            held[workspaceId] = 1;
-
-            return new Release(() =>
-            {
-                if (--held[workspaceId] > 0)
-                {
-                    return;
-                }
-
-                held.Remove(workspaceId);
-
-                try
-                {
-                    cluster?.Dispose();
-                }
-                finally
-                {
-                    Monitor.Exit(gate);
-                }
-            });
+            return NamedLock.Enter(LockPrefix + workspaceId.ToString("N"), LockLifetime, LockTimeout, Busy);
         }
 
         /// <summary>
@@ -126,23 +58,6 @@ namespace KleeneStar.Core.WebManager
         private static HierarchyConflictException Busy()
         {
             return new HierarchyConflictException("Another change of this workspace's hierarchy is in progress; try again.");
-        }
-
-        /// <summary>
-        /// Runs an action once, when disposed.
-        /// </summary>
-        /// <param name="action">The action to run.</param>
-        private sealed class Release(Action action) : IDisposable
-        {
-            private Action _action = action;
-
-            /// <summary>
-            /// Runs the action the first time it is called.
-            /// </summary>
-            public void Dispose()
-            {
-                Interlocked.Exchange(ref _action, null)?.Invoke();
-            }
         }
     }
 }

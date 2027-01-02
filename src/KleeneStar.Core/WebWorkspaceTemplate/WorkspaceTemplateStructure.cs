@@ -228,6 +228,9 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
                     WorkflowId = workflow.Id,
                     SourceId = source.Id,
                     TargetId = target.Id,
+                    GuardExpression = item.Guard,
+                    ValidatorExpression = item.Validator,
+                    PostFunctionKeys = [.. item.PostFunctions ?? []],
                     Created = DateTime.UtcNow,
                     Updated = DateTime.UtcNow
                 });
@@ -283,6 +286,7 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
                     Options = [.. (item.Options ?? []).Select(x => Describe(x, culture))],
                     ValidationRules = [],
                     Required = item.Required,
+                    Unique = item.Unique,
                     WorkflowId = item.Type == FieldType.Workflow ? workflow?.Id : null,
                     AccessModifier = AccessModifier.Public,
                     ClassId = @class.Id,

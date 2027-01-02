@@ -17,8 +17,9 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
     public sealed class WorkspaceTemplateClass
     {
         /// <summary>
-        /// Gets the name of the class, e.g. <c>Incident</c>. It is not translated: a class name
-        /// is data an administrator renames, not a caption of the product.
+        /// Gets the name of the class, e.g. <c>Incident</c>, or the i18n key of one, which is
+        /// resolved in the language of whoever creates the workspace. The name is stored as it is
+        /// then: it is data an administrator renames, not a caption of the product.
         /// </summary>
         public string Name { get; init; }
 

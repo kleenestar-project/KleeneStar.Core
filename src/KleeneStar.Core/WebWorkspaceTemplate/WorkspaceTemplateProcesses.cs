@@ -1,4 +1,6 @@
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -23,6 +25,9 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         [GeneratedRegex(@"\{(?<key>[A-Za-z0-9._-]+:[A-Za-z0-9._-]+)\}")]
         private static partial Regex KeyRegex();
 
+        [GeneratedRegex(@"\{field:(?<name>[^{}]+)\}")]
+        private static partial Regex FieldRegex();
+
         /// <summary>
         /// Sets up the processes of a template.
         /// </summary>
@@ -41,7 +46,7 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
 
             foreach (var declared in template.Classes ?? [])
             {
-                if (!classes.TryGetValue(declared.Name ?? string.Empty, out var @class))
+                if (!classes.TryGetValue(Text(declared.Name, culture) ?? string.Empty, out var @class))
                 {
                     continue;
                 }
@@ -59,6 +64,7 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
                         continue;
                     }
 
+                    var decisive = (approval.DecisiveFields ?? []).Select(x => Text(x, culture)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                     var statuses = CoreHub.StatusManager.GetStatuses(new ClassIdParameter(@class.Id)).ToList();
                     var policy = new ApprovalPolicy
                     {
@@ -73,6 +79,7 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
                         RequestStatusId = State(statuses, approval.RequestState, culture),
                         ApprovedStatusId = State(statuses, approval.ApprovedState, culture),
                         RejectedStatusId = State(statuses, approval.RejectedState, culture),
+                        DecisiveFieldIds = decisive.Count == 0 ? [] : [.. ClassFields.Active(@class.Id).Where(x => decisive.Contains(x.Name ?? string.Empty)).Select(x => x.Id)],
                         CreatedById = identityId
                     };
 
@@ -90,7 +97,8 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
         }
 
         /// <summary>
-        /// Replaces the placeholders of a text: <c>{creator}</c> and <c>{namespace:key}</c>.
+        /// Replaces the placeholders of a text: <c>{creator}</c>, <c>{namespace:key}</c> and
+        /// <c>{field:name}</c>, the field of that name or key as WQL calls it.
         /// </summary>
         /// <param name="text">The text.</param>
         /// <param name="creator">The creator's user name, or <see langword="null"/>.</param>
@@ -103,7 +111,8 @@ namespace KleeneStar.Core.WebWorkspaceTemplate
                 return text;
             }
 
-            var resolved = KeyRegex().Replace(text, match => Text(match.Groups["key"].Value, culture));
+            var named = FieldRegex().Replace(text, match => ObjectFieldAttributes.NameOf(Text(match.Groups["name"].Value.Trim(), culture)) ?? match.Value);
+            var resolved = KeyRegex().Replace(named, match => Text(match.Groups["key"].Value, culture));
 
             return creator is null ? resolved : resolved.Replace("{creator}", creator, StringComparison.Ordinal);
         }

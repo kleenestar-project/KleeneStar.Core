@@ -23,7 +23,7 @@ namespace KleeneStar.Core.WebWorkflow
     /// write belongs in.
     /// </para>
     /// </remarks>
-    public sealed class WorkflowRuleContext
+    public sealed record WorkflowRuleContext
     {
         /// <summary>
         /// Gets the object being moved.

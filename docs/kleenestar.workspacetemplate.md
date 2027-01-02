@@ -82,7 +82,7 @@ A class name is not a class. An incident needs the lifecycle it moves through, t
 |------------|----------------------------|--------------------------------------------------------------
 |priorities  |`WorkspaceTemplatePriority` |the class's scale, in the declared order
 |lifecycle   |`WorkspaceTemplateWorkflow` |the states (with their status category), the workflow placing them - the first state starts it, the marked ones end it - and the transitions between them
-|fields      |`WorkspaceTemplateField`    |the fields; the workflow field is bound to that workflow
+|fields      |`WorkspaceTemplateField`    |the fields; the workflow field is bound to that workflow, `Unique` refuses a value another object of the class has
 |forms       |derived from the fields     |the create, edit and view forms, a tab per declared tab; a portal-visible class also gets a self-service form of its portal fields, flagged as the portal's request template
 |calendars   |`WorkspaceTemplateCalendar` |the working hours (every weekday written, the unworked ones disabled) and holidays
 |agreements  |`WorkspaceTemplateSla`      |the SLA policies with their targets, scope rules and escalation levels, each running in the calendar it names or the class's default one
@@ -99,7 +99,7 @@ Three rules keep it from doing damage:
 ### Everything is written in the creator's language
 
 Names are resolved as well as descriptions: a state, a priority, a field, an option value, a tab, a calendar, a holiday, an agreement, a target and an escalation role. Each is data once written - a workflow field stores the state's name, a priority field the priority's - but it is written **once**, at creation, and never read back as a key, so a German workspace gets German states and keeps them whatever language its readers use later. That is the same choice the two pages and the class descriptions make.
-Because the parts refer to each other by the declared name, the references are matched **before** anything is translated, and what an agreement stores as its pause states is the translated name of the state it meant (`SlaClock.IsPaused` compares stored names). Two things are never translated: the **class name**, which routes and portal request-type keys are built from, and a field named after a system attribute of the object (`Description`), because that name is what binds its answer to the object rather than to a value row.
+Because the parts refer to each other by the declared name, the references are matched **before** anything is translated, and what an agreement stores as its pause states is the translated name of the state it meant (`SlaClock.IsPaused` compares stored names). A **class name** is taken as declared by the shipped templates; a template that gives the i18n key of one gets it translated the same way (*Device inventory* of the optional plugin `KleeneStar.Inventory` does), and the key of a request type in the portal then follows the translated name. Never translated is a field named after a system attribute of the object (`Description`), because that name is what binds its answer to the object rather than to a value row.
 
 ### The shipped templates
 
@@ -191,7 +191,7 @@ public sealed class ResearchTemplate : IWorkspaceTemplate
 }
 ```
 
-The key is stable and outlives renames of the class; the name and description are i18n keys, and so are the class descriptions - resolved once when the workspace is created, see above. Class names are **not** translated, because a class name is data an administrator renames rather than a caption of the product.
+The key is stable and outlives renames of the class; the name and description are i18n keys, and so are the class descriptions - resolved once when the workspace is created, see above. A class name is usually written out, because it is data an administrator renames rather than a caption of the product; it may be an i18n key as well, resolved at the same moment.
 The structure is declared on the same `WorkspaceTemplateClass` (`Fields`, `Priorities`, `Workflow`, `Calendars`, `Slas`), every text in it an i18n key or free text. The core adds nothing to it, so a plugin that wants defaults per kind supplies them itself - or derives from the shipped plugin's `WorkspaceTemplateBase`, whose `Class(...)` takes the parts that differ and fills the rest from `TemplateStructure`.
 A plugin has to declare an application — the framework refuses one that belongs to nothing — so a template-only plugin names the application it extends rather than defining one of its own.
 
@@ -204,10 +204,10 @@ A plugin has to declare an application — the framework refuses one that belong
 
 A template also brings the processes its domain runs on (`WorkspaceTemplateProcesses`, step 6 of `Apply`, after the structure they refer to):
 
-- **Approval policies** per class (`WorkspaceTemplateClass.Approvals`, `WorkspaceTemplateApproval`): steps in the policy syntax, request / approved / rejected state named as the class's workflow declares them and matched after translation.
+- **Approval policies** per class (`WorkspaceTemplateClass.Approvals`, `WorkspaceTemplateApproval`): steps in the policy syntax, request / approved / rejected state named as the class's workflow declares them and matched after translation; `DecisiveFields` names the fields whose change takes the approval back.
 - **Automation rules** (`IWorkspaceTemplate.Automations`, `WorkspaceTemplateAutomation`, a default member - a template without rules declares nothing): class by name, trigger, parameter, condition, actions.
 
-Two placeholders bridge the template and the installation: `{creator}` becomes the user name of whoever creates the workspace - the one approver a new workspace is sure to have, to be replaced by the real change authority or group - and `{namespace:key}` becomes the translated text, so step names and the comments a rule writes arrive in the creator's language. Rules act as the creator; without one they are stored disabled and policies are skipped (nobody could approve). Everything passes the same validation as a hand-written policy or rule; what fails is skipped and logged (`WorkspaceTemplateResult.Processes.Skipped`), and applying a template again adds nothing twice.
+Three placeholders bridge the template and the installation: `{creator}` becomes the user name of whoever creates the workspace - the one approver a new workspace is sure to have, to be replaced by the real change authority or group - `{field:name}` the name of a field as WQL calls it, for the condition of a step, and `{namespace:key}` the translated text, so step names and the comments a rule writes arrive in the creator's language. Rules act as the creator; without one they are stored disabled and policies are skipped (nobody could approve). Everything passes the same validation as a hand-written policy or rule; what fails is skipped and logged (`WorkspaceTemplateResult.Processes.Skipped`), and applying a template again adds nothing twice.
 
 The shipped templates use it:
 
@@ -215,6 +215,7 @@ The shipped templates use it:
 |---------------------|------------------------------------------------------------------|------------------------------------------------
 |Service Desk         |*Change authorization* (Authorization → Scheduled / Rejected); *Release go-live* on the new **Release** class (Go-live approval → Deployment / back to Build) |escalate incidents at risk (`sla.atrisk`) and notify the assignee; note missed targets (`sla.breached`); acknowledge new service requests
 |Finance              |*Payment approval* of invoices (Approval → Approved for Payment / Rejected) |-
+|Procurement          |*Order approval* of purchase orders (Approval → Approved / Draft): purchasing, and the budget head from 2,500 net on; repeated when supplier, quantity, price, tax rate, amount, currency, cost center or budget item change |-
 |Software Development |-                                                                 |note failed pipelines and deployments reported by GitLab, Jenkins or Automic (`integration.received`)
 
 The Service Desk's **Release** class (ITIL release management) runs Planned → Build → Test → Go-live approval → Deployment → Deployed, with Rolled back and Cancelled, and carries version, release type, planned date and rollback plan.

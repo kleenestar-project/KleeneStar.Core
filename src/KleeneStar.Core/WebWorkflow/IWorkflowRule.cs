@@ -103,13 +103,29 @@ namespace KleeneStar.Core.WebWorkflow
     /// the same revision as the state change and the history reads as one action. A post function
     /// that throws does not undo the move: the state change was legitimate, and a failing
     /// follow-up is reported rather than allowed to hold the workflow hostage.
+    /// <para>
+    /// The exception is a <see cref="Binding"/> post function. It does what the new state claims -
+    /// a state "reserved" is a lie without the reservation - so it runs before the state is
+    /// written, and the move does not happen when it fails.
+    /// </para>
     /// </remarks>
     public interface IWorkflowPostFunction : IWorkflowRule
     {
         /// <summary>
+        /// Gets whether the move depends on the action. A binding action runs before the state is
+        /// written, after every guard and validator passed; it refuses the move with a
+        /// <see cref="WorkflowRefusedException"/>, and any other exception refuses it as well.
+        /// What it changed about the moved object - values and properties - goes with the refusal.
+        /// Changes it made to other objects stay, so it checks everything before it writes and
+        /// can be run again. Defaults to <see langword="false"/>.
+        /// </summary>
+        bool Binding => false;
+
+        /// <summary>
         /// Performs the action.
         /// </summary>
-        /// <param name="context">What is known about the move that just completed.</param>
+        /// <param name="context">What is known about the move that just completed, or - for a
+        /// binding action - is about to.</param>
         void Execute(WorkflowRuleContext context);
     }
 }

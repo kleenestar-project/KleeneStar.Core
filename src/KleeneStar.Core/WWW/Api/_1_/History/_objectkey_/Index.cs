@@ -154,6 +154,11 @@ namespace KleeneStar.Core.WWW.Api._1_.History._objectkey_
                 return new ResponseNotFound(new StatusMessage($"revision '{@object.Key}#{number}' not found."));
             }
 
+            if (result.TakenField is not null)
+            {
+                return Conflict($"revision '{@object.Key}#{number}' cannot be restored: another object already has its value in the field '{result.TakenField}'.");
+            }
+
             if (!result.Changed)
             {
                 return Conflict($"revision '{@object.Key}#{number}' is the current state; restoring it would change nothing.");

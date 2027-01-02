@@ -142,6 +142,7 @@ run as an operation (`ObjectOperationKinds.Transfer`), with the object's subtree
 |**Key**            |A new key in the target workspace (`NextObjectKey`). The old key stays an **alias** (`ObjectKeyAlias`, `Key` unique, cascade with the object): `ObjectManager.GetObjectByKey` falls back to it, the issue, asset, document and blog pages redirect to the current key, and `NextObjectKey` never hands a former key out again.
 |**Class**          |A class mapping source → target: same name by default, else chosen in the dialog; an unmapped class refuses the plan.
 |**Fields**         |Values move by field name (case-insensitive) onto the target class; a field it lacks is listed as *dropped* (the commit records the removal).
+|**Unique fields**  |A value that is taken in a unique field of the target class, by an object there or by another one of the run, refuses the plan and names the object.
 |**Workflow state** |By status name, else the first active status of the same category, else the target workflow's entry state - no transition guards, it is not a transition.
 |**Security level** |By name among the target class's levels, else refused unless the caller declassifies.
 |**Hierarchy**      |The object lands at the **root** of the target workspace, its subtree below it; the depth limit holds.
@@ -152,7 +153,7 @@ Per object (parents first) everything is **one commit** (`CommitType.Updated`) t
 `ObjectManager.Update`, which the audit log picks up through the commit bridge; then the alias and the
 path row. The run keeps its options on `ObjectOperation.TargetWorkspaceId` and `Options` (JSON: class
 map, declassify), so a resumed run continues with exactly them; it takes the hierarchy lock of both
-workspaces.
+workspaces, and before them the one of the unique values when a class of the target has such a field.
 
 **REST** on `/api/1/operations/{workspacekey}`: `GET ?kind=transfer&object=…` lists the readable
 target workspaces; with `targetWorkspace=…` (optional `map=source:target,…`, `declassify=true`) it

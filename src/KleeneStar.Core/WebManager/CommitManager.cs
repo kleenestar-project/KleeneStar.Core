@@ -36,6 +36,11 @@ namespace KleeneStar.Core.WebManager
         private readonly AsyncLocal<CommitScope> _ambient = new();
 
         /// <summary>
+        /// Raised while a scope closes, before its commit is written.
+        /// </summary>
+        public event EventHandler<CommitClosingEventArgs> CommitClosing;
+
+        /// <summary>
         /// Raised after a commit has been appended to an object's chain.
         /// </summary>
         public event EventHandler<Commit> CommitAdded;
@@ -392,6 +397,28 @@ namespace KleeneStar.Core.WebManager
             }
 
             var current = GetStateAt(objectId, head.Number);
+
+            using var held = ObjectWriteRules.HoldUnique(@object.ClassId);
+
+            // the value may have gone to another object since; the state is brought back as a
+            // whole or not at all
+            var taken = target.Fields
+                .Where(x => x.FieldId.HasValue && !string.Equals(current.GetByKey(x.Key)?.Value, x.Value, StringComparison.Ordinal))
+                .Select(x => (Field: CoreHub.FieldManager.GetField(x.FieldId.Value), x.Value))
+                .FirstOrDefault(x => ObjectWriteRules.IsTaken(x.Field, x.Value, objectId))
+                .Field;
+
+            if (taken is not null)
+            {
+                return new CommitRestoreResult
+                {
+                    ObjectId = objectId,
+                    ObjectKey = @object.Key,
+                    RestoredNumber = number,
+                    TakenField = taken.DisplayName ?? taken.Name
+                };
+            }
+
             var message = string.Format(CultureInfo.InvariantCulture, "Restored {0}#{1}", @object.Key, number);
 
             using var scope = BeginCommit(objectId, CommitType.Restored, identityId, message);
@@ -487,14 +514,12 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
-            var commit = Build(value.ObjectId, CommitType.Updated, [change], identityId, null);
-
-            if (commit is null)
+            // a write of its own is a scope of its own, so it is announced before it is written
+            // like every other one
+            using (BeginCommit(value.ObjectId, CommitType.Updated, identityId))
             {
-                return;
+                StageWrite(value, previous, identityId);
             }
-
-            Persist(commit, [value], null);
         }
 
         /// <summary>
@@ -521,14 +546,22 @@ namespace KleeneStar.Core.WebManager
                 return;
             }
 
-            var commit = Build(value.ObjectId, CommitType.Updated, [change], identityId, null);
-
-            if (commit is null)
+            using (BeginCommit(value.ObjectId, CommitType.Updated, identityId))
             {
-                return;
+                StageRemoval(value, identityId);
             }
+        }
 
-            Persist(commit, null, [value.Id]);
+        /// <summary>
+        /// Notes what the scope open for an object holds now, so an action about to join it can
+        /// take back its own part when it fails.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <returns>Takes the scope back to this moment when it is invoked, or <c>null</c> when
+        /// no scope is open: the action then aborts its own.</returns>
+        internal Action Mark(Guid objectId)
+        {
+            return Find(objectId)?.Mark();
         }
 
         /// <summary>
@@ -586,6 +619,11 @@ namespace KleeneStar.Core.WebManager
         /// <returns>The appended commit, or <c>null</c> when nothing was written.</returns>
         internal Commit Close(CommitScope scope, bool aborted)
         {
+            if (!aborted)
+            {
+                Announce(scope);
+            }
+
             if (_ambient.Value == scope)
             {
                 _ambient.Value = scope.Parent;
@@ -624,33 +662,72 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Tells who derives values from others what a commit is about to record, while its scope
+        /// still takes what they write.
+        /// </summary>
+        /// <param name="scope">The scope being closed.</param>
+        private void Announce(CommitScope scope)
+        {
+            if (CommitClosing is not { } closing || scope.Changes.Count == 0 || scope.Type == CommitType.Deleted)
+            {
+                return;
+            }
+
+            var args = new CommitClosingEventArgs(scope.ObjectId, scope.Type, [.. scope.Changes]);
+
+            foreach (var handler in closing.GetInvocationList().Cast<EventHandler<CommitClosingEventArgs>>())
+            {
+                try
+                {
+                    handler(this, args);
+                }
+                catch (Exception ex)
+                {
+                    // a value that could not be derived does not cost the user the change
+                    _httpServerContext?.Log?.Exception(ex);
+                }
+            }
+        }
+
+        /// <summary>
         /// Hands the row of an object to the scope open for it, when that scope is bound to a
-        /// revision and therefore writes everything in one transaction.
+        /// revision and therefore writes everything in one transaction, or holds the row back.
         /// </summary>
         /// <param name="object">The object row.</param>
         /// <returns><see langword="true"/> when the scope writes the row, <see langword="false"/>
         /// when the caller has to.</returns>
         internal bool TryStageRow(Model.Entities.Object @object)
         {
-            if (Find(@object.Id) is not { ExpectedNumber: not null } scope)
+            if (Find(@object.Id) is not { StagesRow: true } scope)
             {
                 return false;
             }
 
-            scope.PendingRow = @object;
+            scope.PendingRow = @object.Copy();
 
             return true;
         }
 
         /// <summary>
-        /// Announces a change of an object once it is written: now, or when the scope bound to a
-        /// revision closed without a conflict.
+        /// Returns the row staged for an object, so a read inside the scope sees the change the
+        /// scope has not written yet and the next change builds on it.
+        /// </summary>
+        /// <param name="objectId">The object.</param>
+        /// <returns>A copy of the row, or <see langword="null"/> when none is staged.</returns>
+        internal Model.Entities.Object StagedRow(Guid objectId)
+        {
+            return Find(objectId)?.PendingRow?.Copy();
+        }
+
+        /// <summary>
+        /// Announces a change of an object once it is written: now, or when the scope that staged
+        /// it has written its commit.
         /// </summary>
         /// <param name="objectId">The object.</param>
         /// <param name="action">The announcement.</param>
         internal void WhenWritten(Guid objectId, Action action)
         {
-            if (Find(objectId) is { ExpectedNumber: not null } scope)
+            if (Find(objectId) is { StagesRow: true } scope)
             {
                 scope.Written.Add(action);
 

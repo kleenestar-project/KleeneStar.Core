@@ -45,7 +45,7 @@ classified):
 |Role      |Meaning                                                                                   |Examples
 |----------|------------------------------------------------------------------------------------------|----------------------------------------------
 |`Root`    |the workspaces                                                                            |`Workspace`
-|`Content` |belongs to an export when one of its owners does; written in full                         |classes, fields, workflows, forms, templates, views, boards, objects, values, commits, comments, attachments, relations, grants, polls, appointments
+|`Content` |belongs to an export when one of its owners does; written in full                         |classes, fields, workflows, forms, templates, views, boards, objects, values, commits, comments, attachments, relations, grants, polls, appointments, the settings plugins keep for the workspace (`PluginSetting`)
 |`Shared`  |reference data of the installation; only referenced rows; reused by id or name on import, created otherwise |`Category`, `StatusCategory`, `ObjectRelationType`
 |`External`|never exported; only id and name of referenced rows (`references/*.json`) for mapping      |`Identity` (user name), `Group`, `Tenant`, `Organization`
 |`Excluded`|not part of a workspace                                                                   |sessions, tokens, notifications, watchers, visits, saved searches, audit log, job queues, path index, insights, branding

@@ -91,6 +91,11 @@ namespace KleeneStar.Core
         private static ObjectProgressManager _objectProgressManager;
         private static BlueprintManager _blueprintManager;
         private static ApprovalManager _approvalManager;
+        private static ApproverSourceManager _approverSourceManager;
+        private static ApproverSourceManager _approverSourceManagerDetached;
+        private static PluginSettingManager _pluginSettingManager;
+        private static FlowFunctionManager _flowFunctionManager;
+        private static FlowFunctionManager _flowFunctionManagerDetached;
         private static WorkflowGuardManager _workflowGuardManager;
         private static WorkflowValidatorManager _workflowValidatorManager;
         private static WorkflowPostFunctionManager _workflowPostFunctionManager;
@@ -482,6 +487,21 @@ namespace KleeneStar.Core
         /// Gets the multi-step approvals: the policies and the approvals that follow them.
         /// </summary>
         public static IApprovalManager ApprovalManager => _approvalManager ??= ComponentHub.GetComponentManager<ApprovalManager>();
+
+        /// <summary>
+        /// Gets the ways to determine an approver when an approval is requested.
+        /// </summary>
+        public static IApproverSourceManager ApproverSourceManager => _approverSourceManager ?? (_approverSourceManager = ComponentHub?.GetComponentManager<ApproverSourceManager>()) ?? (_approverSourceManagerDetached ??= WebManager.ApproverSourceManager.CreateDetached());
+
+        /// <summary>
+        /// Gets the functions the plugins add to the expressions of rules and import mappings.
+        /// </summary>
+        public static IFlowFunctionManager FlowFunctionManager => _flowFunctionManager ?? (_flowFunctionManager = ComponentHub?.GetComponentManager<FlowFunctionManager>()) ?? (_flowFunctionManagerDetached ??= WebManager.FlowFunctionManager.CreateDetached());
+
+        /// <summary>
+        /// Gets the settings the plugins keep in the database.
+        /// </summary>
+        public static IPluginSettingManager PluginSettingManager => _pluginSettingManager ??= ComponentHub.GetComponentManager<PluginSettingManager>();
 
         /// <summary>
         /// Gets the registry of the conditions that decide whether a workflow transition may be

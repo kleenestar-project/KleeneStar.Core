@@ -822,6 +822,7 @@ object.history.restore.hint=Beim Wiederherstellen werden die Werte dieses Commit
 object.history.restore.label=Wiederherstellen
 object.history.restore.notification.message=Der historische Stand wurde als neuer Commit wiederhergestellt.
 object.history.restore.notification.title=Wiederhergestellt
+object.history.restore.taken.title=Nicht wiederhergestellt
 object.history.restore.title=Stand wiederherstellen
 object.history.state.header=Alle Felder zu diesem Commit
 object.history.state.none=Das Objekt hatte zu diesem Commit keine Feldwerte.
@@ -1082,6 +1083,8 @@ object.property.workflow.show.label=Workflow anzeigen
 object.property.workflow.target.none=Kein Übergang verfügbar
 object.property.workflow.transition.executed=Der Status wurde erfolgreich geändert.
 object.property.workflow.transition.invalid=Der Statuswechsel wurde durch eine Validierungsregel abgelehnt.
+object.property.workflow.transition.invalid.reasons=Der Status wurde nicht geändert. {0}
+object.property.workflow.transition.postfunction.failed=Eine Aktion, von der dieser Statuswechsel abhängt, ist fehlgeschlagen. Die Ursache steht im Protokoll des Servers.
 object.property.workflow.transition.blocked=Der Status kann nicht abgeschlossen werden, solange {0} noch offen ist.
 object.property.workflow.transition.notallowed=Der Workflow lässt diesen Statuswechsel nicht zu.
 object.property.workflow.transition.notfound=Der angeforderte Status konnte nicht aufgelöst werden.
@@ -2458,9 +2461,9 @@ approval.wizard.policy.state.help=Eine deaktivierte Richtlinie fordert keine neu
 approval.wizard.policy.inheritance.help=In welchen abgeleiteten Workspaces die Richtlinie ebenfalls gilt: privat in keinem, geschützt und intern in denen mit gemeinsamem Mandanten, öffentlich in allen. Sie gilt dort für die Klassen, die von ihrer Klasse erben.
 approval.wizard.steps.title=Stufen
 approval.wizard.steps.subtitle=Wer genehmigt, und in welcher Reihenfolge
-approval.wizard.steps.help=Die Stufen werden von oben nach unten durchlaufen. Ziehen Sie Gruppen und Konten in eine Stufe.
+approval.wizard.steps.help=Die Stufen werden von oben nach unten durchlaufen. Ziehen Sie Gruppen, Konten und Vorgesetzte in eine Stufe.
 approval.wizard.steps.empty=Fügen Sie die erste Stufe hinzu.
-approval.wizard.steps.self.help=Ausgeschaltet bleiben Antrag und Genehmigung in verschiedenen Händen (Funktionstrennung).
+approval.wizard.steps.self.help=Ausgeschaltet entscheidet nicht, wer das Objekt angelegt oder die Genehmigung angefordert hat (Funktionstrennung).
 approval.wizard.workflow.title=Workflow
 approval.wizard.workflow.subtitle=Was das Objekt davor und danach tut
 approval.wizard.workflow.request.help=Beim Erreichen dieses Status wird die Genehmigung angefordert. Ohne Status wird sie auf der Seite des Objekts angefordert.
@@ -2570,6 +2573,7 @@ transfer.refused.classes=Für folgende Klassen ist keine Klasse des Ziel-Arbeits
 transfer.refused.create=Sie dürfen im Ziel-Arbeitsbereich keine Objekte der Klasse „{0}“ anlegen.
 transfer.refused.level=Die Sicherheitsstufe „{0}“ hat in der Zielklasse keine Entsprechung; stufen Sie herab oder wählen Sie eine andere Klasse.
 transfer.refused.depth=Die Objekte lägen im Ziel tiefer als {0} Ebenen.
+transfer.refused.unique=Ein anderes Objekt hat im Feld „{1}“ der Zielklasse bereits den Wert von {0}; ändern Sie ihn vor dem Verschieben.
 
 # der Assistent zum Verschieben (WWW/Issue/{objectkey}/Transfer)
 transfer.dialog.title=In anderen Arbeitsbereich verschieben
@@ -3204,3 +3208,57 @@ secondfactor.superseded=Diese Einrichtung gilt nicht mehr, weil sie in einem and
 secondfactor.signin.superseded=Die Einrichtung wurde in einem anderen Fenster neu begonnen, der bisherige QR-Code gilt nicht mehr. Löschen Sie den Eintrag in Ihrer App und scannen Sie den neuen Code.
 secondfactor.signin.completed=Der zweite Faktor wurde inzwischen in einem anderen Fenster eingerichtet. Geben Sie den Code aus Ihrer Authenticator-App ein.
 profile.tokens.passwordrequired=Ändere zuerst dein Passwort. Ein jetzt erstelltes Token würde den Wechsel überdauern.
+
+# approvers determined when the approval is requested, and approvals requested again
+approval.source.supervisor.label=Vorgesetzte Person
+approval.source.supervisor.description=Die vorgesetzte Person der antragstellenden Person, wie der Mitarbeiterdatensatz sie nennt.
+approval.editor.source.label=Ermittelter Genehmiger
+approval.editor.source.description=Jemand, den die Anwendung bei der Anforderung ermittelt, zum Beispiel die vorgesetzte Person.
+approval.editor.source.placeholder=Wählen Sie, wer ermittelt wird
+approval.editor.source.help=Nennen Sie in der Stufe auch Prüfer: Sie entscheiden, wenn niemand zweifelsfrei ermittelt werden kann.
+approval.editor.step.reviewers=Prüfer, falls niemand ermittelt werden kann
+approval.step.reviewers=Andernfalls
+approval.step.review=Manuelle Prüfung
+approval.review.source=Der Genehmiger ließ sich nicht ermitteln: Die zuständige Ermittlung ist nicht verfügbar.
+approval.review.nobody=Es ließ sich kein aktives Konto ermitteln.
+approval.review.self=Ermittelt wurde die antragstellende Person selbst; über den eigenen Antrag entscheidet sie nicht.
+approval.notification.review=Es ließ sich kein Genehmiger ermitteln. Die Genehmigung wartet auf Ihre Prüfung.
+approval.policy.decisive=Erneut anfordern, wenn sich ändert
+approval.wizard.workflow.decisive.help=Eine Genehmigung gilt für das, was vorlag. Ändert sich danach eines dieser Felder, muss sie erneut erteilt werden.
+approval.wizard.workflow.decisive.none=Kein Feld: Die Genehmigung bleibt gültig
+approval.problem.reviewers=nennen Sie Prüfer, die entscheiden, wenn niemand ermittelt werden kann.
+approval.problem.reviewers.source=Prüfer sind Konten und Gruppen.
+approval.problem.reviewers.needless=Prüfer gehören in eine Stufe mit einem ermittelten Genehmiger.
+approval.problem.policy.fields=Ein gewähltes Feld gehört nicht zur Klasse.
+approval.problem.repeated=Erneut angefordert, weil sich geändert hat: {0}
+approval.problem.superseded=Zurückgezogen, weil sich nach der Anforderung geändert hat: {0}
+
+# the employee directory: whose record an account is linked to, and who manages that person
+setting.employees.title=Mitarbeiter
+setting.employees.description=Legt fest, welche Klasse Ihre Mitarbeiter enthält. Genehmigungen lesen daraus, wer der antragstellenden Person vorgesetzt ist.
+setting.employees.state.linked=Aktive Konten mit genau einem Mitarbeiterdatensatz: {0} von {1}.
+setting.employees.class.label=Klasse der Mitarbeiter
+setting.employees.class.help=Angeboten werden Klassen mit mindestens zwei Feldern für ein Konto. Wer diese Objekte bearbeitet, bestimmt, wer für andere genehmigt. Schränken Sie das Bearbeiten deshalb ein.
+setting.employees.class.placeholder=Kein Mitarbeiterverzeichnis
+setting.employees.class.missing=Die Klasse gibt es nicht.
+setting.employees.account.label=Feld des Kontos
+setting.employees.account.help=Verbindet den Datensatz mit dem Konto, mit dem sich die Person anmeldet. Jedes Konto gehört zu einem Datensatz.
+setting.employees.account.missing=Wählen Sie das Feld, das das Konto enthält.
+setting.employees.manager.label=Feld der vorgesetzten Person
+setting.employees.manager.missing=Wählen Sie das Feld der vorgesetzten Person. Es ist nicht das Feld des Kontos.
+setting.employees.saved=Das Mitarbeiterverzeichnis wurde gespeichert.
+employee.problem.unconfigured=Es ist kein Mitarbeiterverzeichnis eingerichtet.
+employee.problem.applicant=Die antragstellende Person hat kein Konto.
+employee.problem.missing=Zur antragstellenden Person gibt es keinen Mitarbeiterdatensatz.
+employee.problem.ambiguous=Der Mitarbeiterdatensatz der antragstellenden Person ist nicht eindeutig.
+employee.problem.manager.missing=Der Mitarbeiterdatensatz nennt keine vorgesetzte Person.
+employee.problem.manager.unknown=Die im Mitarbeiterdatensatz genannte vorgesetzte Person hat kein Konto.
+employee.problem.manager.ambiguous=Mehrere Konten tragen den Namen der vorgesetzten Person.
+employee.problem.manager.inactive=Das Konto der vorgesetzten Person ist nicht aktiv.
+employee.problem.manager.self=Der Mitarbeiterdatensatz nennt die antragstellende Person als eigene vorgesetzte Person.
+
+# a value of a unique field another object carries
+field.unique.taken=Ein anderes Objekt trägt im Feld „{0}“ bereits diesen Wert.
+
+# an approval withdrawn because its object moved on
+approval.problem.moved=Zurückgezogen, weil das Objekt nach „{0}“ verschoben wurde

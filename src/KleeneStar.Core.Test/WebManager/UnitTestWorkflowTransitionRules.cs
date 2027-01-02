@@ -366,5 +366,287 @@ namespace KleeneStar.Core.Test.WebManager
 
             Assert.Equal(WorkflowTransitionOutcome.Executed, Move().Outcome);
         }
+
+        /// <summary>
+        /// An action the move depends on.
+        /// </summary>
+        /// <param name="failure">What it throws, or <see langword="null"/>.</param>
+        private sealed class BindingAction(Exception failure) : IWorkflowPostFunction
+        {
+            public string StateSeen { get; private set; }
+
+            public string Key => "test.binding";
+
+            public string Label => "test.binding";
+
+            public string Description => "test.binding";
+
+            public bool Binding => true;
+
+            public void Execute(WorkflowRuleContext context)
+            {
+                StateSeen = CoreHub.ValueManager.GetValue(ObjectId, FieldId)?.Data ?? "none";
+
+                if (failure is not null)
+                {
+                    throw failure;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Verifies that an action the move depends on runs before the state is written, that its
+        /// refusal keeps the object where it is with the reason, and that a defect refuses too.
+        /// </summary>
+        [Fact]
+        public void Execute_BindingPostFunction_HoldsTheMoveBack()
+        {
+            Seed(nameof(Execute_BindingPostFunction_HoldsTheMoveBack), postFunctions: ["test.binding"]);
+
+            var before = CoreHub.ValueManager.GetValue(ObjectId, FieldId)?.Data ?? "none";
+
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingAction(new WorkflowRefusedException("No device left.")));
+
+            var refused = Move();
+
+            Assert.Equal(WorkflowTransitionOutcome.ValidationFailed, refused.Outcome);
+            Assert.Equal(["No device left."], refused.ValidationErrors);
+            Assert.Equal(before, CoreHub.ValueManager.GetValue(ObjectId, FieldId)?.Data ?? "none");
+
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingAction(new FormatException("defect")));
+
+            Assert.False(Move().Succeeded);
+            Assert.Equal(before, CoreHub.ValueManager.GetValue(ObjectId, FieldId)?.Data ?? "none");
+
+            var action = new BindingAction(null);
+
+            CoreHub.WorkflowPostFunctionManager.Register(action);
+
+            Assert.True(Move().Succeeded);
+            Assert.Equal(before, action.StateSeen);
+            Assert.NotEqual(before, CoreHub.ValueManager.GetValue(ObjectId, FieldId)?.Data);
+        }
+
+        /// <summary>
+        /// An action that writes before the move is settled.
+        /// </summary>
+        /// <param name="key">The key.</param>
+        /// <param name="body">What it does.</param>
+        private sealed class BindingStep(string key, Action body) : IWorkflowPostFunction
+        {
+            public string Key => key;
+
+            public string Label => key;
+
+            public string Description => key;
+
+            public bool Binding => true;
+
+            public void Execute(WorkflowRuleContext context)
+            {
+                body();
+            }
+        }
+
+        /// <summary>
+        /// An action that is told about the move.
+        /// </summary>
+        /// <param name="key">The key.</param>
+        /// <param name="body">What it does.</param>
+        private sealed class BindingContextStep(string key, Action<WorkflowRuleContext> body) : IWorkflowPostFunction
+        {
+            public string Key => key;
+
+            public string Label => key;
+
+            public string Description => key;
+
+            public bool Binding => true;
+
+            public void Execute(WorkflowRuleContext context)
+            {
+                body(context);
+            }
+        }
+
+        /// <summary>
+        /// Verifies that a refused move leaves nothing of what its actions wrote in a commit the
+        /// caller already holds, and that the caller's own changes are recorded as they were.
+        /// </summary>
+        [Fact]
+        public void Execute_RefusedInsideACommit_KeepsOnlyWhatTheCallerWrote()
+        {
+            const string database = nameof(Execute_RefusedInsideACommit_KeepsOnlyWhatTheCallerWrote);
+            var (noteId, spareId, oldId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+            Seed(database, postFunctions: ["test.writes", "test.refuses"]);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                foreach (var (id, name) in new[] { (noteId, "Note"), (spareId, "Spare"), (oldId, "Old") })
+                {
+                    db.Fields.Add(new Field { Id = id, Name = name, ClassId = ClassId, FieldType = FieldType.Text, State = FieldState.Active });
+                }
+
+                db.Values.Add(new Value { ObjectId = ObjectId, FieldId = oldId, Data = "old" });
+                db.SaveChanges();
+            }
+
+            void Write(Guid fieldId, string data)
+            {
+                if (CoreHub.ValueManager.GetValue(ObjectId, fieldId) is { } value)
+                {
+                    value.Data = data;
+                    CoreHub.ValueManager.Update(value);
+                }
+                else
+                {
+                    CoreHub.ValueManager.Add(new Value { ObjectId = ObjectId, FieldId = fieldId, Data = data });
+                }
+            }
+
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingStep("test.writes", () =>
+            {
+                Write(noteId, "of the move");
+                Write(spareId, "of the move");
+                CoreHub.ValueManager.Remove(CoreHub.ValueManager.GetValue(ObjectId, oldId).Id);
+            }));
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingStep("test.refuses", () => throw new WorkflowRefusedException("No device left.")));
+
+            using (CoreHub.CommitManager.BeginCommit(ObjectId, CommitType.Updated, IdentityId))
+            {
+                Write(noteId, "of the caller");
+
+                Assert.Equal(["No device left."], Move().ValidationErrors);
+            }
+
+            Assert.Equal("of the caller", CoreHub.ValueManager.GetValue(ObjectId, noteId)?.Data);
+            Assert.Null(CoreHub.ValueManager.GetValue(ObjectId, spareId));
+            Assert.Equal("old", CoreHub.ValueManager.GetValue(ObjectId, oldId)?.Data);
+
+            var commit = CoreHub.CommitManager.GetHead(ObjectId);
+
+            Assert.Equal(CommitType.Updated, commit.Type);
+            Assert.Equal([(noteId, "of the caller")], commit.Changes.Select(x => (x.FieldId.Value, x.NewValue)));
+
+            // on its own, the refused move is no commit at all
+            Move();
+            Assert.Equal(commit.Id, CoreHub.CommitManager.GetHead(ObjectId).Id);
+            Assert.Null(CoreHub.ValueManager.GetValue(ObjectId, spareId));
+        }
+
+        /// <summary>
+        /// Renames the seeded object as an action does that reads it for itself.
+        /// </summary>
+        /// <param name="summary">The new summary.</param>
+        private static void Rename(string summary)
+        {
+            var @object = CoreHub.ObjectManager.GetObject(ObjectId);
+
+            @object.Summary = summary;
+            CoreHub.ObjectManager.Update(@object);
+        }
+
+        /// <summary>
+        /// Verifies that a refused move leaves the object itself as it was: what its actions
+        /// changed about the record is neither stored nor recorded nor announced, while they see
+        /// each other's changes. What the caller changed before the move stays.
+        /// </summary>
+        /// <param name="inside">Whether the caller holds a commit around the move.</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Execute_Refused_LeavesTheObjectItself(bool inside)
+        {
+            var database = $"{nameof(Execute_Refused_LeavesTheObjectItself)}-{inside}";
+            var parentId = Guid.NewGuid();
+            var seen = new List<string>();
+            var announced = new List<string>();
+
+            Seed(database, postFunctions: ["test.renames", "test.refuses"]);
+
+            using (var db = CoreHubFixture.CreateDbContext(database))
+            {
+                db.Objects.Add(new Model.Entities.Object(parentId) { Key = "INC-2", Summary = "Parent", WorkspaceId = WorkspaceId, ClassId = ClassId });
+                db.SaveChanges();
+            }
+
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingStep("test.renames", () =>
+            {
+                Rename("of the move");
+                CoreHub.ObjectManager.SetParent(ObjectId, parentId);
+            }));
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingStep("test.refuses", () =>
+            {
+                seen.Add(CoreHub.ObjectManager.GetObject(ObjectId).Summary);
+
+                throw new WorkflowRefusedException("No device left.");
+            }));
+
+            void Updated(object sender, Model.Entities.Object e) => announced.Add(e.Summary);
+            void Moved(object sender, ObjectMovedEventArgs e) => announced.Add("moved");
+
+            CoreHub.ObjectManager.ObjectUpdated += Updated;
+            CoreHub.ObjectManager.ObjectMoved += Moved;
+
+            try
+            {
+                if (inside)
+                {
+                    using (CoreHub.CommitManager.BeginCommit(ObjectId, CommitType.Updated, IdentityId))
+                    {
+                        Rename("of the caller");
+                        Assert.Equal(["No device left."], Move().ValidationErrors);
+                    }
+                }
+                else
+                {
+                    Assert.Equal(["No device left."], Move().ValidationErrors);
+                }
+            }
+            finally
+            {
+                CoreHub.ObjectManager.ObjectUpdated -= Updated;
+                CoreHub.ObjectManager.ObjectMoved -= Moved;
+            }
+
+            var after = CoreHub.ObjectManager.GetObject(ObjectId);
+
+            Assert.Equal(["of the move"], seen);
+            Assert.Equal(inside ? "of the caller" : "Printer on fire", after.Summary);
+            Assert.Null(after.ParentId);
+            Assert.Equal(inside ? ["of the caller"] : [], announced);
+            Assert.Equal(inside ? ["of the caller"] : [], CoreHub.CommitManager.GetHead(ObjectId)?.Changes.Select(x => x.NewValue) ?? []);
+        }
+
+        /// <summary>
+        /// Verifies that a move that happens keeps what its actions changed about the object,
+        /// whether they read it for themselves or took it from the move, and that what follows
+        /// builds on it.
+        /// </summary>
+        [Fact]
+        public void Execute_KeepsWhatItsActionsMadeOfTheObject()
+        {
+            Seed(nameof(Execute_KeepsWhatItsActionsMadeOfTheObject), postFunctions: ["test.renames", "test.describes", "assign.to.actor"]);
+
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingStep("test.renames", () => Rename("of the move")));
+            CoreHub.WorkflowPostFunctionManager.Register(new BindingContextStep("test.describes", context =>
+            {
+                context.Object.Description = $"was {context.Object.Summary}";
+                CoreHub.ObjectManager.Update(context.Object);
+            }));
+
+            Assert.True(Move().Succeeded);
+
+            var after = CoreHub.ObjectManager.GetObject(ObjectId);
+
+            Assert.Equal(("of the move", "was of the move", (Guid?)IdentityId), (after.Summary, after.Description, after.AssigneeId));
+
+            var commit = CoreHub.CommitManager.GetHead(ObjectId);
+
+            Assert.Equal((CommitType.Transitioned, 1), (commit.Type, commit.Number));
+            Assert.Equal(["of the move"], commit.Changes.Where(x => x.OldValue == "Printer on fire").Select(x => x.NewValue));
+            Assert.Contains(commit.Changes, x => x.NewValue == "was of the move");
+        }
     }
 }

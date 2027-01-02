@@ -197,6 +197,67 @@ namespace KleeneStar.Core.Test.WebManager
         }
 
         /// <summary>
+        /// A value that is taken in a unique field of the target class refuses the plan and names
+        /// the object - by an object that is there, or by two that move together.
+        /// </summary>
+        [Fact]
+        public void Plan_RefusesATakenUniqueValue()
+        {
+            const string database = nameof(Plan_RefusesATakenUniqueValue);
+            const string refusal = "kleenestar.core:transfer.refused.unique";
+            var there = Guid.NewGuid();
+
+            Seed(database);
+
+            ObjectOperationPlan Plan(Guid id) => CoreHub.ObjectOperationManager.PlanTransfer(id, Options(declassify: true), _ => true, _ => true);
+
+            void Change(Action<KleeneStarDbContext> change)
+            {
+                using var db = CoreHubFixture.CreateDbContext(database);
+
+                change(db);
+                db.SaveChanges();
+            }
+
+            Change(db =>
+            {
+                db.Objects.Single(x => x.Id == TaskBId).SecurityLevelId = null;
+                db.Objects.Add(new ObjectEntity(there) { Key = "DST-2", Summary = "There", ClassId = DstTaskClass, WorkspaceId = TargetId });
+                db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = there, FieldId = DstNote, Data = "keep" });
+            });
+
+            // a field that is not unique takes the value again
+            Assert.False(Plan(TaskAId).Refused);
+
+            Change(db => db.Fields.Single(x => x.Id == DstNote).Unique = true);
+
+            var refused = Plan(TaskAId);
+
+            Assert.Equal(refusal, refused.RefusalKey);
+            Assert.Equal(["SRC-2", "note"], refused.RefusalArguments);
+
+            Change(db =>
+            {
+                db.Values.Single(x => x.ObjectId == there).Data = "another";
+                db.Values.Add(new Value { Id = Guid.NewGuid(), ObjectId = TaskBId, FieldId = SrcNote, Data = "keep" });
+            });
+
+            Assert.False(Plan(TaskAId).Refused);
+            Assert.Equal(refusal, Plan(EpicId).RefusalKey);
+
+            // two spellings of one number are one value as well
+            Change(db =>
+            {
+                db.Fields.Single(x => x.Id == SrcNote).FieldType = FieldType.Number;
+                db.Fields.Single(x => x.Id == DstNote).FieldType = FieldType.Number;
+                db.Values.Single(x => x.ObjectId == TaskAId && x.FieldId == SrcNote).Data = "5";
+                db.Values.Single(x => x.ObjectId == TaskBId && x.FieldId == SrcNote).Data = "5.0";
+            });
+
+            Assert.Equal(refusal, Plan(EpicId).RefusalKey);
+        }
+
+        /// <summary>
         /// A classified member the caller cannot see blocks the transfer, like every recursive operation.
         /// </summary>
         [Fact]

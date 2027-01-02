@@ -279,7 +279,14 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects._workspacekey_
         {
             if (payload.Points is not null)
             {
-                ObjectEstimate.Set(existingItem, payload.Points, CoreHub.SessionManager.GetCurrentIdentityId(request));
+                try
+                {
+                    ObjectEstimate.Set(existingItem, payload.Points, CoreHub.SessionManager.GetCurrentIdentityId(request));
+                }
+                catch (UniqueValueException ex)
+                {
+                    throw UniqueValueRefusal.Of(request, ex.FieldName);
+                }
             }
 
             // the dialog always sends the assignee it shows, so an empty one clears the

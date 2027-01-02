@@ -228,6 +228,18 @@ namespace KleeneStar.Core.WebApproval
         }
 
         /// <summary>
+        /// Returns the note of an approval; what the manager noted when it requested the approval
+        /// again is told in the reader's language.
+        /// </summary>
+        /// <param name="approval">The approval.</param>
+        /// <param name="request">The request, for the reader's language.</param>
+        /// <returns>The text, or <see langword="null"/>.</returns>
+        public static string Note(Approval approval, IRequest request)
+        {
+            return ApprovalProblemText.Translate(approval.Note, key => I18N.Translate(request, key));
+        }
+
+        /// <summary>
         /// Returns the approvers of a step by name; one that is gone keeps what the policy said.
         /// </summary>
         /// <param name="step">The step.</param>
@@ -308,20 +320,26 @@ namespace KleeneStar.Core.WebApproval
                     chips.Add(ApprovalSheet.Chip(string.Format(Translate("kleenestar.core:approval.step.within"), hours), "tag", ApprovalSheet.Icon(new IconClock())));
                 }
 
-                var people = HtmlNodes.Div("d-flex flex-wrap gap-3 mt-2", step.Approvers.Select((text, index) => ApprovalSteps.ResolveApprover(text) switch
-                {
-                    Group group => new ObjectPersonRow($"{Id}-{number}-{index}") { Name = group.Name, Group = true }.Render(renderContext, visualTree),
-                    Identity identity => ApprovalSheet.Person($"{Id}-{number}-{index}", identity.Id).Render(renderContext, visualTree),
-                    _ => ApprovalSheet.Chip(string.Format(Translate("kleenestar.core:approval.step.unknown"), text), "danger")
-                }));
+                var people = HtmlNodes.Div("d-flex flex-wrap gap-3 mt-2", step.Approvers.Select((text, index) => Who(text, $"{Id}-{number}-{index}")));
+                var reviewers = step.Reviewers.Count == 0
+                    ? null
+                    : HtmlNodes.Div("mt-2", ApprovalSheet.Line([ApprovalSheet.Muted(Translate("kleenestar.core:approval.step.reviewers")), .. step.Reviewers.Select((text, index) => Who(text, $"{Id}-{number}-r{index}"))]));
                 var condition = step.Condition is null
                     ? null
                     : HtmlNodes.Div("mt-2", ApprovalSheet.Line(ApprovalSheet.Muted(Translate("kleenestar.core:approval.step.condition")), new HtmlElementTextSemanticsCode(new HtmlText(step.Condition))));
 
-                list.Add(ApprovalSheet.Card(HtmlNodes.Span("badge rounded-pill text-bg-secondary", HtmlNodes.Text(number.ToString(CultureInfo.InvariantCulture))), step.Name, chips, [people, condition]));
+                list.Add(ApprovalSheet.Card(HtmlNodes.Span("badge rounded-pill text-bg-secondary", HtmlNodes.Text(number.ToString(CultureInfo.InvariantCulture))), step.Name, chips, [people, reviewers, condition]));
             }
 
             return list;
+
+            IHtmlNode Who(string text, string id) => ApprovalSteps.ResolveApprover(text) switch
+            {
+                Group group => new ObjectPersonRow(id) { Name = group.Name, Group = true }.Render(renderContext, visualTree),
+                Identity identity => ApprovalSheet.Person(id, identity.Id).Render(renderContext, visualTree),
+                IApproverSource source => ApprovalSheet.Chip(Translate(source.Label), "primary", ApprovalSheet.Icon(source.Icon ?? new IconSitemap())),
+                _ => ApprovalSheet.Chip(string.Format(Translate("kleenestar.core:approval.step.unknown"), text), "danger")
+            };
         }
     }
 
@@ -372,6 +390,16 @@ namespace KleeneStar.Core.WebApproval
                 }
 
                 var content = new List<IHtmlNode>();
+
+                // why the step is not with the one it was meant for
+                if (step.Applies && step.Review)
+                {
+                    content.Add(HtmlNodes.Div("mt-2", ApprovalSheet.Line
+                    ([
+                        ApprovalSheet.Chip(Translate("kleenestar.core:approval.step.review"), "warning", ApprovalSheet.Icon(new IconTriangleExclamation())),
+                        .. step.ReviewReasons.Distinct().Select(x => ApprovalSheet.Muted(Translate(x)))
+                    ])));
+                }
 
                 foreach (var decision in decisions)
                 {

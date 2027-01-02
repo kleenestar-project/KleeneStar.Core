@@ -86,6 +86,7 @@ namespace KleeneStar.Core.WebManager
                 throw new ObjectWriteException("A summary is required.");
             }
 
+            using var held = ObjectWriteRules.HoldUnique(@class.Id);
             var values = Convert(@class.Id, null, write.Values);
             var level = write.SecurityLevel is null
                 ? CoreHub.SecurityLevelManager.GetDefaultSecurityLevel(@class.Id) is { } standard && CoreHub.SecurityLevelManager.IsCleared(identityId, standard.Id) ? standard.Id : null
@@ -161,6 +162,8 @@ namespace KleeneStar.Core.WebManager
             // read after the revision was compared: the scope below compares it once more, in
             // the transaction, so nothing read in between can be overwritten
             var current = CoreHub.ObjectManager.GetObject(@object.Id) ?? throw new ObjectWriteException("The object does not exist.");
+
+            using var held = ObjectWriteRules.HoldUnique(current.ClassId);
             var plan = Plan(current, write, identityId);
 
             if (plan.Changes.Count == 0)
@@ -301,7 +304,7 @@ namespace KleeneStar.Core.WebManager
                     throw new ObjectWriteException($"The field '{field.Name}' is required.");
                 }
 
-                if (field.Unique && given && value.Length > 0 && ModelHub.IsValueTaken(field.Id, value, @object?.Id ?? Guid.Empty))
+                if (given && ObjectWriteRules.IsTaken(field, value, @object?.Id ?? Guid.Empty))
                 {
                     throw new ObjectWriteException($"The value of the field '{field.Name}' is already used by another object.");
                 }

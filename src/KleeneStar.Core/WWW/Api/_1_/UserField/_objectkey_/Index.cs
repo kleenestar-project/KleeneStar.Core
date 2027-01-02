@@ -1,11 +1,14 @@
 using KleeneStar.Core.WebAttribute;
+using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebRestApi;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Linq;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebRestApi;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebIndex.Queries;
@@ -129,6 +132,15 @@ namespace KleeneStar.Core.WWW.Api._1_.UserField._objectkey_
                 || string.IsNullOrWhiteSpace(identity.Name))
             {
                 return false;
+            }
+
+            using var held = ObjectWriteRules.HoldUnique([field]);
+
+            if (field.Unique
+                && !string.Equals(CoreHub.ValueManager.GetValue(item.Id, field.Id)?.Data, identity.Name, StringComparison.Ordinal)
+                && new[] { identity.Name, identity.Id.ToString() }.Any(x => ObjectWriteRules.IsTaken(field, x, item.Id)))
+            {
+                throw UniqueValueRefusal.Of(request, field.DisplayName ?? field.Name);
             }
 
             Write(item, field, identity.Name, request);

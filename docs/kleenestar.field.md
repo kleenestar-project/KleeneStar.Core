@@ -49,6 +49,7 @@ Fields are uniquely assigned to a class and affect objects of that class. The de
 - Typing: one of the field types of the enumeration `FieldType` (see below), from text, number and date to references. Computed fields are planned, not implemented.
 - Cardinality: single, list, bounded list (min/max).
 - Validation: required, unique, pattern/regex, range/length, enum values, cross-field rules, custom validators.
+- Unique: a value exists once among the objects of the class. Every way of writing an object asks the same question (`ObjectWriteRules.IsTaken`), in the form the value is stored in. Numbers and dates are compared by what they say (`5` and `5.0` are one value), an account counts as the same one by its id, name, user name or e-mail address. The writer holds `ObjectWriteRules.HoldUnique` from the question to the commit, across the replicas of a cluster as well, so two objects saved at once cannot both take a value; classes without a unique field never wait. What a person, an import or a rule enters is refused when it is taken, also by moving a bar of the timeline or an entry of the calendar and by estimating in the backlog. Where nobody enters it, the value is left out instead: a copied object and the objects after the first one created from a template start without it.
 - Defaults: static default, dynamic default (e.g., now(), currentUser()).
 - Data protection and visibility: access modifier (Public, Private, Protected, Internal).
 - UI hints: display name, help text, placeholder, format (e.g., date format).

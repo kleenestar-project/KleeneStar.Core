@@ -329,7 +329,7 @@ namespace KleeneStar.Core.WebFragment.Workspace
         private static IControlTileCard BuildCard(IRenderControlContext renderContext, IWorkspaceTemplate template)
         {
             var classes = (template.Classes ?? []).ToList();
-            var names = string.Join(", ", classes.Select(x => x.Name));
+            var names = string.Join(", ", classes.Select(x => I18N.Translate(renderContext, x.Name)));
 
             var card = new ControlTileCard(template.Key)
             {

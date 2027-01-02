@@ -141,6 +141,14 @@ namespace KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_
             policy.RequestStatusId = keep && payload.RequestStatusId is null ? policy.RequestStatusId : JsonApi.ParseId(payload.RequestStatusId);
             policy.ApprovedStatusId = keep && payload.ApprovedStatusId is null ? policy.ApprovedStatusId : JsonApi.ParseId(payload.ApprovedStatusId);
             policy.RejectedStatusId = keep && payload.RejectedStatusId is null ? policy.RejectedStatusId : JsonApi.ParseId(payload.RejectedStatusId);
+            policy.DecisiveFieldIds = keep && payload.DecisiveFieldIds is null
+                ? policy.DecisiveFieldIds ?? []
+                : [.. (payload.DecisiveFieldIds ?? string.Empty)
+                    .Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(JsonApi.ParseId)
+                    .Where(x => x is not null)
+                    .Select(x => x.Value)
+                    .Distinct()];
 
             // the graphical editor sends its tree of steps, which is written as text; the
             // problems of the text then name the step they are about, not a line nobody saw
@@ -220,6 +228,7 @@ namespace KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_
                 requestStatusId = policy.RequestStatusId,
                 approvedStatusId = policy.ApprovedStatusId,
                 rejectedStatusId = policy.RejectedStatusId,
+                decisiveFieldIds = policy.DecisiveFieldIds ?? [],
                 updated = policy.Updated,
                 uri
             };
@@ -249,7 +258,8 @@ namespace KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_
                     allowSelfApproval = policy?.AllowSelfApproval ?? false,
                     requestStatusId = policy?.RequestStatusId?.ToString() ?? string.Empty,
                     approvedStatusId = policy?.ApprovedStatusId?.ToString() ?? string.Empty,
-                    rejectedStatusId = policy?.RejectedStatusId?.ToString() ?? string.Empty
+                    rejectedStatusId = policy?.RejectedStatusId?.ToString() ?? string.Empty,
+                    decisiveFieldIds = string.Join(";", policy?.DecisiveFieldIds ?? [])
                 }
             };
         }
@@ -295,6 +305,9 @@ namespace KleeneStar.Core.WWW.Api._1_.ApprovalPolicies._workspacekey_
 
             /// <summary>Gets or sets the state a rejected object moves to.</summary>
             public string RejectedStatusId { get; set; }
+
+            /// <summary>Gets or sets the fields whose change requests the approval again, separated by semicolons; left out they stay.</summary>
+            public string DecisiveFieldIds { get; set; }
         }
     }
 }
