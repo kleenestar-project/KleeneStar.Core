@@ -1,8 +1,13 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebExpression;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
+using WebExpress.WebApp.WebApiControl;
+using WebExpress.WebApp.WebData;
+using WebExpress.WebCore.WebHtml;
+using WebExpress.WebUI.WebControl;
 using ObjectEntity = KleeneStar.Model.Entities.Object;
 
 namespace KleeneStar.Core.Test.WebQuickfilter
@@ -240,6 +245,55 @@ namespace KleeneStar.Core.Test.WebQuickfilter
             Assert.Empty(ReferenceFilter.Sources(FieldOf(RequestId, "Device Type")));
 
             Assert.Equal(FieldOf(RequestId, "Device Type").Id, Assert.Single(ReferenceFilter.Sources(FieldOf(RequestId, "Device Model"))).Id);
+        }
+
+        /// <summary>
+        /// A reference edited in place names what it holds, whether the filter still offers it or
+        /// not, and carries the stored values its choices depend on.
+        /// </summary>
+        [Fact]
+        public void InlineInput_NamesWhatIsStored()
+        {
+            var catalog = Seed(nameof(InlineInput_NamesWhatIsStored));
+            var type = FieldOf(RequestId, "Device Type");
+            var html = Render(catalog.Retired.Id.ToString(), x => x.Id == type.Id ? catalog.Phone.Id.ToString() : null);
+            var item = Assert.Single(html.Elements.OfType<HtmlElement>(), x => x.Class == "wx-selection-item");
+
+            Assert.Equal(catalog.Retired.Id.ToString(), item.Id);
+            Assert.Equal($"{catalog.Retired.Key} · Nokia", item.GetUserAttribute("data-label"));
+            Assert.Equal($"{{\"{ReferenceFilter.SourceParameter(type)}\":\"{catalog.Phone.Id}\"}}", html.GetUserAttribute("data-source-values"));
+        }
+
+        /// <summary>
+        /// Within one form the fields of the form count, and an object that does not exist has no
+        /// name.
+        /// </summary>
+        [Fact]
+        public void InlineInput_InAForm_CarriesNoStoredSources()
+        {
+            Seed(nameof(InlineInput_InAForm_CarriesNoStoredSources));
+
+            var html = Render(Guid.NewGuid().ToString(), null);
+
+            Assert.DoesNotContain(html.Elements.OfType<HtmlElement>(), x => x.Class == "wx-selection-item");
+            Assert.NotEmpty(html.GetUserAttribute("data-sources"));
+            Assert.True(string.IsNullOrEmpty(html.GetUserAttribute("data-source-values")));
+        }
+
+        /// <summary>
+        /// Renders the input of the dependent reference.
+        /// </summary>
+        /// <param name="data">The stored value.</param>
+        /// <param name="stored">Reads the stored values of the other fields, or null.</param>
+        /// <returns>The element.</returns>
+        private static HtmlElement Render(string data, Func<Field, string> stored)
+        {
+            var input = Assert.IsAssignableFrom<ControlDataFormItemInputSelection>(ObjectFieldSheet.CreateInlineInput(FieldOf(RequestId, "Device Model"), data, WorkspaceId, stored));
+
+            // a fixture has no sitemap the address could come from
+            input.ServiceFactory = _ => DataServiceDescriptor.QueryData("/references");
+
+            return Assert.IsAssignableFrom<HtmlElement>(input.Render(new RenderControlFormContext(null, null, null, null), null));
         }
     }
 }

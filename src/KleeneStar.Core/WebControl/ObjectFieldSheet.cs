@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -389,7 +390,9 @@ namespace KleeneStar.Core.WebControl
             };
 
             // a person is shown and changed through its own row, not an inline input
-            var input = editable && field.FieldType != FieldType.User ? CreateInlineInput(field, data, _object.WorkspaceId) : null;
+            var input = editable && field.FieldType != FieldType.User
+                ? CreateInlineInput(field, data, _object.WorkspaceId, x => _values.TryGetValue(x.Id, out var source) ? source?.Data : null)
+                : null;
 
             if (field.FieldType == FieldType.User)
             {
@@ -467,6 +470,9 @@ namespace KleeneStar.Core.WebControl
                     : I18N.Translate(renderContext, "kleenestar.core:object.detail.empty");
 
                 element.AddUserAttribute("data-placeholder", placeholder);
+
+                // the references whose choices depend on this field follow its saves
+                element.AddUserAttribute("data-source-field", ReferenceFilter.SourceParameter(field));
             }
 
             return html;
@@ -678,10 +684,15 @@ namespace KleeneStar.Core.WebControl
         /// <param name="field">The field.</param>
         /// <param name="data">The stored value. An option-typed field offers every item of it the
         /// field's options do not (any more), so a value is shown as what it is rather than as
-        /// unset, and kept on a save that changes nothing.</param>
+        /// unset, and kept on a save that changes nothing; a reference names the objects it holds
+        /// for the same reason.</param>
         /// <param name="workspaceId">The workspace used by reference fields with no WQL filter.</param>
+        /// <param name="stored">Reads what the object stores in another field, for a value that is
+        /// saved on its own: the choices of a reference follow the stored values of the fields its
+        /// filter depends on. <see langword="null"/> for an input that stands in one form with
+        /// them.</param>
         /// <returns>The input, or <see langword="null"/>.</returns>
-        public static IControlFormItemInput CreateInlineInput(FieldEntity field, string data = null, Guid? workspaceId = null)
+        public static IControlFormItemInput CreateInlineInput(FieldEntity field, string data = null, Guid? workspaceId = null, Func<FieldEntity, string> stored = null)
         {
             switch (field.FieldType)
             {
@@ -722,7 +733,17 @@ namespace KleeneStar.Core.WebControl
                     return CreateUserSelection(field, data);
 
                 default:
-                    return ObjectFormLayout.CreateInputForField(field, workspaceId) as IControlFormItemInput;
+                    {
+                        var input = ObjectFormLayout.CreateInputForField(field, workspaceId) as IControlFormItemInput;
+
+                        if (input is ObjectReferenceInput reference)
+                        {
+                            reference.Stored = data;
+                            reference.SourceValue = stored;
+                        }
+
+                        return input;
+                    }
             }
         }
 

@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebMessage;
-using WebExpress.WebIndex.Queries;
 using WebExpress.WebUI.WebPage;
 
 namespace KleeneStar.Core.WebControl
@@ -14,7 +13,6 @@ namespace KleeneStar.Core.WebControl
     // entity here.
     using Field = KleeneStar.Model.Entities.Field;
     using FieldType = KleeneStar.Model.Entities.FieldType;
-    using ObjectEntity = KleeneStar.Model.Entities.Object;
 
     /// <summary>
     /// Turns a persisted field value into the line a reading view shows. Shared by every
@@ -132,9 +130,7 @@ namespace KleeneStar.Core.WebControl
             }
 
             var ids = parts.Select(Guid.Parse).ToArray();
-            var labels = CoreHub.ObjectManager
-                .GetObjects(new Query<ObjectEntity>().Where(item => ids.Contains(item.Id)))
-                .ToDictionary(item => item.Id, ObjectReferenceInput.GetObjectLabel);
+            var labels = ObjectReferenceInput.GetObjectLabels(ids);
             return string.Join(separator, ids.Select(id => labels.GetValueOrDefault(id, Empty)));
         }
 

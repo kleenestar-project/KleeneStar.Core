@@ -5,10 +5,20 @@ kleenestar.core = kleenestar.core || {};
  * Keeps selected reference targets visible when the user searches for more objects, and follows
  * the fields the filter of the reference depends on: another choice there loads the objects that
  * belong to it and drops a selection that does not.
+ *
+ * A reference edited in place (ObjectFieldSheet) is saved on its own, and so are the fields its
+ * filter depends on. Its choices follow what the object stores (data-source-values): another
+ * field counts once it is saved, not while it is being edited.
  */
 kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.InputSelectionCtrl {
     /** The parameters by the names of the fields the filter depends on. */
     _sources = {};
+
+    /** The stored values of those fields by parameter, or null where the form holds them. */
+    _stored = null;
+
+    /** The stored objects by id, named by the server whatever the filter offers. */
+    _known = new Map();
 
     /** The values of those fields the current choices were loaded for. */
     _sourceState = "";
@@ -27,8 +37,11 @@ kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.In
         super(element);
 
         // the base constructor already asked once, without the fields read here
+        this._known = new Map(this.options.map(item => [item.id, item]));
         this._sources = JSON.parse(element.dataset.sources || "{}");
+        this._stored = element.dataset.sourceValues ? JSON.parse(element.dataset.sourceValues) : null;
         element.removeAttribute("data-sources");
+        element.removeAttribute("data-source-values");
         this._followSources(element);
 
         element.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, (event) => {
@@ -47,12 +60,17 @@ kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.In
     }
 
     /**
-     * Keeps existing values removable when a target is deleted or excluded by the filter.
+     * Keeps existing values removable when a target is deleted or excluded by the filter. A
+     * stored object keeps its name; only one the reader may not read has none.
      * @param {Array<object>} items - The current readable choices returned by the server.
      */
     set options(items) {
         const offered = new Set(items.map(item => item.id));
         const missing = this.value.filter(id => !offered.has(id)).map(id => {
+            if (this._known.has(id)) {
+                return this._known.get(id);
+            }
+
             const label = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? "—" : id;
             return { id, label, content: webexpress.webui.Html.escape(label), disabled: true };
         });
@@ -69,16 +87,51 @@ kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.In
             return;
         }
 
-        this._sourceRoot = element.closest("form") || document;
-        this._sourceListener = (event) => {
-            if (event.target !== this._element) {
-                this._reconcileSources();
-            }
-        };
-        this._sourceRoot.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, this._sourceListener);
-        this._sourceRoot.addEventListener("change", this._sourceListener);
+        if (this._stored) {
+            this._followSaves(element.parentElement);
+        } else {
+            this._sourceRoot = element.closest("form") || document;
+            this._sourceListener = (event) => {
+                if (event.target !== this._element) {
+                    this._reconcileSources();
+                }
+            };
+            this._sourceRoot.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, this._sourceListener);
+            this._sourceRoot.addEventListener("change", this._sourceListener);
+        }
+
         this._sourceState = this._readSources();
         this.receiveData("");
+    }
+
+    /**
+     * Subscribes to the saves of the fields edited in place beside this one. The server refuses
+     * a value there that leaves this reference outside its filter, so a save loads the choices
+     * and drops nothing.
+     * @param {HTMLElement} host - The field edited in place this selection is the editor of.
+     */
+    _followSaves(host) {
+        this._sourceRoot = document;
+        this._sourceListener = (event) => {
+            // the host takes its editor out of the page and nobody tears it down with the host
+            if (!host.isConnected) {
+                this._unfollowSources();
+                return;
+            }
+
+            const parameter = event.target.dataset?.sourceField;
+            if (!Object.values(this._sources).includes(parameter)) {
+                return;
+            }
+
+            const value = event.detail?.value;
+
+            this._stored[parameter] = Array.isArray(value) ? value.join(";") : String(value ?? "");
+            this._sourceState = this._readSources();
+            this._asked = null;
+            this.receiveData("");
+        };
+        this._sourceRoot.addEventListener(webexpress.webui.Event.SAVED_EVENT, this._sourceListener);
     }
 
     /**
@@ -89,6 +142,11 @@ kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.In
         const values = new URLSearchParams();
 
         for (const [name, parameter] of Object.entries(this._sources || {})) {
+            if (this._stored) {
+                values.set(parameter, String(this._stored[parameter] || "").trim());
+                continue;
+            }
+
             // a selection carries its value in the input it builds, and on its host before
             const field = (this._sourceRoot || document).querySelector(`[name="${CSS.escape(name)}"]`);
             const value = field ? (field.matches("input, select, textarea") ? field.value : field.dataset.value) : "";
@@ -158,15 +216,23 @@ kleenestar.core.FieldReferenceSelectionCtrl = class extends webexpress.webapp.In
     }
 
     /**
-     * Stops following the form.
+     * Stops following the fields the filter depends on.
      */
-    destroy() {
+    _unfollowSources() {
         if (this._sourceRoot && this._sourceListener) {
             this._sourceRoot.removeEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, this._sourceListener);
             this._sourceRoot.removeEventListener("change", this._sourceListener);
+            this._sourceRoot.removeEventListener(webexpress.webui.Event.SAVED_EVENT, this._sourceListener);
             this._sourceRoot = null;
             this._sourceListener = null;
         }
+    }
+
+    /**
+     * Stops following the fields and releases the selection.
+     */
+    destroy() {
+        this._unfollowSources();
 
         super.destroy();
     }
