@@ -1,6 +1,7 @@
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebPortal;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Core.WebRestApi;
 using KleeneStar.Model.Entities;
 using System;
@@ -317,16 +318,21 @@ namespace KleeneStar.Core.WebManager
 
         /// <summary>
         /// Tells whether a field can be offered on a portal form. Fields that reach into the
-        /// installation (references, accounts, workflow, files, secrets) are not.
+        /// installation (accounts, workflow, files, secrets) are not, and a reference only with a
+        /// filter that says what it offers.
         /// </summary>
         /// <param name="field">The field.</param>
         /// <returns><see langword="true"/> when it can.</returns>
         public static bool IsPortalField(Field field)
         {
             return field is { Deprecated: false, State: FieldState.Active }
-                && field.FieldType is FieldType.Text or FieldType.Multiline or FieldType.RichText or FieldType.Number
+                && (field.FieldType is FieldType.Text or FieldType.Multiline or FieldType.RichText or FieldType.Number
                     or FieldType.Date or FieldType.Boolean or FieldType.Selection or FieldType.Radio or FieldType.Choice
                     or FieldType.Tag
+
+                    // the filter says which objects are released for requesters, who may not read
+                    // them otherwise; without one a reference would offer everything
+                    || (field.FieldType == FieldType.Reference && !string.IsNullOrWhiteSpace(field.Wql)))
                 && !new[] { "title", "summary", "description", "priority", "audience", "choice" }
                     .Contains(field.Name, StringComparer.OrdinalIgnoreCase);
         }
@@ -532,6 +538,9 @@ namespace KleeneStar.Core.WebManager
                 FieldType.Boolean => FieldValueForm.StoreBoolean(value),
                 FieldType.Date => FieldValueForm.StoreDate(value, null, System.Globalization.CultureInfo.CurrentCulture),
                 FieldType.RichText => ProseText.IsEmpty(value) ? null : ProseText.ForStorage(value),
+                FieldType.Reference => ObjectFieldAttributes.ReferencedIds(value) is { Count: > 0 } ids
+                    ? string.Join(";", field.Cardinality == FieldCardinality.Multiple ? ids : ids.Take(1))
+                    : null,
                 _ => value
             };
         }

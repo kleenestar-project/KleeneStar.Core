@@ -1,4 +1,7 @@
+using KleeneStar.Core.WebQuickfilter;
 using System;
+using System.Linq;
+using System.Text.Json;
 using WebExpress.WebApp.WebApiControl;
 using WebExpress.WebApp.WebData;
 using WebExpress.WebCore.WebHtml;
@@ -15,13 +18,17 @@ namespace KleeneStar.Core.WebControl
     /// </summary>
     internal sealed class ObjectReferenceInput : ControlDataFormItemInputSelection
     {
+        private readonly FieldEntity _field;
+
         /// <summary>
         /// Initializes the object selection using the field's presentation and cardinality.
         /// </summary>
         /// <param name="field">The effective field definition.</param>
         /// <param name="workspaceId">The current workspace identifier, or null to use the workspace of the field's class.</param>
-        public ObjectReferenceInput(FieldEntity field, Guid? workspaceId)
+        /// <param name="endpoint">The address of the service that offers the objects, or null for the one of the core.</param>
+        public ObjectReferenceInput(FieldEntity field, Guid? workspaceId, Func<IUri> endpoint = null)
         {
+            _field = field;
             Name = _ => field.Name;
             Label = _ => field.DisplayName ?? field.Name;
             Placeholder = _ => field.Placeholder;
@@ -30,6 +37,11 @@ namespace KleeneStar.Core.WebControl
             MultiSelect = _ => field.Cardinality == Model.Entities.FieldCardinality.Multiple;
             ServiceFactory = _ =>
             {
+                if (endpoint is not null)
+                {
+                    return DataServiceDescriptor.QueryData(endpoint()?.ToString());
+                }
+
                 var uri = CoreHub.GetUri<global::KleeneStar.Core.WWW.Api._1_.Objects.References>()?
                     .Add(new UriQuery("field", field.Id.ToString()));
                 if (workspaceId.HasValue && string.IsNullOrWhiteSpace(field.Wql))
@@ -42,16 +54,21 @@ namespace KleeneStar.Core.WebControl
         }
 
         /// <summary>
-        /// Adds the controller that preserves selected objects during searches.
+        /// Adds the controller that preserves selected objects during searches and follows the fields the filter depends on.
         /// </summary>
         /// <param name="renderContext">The form rendering context.</param>
         /// <param name="visualTree">The visual tree containing the selection.</param>
         /// <returns>The rendered reference input.</returns>
         public override IHtmlNode Render(IRenderControlFormContext renderContext, IVisualTreeControl visualTree)
         {
+            var sources = ReferenceFilter.Sources(_field);
+
             return base.Render(renderContext, visualTree)
                 .RemoveClass("wx-webapp-input-selection")
-                .AddClass("wx-kleenestar-field-reference-selection");
+                .AddClass("wx-kleenestar-field-reference-selection")
+                .AddUserAttribute("data-sources", sources.Count == 0
+                    ? null
+                    : JsonSerializer.Serialize(sources.ToDictionary(x => x.Name, ReferenceFilter.SourceParameter)));
         }
 
         /// <summary>

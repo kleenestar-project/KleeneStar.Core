@@ -224,28 +224,31 @@ kleenestar.core.PortalFormCtrl = class extends webexpress.webui.Ctrl {
             this._write();
         };
 
-        if (entry.options && entry.options.length > 0 && entry.multiple) {
+        // a reference names objects, whose value is not what is shown
+        const offered = entry.choices || (entry.options || []).map((option) => ({ value: option, text: option }));
+
+        if (offered.length > 0 && entry.multiple) {
             const chosen = new Set(String(entry.value || "").split(";").filter(Boolean));
             const host = this._node("div", "d-flex flex-wrap gap-3");
-            entry.options.forEach((option) => {
+            offered.forEach((option) => {
                 const label = this._node("label", "form-check form-check-label d-flex align-items-center gap-1");
                 const box = this._node("input", "form-check-input");
                 box.type = "checkbox";
-                box.checked = chosen.has(option);
+                box.checked = chosen.has(option.value);
                 box.addEventListener("change", () => {
-                    box.checked ? chosen.add(option) : chosen.delete(option);
+                    box.checked ? chosen.add(option.value) : chosen.delete(option.value);
                     assign([...chosen].join(";"));
                 });
-                label.append(box, document.createTextNode(option));
+                label.append(box, document.createTextNode(option.text));
                 host.appendChild(label);
             });
             return host;
         }
 
-        if ((entry.options && entry.options.length > 0) || entry.type === "Boolean") {
+        if (offered.length > 0 || entry.choices || entry.type === "Boolean") {
             const choices = entry.type === "Boolean"
                 ? [{ value: "true", text: this._labels.yes }, { value: "false", text: this._labels.no }]
-                : entry.options.map((option) => ({ value: option, text: option }));
+                : offered;
             const value = entry.type === "Boolean" ? String(entry.value || "").toLowerCase() : entry.value;
             const choice = kleenestar.core.Choice.create({ choices: choices, value: value || "", label: entry.label, optional: true });
             choice.addEventListener("change", () => assign(choice.value));

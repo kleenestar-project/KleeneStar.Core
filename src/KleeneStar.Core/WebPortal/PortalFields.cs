@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
 
@@ -94,10 +95,14 @@ namespace KleeneStar.Core.WebPortal
         /// <param name="workspaceId">The workspace of the request type.</param>
         /// <param name="name">The name of the value; null keeps the field's name.</param>
         /// <param name="required">Whether a value is required.</param>
+        /// <param name="references">The address of the service that offers the objects of a
+        /// reference field, or null for the one of the core, which answers who may read them.</param>
         /// <returns>The input.</returns>
-        public static IControlFormItem Field(Field field, string value, Guid? workspaceId, string name = null, bool required = false)
+        public static IControlFormItem Field(Field field, string value, Guid? workspaceId, string name = null, bool required = false, Func<IUri> references = null)
         {
-            var input = ObjectFieldSheet.CreateDialogInput(field, value, workspaceId);
+            var input = field.FieldType == FieldType.Reference && references is not null
+                ? new ObjectReferenceInput(field, workspaceId, references)
+                : ObjectFieldSheet.CreateDialogInput(field, value, workspaceId);
             var type = input.GetType();
 
             type.GetProperty("Required")?.SetValue(input, (Func<IRenderControlContext, bool>)(_ => required));

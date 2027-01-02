@@ -405,6 +405,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
             result = ValidateParent(existingItem, payload, request, result);
             ValidateCascadingReferences(existingItem, payload, request, result);
+            ValidateReferenceFilters(existingItem, payload, request, result);
             ValidateUnique(existingItem, payload, request, result);
 
             return ValidateSecurityLevel(existingItem, payload, request, result);
@@ -444,6 +445,36 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 {
                     result.Add(I18N.Translate(request, "kleenestar.core:field.referencelevels.path.invalid"), field.Name);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Refuses references the filter of their field does not offer, judged with the values the
+        /// payload gives the fields the filter depends on.
+        /// </summary>
+        /// <param name="existingItem">The existing object, if any.</param>
+        /// <param name="payload">The submitted form values.</param>
+        /// <param name="request">The current request.</param>
+        /// <param name="result">The validation result to update.</param>
+        internal static void ValidateReferenceFilters(Model.Entities.Object existingItem, RestApiCrudFormData payload, IRequest request, IRestApiValidationResult result)
+        {
+            var classId = existingItem?.ClassId
+                ?? (payload.TryGetGuid(nameof(Model.Entities.Object.ClassId), out var submitted) ? submitted : Guid.Empty);
+
+            if (classId == Guid.Empty)
+            {
+                return;
+            }
+
+            // a copy keeps what its original refers to, like an object that is changed
+            var knownId = existingItem?.Id ?? Guid.Empty;
+            var written = global::KleeneStar.Core.WebManager.ClassFields.Active(classId)
+                .Where(x => payload.ContainsKey(x.Name))
+                .ToDictionary(x => x.Id, x => ToStorage(payload[x.Name], x, null, request?.Culture));
+
+            foreach (var field in WebQuickfilter.ReferenceFilter.Refused(classId, knownId, written))
+            {
+                result.Add(I18N.Translate(request, "kleenestar.core:field.reference.refused", field.DisplayName ?? field.Name), field.Name);
             }
         }
 

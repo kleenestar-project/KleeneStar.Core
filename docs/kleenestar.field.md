@@ -492,6 +492,12 @@ The "Filter objects" category restricts the permissible target objects for refer
 
 The WQL prompt offers completion and syntax validation against the object model. The saved filter narrows the reference selection across workspaces. For a reference field with a blank filter, the selection offers only objects the caller may read in the current workspace. The object manager enforces read permissions and security levels before paging. Users can search the matching objects by key or summary, and the field stores the selected object identifiers.
 
+**A choice that depends on another field.** The name of a field of the same class in curly braces stands for its value (`WebQuickfilter/ReferenceFilter`): `DeviceType.Key = {Device Type}` offers the models whose type is the one chosen in the field *Device Type*. A reference stands for the key of its object, a text, selection, radio or choice field for its text; the field holds one value. While the field is empty, nothing is offered. Another value drops a selection that no longer belongs to it, in the form and when a rule sets it. Braces within quotes are text. The configuration refuses a field the class does not have, one that cannot be compared, two filters that depend on each other, and a reference that is not compared by its key.
+
+**The filter is a rule, not a suggestion.** Whoever writes the field - form, state change, portal, import, mail, MCP, automation - is refused an object the filter does not offer, judged with the values the same write gives to the other fields. What an object referred to before stays valid until the field it depends on changes, so a narrower filter makes no record unsavable.
+
+**In expressions** a reference has the properties and fields of its object: `object.Model.Supplier`, `object.Model["Unit Price"]`. Written out it stays the stored identifier.
+
 ```
 ╔WebAppPage════════════════════════════════════════════════════════════════════════════╗
 ║┌Header──────────────────────────────────────────────────────────────────────────────┐║

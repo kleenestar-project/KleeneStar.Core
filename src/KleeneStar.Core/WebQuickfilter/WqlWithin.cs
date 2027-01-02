@@ -81,16 +81,25 @@ namespace KleeneStar.Core.WebQuickfilter
         /// all texts with its short form and the order by relevance (<see cref="WqlFulltext"/>)
         /// and answers conditions on former values (<see cref="WqlObjectHistory"/>) in either case, every parser <c>currentUser()</c>
         /// and <c>currentGroups()</c> (<see cref="WqlIdentityFunctions"/>), and a parser over
-        /// objects the fields of the classes (<see cref="ObjectFieldAttributes"/>) where the
-        /// index manager hands them.
+        /// objects the fields of the classes (<see cref="ObjectFieldAttributes"/>), which the
+        /// index manager hands it where there is one.
         /// </summary>
         /// <typeparam name="TIndexItem">The type the expression is written against.</typeparam>
         /// <returns>The parser.</returns>
         public static WqlParser<TIndexItem> CreateParser<TIndexItem>()
             where TIndexItem : WebExpress.WebIndex.IIndexItem
         {
-            var parser = WebEx.ComponentHub?.GetComponentManager<IndexManager>()?.CreateWqlParser<TIndexItem>()
-                ?? new WqlParser<TIndexItem>();
+            var parser = WebEx.ComponentHub?.GetComponentManager<IndexManager>()?.CreateWqlParser<TIndexItem>();
+
+            if (parser is null)
+            {
+                parser = new WqlParser<TIndexItem>();
+
+                foreach (var attribute in parser is WqlParser<ObjectEntity> ? ObjectFieldAttributes.All() : [])
+                {
+                    (parser as WqlParser<ObjectEntity>).RegisterAttribute(attribute);
+                }
+            }
 
             if (parser is WqlParser<ObjectEntity> objects
                 && !objects.PredicateNames.Contains(Name, StringComparer.OrdinalIgnoreCase))

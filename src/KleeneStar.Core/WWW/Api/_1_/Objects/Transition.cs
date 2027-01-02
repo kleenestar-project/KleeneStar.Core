@@ -124,7 +124,8 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
 
         /// <summary>
         /// Validates the values of the form as the edit dialog does: a value another object has
-        /// in a unique field is refused before the object moves.
+        /// in a unique field, or a reference its filter does not offer, is refused before the
+        /// object moves.
         /// </summary>
         /// <param name="existingItem">The object being moved.</param>
         /// <param name="payload">The values of the form.</param>
@@ -135,6 +136,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             var result = base.Validate(existingItem, payload, request);
 
             Index.ValidateUnique(existingItem, payload, request, result);
+            Index.ValidateReferenceFilters(existingItem, payload, request, result);
 
             return result;
         }

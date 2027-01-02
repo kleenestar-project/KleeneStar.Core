@@ -104,5 +104,17 @@ namespace KleeneStar.Core.WebManager
         /// <returns>What was created. Every part is empty when the template or the workspace is
         /// unknown, and when the workspace already carries what would be created.</returns>
         WorkspaceTemplateResult Apply(string key, Guid workspaceId, Guid identityId = default, CultureInfo culture = null);
+
+        /// <summary>
+        /// Adds classes to a workspace that is in use, with their fields, forms and workflows,
+        /// described like the classes of a template. A class whose name the workspace already has
+        /// is left as it is.
+        /// </summary>
+        /// <param name="classes">The classes.</param>
+        /// <param name="workspaceId">The workspace.</param>
+        /// <param name="culture">The language the names and descriptions are written in, or
+        /// <see langword="null"/> for the installation's own.</param>
+        /// <returns>The classes created; empty when the workspace is unknown.</returns>
+        IReadOnlyList<Class> AddClasses(IEnumerable<WorkspaceTemplateClass> classes, Guid workspaceId, CultureInfo culture = null);
     }
 }

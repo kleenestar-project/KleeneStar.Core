@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebParameter;
 using KleeneStar.Core.WebWorkspaceTemplate;
 using KleeneStar.Model.Entities;
 using Microsoft.Extensions.Configuration;
@@ -254,6 +255,28 @@ namespace KleeneStar.Core.Test.WebManager
             Assert.Equal(ObjectKind.Issue, ticket.Kind);
             Assert.Equal(ObjectKind.Document, knowledge.Kind);
             Assert.Equal(ClassState.Active, knowledge.State);
+        }
+
+        /// <summary>
+        /// Classes are added to a workspace in use with their fields and nothing else; one whose
+        /// name is taken is left alone.
+        /// </summary>
+        [Fact]
+        public void AddClassesLeavesTheRestAlone()
+        {
+            Seed(nameof(AddClassesLeavesTheRestAlone));
+
+            WorkspaceTemplateClass[] classes =
+            [
+                new() { Name = "Model", Kind = ObjectKind.Asset, Fields = [new() { Name = "Price", Type = KleeneStar.Model.Entities.FieldType.Number }] }
+            ];
+
+            var created = Assert.Single(CoreHub.WorkspaceTemplateManager.AddClasses(classes, WorkspaceId));
+
+            Assert.Equal("Price", Assert.Single(CoreHub.FieldManager.GetFields(new ClassIdParameter(created.Id))).Name);
+            Assert.Empty(CoreHub.WorkspaceTemplateManager.AddClasses(classes, WorkspaceId));
+            Assert.Empty(CoreHub.WorkspaceTemplateManager.AddClasses(classes, Guid.NewGuid()));
+            Assert.Single(CoreHub.ClassManager.GetClasses(new Query<ClassEntity>().WhereEquals(x => x.WorkspaceId, WorkspaceId)));
         }
 
         /// <summary>

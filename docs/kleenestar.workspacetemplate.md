@@ -158,6 +158,7 @@ The name and the key are marked required, and for a long time nothing checked ei
 |Silencing the per-record toasts |`CoreHub.BeginSilentNotifications`
 |One registration                |`IWorkspaceTemplateContext`
 |Discovery and application       |`IWorkspaceTemplateManager` / `WorkspaceTemplateManager`
+|Adding classes to a workspace in use |`IWorkspaceTemplateManager.AddClasses`: the same descriptors, without views, pages and permissions; a name that is taken is left alone
 |What an application produced    |`WorkspaceTemplateResult`
 |What the two pages say          |`WorkspaceTemplateContent`
 |The wizard                      |`WorkspaceAddFormFragment`

@@ -26,7 +26,7 @@ Changes, releases, access requests and purchases need a decision before they go 
 Change manager: any group:Change Managers within 24h
 Change advisory board: 2 of group:CAB if Summary ~ "database" within 72h
 Line manager: any @supervisor else group:HR within 48h
-Budget head: any group:Budget if "Net Amount" is null or "Net Amount" >= 2500
+Budget head: any group:Budget if NetAmount is null or NetAmount >= 2500
 ```
 
 **Approvers determined when asked** (`WebApproval/IApproverSource`, catalog `IApproverSourceManager`; a plugin adds its own). A source is named instead of a person; whom it finds is frozen with the approval like every other approver:

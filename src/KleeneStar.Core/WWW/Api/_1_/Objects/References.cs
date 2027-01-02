@@ -41,7 +41,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
         /// </summary>
         /// <param name="query">The selection query carrying the search conditions and paging.</param>
         /// <param name="context">The database query context.</param>
-        /// <param name="request">The request carrying the reference field, workspace, and retained selections.</param>
+        /// <param name="request">The request carrying the reference field, workspace, retained selections, and the values the filter depends on.</param>
         /// <returns>The visible target objects, with retained choices first.</returns>
         protected override IEnumerable<RestApiSelectionItem> RetrieveItems(IQuery<ObjectEntity> query, IQueryContext context, IRequest request)
         {
@@ -93,13 +93,13 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
             }
             else if (!string.IsNullOrWhiteSpace(field.Wql))
             {
-                var statement = WqlWithin.CreateParser<ObjectEntity>().Parse(field.Wql);
-                if (statement is null || statement.HasErrors || statement.Filter is null)
+                allowed = ReferenceFilter.Query(field, source => request.GetParameter(ReferenceFilter.SourceParameter(source))?.Value);
+
+                // a field the filter depends on is empty, or the filter no longer parses
+                if (allowed is null)
                 {
                     return [];
                 }
-
-                allowed = statement.ToQuery(QueryMode);
             }
             else
             {
@@ -134,7 +134,7 @@ namespace KleeneStar.Core.WWW.Api._1_.Objects
                 .Select(item => new RestApiSelectionItem
                 {
                     Id = item.Id,
-                    Text = WebControl.ObjectReferenceInput.GetObjectLabel(item),
+                    Text = ObjectReferenceInput.GetObjectLabel(item),
                     Color = TypeColorSelection.Info.ToClass()
                 })
                 .ToList();

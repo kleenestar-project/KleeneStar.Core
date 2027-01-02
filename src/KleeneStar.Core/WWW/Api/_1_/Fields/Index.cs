@@ -208,9 +208,10 @@ namespace KleeneStar.Core.WWW.Api._1_.Fields
                 .ValidateClass(payload, request, existingItem?.ClassId);
 
             var (wql, sent) = payload.TryRead(nameof(Model.Entities.Field.Wql));
-            if (sent && !WqlFilter.TryValidate<Model.Entities.Object>(wql, out var error))
+            var classId = existingItem?.ClassId ?? (payload.TryGetGuid(nameof(Model.Entities.Field.ClassId), out var owner) ? owner : Guid.Empty);
+            if (sent && !ReferenceFilter.TryValidate(classId, existingItem?.Id, wql, out var error, out var argument))
             {
-                result.Add(I18N.Translate(request, "kleenestar.core:field.configure.wql.invalid", error),
+                result.Add(I18N.Translate(request, "kleenestar.core:field.configure.wql.invalid", argument is null ? error : I18N.Translate(request, error, argument)),
                     nameof(Model.Entities.Field.Wql));
             }
 

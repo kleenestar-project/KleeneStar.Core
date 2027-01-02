@@ -2,6 +2,7 @@ using KleeneStar.Core;
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebManager;
 using KleeneStar.Core.WebParameter;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
@@ -87,7 +88,8 @@ namespace KleeneStar.Core.WebExpression
     /// <see cref="DateTime"/> (UTC), a list, an <see cref="FlowMap"/>, or an entity - an
     /// object, an account, a workspace, a class. Field values are stored as text; a comparison
     /// reads them as numbers or dates when both sides can be read so, which is what a person
-    /// writing <c>object.Estimate &gt; 8</c> means.
+    /// writing <c>object.Estimate &gt; 8</c> means. A reference field reads as its stored text and
+    /// has the members of the object it refers to: <c>object.Model.Price</c>.
     /// </remarks>
     public static class FlowValues
     {
@@ -122,6 +124,7 @@ namespace KleeneStar.Core.WebExpression
                 Class => name.ToLowerInvariant() is "id" or "name",
                 FlowMap map => map.ContainsKey(name),
                 DateTime => name.ToLowerInvariant() is "year" or "month" or "day" or "hour" or "minute" or "date" or "weekday",
+                string text when Referenced(text) is { Count: > 0 } targets => targets.Any(x => HasMember(x, name)),
                 _ => false
             };
         }
@@ -209,9 +212,28 @@ namespace KleeneStar.Core.WebExpression
 
                     return mapped;
 
+                // the value of a reference field stays the text it is stored as, so a rule can
+                // copy it; only asked for a member it is the object
+                case string text when Referenced(text) is { Count: > 0 } targets:
+                    return targets.Count == 1 ? Member(targets[0], name, evaluation) : Member(targets, name, evaluation);
+
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// Returns the objects the stored value of a reference field names, as far as the caller
+        /// may read them.
+        /// </summary>
+        /// <param name="text">The value.</param>
+        /// <returns>The objects; empty for any other text.</returns>
+        private static List<object> Referenced(string text)
+        {
+            // most texts are none, and no id is shorter
+            return text.Length < 32 || ObjectFieldAttributes.ReferencedIds(text) is not { Count: > 0 } ids
+                ? []
+                : [.. ids.Select(x => (object)CoreHub.ObjectManager.GetObject(x)).Where(x => x is not null)];
         }
 
         /// <summary>

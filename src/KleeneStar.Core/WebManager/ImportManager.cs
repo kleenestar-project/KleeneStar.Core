@@ -3,6 +3,7 @@ using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebDataImport;
 using KleeneStar.Core.WebPermission;
 using KleeneStar.Core.WebPermissions;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -657,6 +658,11 @@ namespace KleeneStar.Core.WebManager
                 {
                     throw new ImportException("unique", field.Name, value);
                 }
+            }
+
+            if (ReferenceFilter.Refused(definition.ClassId, existing?.Id ?? Guid.Empty, values).FirstOrDefault() is { } refused)
+            {
+                throw new ImportException("reference", refused.Name);
             }
 
             var text = string.IsNullOrEmpty(description) ? string.Empty : ProseText.ForStorage(description);

@@ -175,6 +175,25 @@ namespace KleeneStar.Core.WebManager
         }
 
         /// <summary>
+        /// Adds classes to a workspace that is in use, with their fields, forms and workflows,
+        /// described like the classes of a template. A class whose name the workspace already has
+        /// is left as it is.
+        /// </summary>
+        /// <param name="classes">The classes.</param>
+        /// <param name="workspaceId">The workspace.</param>
+        /// <param name="culture">The language the names and descriptions are written in, or
+        /// <see langword="null"/> for the installation's own.</param>
+        /// <returns>The classes created; empty when the workspace is unknown.</returns>
+        public IReadOnlyList<Class> AddClasses(IEnumerable<WorkspaceTemplateClass> classes, Guid workspaceId, CultureInfo culture = null)
+        {
+            ArgumentNullException.ThrowIfNull(classes);
+
+            return CoreHub.WorkspaceManager.GetWorkspace(workspaceId) is null
+                ? []
+                : ApplyClasses(classes, workspaceId, culture, new WorkspaceTemplateStructureResult());
+        }
+
+        /// <summary>
         /// Sets a workspace up from a template: its classes, the starting views of its issue and
         /// asset overviews, its home page and the post announcing it.
         /// </summary>
@@ -220,7 +239,7 @@ namespace KleeneStar.Core.WebManager
             }
 
             var structure = new WorkspaceTemplateStructureResult();
-            var classes = new List<Class>(ApplyClasses(template, workspaceId, culture, structure));
+            var classes = new List<Class>(ApplyClasses(template.Classes, workspaceId, culture, structure));
             var views = ApplyViews(workspaceId);
 
             // the pages describe the workspace as it now stands, so they are written from every
@@ -343,12 +362,12 @@ namespace KleeneStar.Core.WebManager
         /// itself is still announced, and the audit log still records every record.
         /// </para>
         /// </remarks>
-        /// <param name="template">The template being applied.</param>
+        /// <param name="classes">The classes the template declares.</param>
         /// <param name="workspaceId">The workspace the classes are created in.</param>
         /// <param name="culture">The language the descriptions are written in.</param>
         /// <param name="structure">Collects the structure written into the classes.</param>
         /// <returns>The classes created.</returns>
-        private static IReadOnlyList<Class> ApplyClasses(IWorkspaceTemplate template, Guid workspaceId, CultureInfo culture, WorkspaceTemplateStructureResult structure)
+        private static IReadOnlyList<Class> ApplyClasses(IEnumerable<WorkspaceTemplateClass> classes, Guid workspaceId, CultureInfo culture, WorkspaceTemplateStructureResult structure)
         {
             var existing = CoreHub.ClassManager
                 .GetClasses(new Query<Class>().WhereEquals(x => x.WorkspaceId, workspaceId))
@@ -357,7 +376,7 @@ namespace KleeneStar.Core.WebManager
 
             var created = new List<Class>();
 
-            foreach (var descriptor in template.Classes ?? [])
+            foreach (var descriptor in classes ?? [])
             {
                 // a name may be a key as well, resolved like the descriptions
                 var name = Describe(descriptor.Name, culture);

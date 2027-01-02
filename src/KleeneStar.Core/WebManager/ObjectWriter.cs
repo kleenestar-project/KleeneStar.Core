@@ -1,5 +1,6 @@
 using KleeneStar.Core.WebControl;
 using KleeneStar.Core.WebDataImport;
+using KleeneStar.Core.WebQuickfilter;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
@@ -308,6 +309,14 @@ namespace KleeneStar.Core.WebManager
                 {
                     throw new ObjectWriteException($"The value of the field '{field.Name}' is already used by another object.");
                 }
+            }
+
+            if (ReferenceFilter.Refused(classId, @object?.Id ?? Guid.Empty, values.ToDictionary(x => x.Key.Id, x => x.Value)).FirstOrDefault() is { } refused)
+            {
+                var sources = ReferenceFilter.SourceNames(refused.Wql);
+
+                throw new ObjectWriteException($"The value of the field '{refused.Name}' is not among the objects the field offers"
+                    + (sources.Count == 0 ? "." : $" for the value of {string.Join(", ", sources.Select(x => $"'{x}'"))}; write these fields together."));
             }
 
             return values;
