@@ -49,6 +49,8 @@ namespace KleeneStar.Core
         private static HierarchyRuleManager _hierarchyRuleManagerDetached;
         private static NotificationMailManager _notificationMailManager;
         private static NotificationMailManager _notificationMailManagerDetached;
+        private static RequestDetailManager _requestDetailManager;
+        private static RequestDetailManager _requestDetailManagerDetached;
         private static DatabaseSeedManager _databaseSeedManager;
         private static FormManager _formManager;
         private static PriorityManager _priorityManager;
@@ -233,6 +235,11 @@ namespace KleeneStar.Core
         /// Gets the delivery of notifications by mail.
         /// </summary>
         public static INotificationMailManager NotificationMailManager => _notificationMailManager ?? (_notificationMailManager = ComponentHub?.GetComponentManager<NotificationMailManager>()) ?? (_notificationMailManagerDetached ??= WebManager.NotificationMailManager.CreateDetached());
+
+        /// <summary>
+        /// Gets what plugins tell a requester about their request.
+        /// </summary>
+        public static IRequestDetailManager RequestDetailManager => _requestDetailManager ?? (_requestDetailManager = ComponentHub?.GetComponentManager<RequestDetailManager>()) ?? (_requestDetailManagerDetached ??= WebManager.RequestDetailManager.CreateDetached());
 
         /// <summary>
         /// Gets the relationships a hierarchy path can nest by.

@@ -17,7 +17,7 @@ namespace KleeneStar.Core.WebWorkflow
     /// through the board's own answer, which shows a <c>RestApiRefusal</c>'s message where the
     /// card snaps back (<see cref="Explain"/>).
     /// </remarks>
-    internal static class WorkflowTransitionNotice
+    public static class WorkflowTransitionNotice
     {
         /// <summary>
         /// The sentence that lists what a rule of the transition asks for.
